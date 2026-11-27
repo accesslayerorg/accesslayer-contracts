@@ -22,6 +22,7 @@ pub enum KeyDividendError {
     ProposalNotFound = 45,
     SnapshotNotFound = 71,
     TimelockNotElapsed = 74,
+    UnsupportedToken = 200,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -102,11 +103,14 @@ impl KeyDividendContract {
             return Err(KeyDividendError::NoKeyHolders);
         }
 
-        token::Client::new(&env, &token).transfer(
+        common::transfer_exact(
+            &env,
+            &token,
             &creator,
             &env.current_contract_address(),
-            &total_amount,
-        );
+            total_amount,
+        )
+        .map_err(|_| KeyDividendError::UnsupportedToken)?;
 
         store.set(&KeyDividendKey::NextId(key_id.clone()), &id);
         store.set(

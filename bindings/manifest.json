@@ -33,8 +33,8 @@
       "name": "creator-keys",
       "crate": "creator-keys",
       "crateDir": "creator-keys",
-      "interfaceSha256": "e4151c334baaecb24d8468bb90dfb059a84375badfc948f4a9dcc02347115364",
-      "entrypoints": 540,
+      "interfaceSha256": "d8771f0e2ff1cedd4baf35e9b41088f9aa33164a046907bb604a57bf4b8fbd28",
+      "entrypoints": 544,
       "errorEnums": [
         "AllowanceError",
         "AttestationError",
@@ -288,8 +288,8 @@
       "name": "creator-keys-factory",
       "crate": "creator-keys-factory",
       "crateDir": "creator-keys-factory",
-      "interfaceSha256": "b9306f2bb3513f90b3a039b2269dcc4adab42f6f2e6b14a78b914f073a172db7",
-      "entrypoints": 549,
+      "interfaceSha256": "0cb3541f0f40a1df0fdf39819684627ea5d187fcc64f7e4a69cf83eb290918bf",
+      "entrypoints": 553,
       "errorEnums": [
         "AllowanceError",
         "AttestationError",
@@ -387,7 +387,7 @@
       "name": "key-dividend-contract",
       "crate": "key-dividend-contract",
       "crateDir": "key-dividend-contract",
-      "interfaceSha256": "5b9959270a4074feb18c00d8f4e14f623f01efc8b455fa3385d0bd7f96bda003",
+      "interfaceSha256": "128be671ef6e32095c8d11c17d1a757f87efbe2f25641664c333644174c1c92a",
       "entrypoints": 5,
       "errorEnums": [
         "Error",
