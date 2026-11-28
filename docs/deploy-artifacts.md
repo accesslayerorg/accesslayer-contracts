@@ -44,3 +44,5 @@ If you re-deploy the same built wasm, keep the same wasm hash and add a new row 
 - **Tagged or production releases**: retain at least the wasm and metadata for the life of that deployment; longer if required for compliance or user support.
 
 Contributors can validate a local build still matches the documented process using [stellar-testnet-deployment.md](./stellar-testnet-deployment.md) and `cargo test --workspace` in this repository.
+
+For release artifacts, use the reproducible builder instead of a developer `target/` tree: `scripts/build-wasm.sh` produces the wasm, its SHA-256 and `build-info.json`, and records the pinned tool versions used. Release hashes and contract ids are kept in [releases.json](../releases.json). See [verification.md](./verification.md) for third-party rebuild and on-chain hash comparison steps.

@@ -1,0 +1,91 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to release, for example v0.1.0"
+        required: true
+      contract_id:
+        description: "Optional deployed contract id to record"
+        required: false
+      network:
+        description: "Network for the recorded contract id"
+        required: false
+        default: "testnet"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      CONTRACT_ID: ${{ github.event.inputs.contract_id }}
+      NETWORK: ${{ github.event.inputs.network || 'testnet' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: Confirm tag and checkout agree
+        run: |
+          test -n "$TAG"
+          test "$(git rev-parse HEAD)" = "$(git rev-parse "$TAG^{commit}")"
+
+      - name: Build wasm reproducibly
+        run: scripts/build-wasm.sh --ref "$TAG" --out-dir release-assets
+
+      - name: Cross-check two clean builds
+        run: scripts/repro-check.sh --ref "$TAG"
+
+      - name: Record release metadata
+        run: |
+          ARGS=(
+            --tag "$TAG"
+            --commit "$(git rev-parse "$TAG^{commit}")"
+            --wasm release-assets/creator_keys.wasm
+            --package creator-keys
+          )
+          if [[ -n "$CONTRACT_ID" ]]; then
+            ARGS+=(--contract-id "$CONTRACT_ID" --network "$NETWORK")
+          fi
+          python3 scripts/release-metadata.py add "${ARGS[@]}"
+          python3 scripts/release-metadata.py validate
+
+      - name: Create GitHub release with verification assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > release-notes.md <<EOF
+          ## Reproducible build
+
+          - Commit: \`$(git rev-parse "$TAG^{commit}")\`
+          - Rust: \`$(jq -r .build.rust releases.json)\`
+          - Soroban SDK: \`$(jq -r .build.sorobanSdk releases.json)\`
+          - Stellar CLI: \`$(jq -r .build.stellarCli releases.json)\`
+
+          Verify this release with:
+
+          \`\`\`bash
+          scripts/verify-deployment.sh --ref $TAG --contract-id <CONTRACT_ID> --network <NETWORK>
+          \`\`\`
+
+          Attached: \`creator_keys.wasm\`, its \`.sha256\`, \`build-info.json\` and
+          \`releases.json\`. No secret is needed to verify a deployment.
+          EOF
+
+          gh release create "$TAG" \
+            release-assets/creator_keys.wasm \
+            release-assets/creator_keys.wasm.sha256 \
+            release-assets/build-info.json \
+            releases.json \
+            --title "$TAG" \
+            --notes-file release-notes.md

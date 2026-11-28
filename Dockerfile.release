@@ -1,0 +1,67 @@
+# syntax=docker/dockerfile:1
+#
+# Reproducible release builder for the Access Layer Soroban contracts.
+#
+# Everything that can change the output is pinned here:
+#   * the Rust base image, by tag and by multi-arch digest;
+#   * the Rust toolchain (the image tag and rust-toolchain.toml both say 1.90.0);
+#   * the Soroban / Stellar CLI release, by version and tarball SHA-256;
+#   * dependencies, through Cargo.lock and `cargo build --locked`.
+#
+# Build the wasm with:
+#   scripts/build-wasm.sh --ref <commit-or-tag>
+# which exports the commit with `git archive` and builds in this image, so no
+# host path, dirty worktree or uncommitted file can influence the result.
+
+ARG RUST_VERSION=1.90.0
+ARG RUST_IMAGE_DIGEST=sha256:3914072ca0c3b8aad871db9169a651ccfce30cf58303e5d6f2db16d1d8a7e58f
+FROM rust:${RUST_VERSION}-bookworm@${RUST_IMAGE_DIGEST} AS builder
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+ARG STELLAR_CLI_VERSION=22.0.1
+ARG STELLAR_CLI_SHA256=02cb00cf57ce8f432e0cc1653a1b603353a97079c22a8370dac60c21eca18fe3
+ARG WASM_TARGET=wasm32v1-none
+
+ENV CARGO_INCREMENTAL=0 \
+    CARGO_TERM_COLOR=never \
+    LC_ALL=C.UTF-8 \
+    SOURCE_DATE_EPOCH=0 \
+    TZ=UTC
+
+# The official Rust image keeps the registry here; remap it in RUSTFLAGS below
+# so no build-machine path can leak into debug info or the wasm metadata.
+ENV CARGO_HOME=/usr/local/cargo \
+    RUSTUP_HOME=/usr/local/rustup
+
+RUN rustup target add "${WASM_TARGET}"
+
+# Pin the Stellar CLI used by scripts/verify-deployment.sh to fetch on-chain
+# wasm. The tarball checksum makes a swapped release fail the image build.
+RUN set -eux; \
+    curl -fsSL -o /tmp/stellar-cli.tar.gz \
+      "https://github.com/stellar/stellar-cli/releases/download/v${STELLAR_CLI_VERSION}/stellar-cli-${STELLAR_CLI_VERSION}-x86_64-unknown-linux-gnu.tar.gz"; \
+    echo "${STELLAR_CLI_SHA256}  /tmp/stellar-cli.tar.gz" | sha256sum -c -; \
+    tar -xzf /tmp/stellar-cli.tar.gz -C /usr/local/bin stellar; \
+    rm -f /tmp/stellar-cli.tar.gz; \
+    stellar --version
+
+# Fixed build directory: every build, on every machine, compiles at this path.
+WORKDIR /build/accesslayer-contracts
+
+COPY . .
+
+ENV RUSTFLAGS="--remap-path-prefix=/build/accesslayer-contracts=/accesslayer-contracts --remap-path-prefix=/usr/local/cargo=/cargo --remap-path-prefix=/usr/local/rustup=/rustup"
+
+RUN set -eux; \
+    cargo build \
+      --locked \
+      --release \
+      --target "${WASM_TARGET}" \
+      --package creator-keys; \
+    mkdir -p /out; \
+    cp "target/${WASM_TARGET}/release/creator_keys.wasm" /out/creator_keys.wasm; \
+    sha256sum /out/creator_keys.wasm | tee /out/creator_keys.wasm.sha256
+
+# `docker run --rm <image>` writes the wasm to stdout for the build script.
+CMD ["cat", "/out/creator_keys.wasm"]

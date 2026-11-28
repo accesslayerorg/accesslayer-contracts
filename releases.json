@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "build": {
+    "rust": "1.90.0",
+    "rustTarget": "wasm32v1-none",
+    "stellarCli": "22.0.1",
+    "stellarCliSha256": "02cb00cf57ce8f432e0cc1653a1b603353a97079c22a8370dac60c21eca18fe3",
+    "sorobanSdk": "22.0.11",
+    "dockerfile": "Dockerfile.release",
+    "buildScript": "scripts/build-wasm.sh"
+  },
+  "releases": []
+}

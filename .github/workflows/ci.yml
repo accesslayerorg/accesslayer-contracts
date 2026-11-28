@@ -6,23 +6,27 @@ on:
       - main
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Rust
+      - name: Setup pinned Rust
         uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: stable
+          toolchain: "1.90.0"
           components: rustfmt, clippy
+          targets: wasm32v1-none
 
       - name: Rust versions
         run: |
           rustc --version
+          cargo --version
           cargo fmt --version
 
       - name: Format check
@@ -33,3 +37,29 @@ jobs:
 
       - name: Test
         run: cargo test --workspace
+
+  reproducible-wasm:
+    name: Reproducible WASM build (two clean containers)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build twice in clean containers and compare hashes
+        run: scripts/repro-check.sh --ref "$GITHUB_SHA"
+
+  release-metadata:
+    name: Release metadata and tooling checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate releases.json against pinned tool versions
+        run: python3 scripts/release-metadata.py validate
+
+      - name: Shell and tooling tests
+        run: bash scripts/tests/run-tests.sh

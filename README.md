@@ -40,6 +40,18 @@ The initial `creator-keys` contract is only a starting point. It currently suppo
 
 For first-time local setup, install the required Soroban tooling with [docs/local-soroban-prerequisites.md](./docs/local-soroban-prerequisites.md).
 
+### Reproducible builds and deployment verification
+
+Release wasm is built from the committed ref with a pinned Rust toolchain and Stellar CLI. Two clean container builds must produce the same SHA-256, and anyone can compare that hash with a deployed contract using only public RPC access:
+
+```bash
+scripts/build-wasm.sh --ref <tag>            # reproducible wasm + build-info.json
+scripts/repro-check.sh --ref <tag>           # two clean builds must match
+scripts/verify-deployment.sh --ref <tag> --contract-id C... --network testnet
+```
+
+Release hashes, tool versions and contract ids live in [releases.json](./releases.json). The full third-party procedure, exit codes and trust model are documented in [docs/verification.md](./docs/verification.md). No secret is needed to verify a deployment.
+
 ### Prerequisites
 
 Before running the full contract test suite locally, ensure you have:

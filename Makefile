@@ -1,4 +1,4 @@
-.PHONY: fmt fmt-check clippy test check ci wasm
+.PHONY: fmt fmt-check clippy test check ci wasm wasm-release repro-check verify-deployment release-metadata-check tooling-tests
 
 ## Code formatting targets
 fmt:
@@ -40,6 +40,27 @@ wasm:
 	@echo "registry addresses and never invoke the deployed contract, so a small"
 	@echo "placeholder is sufficient there."
 
+## Reproducible release wasm: pinned Docker build from the committed ref.
+wasm-release:
+	scripts/build-wasm.sh
+
+## Build twice in clean containers and fail if the hashes differ.
+repro-check:
+	scripts/repro-check.sh
+
+## Rebuild a ref, fetch a deployed contract and compare wasm hashes.
+## Usage: make verify-deployment ARGS="--ref v0.1.0 --contract-id C... --network testnet"
+verify-deployment:
+	scripts/verify-deployment.sh $(ARGS)
+
+## Check releases.json against the pinned tool versions.
+release-metadata-check:
+	python3 scripts/release-metadata.py validate
+
+## Hermetic tests for the verification/release tooling.
+tooling-tests:
+	bash scripts/tests/run-tests.sh
+
 ## Full CI workflow: runs format check, lint, tests, and compilation
 ## This is the standard check sequence to run before pushing to a branch
 ci: fmt-check clippy test check
@@ -51,4 +72,3 @@ fmt-fix:
 
 ## Run all checks in sequence (alias for ci)
 all-checks: ci
-
