@@ -307,7 +307,7 @@ pub enum ContractError {
     CircuitBreakerTripped = 102,
     // --- Storage migration (Issue #1309) ---
     /// `migrate` has already run for this storage layout version.
-    AlreadyMigrated = 179,
+    AlreadyMigrated = 194,
     InvalidSignature = 103,
     NonceAlreadyUsed = 104,
     /// The requested holder cap is above the currently stored cap; the cap can
@@ -452,13 +452,6 @@ pub enum ContractError {
     PriceFloorBreached = 165,
     // --- New error variants for issues #1283-#1286 ---
     /// Badge required for this action (Issue #1286).
-    BadgeRequired = 180,
-    /// Oracle price is older than the configured max age and no fresh fallback exists.
-    StalePrice = 181,
-    /// Fresh primary and fallback prices differ by more than the allowed bps.
-    PriceDeviation = 182,
-    QuorumNotMet = 183,
-    InvalidOracleSet = 184,
     BadgeRequired = 189,
     /// Oracle price is older than the configured max age and no fresh fallback exists.
     StalePrice = 190,
