@@ -291,29 +291,6 @@ impl StorageCleanupContract {
                 can_remove: false,
                 reason: String::from_str(&env, "key_required"),
             },
-            RecordKind::Balance => {
-                let balance: i128 = env
-                    .storage()
-                    .persistent()
-                    .get(&DataKey::Balance(holder.clone(), holder.clone()))
-                    .unwrap_or(0);
-                if balance != 0 {
-                    CleanableStatus {
-                        can_remove: false,
-                        reason: String::from_str(&env, "balance_non_zero"),
-                    }
-                } else if Self::has_open_claims(env.clone(), &holder) {
-                    CleanableStatus {
-                        can_remove: false,
-                        reason: String::from_str(&env, "referenced_by_claim"),
-                    }
-                } else {
-                    CleanableStatus {
-                        can_remove: true,
-                        reason: String::from_str(&env, "ok"),
-                    }
-                }
-            }
             RecordKind::Auction => {
                 let status: Option<String> =
                     env.storage().persistent().get(&DataKey::AuctionStatus(id));

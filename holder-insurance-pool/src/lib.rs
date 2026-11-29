@@ -25,9 +25,8 @@ pub struct Cover {
     pub claimed: bool,
 }
 #[contracttype]
-enum StorageKey {
 #[allow(clippy::enum_variant_names)]
-enum Key {
+enum StorageKey {
     Admin,
     Pool,
     NextId,
