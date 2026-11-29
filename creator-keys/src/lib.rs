@@ -14,6 +14,7 @@ pub mod events;
 pub use events::{SlippageExceeded, SlippageExceededEvent};
 pub mod multi_asset_payment;
 pub mod quote_view_errors;
+pub mod vested_airdrop;
 pub mod vesting;
 pub use multi_asset_payment::{
     AssetRateView, BoughtWithEvent, PaymentAssetAddedEvent, PaymentAssetConfig, PaymentAssetInfo,
@@ -117,13 +118,13 @@ pub mod test_issues_1086_1087_1088_1093;
 pub mod test_new_features;
 
 // New features for issues #1283-#1286
+pub mod badge_access_control;
+pub mod basket_tokens;
 pub mod creator_allocation;
 pub mod english_auction;
 pub mod holder_enumeration;
-pub mod badge_access_control;
-pub mod test_issues_1283_1284_1285_1286;
-pub mod basket_tokens;
 pub mod joint_keys;
+pub mod test_issues_1283_1284_1285_1286;
 
 // Contract error variants stability and ordering:
 //
@@ -442,13 +443,13 @@ pub enum ContractError {
     PriceFloorBreached = 165,
     // --- New error variants for issues #1283-#1286 ---
     /// Badge required for this action (Issue #1286).
-    BadgeRequired = 161,
+    BadgeRequired = 189,
     /// Oracle price is older than the configured max age and no fresh fallback exists.
-    StalePrice = 162,
+    StalePrice = 190,
     /// Fresh primary and fallback prices differ by more than the allowed bps.
-    PriceDeviation = 163,
-    QuorumNotMet = 164,
-    InvalidOracleSet = 165,
+    PriceDeviation = 191,
+    QuorumNotMet = 192,
+    InvalidOracleSet = 193,
     InvalidBasket = 166,
     BasketNotFound = 167,
     RebalanceTimelock = 168,
@@ -461,6 +462,17 @@ pub enum ContractError {
     InvalidWeights = 176,
     NoticePeriodActive = 177,
     CyclicReferral = 178,
+    // --- Vested Merkle airdrops (#1291) ---
+    VestedAirdropNotFound = 179,
+    VestedAirdropAlreadyClaimed = 180,
+    InvalidVestedAirdropProof = 181,
+    VestedAirdropExhausted = 182,
+    VestedPositionNotFound = 183,
+    NothingToRelease = 184,
+    VestedPositionNotOwned = 185,
+    RevocationNotEnabled = 186,
+    NothingToRevoke = 187,
+    InvalidVestingSchedule = 188,
 }
 
 impl ContractError {
@@ -2472,6 +2484,14 @@ pub enum DataKey {
     OracleSet,
     /// Per-(feed, asset) latest published oracle sample.
     FeedPrice(Address, Address),
+    /// (key_id, event_id) -> redeemable event pass configuration (issue #1257).
+    EventConfig(Address, u32),
+    /// (key_id, event_id, holder) -> whether the holder has redeemed the event (issue #1257).
+    EventRedeemed(Address, u32, Address),
+    /// (key_id, event_id) -> number of redemptions recorded (issue #1257).
+    EventRedeemedCount(Address, u32),
+    /// (key_id, holder) -> ledger until which redeemed keys are locked (issue #1257).
+    EventLockUntil(Address, Address),
 }
 
 /// Maximum callback payload size accepted by `transfer_and_call`.
@@ -2559,14 +2579,6 @@ pub struct PriceCeilingStatus {
     pub active: bool,
     /// Ledger sequence when the cool-off period expires (unused if `active` is `false`).
     pub cooloff_end_ledger: u32,
-    /// (key_id, event_id) -> redeemable event pass configuration (issue #1257).
-    EventConfig(Address, u32),
-    /// (key_id, event_id, holder) -> whether the holder has redeemed the event (issue #1257).
-    EventRedeemed(Address, u32, Address),
-    /// (key_id, event_id) -> number of redemptions recorded (issue #1257).
-    EventRedeemedCount(Address, u32),
-    /// (key_id, holder) -> ledger until which redeemed keys are locked (issue #1257).
-    EventLockUntil(Address, Address),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -3716,6 +3728,7 @@ fn available_holder_balance(env: &Env, key_id: &Address, wallet: &Address) -> u3
     total
         .saturating_sub(staked)
         .saturating_sub(read_self_frozen_balance(env, key_id, wallet))
+        .saturating_sub(vested_airdrop::locked_balance(env, key_id, wallet))
 }
 
 /// Reads a creator's current key supply from persistent storage.
@@ -9155,7 +9168,8 @@ impl CreatorKeysContract {
             .unwrap_or(0);
         let liquid_balance = current_balance
             .saturating_sub(staked_balance)
-            .saturating_sub(read_self_frozen_balance(&env, &creator, &seller));
+            .saturating_sub(read_self_frozen_balance(&env, &creator, &seller))
+            .saturating_sub(vested_airdrop::locked_balance(&env, &creator, &seller));
 
         if liquid_balance == 0 {
             return Err(ContractError::InsufficientBalance);
@@ -14670,7 +14684,8 @@ impl CreatorKeysContract {
 
         // Record the pre-swap price and compute the post-swap price before any
         // state is committed, so a breach reverts without side effects.
-        let (pre_price, _, impact_bps) = compute_swap_price_impact(&env, &creator, amount, direction)?;
+        let (pre_price, _, impact_bps) =
+            compute_swap_price_impact(&env, &creator, amount, direction)?;
 
         // A configured floor blocks sells at or below the floor. Buys are
         // deliberately unaffected.
@@ -16751,7 +16766,9 @@ impl CreatorKeysContract {
             .get(&staked_balance_key)
             .unwrap_or(0);
 
-        total_balance.saturating_sub(staked_balance)
+        total_balance
+            .saturating_sub(staked_balance)
+            .saturating_sub(vested_airdrop::locked_balance(&env, &creator, &holder))
     }
 
     // =========================================================================
@@ -17919,12 +17936,12 @@ impl CreatorKeysContract {
         Ok(())
     }
 
-    /// Claims currently vested keys for the beneficiary.
+    /// Claims currently vested keys for the beneficiary of a legacy schedule.
     ///
     /// Computes vested amount as `total_keys * elapsed / period` (floored),
     /// subtracting already-claimed keys. Returns `AlreadyClaimed` if no
     /// new keys have vested.
-    pub fn claim_vested(
+    pub fn claim_scheduled_vesting(
         env: Env,
         creator: Address,
         beneficiary: Address,
@@ -19352,7 +19369,8 @@ impl CreatorKeysContract {
                     .unwrap_or(0);
                 let liquid_balance = current_balance
                     .saturating_sub(staked_balance)
-                    .saturating_sub(read_self_frozen_balance(&env, &creator, &seller));
+                    .saturating_sub(read_self_frozen_balance(&env, &creator, &seller))
+                    .saturating_sub(vested_airdrop::locked_balance(&env, &creator, &seller));
                 if liquid_balance == 0 {
                     return Err(ContractError::InsufficientBalance);
                 }
@@ -21560,7 +21578,10 @@ impl CreatorKeysContract {
     ) -> Result<(), ContractError> {
         admin.require_auth();
         assert_is_admin(&env, &admin)?;
-        if feeds.len() == 0 || feeds.len() > 7 || min_sources == 0 || min_sources > feeds.len()
+        if feeds.is_empty()
+            || feeds.len() > 7
+            || min_sources == 0
+            || min_sources > feeds.len()
             || max_age_ledgers == 0
         {
             return Err(ContractError::InvalidOracleSet);
@@ -21598,7 +21619,10 @@ impl CreatorKeysContract {
         let ledger = env.ledger().sequence();
         env.storage().persistent().set(
             &DataKey::FeedPrice(feed, asset),
-            &OraclePrice { price, updated_at: ledger as u64 },
+            &OraclePrice {
+                price,
+                updated_at: ledger as u64,
+            },
         );
         Ok(())
     }
@@ -21624,7 +21648,7 @@ impl CreatorKeysContract {
                 }
             }
         }
-        if samples.len() == 0 {
+        if samples.is_empty() {
             return Err(ContractError::QuorumNotMet);
         }
         let mut sorted = Vec::new(&env);
@@ -21650,11 +21674,7 @@ impl CreatorKeysContract {
         };
         let mut remaining = Vec::new(&env);
         for v in sorted.iter() {
-            let deviation = if v >= median {
-                v - median
-            } else {
-                median - v
-            };
+            let deviation = if v >= median { v - median } else { median - v };
             let limit = median.saturating_mul(cfg.max_deviation_bps as i128) / 10_000;
             if deviation <= limit {
                 remaining.push_back(v);
@@ -21685,7 +21705,11 @@ impl CreatorKeysContract {
         let mut reports = Vec::new(&env);
         let mut values = Vec::new(&env);
         for feed in cfg.feeds.iter() {
-            if let Some(p) = env.storage().persistent().get::<DataKey, OraclePrice>(&DataKey::FeedPrice(feed.clone(), asset.clone())) {
+            if let Some(p) = env
+                .storage()
+                .persistent()
+                .get::<DataKey, OraclePrice>(&DataKey::FeedPrice(feed.clone(), asset.clone()))
+            {
                 let age = now.saturating_sub(p.updated_at as u32);
                 if age <= cfg.max_age_ledgers {
                     values.push_back(p.price);
@@ -21702,7 +21726,7 @@ impl CreatorKeysContract {
                 j -= 1;
             }
         }
-        let median = if values.len() == 0 {
+        let median = if values.is_empty() {
             0
         } else if values.len() % 2 == 1 {
             values.get(values.len() / 2).unwrap()
@@ -21710,18 +21734,31 @@ impl CreatorKeysContract {
             (values.get(values.len() / 2 - 1).unwrap() + values.get(values.len() / 2).unwrap()) / 2
         };
         for feed in cfg.feeds.iter() {
-            let p: Option<OraclePrice> = env.storage().persistent().get(&DataKey::FeedPrice(feed.clone(), asset.clone()));
+            let p: Option<OraclePrice> = env
+                .storage()
+                .persistent()
+                .get(&DataKey::FeedPrice(feed.clone(), asset.clone()));
             let (value, age) = match p {
                 Some(v) => (v.price, now.saturating_sub(v.updated_at as u32)),
                 None => (0, cfg.max_age_ledgers.saturating_add(1)),
             };
             let limit = median.saturating_mul(cfg.max_deviation_bps as i128) / 10_000;
-            let deviation = if value >= median { value - median } else { median - value };
+            let deviation = if value >= median {
+                value - median
+            } else {
+                median - value
+            };
             let used = value > 0 && age <= cfg.max_age_ledgers && deviation <= limit;
             if !used && value > 0 && age <= cfg.max_age_ledgers {
-                env.events().publish((Symbol::new(&env, "oracle_outlier"), feed.clone()), ());
+                env.events()
+                    .publish((Symbol::new(&env, "oracle_outlier"), feed.clone()), ());
             }
-            reports.push_back(OracleReport { feed, value, age_ledgers: age, used });
+            reports.push_back(OracleReport {
+                feed,
+                value,
+                age_ledgers: age,
+                used,
+            });
         }
         reports
     }
@@ -22095,7 +22132,10 @@ impl CreatorKeysContract {
                 .get(&constants::storage::key_balance(&creator, &holder))
                 .unwrap_or(0);
             let staked = Self::get_staked_balance(env.clone(), creator.clone(), holder.clone());
-            if total_balance.saturating_sub(staked) < amount {
+            let liquid = total_balance
+                .saturating_sub(staked)
+                .saturating_sub(vested_airdrop::locked_balance(&env, &creator, &holder));
+            if liquid < amount {
                 return Err(ContractError::InsufficientBalance);
             }
 
@@ -23906,6 +23946,11 @@ impl CreatorKeysContract {
                 creator_id: creator,
                 quantity,
                 ledger: env.ledger().sequence(),
+            },
+        );
+        Ok(())
+    }
+
     // -----------------------------------------------------------------------
     // Feature: redeemable event pass keys (issue #1257)
     // -----------------------------------------------------------------------
@@ -24082,6 +24127,8 @@ impl CreatorKeysContract {
 
     pub fn get_payment_base_reserve(env: Env) -> i128 {
         multi_asset_payment::get_base_reserve(&env)
+    }
+
     /// Redeems an event pass for `holder`.
     ///
     /// Checks that the holder's available balance is at least `min_balance`,
@@ -24216,6 +24263,102 @@ impl CreatorKeysContract {
         );
 
         Ok(())
+    }
+
+    // ── Vested Merkle airdrops (#1291) ────────────────────────────────
+
+    /// Creates a non-revocable vested airdrop. Use
+    /// [`Self::create_revocable_vested_airdrop`] to enable revocation.
+    pub fn create_vested_airdrop(
+        env: Env,
+        creator: Address,
+        key_id: Address,
+        root: BytesN<32>,
+        total: u32,
+        cliff_ledgers: u32,
+        vest_ledgers: u32,
+    ) -> Result<u32, ContractError> {
+        vested_airdrop::create_vested_airdrop(
+            &env,
+            &creator,
+            &key_id,
+            root,
+            total,
+            cliff_ledgers,
+            vest_ledgers,
+        )
+    }
+
+    /// Creates a vested airdrop with an explicit revocability flag.
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_revocable_vested_airdrop(
+        env: Env,
+        creator: Address,
+        key_id: Address,
+        root: BytesN<32>,
+        total: u32,
+        cliff_ledgers: u32,
+        vest_ledgers: u32,
+        revocable: bool,
+    ) -> Result<u32, ContractError> {
+        vested_airdrop::create_vested_airdrop_with_revocability(
+            &env,
+            &creator,
+            &key_id,
+            root,
+            total,
+            cliff_ledgers,
+            vest_ledgers,
+            revocable,
+        )
+    }
+
+    /// Claims a Merkle leaf into a locked vesting position.
+    ///
+    /// The legacy scheduled-vesting claim remains available as
+    /// [`Self::claim_scheduled_vesting`].
+    pub fn claim_vested(
+        env: Env,
+        claimer: Address,
+        airdrop_id: u32,
+        amount: u32,
+        proof: Vec<BytesN<32>>,
+    ) -> Result<u32, ContractError> {
+        vested_airdrop::claim_vested(&env, &claimer, airdrop_id, amount, &proof)
+    }
+
+    /// Releases the vested portion of `position_id` for sale and transfer.
+    pub fn release(env: Env, holder: Address, position_id: u32) -> Result<u32, ContractError> {
+        vested_airdrop::release(&env, &holder, position_id)
+    }
+
+    /// Read-only view of the currently vested amount of a position.
+    pub fn vested_amount(env: Env, position_id: u32) -> u32 {
+        vested_airdrop::vested_amount(&env, position_id)
+    }
+
+    /// Revokes only unvested keys, if the creator enabled revocability.
+    pub fn revoke_unvested(
+        env: Env,
+        creator: Address,
+        position_id: u32,
+    ) -> Result<u32, ContractError> {
+        vested_airdrop::revoke_unvested(&env, &creator, position_id)
+    }
+
+    pub fn get_vested_position(
+        env: Env,
+        position_id: u32,
+    ) -> Option<vested_airdrop::VestedPosition> {
+        vested_airdrop::get_position(&env, position_id)
+    }
+
+    pub fn get_vested_airdrop(env: Env, airdrop_id: u32) -> Option<vested_airdrop::VestedAirdrop> {
+        vested_airdrop::get_airdrop(&env, airdrop_id)
+    }
+
+    pub fn get_locked_key_balance(env: Env, key_id: Address, holder: Address) -> u32 {
+        vested_airdrop::locked_balance(&env, &key_id, &holder)
     }
 }
 
@@ -27192,7 +27335,6 @@ mod test_issue_1172;
 #[cfg(test)]
 mod test_issue_1177;
 #[cfg(test)]
-mod test_issues_1072_1186_1250_1251;
-#[cfg(test)]
 mod test_issue_1259;
-
+#[cfg(test)]
+mod test_issues_1072_1186_1250_1251;
