@@ -51,6 +51,7 @@ fn nonce_is_unused_until_consumed() {
     assert!(!client.is_nonce_used(&wallet, &8));
 }
 
+// Invariant: INV-AUTH-005 (a nonce is consumed at most once).
 #[test]
 fn consuming_a_nonce_twice_reverts_with_nonce_already_used() {
     let (_env, client, wallet) = setup();

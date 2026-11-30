@@ -76,6 +76,7 @@ fn unstake_before_epoch_completion_fails_with_epoch_not_complete() {
     assert_eq!(s.client.unstake(&id), 1_000);
 }
 
+// Invariant: INV-RES-004 (pro-rata rewards never exceed the funded pool).
 #[test]
 fn rewards_are_split_pro_rata_to_stake_weight_within_epoch() {
     let s = setup();
@@ -125,6 +126,7 @@ fn late_staker_does_not_earn_from_epochs_before_it_joined() {
     assert_eq!(s.client.unstake(&id_late), 100 + 250);
 }
 
+// Invariant: INV-AUTH-006 (only the treasury contract may fund epochs).
 #[test]
 fn fund_epoch_requires_the_treasury_contract_auth() {
     let env = Env::default();
