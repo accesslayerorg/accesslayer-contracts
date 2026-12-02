@@ -36,6 +36,7 @@ members = [
     "keeper-registry",
     "signed-quote-execution",
     "presale-reservations",
+    "bounty-board",
 ]
 resolver = "2"
 
