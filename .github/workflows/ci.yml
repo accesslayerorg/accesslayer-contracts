@@ -33,3 +33,6 @@ jobs:
 
       - name: Test
         run: cargo test --workspace
+
+      - name: Invariant coverage check
+        run: node scripts/check-invariants.mjs

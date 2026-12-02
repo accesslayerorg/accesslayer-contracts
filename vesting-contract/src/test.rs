@@ -82,6 +82,31 @@ fn test_create_vest_validations() {
     assert_eq!(schedule.duration_seconds, 1_000);
 }
 
+// Invariant: INV-AUTH-004 (create needs admin; claim needs beneficiary).
+#[test]
+fn invariant_auth_004_create_and_claim_require_authorized_caller() {
+    let env = Env::default();
+    let contract_id = env.register(VestingContract, ());
+    let client = VestingContractClient::new(&env, &contract_id);
+    let admin = Address::generate(&env);
+    client.init(&admin);
+
+    let wallet = Address::generate(&env);
+    let key_id = Address::generate(&env);
+
+    assert!(client
+        .try_create_vest(&wallet, &key_id, &1_000, &0, &100)
+        .is_err());
+
+    env.mock_all_auths();
+    let vest_id = client.create_vest(&wallet, &key_id, &1_000, &0, &100);
+    env.ledger().set_timestamp(100);
+    env.mock_auths(&[]);
+
+    assert!(client.try_claim_vested(&vest_id).is_err());
+}
+
+// Invariant: INV-ESC-006 (nothing is claimable before the cliff).
 #[test]
 fn test_claim_vested_blocked_before_cliff() {
     let (env, client, _admin) = setup_test();
@@ -115,6 +140,7 @@ fn test_claim_vested_blocked_before_cliff() {
     assert_eq!(info.claimable, 0);
 }
 
+// Invariant: INV-ESC-005 (claimed never exceeds total; full vest at end).
 #[test]
 fn test_linear_release_and_partial_claims() {
     let (env, client, _admin) = setup_test();

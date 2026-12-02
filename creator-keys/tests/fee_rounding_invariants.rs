@@ -119,6 +119,7 @@ fn fee_split_maximum_protocol_bps_5000() {
     assert_eq!(creator + protocol, 10000);
 }
 
+// Invariant: INV-FEE-004 (creator plus protocol fee conserves the fee base).
 #[test]
 fn fee_split_invariant_holds_across_typical_amounts() {
     for total in [1i128, 10, 99, 100, 999, 1000, 10000, 100000, 1_000_000] {

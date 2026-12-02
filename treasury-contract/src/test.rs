@@ -38,6 +38,7 @@ fn test_treasury() {
     assert_eq!(history.amounts, amounts);
 }
 
+// Invariant: INV-FEE-005 (distribution cannot exceed the balance).
 #[test]
 #[should_panic(expected = "Insufficient balance")]
 fn test_distribute_insufficient_balance() {
@@ -58,4 +59,25 @@ fn test_distribute_insufficient_balance() {
     env.mock_all_auths();
 
     client.distribute(&recipients, &amounts);
+}
+
+// Invariant: INV-AUTH-002 (distribution requires the stored admin).
+#[test]
+fn invariant_auth_002_distribution_requires_admin_authorization() {
+    let env = Env::default();
+    let contract_id = env.register(TreasuryContract, ());
+    let client = TreasuryContractClient::new(&env, &contract_id);
+
+    let admin = Address::generate(&env);
+    client.initialize(&admin);
+
+    let key_id = String::from_str(&env, "key123");
+    client.collect_fee(&key_id, &100);
+
+    let recipient = Address::generate(&env);
+    let recipients = vec![&env, recipient];
+    let amounts = vec![&env, 100];
+
+    assert!(client.try_distribute(&recipients, &amounts).is_err());
+    assert_eq!(client.get_treasury_balance(), 100);
 }
