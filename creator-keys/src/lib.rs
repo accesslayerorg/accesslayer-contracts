@@ -441,6 +441,16 @@ pub enum ContractError {
     InsufficientFunds = 164,
     /// A sell was attempted at or below its configured price floor.
     PriceFloorBreached = 165,
+    InvalidVestingSchedule = 189,
+    VestedAirdropNotFound = 190,
+    InvalidVestedAirdropProof = 191,
+    VestedAirdropAlreadyClaimed = 192,
+    VestedAirdropExhausted = 193,
+    VestedPositionNotFound = 194,
+    VestedPositionNotOwned = 195,
+    NothingToRelease = 196,
+    RevocationNotEnabled = 197,
+    NothingToRevoke = 198,
     // --- New error variants for issues #1283-#1286 ---
     /// Badge required for this action (Issue #1286).
     BadgeRequired = 181,

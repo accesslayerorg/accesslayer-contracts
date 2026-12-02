@@ -62,7 +62,6 @@ mod tests {
     #[test]
     fn test_creator_allocation_cliff() {
         let env = Env::default();
-        let contract_id = env.register(crate::CreatorKeysContract, ());
         env.ledger().set_sequence_number(0);
         let contract_id = env.register(crate::CreatorKeysContract, ());
 
@@ -113,7 +112,6 @@ mod tests {
     #[test]
     fn test_creator_allocation_claim() {
         let env = Env::default();
-        let contract_id = env.register(crate::CreatorKeysContract, ());
         env.ledger().set_sequence_number(0);
         let contract_id = env.register(crate::CreatorKeysContract, ());
 
@@ -242,7 +240,6 @@ mod tests {
     #[test]
     fn test_english_auction_bidding() {
         let env = Env::default();
-        let contract_id = env.register(crate::CreatorKeysContract, ());
         env.ledger().set_sequence_number(0);
         let contract_id = env.register(crate::CreatorKeysContract, ());
 
@@ -297,7 +294,6 @@ mod tests {
     #[test]
     fn test_english_auction_extension() {
         let env = Env::default();
-        let contract_id = env.register(crate::CreatorKeysContract, ());
         env.ledger().set_sequence_number(0);
         let contract_id = env.register(crate::CreatorKeysContract, ());
 
@@ -328,7 +324,6 @@ mod tests {
     #[test]
     fn test_english_auction_finalize_success() {
         let env = Env::default();
-        let contract_id = env.register(crate::CreatorKeysContract, ());
         env.ledger().set_sequence_number(0);
         let contract_id = env.register(crate::CreatorKeysContract, ());
 
