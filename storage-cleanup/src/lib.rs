@@ -257,10 +257,30 @@ impl StorageCleanupContract {
         Ok(())
     }
 
+    pub fn cleanable_balance(env: Env, holder: Address, key_id: Address) -> CleanableStatus {
+        let balance: i128 = env
+            .storage()
+            .persistent()
+            .get(&DataKey::Balance(holder.clone(), key_id))
+            .unwrap_or(0);
+        let reason = if balance != 0 {
+            "balance_non_zero"
+        } else if Self::has_open_claims(env.clone(), &holder) {
+            "referenced_by_claim"
+        } else {
+            "ok"
+        };
+        CleanableStatus {
+            can_remove: reason == "ok",
+            reason: String::from_str(&env, reason),
+        }
+    }
+
     pub fn cleanable(env: Env, kind: RecordKind, holder: Address, id: u64) -> CleanableStatus {
         match kind {
             RecordKind::Balance => CleanableStatus {
                 can_remove: false,
+                reason: String::from_str(&env, "key_required"),
                 reason: String::from_str(&env, "key_id_required"),
             },
             RecordKind::Auction => {
