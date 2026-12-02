@@ -37,6 +37,7 @@ members = [
     "signed-quote-execution",
     "presale-reservations",
 ]
+exclude = ["fuzz"]
 resolver = "2"
 
 [workspace.package]
