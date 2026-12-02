@@ -365,24 +365,25 @@ const RESERVED_WORDS = new Set([
  * `stellar contract bindings typescript` emits parameter destructuring verbatim
  * from the contract spec, so a contract parameter named after a JavaScript
  * reserved word (for example `new` in `propose_threshold_update`) produces code
- * that does not parse.
+ * that does not parse. A contract parameter named `options` can also collide
+ * with the generated `options?: MethodOptions` parameter.
  *
  * TypeScript does not allow renaming (`{new: new_}`) inside a parameter pattern
  * of a function *type*, so the destructuring is replaced with a plain object
  * parameter. Property names, and therefore the wire format, are unchanged.
  */
-function sanitizeReservedBindings(source) {
+function sanitizeParameterBindings(source) {
   return source
     .split("\n")
     .map((line) => {
       if (!line.includes("({") || !line.includes("}:")) return line;
       const pattern = /\(\{([^{}]*)\}: /.exec(line);
       if (pattern === null) return line;
-      const hasReservedBinding = splitTopLevelCommas(pattern[1]).some((part) => {
-        const bare = /^([A-Za-z_$][A-Za-z0-9_$]*)$/.exec(part.trim());
-        return bare !== null && RESERVED_WORDS.has(bare[1]);
-      });
-      return hasReservedBinding ? line.replace(/\(\{[^{}]*\}: /, "(args: ") : line;
+      const hasMethodOptions = line.includes(", options?: MethodOptions) =>");
+      const hasCollision = splitTopLevelCommas(pattern[1]).some(
+        (part) => RESERVED_WORDS.has(part) || (hasMethodOptions && part === "options"),
+      );
+      return hasCollision ? line.replace(pattern[0], "(args: ") : line;
     })
     .join("\n");
 }
@@ -393,6 +394,33 @@ function listExportedTypes(clientSource) {
     names.add(match[1]);
   }
   return names;
+}
+
+function referencesUdt(value, name) {
+  return value !== null && typeof value === "object" &&
+    (value.udt?.name === name || Object.values(value).some((child) => referencesUdt(child, name)));
+}
+
+export function sanitizeBindings(source, spec) {
+  const names = listExportedTypes(source);
+  const seen = new Set();
+  // Distinct Rust modules can export structs with the same unqualified name.
+  // Keep their TypeScript interfaces separate without modifying the wire spec.
+  const client = source.replace(/^export interface (\w+) \{$/gm, (declaration, name) => {
+    if (!seen.has(name)) {
+      seen.add(name);
+      return declaration;
+    }
+    if (referencesUdt(spec, name)) {
+      throw new Error(`cannot disambiguate duplicate interface ${name} referenced by the contract spec`);
+    }
+    let suffix = 2;
+    while (names.has(`${name}_${suffix}`)) suffix += 1;
+    const uniqueName = `${name}_${suffix}`;
+    names.add(uniqueName);
+    return `export interface ${uniqueName} {`;
+  });
+  return sanitizeParameterBindings(client);
 }
 
 function main() {
@@ -423,8 +451,8 @@ function main() {
   for (const descriptor of descriptors) {
     const clientPath = join(args.work, descriptor.name, "client", "src", "index.ts");
     const specPath = join(args.work, descriptor.name, "spec.json");
-    const client = sanitizeReservedBindings(readFileSync(clientPath, "utf8")).replace(/\s+$/, "\n");
     const spec = JSON.parse(readFileSync(specPath, "utf8"));
+    const client = sanitizeBindings(readFileSync(clientPath, "utf8"), spec).replace(/\s+$/, "\n");
     const alias = snakeToCamel(descriptor.name);
 
     writeFileSync(
