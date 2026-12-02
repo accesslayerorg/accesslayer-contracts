@@ -56,15 +56,6 @@ pub enum CleanupError {
 #[contract]
 pub struct StorageCleanupContract;
 
-#[allow(dead_code)]
-fn require_admin(env: &Env, caller: &Address) -> Result<(), CleanupError> {
-    caller.require_auth();
-    if env.storage().instance().get::<_, Address>(&DataKey::Admin) != Some(caller.clone()) {
-        return Err(CleanupError::Unauthorized);
-    }
-    Ok(())
-}
-
 #[contractimpl]
 impl StorageCleanupContract {
     pub fn initialize(
@@ -290,6 +281,7 @@ impl StorageCleanupContract {
             RecordKind::Balance => CleanableStatus {
                 can_remove: false,
                 reason: String::from_str(&env, "key_required"),
+                reason: String::from_str(&env, "key_id_required"),
             },
             RecordKind::Auction => {
                 let status: Option<String> =
@@ -548,6 +540,17 @@ mod test {
         let status = client.cleanable(&RecordKind::Auction, &holder, &auction_id);
         assert!(!status.can_remove);
         assert_eq!(status.reason, String::from_str(&env, "not_terminal"));
+    }
+
+    #[test]
+    fn test_cleanable_balance_requires_key_id() {
+        let (env, client, _admin) = setup();
+        let holder = Address::generate(&env);
+
+        let status = client.cleanable(&RecordKind::Balance, &holder, &1);
+
+        assert!(!status.can_remove);
+        assert_eq!(status.reason, String::from_str(&env, "key_id_required"));
     }
 
     #[test]

@@ -177,6 +177,13 @@ impl PersonhoodHookContract {
 
         if last_unlink.is_some_and(|timestamp| now.saturating_sub(timestamp) < cooldown) {
             return Err(PersonhoodError::CooldownActive);
+        if let Some(last_unlink) = last_unlink {
+            let cooldown_ends_at = last_unlink
+                .checked_add(cooldown)
+                .ok_or(PersonhoodError::ArithmeticOverflow)?;
+            if now < cooldown_ends_at {
+                return Err(PersonhoodError::CooldownActive);
+            }
         }
 
         // Unlink wallet
@@ -463,6 +470,7 @@ mod test {
         let person_id = BytesN::from_array(&env, &[1u8; 32]);
         env.ledger().set_timestamp(1);
         let valid_until = 0;
+        let valid_until = 0; // Expired at the default ledger timestamp.
         let signature = Bytes::from_array(&env, &[1, 2, 3, 4]);
 
         assert_eq!(

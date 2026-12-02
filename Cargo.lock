@@ -302,6 +302,7 @@ dependencies = [
  "circuit-breaker",
  "common",
  "ed25519-dalek",
+ "key-dividend-contract",
  "soroban-sdk",
 ]
 
@@ -512,6 +513,7 @@ dependencies = [
 name = "dividend-contract"
 version = "0.1.0"
 dependencies = [
+ "common",
  "creator-keys",
  "soroban-sdk",
 ]
@@ -836,9 +838,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "keeper-registry"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "key-analytics"
 version = "0.1.0"
 dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
+name = "key-dividend-contract"
+version = "0.1.0"
+dependencies = [
+ "common",
  "soroban-sdk",
 ]
 
@@ -1014,6 +1031,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "85eae3c4ed2f50dcfe72643da4befc30deadb458a9b590d720cde2f2b1e97da9"
 dependencies = [
  "zerocopy",
+]
+
+[[package]]
+name = "presale-reservations"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
 ]
 
 [[package]]
@@ -1315,6 +1339,14 @@ checksum = "77549399552de45a898a580c1b41d445bf730df867cc44e6c0233bbc4b8329de"
 dependencies = [
  "digest",
  "rand_core",
+]
+
+[[package]]
+name = "signed-quote-execution"
+version = "0.1.0"
+dependencies = [
+ "ed25519-dalek",
+ "soroban-sdk",
 ]
 
 [[package]]
@@ -1705,6 +1737,14 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+
+[[package]]
+name = "vesting-contract"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
+]
 
 [[package]]
 name = "vote-escrow-contract"
