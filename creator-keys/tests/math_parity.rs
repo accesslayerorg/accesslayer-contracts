@@ -43,10 +43,13 @@ fn fee_adapter_matches_pure_math_at_rounding_boundaries() {
         (999, 9_000, 1_000),
         (1_001, 4_000, 4_000),
         (fee::MAX_SAFE_AMOUNT, 5_000, 5_000),
+        (i128::MAX, 5_000, 5_000),
+        (i128::MAX, 0, 10_001),
     ] {
         assert_eq!(
             fee::compute_fee_split(total, creator_bps, protocol_bps),
-            math::compute_fee_split(total, creator_bps, protocol_bps)
+            math::checked_compute_fee_split(total, creator_bps, protocol_bps)
+                .ok_or(ContractError::Overflow)
         );
         assert_eq!(
             fee::checked_compute_fee_split(total, creator_bps, protocol_bps),
@@ -60,13 +63,30 @@ fn fee_adapter_matches_pure_math_at_rounding_boundaries() {
         (1, 1_000),
         (999, 1_000),
         (fee::MAX_SAFE_AMOUNT, 10_000),
-        (i128::MAX, 2),
+        (i128::MAX, 10_000),
+        (i128::MAX, 10_001),
     ] {
         assert_eq!(
             fee::apply_percentage_fee(amount, bps),
             math::apply_percentage_fee(amount, bps)
         );
     }
+}
+
+#[test]
+fn fees_preserve_upstream_large_amount_and_overflow_handling() {
+    assert_eq!(
+        fee::apply_percentage_fee(i128::MAX, 10_000),
+        Some(i128::MAX)
+    );
+    assert_eq!(
+        fee::compute_fee_split(i128::MAX, 5_000, 5_000),
+        Ok((i128::MAX / 2 + 1, i128::MAX / 2))
+    );
+    assert_eq!(
+        fee::compute_fee_split(i128::MAX, 0, 10_001),
+        Err(ContractError::Overflow)
+    );
 }
 
 #[test]

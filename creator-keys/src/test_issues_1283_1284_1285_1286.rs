@@ -281,8 +281,6 @@ mod tests {
 
         // Second bid at proper increment
         let min_bid = reserve_price + (reserve_price * i128::from(min_increment_bps) / 10_000);
-        let result = env.as_contract(&contract_id, || {
-        let min_bid = reserve_price + (reserve_price * 500 / 10000);
         let result = with_contract_context(&env, &contract_id, || {
             english_auction::place_bid(&env, bidder2.clone(), auction_id, min_bid)
         });
@@ -336,15 +334,6 @@ mod tests {
         let key_id = Address::generate(&env);
         let bidder = Address::generate(&env);
 
-        // Start outside the anti-sniping window so the first bid doesn't extend the deadline.
-        let duration = english_auction::EXTENSION_WINDOW_LEDGERS + 1;
-        let auction_id = env
-            .as_contract(&contract_id, || {
-                english_auction::start_english_auction(
-                    &env, seller, key_id, 100, 1000, duration, 500,
-                )
-            })
-            .unwrap();
         let auction_id = with_contract_context(&env, &contract_id, || {
             english_auction::start_english_auction(&env, seller, key_id, 100, 1000, 100, 500)
         })
@@ -367,10 +356,7 @@ mod tests {
         });
         assert_eq!(result, Err(ContractError::TimelockNotElapsed));
 
-        // Finalize at the end ledger.
-        env.ledger().set_sequence_number(duration);
-        let result = env.as_contract(&contract_id, || {
-        // Finalize after end
+        // Finalize at the actual end ledger, including the anti-sniping extension.
         env.ledger().set_sequence_number(auction_end);
         let result = with_contract_context(&env, &contract_id, || {
             english_auction::finalize_auction(&env, auction_id)

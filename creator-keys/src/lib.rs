@@ -456,7 +456,7 @@ pub enum ContractError {
     InvalidVestedAirdropProof = 191,
     VestedAirdropAlreadyClaimed = 192,
     VestedAirdropExhausted = 193,
-    VestedPositionNotFound = 194,
+    VestedPositionNotFound = 199,
     VestedPositionNotOwned = 195,
     NothingToRelease = 196,
     RevocationNotEnabled = 197,
@@ -742,7 +742,7 @@ pub mod fee {
     /// Basis points per 100% (10000 = 100%).
     pub const BPS_MAX: u32 = crate::math::BPS_MAX;
 
-    /// Maximum safe amount to prevent overflow in fee calculations.
+    /// Largest amount whose direct product with any valid basis-point rate fits in `i128`.
     pub const MAX_SAFE_AMOUNT: i128 = crate::math::MAX_SAFE_AMOUNT;
 
     /// Maximum protocol share when configuring fees via [`assert_valid_fee_bps`].
@@ -788,8 +788,6 @@ pub mod fee {
     /// Returns `(creator_amount, protocol_amount)`. When creator_bps + protocol_bps == BPS_MAX,
     /// remainder from integer division is assigned to the creator so creator_amount + protocol_amount == total.
     /// Otherwise, each fee is computed independently via basis points.
-    pub fn compute_fee_split(total: i128, creator_bps: u32, protocol_bps: u32) -> (i128, i128) {
-        crate::math::compute_fee_split(total, creator_bps, protocol_bps)
     pub fn compute_fee_split(
         total: i128,
         creator_bps: u32,
@@ -805,17 +803,6 @@ pub mod fee {
     /// amounts are rounded down.
     pub fn apply_percentage_fee(amount: i128, bps: u32) -> Option<i128> {
         crate::math::apply_percentage_fee(amount, bps)
-        if amount <= 0 {
-            return Some(0);
-        }
-        let amount = u128::try_from(amount).ok()?;
-        let divisor = u128::from(BPS_MAX);
-        let bps = u128::from(bps);
-        let whole = amount.checked_div(divisor)?;
-        let remainder = amount.checked_rem(divisor)?;
-        let major = whole.checked_mul(bps)?;
-        let minor = remainder.checked_mul(bps)?.checked_div(divisor)?;
-        i128::try_from(major.checked_add(minor)?).ok()
     }
 
     /// Computes the net buyback cost after deducting the protocol fee.
@@ -890,8 +877,7 @@ pub mod fee {
     ///
     /// Quote helpers in this module follow a `checked_*` prefix convention:
     /// - `checked_*` functions return `Option<T>` and propagate `None` on overflow.
-    /// - `compute_*` functions return the result directly (may panic on overflow in
-    ///   debug builds; use only where inputs are already validated).
+    /// - `compute_*` functions return a calculated amount or split and report overflow.
     /// - `apply_*` functions apply a rate or percentage to a single amount.
     ///
     /// `checked_fee_sum` belongs to the `checked_*` family: it is the canonical

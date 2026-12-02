@@ -6,7 +6,7 @@
 /// Basis points per 100%.
 pub const BPS_MAX: u32 = 10_000;
 
-/// Largest amount that can be multiplied by any valid basis-point value.
+/// Largest amount whose direct product with any valid basis-point rate fits in `i128`.
 pub const MAX_SAFE_AMOUNT: i128 = i128::MAX / BPS_MAX as i128;
 
 /// Pure representation of the contract's curve presets.
@@ -56,26 +56,20 @@ pub fn checked_pow_i128(base: i128, exponent: u32) -> Option<i128> {
     Some(result)
 }
 
-/// Computes `(creator_amount, protocol_amount)` using the contract's rounding rules.
-pub fn compute_fee_split(total: i128, creator_bps: u32, protocol_bps: u32) -> (i128, i128) {
-    if total <= 0 {
-        return (0, 0);
-    }
-    let protocol_amount = (total * i128::from(protocol_bps)) / i128::from(BPS_MAX);
-    let creator_amount = if creator_bps.saturating_add(protocol_bps) == BPS_MAX {
-        total - protocol_amount
-    } else {
-        (total * i128::from(creator_bps)) / i128::from(BPS_MAX)
-    };
-    (creator_amount, protocol_amount)
-}
-
-/// Applies a basis-point percentage, returning `None` on overflow.
+/// Applies a basis-point percentage, rounding positive amounts down.
+/// Division-first decomposition avoids overflow in the intermediate product.
 pub fn apply_percentage_fee(amount: i128, bps: u32) -> Option<i128> {
     if amount <= 0 {
         return Some(0);
     }
-    checked_div_i128(amount.checked_mul(i128::from(bps))?, i128::from(BPS_MAX))
+    let amount = u128::try_from(amount).ok()?;
+    let divisor = u128::from(BPS_MAX);
+    let bps = u128::from(bps);
+    let whole = amount.checked_div(divisor)?;
+    let remainder = amount.checked_rem(divisor)?;
+    let major = whole.checked_mul(bps)?;
+    let minor = remainder.checked_mul(bps)?.checked_div(divisor)?;
+    i128::try_from(major.checked_add(minor)?).ok()
 }
 
 /// Computes a gross price after deducting its protocol fee.
@@ -90,7 +84,7 @@ pub fn compute_buyback_cost(gross_price: i128, protocol_fee_bps: u32) -> Option<
     gross_price.checked_add(protocol_fee)
 }
 
-/// Overflow-safe fee split with the same rounding behavior as [`compute_fee_split`].
+/// Computes the checked fee split, assigning rounding dust to the creator for a full split.
 pub fn checked_compute_fee_split(
     total: i128,
     creator_bps: u32,
