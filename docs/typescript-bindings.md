@@ -38,6 +38,11 @@ Useful flags:
 | `--no-build` | Reuse the existing `target/wasm32v1-none/release` build |
 | `--strict` | Exit non-zero when a contract cannot be built or bound |
 
+Every workspace crate that builds a `cdylib` gets bindings, except crates under
+`examples/` such as [`examples/consumer-contract`](../examples/consumer-contract).
+Those are integration samples, not protocol contracts, so the package has no
+client for them.
+
 The script builds each contract with `cargo build --release --target
 wasm32v1-none -p <crate>`, generates the client with `stellar contract bindings
 typescript`, captures the interface with `stellar contract info interface`, and
