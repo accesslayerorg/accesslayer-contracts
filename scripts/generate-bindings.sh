@@ -83,11 +83,14 @@ skip_contract() {
 }
 SKIPPED_STRICT=()
 
-# Discover contracts: every workspace member whose crate produces a cdylib.
+# Discover contracts: every workspace member whose crate produces a cdylib,
+# except crates under examples/, which are integration samples rather than
+# protocol contracts and are not published in the bindings package.
 discover_contracts() {
   local members
   members="$(sed -n '/^members = \[/,/^\]/p' Cargo.toml | grep -o '"[^"]*"' | tr -d '"' | sort -u)"
   for dir in $members; do
+    case "$dir" in examples/*) continue ;; esac
     [ -f "$dir/Cargo.toml" ] || continue
     grep -q 'cdylib' "$dir/Cargo.toml" || continue
     local crate
