@@ -6,7 +6,7 @@ use soroban_sdk::{
     auth::{ContractContext, InvokerContractAuthEntry, SubContractInvocation},
     contract, contractclient, contracterror, contractimpl, contracttype,
     xdr::ToXdr,
-    Address, Bytes, BytesN, Env, IntoVal, String, Symbol, Val, Vec,
+    Address, Bytes, BytesN, Env, IntoVal, Map, String, Symbol, TryFromVal, Val, Vec,
 };
 pub mod bootstrapping;
 pub use common::{KeyReceiver, KeyReceiverClient, KEY_RECEIVED_ACK};
@@ -14,6 +14,7 @@ pub mod events;
 pub use events::{SlippageExceeded, SlippageExceededEvent};
 pub mod multi_asset_payment;
 pub mod quote_view_errors;
+pub mod vested_airdrop;
 pub mod vesting;
 pub use multi_asset_payment::{
     AssetRateView, BoughtWithEvent, PaymentAssetAddedEvent, PaymentAssetConfig, PaymentAssetInfo,
@@ -69,6 +70,9 @@ pub enum CircuitBreakerRemoteError {
     ArithmeticOverflow = 5,
 }
 
+// Standalone example contracts whose exported symbols (`init`) collide with the
+// main contract in a wasm build. Native (test) builds only, see #1309.
+#[cfg(not(target_family = "wasm"))]
 pub mod acl_dividend_twap_gov;
 pub mod acl_limits_merge_sunset;
 pub mod acl_roles;
@@ -97,9 +101,11 @@ pub mod launch_window;
 pub mod lp_reward;
 pub mod math;
 pub mod multi_buy;
+#[cfg(not(target_family = "wasm"))]
 pub mod p2p_swap_dividend_stream_oracle;
 pub mod price_alerts;
 pub mod protocol_governance;
+#[cfg(not(target_family = "wasm"))]
 pub mod proxy;
 pub mod ratings_royalties_dividends;
 pub mod social_recovery;
@@ -109,6 +115,7 @@ pub mod supply_milestones;
 pub mod timed_pause;
 pub mod token_rescue;
 pub mod trading_primitives;
+#[cfg(not(target_family = "wasm"))]
 pub use proxy::{BondingCurveProxy, BondingCurveProxyClient};
 pub mod vote_delegation;
 pub use vote_delegation::VoteDelegationKey;
@@ -299,6 +306,9 @@ pub enum ContractError {
     // --- Price impact circuit breaker (Issue #996) ---
     /// Price impact circuit breaker tripped.
     CircuitBreakerTripped = 102,
+    // --- Storage migration (Issue #1309) ---
+    /// `migrate` has already run for this storage layout version.
+    AlreadyMigrated = 194,
     InvalidSignature = 103,
     NonceAlreadyUsed = 104,
     /// The requested holder cap is above the currently stored cap; the cap can
@@ -441,15 +451,25 @@ pub enum ContractError {
     InsufficientFunds = 164,
     /// A sell was attempted at or below its configured price floor.
     PriceFloorBreached = 165,
+    InvalidVestingSchedule = 189,
+    VestedAirdropNotFound = 190,
+    InvalidVestedAirdropProof = 191,
+    VestedAirdropAlreadyClaimed = 192,
+    VestedAirdropExhausted = 193,
+    VestedPositionNotFound = 194,
+    VestedPositionNotOwned = 195,
+    NothingToRelease = 196,
+    RevocationNotEnabled = 197,
+    NothingToRevoke = 198,
     // --- New error variants for issues #1283-#1286 ---
     /// Badge required for this action (Issue #1286).
-    BadgeRequired = 179,
+    BadgeRequired = 181,
     /// Oracle price is older than the configured max age and no fresh fallback exists.
-    StalePrice = 180,
+    StalePrice = 182,
     /// Fresh primary and fallback prices differ by more than the allowed bps.
-    PriceDeviation = 181,
-    QuorumNotMet = 182,
-    InvalidOracleSet = 183,
+    PriceDeviation = 183,
+    QuorumNotMet = 184,
+    InvalidOracleSet = 185,
     InvalidBasket = 166,
     BasketNotFound = 167,
     RebalanceTimelock = 168,
@@ -459,9 +479,9 @@ pub enum ContractError {
     JointProposalNotFound = 173,
     ProposalActive = 174,
     ThresholdNotMet = 175,
-    InvalidWeights = 176,
-    NoticePeriodActive = 177,
-    CyclicReferral = 178,
+    InvalidWeights = 186,
+    NoticePeriodActive = 187,
+    CyclicReferral = 188,
 }
 
 impl ContractError {
@@ -710,6 +730,11 @@ pub enum CurveConfigError {
 }
 
 pub mod fee {
+    #![cfg_attr(
+        not(test),
+        deny(clippy::arithmetic_side_effects, clippy::cast_possible_truncation)
+    )]
+
     use crate::ContractError;
 
     use soroban_sdk::contracttype;
@@ -765,14 +790,32 @@ pub mod fee {
     /// Otherwise, each fee is computed independently via basis points.
     pub fn compute_fee_split(total: i128, creator_bps: u32, protocol_bps: u32) -> (i128, i128) {
         crate::math::compute_fee_split(total, creator_bps, protocol_bps)
+    pub fn compute_fee_split(
+        total: i128,
+        creator_bps: u32,
+        protocol_bps: u32,
+    ) -> Result<(i128, i128), ContractError> {
+        checked_compute_fee_split(total, creator_bps, protocol_bps).ok_or(ContractError::Overflow)
     }
 
     /// Safely applies a percentage-based fee to an amount.
     ///
-    /// Returns `None` if the multiplication overflows. Rounding is performed via
-    /// floor division towards zero.
+    /// Returns `None` if the exact result cannot fit in `i128`. Division-first
+    /// decomposition avoids overflowing the intermediate product. Positive
+    /// amounts are rounded down.
     pub fn apply_percentage_fee(amount: i128, bps: u32) -> Option<i128> {
         crate::math::apply_percentage_fee(amount, bps)
+        if amount <= 0 {
+            return Some(0);
+        }
+        let amount = u128::try_from(amount).ok()?;
+        let divisor = u128::from(BPS_MAX);
+        let bps = u128::from(bps);
+        let whole = amount.checked_div(divisor)?;
+        let remainder = amount.checked_rem(divisor)?;
+        let major = whole.checked_mul(bps)?;
+        let minor = remainder.checked_mul(bps)?.checked_div(divisor)?;
+        i128::try_from(major.checked_add(minor)?).ok()
     }
 
     /// Computes the net buyback cost after deducting the protocol fee.
@@ -800,7 +843,7 @@ pub mod fee {
     ///
     /// Returns `None` if the fee computation or subtraction would underflow.
     ///
-    /// Computes the fee split safely, returning `None` if multiplication or subtraction overflows.
+    /// Computes the fee split safely, returning `None` if a result is out of range.
     pub fn checked_compute_fee_split(
         total: i128,
         creator_bps: u32,
@@ -914,6 +957,7 @@ pub mod constants {
         pub const PAUSED: DataKey = DataKey::Paused;
         pub const PAUSED_SINCE: DataKey = DataKey::PausedSince;
         pub const CONTRACT_VERSION: DataKey = DataKey::ContractVersion;
+        pub const STORAGE_VERSION: DataKey = DataKey::StorageVersion;
         pub const SUPPLY_MILESTONES: DataKey = DataKey::SupplyMilestones;
         pub const CURVE_SLOPE: DataKey = DataKey::CurveSlope;
         pub const TREASURY_BALANCE: DataKey = DataKey::TreasuryBalance;
@@ -2097,6 +2141,8 @@ pub struct RetentionPolicy {
     pub batch_size: u32,
 }
 
+/// Current storage layout version. Bump when `DataKey` or stored types change.
+pub const CURRENT_STORAGE_VERSION: u32 = 1;
 /// Lifecycle state of a creator's archive (#709).
 ///
 /// A creator is `Active` until `archive_creator` records a manifest for it.
@@ -2401,6 +2447,8 @@ pub enum DataKey {
     WhitelistPermanentlyDisabled(Address),
     /// (creator, beneficiary) -> cliff-vesting config (issue #916).
     VestingCliffConfig(Address, Address),
+    /// Storage layout version, written once by `migrate` (Issue #1309).
+    StorageVersion,
     /// Graduated bonding curve milestones for a creator.
     GraduatedCurve(Address),
     TrustedForwarder,
@@ -3686,6 +3734,7 @@ fn available_holder_balance(env: &Env, key_id: &Address, wallet: &Address) -> u3
     total
         .saturating_sub(staked)
         .saturating_sub(read_self_frozen_balance(env, key_id, wallet))
+        .saturating_sub(vested_airdrop::locked_balance(env, key_id, wallet))
 }
 
 /// Reads a creator's current key supply from persistent storage.
@@ -4636,6 +4685,44 @@ fn collect_protocol_trade_fee(
     Ok(net_amount)
 }
 
+/// Reads a creator's staking rewards pool state, tolerating the pre-upgrade
+/// layout written by releases that predate the `total_weight` field.
+///
+/// `#[contracttype]` structs are stored as maps keyed by field name and decoded
+/// into a fixed-length slice, so unpacking a shorter legacy map straight into
+/// [`StakingRewardsState`] traps with `UnexpectedSize`. Reading the raw map and
+/// pulling fields by name keeps upgrades from older releases working.
+fn read_staking_rewards_state(env: &Env, pool_key: &DataKey) -> StakingRewardsState {
+    let fallback = StakingRewardsState {
+        pool: 0,
+        total_staked: 0,
+        total_weight: 0,
+    };
+    let Some(raw) = env.storage().persistent().get::<_, Val>(pool_key) else {
+        return fallback;
+    };
+    let Ok(map) = Map::<Symbol, Val>::try_from_val(env, &raw) else {
+        return fallback;
+    };
+    let pool = map
+        .get(Symbol::new(env, "pool"))
+        .and_then(|v| i128::try_from_val(env, &v).ok())
+        .unwrap_or(0);
+    let total_staked = map
+        .get(Symbol::new(env, "total_staked"))
+        .and_then(|v| u32::try_from_val(env, &v).ok())
+        .unwrap_or(0);
+    let total_weight = map
+        .get(Symbol::new(env, "total_weight"))
+        .and_then(|v| i128::try_from_val(env, &v).ok())
+        .unwrap_or(0);
+    StakingRewardsState {
+        pool,
+        total_staked,
+        total_weight,
+    }
+}
+
 /// Credits the configured share of a protocol trade fee into the creator's
 /// staking rewards pool. No-op for zero share/dormant pools (the pool entry is
 /// only created once a fee actually accrues).
@@ -4650,15 +4737,7 @@ fn credit_staking_rewards_pool(
         return Ok(());
     }
     let pool_key = constants::storage::staking_rewards_pool(creator);
-    let mut state: StakingRewardsState =
-        env.storage()
-            .persistent()
-            .get(&pool_key)
-            .unwrap_or(StakingRewardsState {
-                pool: 0,
-                total_staked: 0,
-                total_weight: 0,
-            });
+    let mut state = read_staking_rewards_state(env, &pool_key);
     state.pool = state
         .pool
         .checked_add(share)
@@ -5199,7 +5278,6 @@ fn resolve_buy_quote_price(env: &Env, creator: &Address) -> Result<Option<i128>,
 ///
 /// Zero-value quote requests are treated as no-op quotes and return `None`.
 /// Negative quote amounts are rejected consistently across buy and sell paths.
-/// Amounts exceeding MAX_SAFE_AMOUNT are rejected to prevent overflow in fee calculations.
 fn normalize_quote_amount(amount: i128) -> Result<Option<i128>, ContractError> {
     if amount < 0 {
         return Err(ContractError::NotPositiveAmount);
@@ -5207,10 +5285,6 @@ fn normalize_quote_amount(amount: i128) -> Result<Option<i128>, ContractError> {
 
     if amount == 0 {
         return Ok(None);
-    }
-
-    if amount > fee::MAX_SAFE_AMOUNT {
-        return Err(ContractError::Overflow);
     }
 
     Ok(Some(amount))
@@ -9098,7 +9172,8 @@ impl CreatorKeysContract {
             .unwrap_or(0);
         let liquid_balance = current_balance
             .saturating_sub(staked_balance)
-            .saturating_sub(read_self_frozen_balance(&env, &creator, &seller));
+            .saturating_sub(read_self_frozen_balance(&env, &creator, &seller))
+            .saturating_sub(vested_airdrop::locked_balance(&env, &creator, &seller));
 
         if liquid_balance == 0 {
             return Err(ContractError::InsufficientBalance);
@@ -9295,8 +9370,8 @@ impl CreatorKeysContract {
                     .unwrap_or(crate::DEFAULT_LAUNCH_PENALTY_BPS);
                 let capped_bps = penalty_bps.min(crate::MAX_LAUNCH_PENALTY_BPS);
                 if capped_bps > 0 {
-                    let penalty_amount =
-                        crate::fee::apply_percentage_fee(proceeds, capped_bps).unwrap_or(0);
+                    let penalty_amount = crate::fee::apply_percentage_fee(proceeds, capped_bps)
+                        .ok_or(ContractError::Overflow)?;
                     if penalty_amount > 0 {
                         credit_creator_fee_balance(&env, &creator, penalty_amount)?;
                         env.events().publish(
@@ -10286,6 +10361,35 @@ impl CreatorKeysContract {
         balance
     }
 
+    /// Read-only view: the storage layout version. 0 means `migrate` has not
+    /// run since deployment or since the last layout change (Issue #1309).
+    pub fn get_storage_version(env: Env) -> u32 {
+        env.storage()
+            .persistent()
+            .get(&constants::storage::STORAGE_VERSION)
+            .unwrap_or(0)
+    }
+
+    /// One-shot post-upgrade migration to [`CURRENT_STORAGE_VERSION`].
+    ///
+    /// Admin only. Fails with [`ContractError::AlreadyMigrated`] once the stored
+    /// version has reached the current one. Existing balances, supply and
+    /// pending records are not rewritten.
+    pub fn migrate(env: Env, admin: Address) -> Result<u32, ContractError> {
+        admin.require_auth();
+        assert_is_admin(&env, &admin)?;
+        if Self::get_storage_version(env.clone()) >= CURRENT_STORAGE_VERSION {
+            return Err(ContractError::AlreadyMigrated);
+        }
+        env.storage().persistent().set(
+            &constants::storage::STORAGE_VERSION,
+            &CURRENT_STORAGE_VERSION,
+        );
+        extend_key_ttl_to_full_window(&env, &constants::storage::STORAGE_VERSION);
+        Ok(CURRENT_STORAGE_VERSION)
+    }
+
+    /// Sets the protocol-wide deadline ledger after which buys are rejected.
     /// Redeems all keys held by `holder` for a deprecated creator key.
     ///
     /// Transfers `holder_balance * buyback_price_per_key` XLM from the escrow
@@ -14804,7 +14908,7 @@ impl CreatorKeysContract {
 
         let config = read_required_effective_fee_config(&env)?;
         let (net_amount, protocol_amount) =
-            fee::compute_fee_split(amount, config.creator_bps, config.protocol_bps);
+            fee::compute_fee_split(amount, config.creator_bps, config.protocol_bps)?;
 
         credit_protocol_fee_recipient_balance(&env, protocol_amount)?;
 
@@ -14903,7 +15007,7 @@ impl CreatorKeysContract {
 
         let config = read_required_protocol_fee_config(&env)?;
         let (net_amount, protocol_amount) =
-            fee::compute_fee_split(total_amount, config.creator_bps, config.protocol_bps);
+            fee::compute_fee_split(total_amount, config.creator_bps, config.protocol_bps)?;
 
         credit_protocol_fee_recipient_balance(&env, protocol_amount)?;
 
@@ -16695,7 +16799,9 @@ impl CreatorKeysContract {
             .get(&staked_balance_key)
             .unwrap_or(0);
 
-        total_balance.saturating_sub(staked_balance)
+        total_balance
+            .saturating_sub(staked_balance)
+            .saturating_sub(vested_airdrop::locked_balance(&env, &creator, &holder))
     }
 
     // =========================================================================
@@ -17863,12 +17969,12 @@ impl CreatorKeysContract {
         Ok(())
     }
 
-    /// Claims currently vested keys for the beneficiary.
+    /// Claims currently vested keys for the beneficiary of a legacy schedule.
     ///
     /// Computes vested amount as `total_keys * elapsed / period` (floored),
     /// subtracting already-claimed keys. Returns `AlreadyClaimed` if no
     /// new keys have vested.
-    pub fn claim_vested(
+    pub fn claim_scheduled_vesting(
         env: Env,
         creator: Address,
         beneficiary: Address,
@@ -17997,7 +18103,8 @@ impl CreatorKeysContract {
             .get(&key)
             .ok_or(ContractError::NotRegistered)?;
         let now = env.ledger().timestamp();
-        let claimable = vesting::claimable_amount(&config, now);
+        let claimable =
+            vesting::claimable_amount(&env, &config, now).map_err(|_| ContractError::Overflow)?;
         if claimable == 0 {
             return Err(ContractError::NoDividendClaimable);
         }
@@ -18051,7 +18158,7 @@ impl CreatorKeysContract {
             .get(&key)
             .ok_or(ContractError::NotRegistered)?;
         let now = env.ledger().timestamp();
-        Ok(vesting::get_vesting_info(&config, now))
+        vesting::get_vesting_info(&env, &config, now).map_err(|_| ContractError::Overflow)
     }
 
     pub fn set_circuit_breaker_threshold(
@@ -19296,7 +19403,8 @@ impl CreatorKeysContract {
                     .unwrap_or(0);
                 let liquid_balance = current_balance
                     .saturating_sub(staked_balance)
-                    .saturating_sub(read_self_frozen_balance(&env, &creator, &seller));
+                    .saturating_sub(read_self_frozen_balance(&env, &creator, &seller))
+                    .saturating_sub(vested_airdrop::locked_balance(&env, &creator, &seller));
                 if liquid_balance == 0 {
                     return Err(ContractError::InsufficientBalance);
                 }
@@ -19396,7 +19504,8 @@ impl CreatorKeysContract {
                         let capped_bps = penalty_bps.min(crate::MAX_LAUNCH_PENALTY_BPS);
                         if capped_bps > 0 {
                             let penalty_amount =
-                                crate::fee::apply_percentage_fee(proceeds, capped_bps).unwrap_or(0);
+                                crate::fee::apply_percentage_fee(proceeds, capped_bps)
+                                    .ok_or(ContractError::Overflow)?;
                             if penalty_amount > 0 {
                                 credit_creator_fee_balance(&env, &creator, penalty_amount)?;
                                 env.events().publish(
@@ -19619,7 +19728,8 @@ impl CreatorKeysContract {
                         let capped_bps = penalty_bps.min(crate::MAX_LAUNCH_PENALTY_BPS);
                         if capped_bps > 0 {
                             let penalty_amount =
-                                crate::fee::apply_percentage_fee(proceeds, capped_bps).unwrap_or(0);
+                                crate::fee::apply_percentage_fee(proceeds, capped_bps)
+                                    .ok_or(ContractError::Overflow)?;
                             if penalty_amount > 0 {
                                 credit_creator_fee_balance(&env, &creator, penalty_amount)?;
                                 env.events().publish(
@@ -20988,7 +21098,10 @@ impl CreatorKeysContract {
             };
 
             let (creator_fee, protocol_fee) =
-                fee::compute_fee_split(price, config.creator_bps, config.protocol_bps);
+                match fee::compute_fee_split(price, config.creator_bps, config.protocol_bps) {
+                    Ok(split) => split,
+                    Err(_) => soroban_sdk::panic_with_error!(&env, ContractError::Overflow),
+                };
 
             total_cost = total_cost
                 .checked_add(price)
@@ -21065,7 +21178,10 @@ impl CreatorKeysContract {
                 .expect("bonding curve price overflow");
 
             let (creator_fee, protocol_fee) =
-                fee::compute_fee_split(price, config.creator_bps, config.protocol_bps);
+                match fee::compute_fee_split(price, config.creator_bps, config.protocol_bps) {
+                    Ok(split) => split,
+                    Err(_) => soroban_sdk::panic_with_error!(&env, ContractError::Overflow),
+                };
 
             let net_price = price
                 .checked_sub(creator_fee)
@@ -22058,7 +22174,10 @@ impl CreatorKeysContract {
                 .get(&constants::storage::key_balance(&creator, &holder))
                 .unwrap_or(0);
             let staked = Self::get_staked_balance(env.clone(), creator.clone(), holder.clone());
-            if total_balance.saturating_sub(staked) < amount {
+            let liquid = total_balance
+                .saturating_sub(staked)
+                .saturating_sub(vested_airdrop::locked_balance(&env, &creator, &holder));
+            if liquid < amount {
                 return Err(ContractError::InsufficientBalance);
             }
 
@@ -23871,6 +23990,7 @@ impl CreatorKeysContract {
                 ledger: env.ledger().sequence(),
             },
         );
+
         Ok(())
     }
 
@@ -24186,6 +24306,102 @@ impl CreatorKeysContract {
         );
 
         Ok(())
+    }
+
+    // ── Vested Merkle airdrops (#1291) ────────────────────────────────
+
+    /// Creates a non-revocable vested airdrop. Use
+    /// [`Self::create_revocable_vested_airdrop`] to enable revocation.
+    pub fn create_vested_airdrop(
+        env: Env,
+        creator: Address,
+        key_id: Address,
+        root: BytesN<32>,
+        total: u32,
+        cliff_ledgers: u32,
+        vest_ledgers: u32,
+    ) -> Result<u32, ContractError> {
+        vested_airdrop::create_vested_airdrop(
+            &env,
+            &creator,
+            &key_id,
+            root,
+            total,
+            cliff_ledgers,
+            vest_ledgers,
+        )
+    }
+
+    /// Creates a vested airdrop with an explicit revocability flag.
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_revocable_vested_airdrop(
+        env: Env,
+        creator: Address,
+        key_id: Address,
+        root: BytesN<32>,
+        total: u32,
+        cliff_ledgers: u32,
+        vest_ledgers: u32,
+        revocable: bool,
+    ) -> Result<u32, ContractError> {
+        vested_airdrop::create_vested_airdrop_with_revocability(
+            &env,
+            &creator,
+            &key_id,
+            root,
+            total,
+            cliff_ledgers,
+            vest_ledgers,
+            revocable,
+        )
+    }
+
+    /// Claims a Merkle leaf into a locked vesting position.
+    ///
+    /// The legacy scheduled-vesting claim remains available as
+    /// [`Self::claim_scheduled_vesting`].
+    pub fn claim_vested(
+        env: Env,
+        claimer: Address,
+        airdrop_id: u32,
+        amount: u32,
+        proof: Vec<BytesN<32>>,
+    ) -> Result<u32, ContractError> {
+        vested_airdrop::claim_vested(&env, &claimer, airdrop_id, amount, &proof)
+    }
+
+    /// Releases the vested portion of `position_id` for sale and transfer.
+    pub fn release(env: Env, holder: Address, position_id: u32) -> Result<u32, ContractError> {
+        vested_airdrop::release(&env, &holder, position_id)
+    }
+
+    /// Read-only view of the currently vested amount of a position.
+    pub fn vested_amount(env: Env, position_id: u32) -> u32 {
+        vested_airdrop::vested_amount(&env, position_id)
+    }
+
+    /// Revokes only unvested keys, if the creator enabled revocability.
+    pub fn revoke_unvested(
+        env: Env,
+        creator: Address,
+        position_id: u32,
+    ) -> Result<u32, ContractError> {
+        vested_airdrop::revoke_unvested(&env, &creator, position_id)
+    }
+
+    pub fn get_vested_position(
+        env: Env,
+        position_id: u32,
+    ) -> Option<vested_airdrop::VestedPosition> {
+        vested_airdrop::get_position(&env, position_id)
+    }
+
+    pub fn get_vested_airdrop(env: Env, airdrop_id: u32) -> Option<vested_airdrop::VestedAirdrop> {
+        vested_airdrop::get_airdrop(&env, airdrop_id)
+    }
+
+    pub fn get_locked_key_balance(env: Env, key_id: Address, holder: Address) -> u32 {
+        vested_airdrop::locked_balance(&env, &key_id, &holder)
     }
 }
 
@@ -25912,7 +26128,7 @@ mod tests {
 
     #[test]
     fn test_fee_split_90_10_1000() {
-        let (creator, protocol) = fee::compute_fee_split(1000, 9000, 1000);
+        let (creator, protocol) = fee::compute_fee_split(1000, 9000, 1000).unwrap();
         assert_eq!(creator, 900);
         assert_eq!(protocol, 100);
         assert_eq!(creator + protocol, 1000);
@@ -25920,7 +26136,7 @@ mod tests {
 
     #[test]
     fn test_fee_split_100_creator() {
-        let (creator, protocol) = fee::compute_fee_split(1000, 10000, 0);
+        let (creator, protocol) = fee::compute_fee_split(1000, 10000, 0).unwrap();
         assert_eq!(creator, 1000);
         assert_eq!(protocol, 0);
         assert_eq!(creator + protocol, 1000);
@@ -25928,7 +26144,7 @@ mod tests {
 
     #[test]
     fn test_fee_split_100_protocol() {
-        let (creator, protocol) = fee::compute_fee_split(1000, 0, 10000);
+        let (creator, protocol) = fee::compute_fee_split(1000, 0, 10000).unwrap();
         assert_eq!(creator, 0);
         assert_eq!(protocol, 1000);
         assert_eq!(creator + protocol, 1000);
@@ -25937,7 +26153,7 @@ mod tests {
     #[test]
     fn test_fee_split_remainder_to_creator() {
         // 999 * 1000 / 10000 = 99 (protocol floor), creator gets remainder
-        let (creator, protocol) = fee::compute_fee_split(999, 9000, 1000);
+        let (creator, protocol) = fee::compute_fee_split(999, 9000, 1000).unwrap();
         assert_eq!(creator, 900);
         assert_eq!(protocol, 99);
         assert_eq!(creator + protocol, 999);
@@ -25945,7 +26161,7 @@ mod tests {
 
     #[test]
     fn test_fee_split_zero_total() {
-        let (creator, protocol) = fee::compute_fee_split(0, 9000, 1000);
+        let (creator, protocol) = fee::compute_fee_split(0, 9000, 1000).unwrap();
         assert_eq!(creator, 0);
         assert_eq!(protocol, 0);
     }
@@ -25953,7 +26169,7 @@ mod tests {
     #[test]
     fn test_fee_split_dust_total_one() {
         // 1 * 1000 / 10000 = 0 protocol, creator gets full amount
-        let (creator, protocol) = fee::compute_fee_split(1, 9000, 1000);
+        let (creator, protocol) = fee::compute_fee_split(1, 9000, 1000).unwrap();
         assert_eq!(creator, 1);
         assert_eq!(protocol, 0);
         assert_eq!(creator + protocol, 1);
@@ -25962,7 +26178,7 @@ mod tests {
     #[test]
     fn test_fee_split_balance_conservation() {
         for total in [100_i128, 1, 999, 10000, 1234567] {
-            let (creator, protocol) = fee::compute_fee_split(total, 9000, 1000);
+            let (creator, protocol) = fee::compute_fee_split(total, 9000, 1000).unwrap();
             assert_eq!(creator + protocol, total, "total={}", total);
         }
     }
@@ -26081,11 +26297,10 @@ mod tests {
     }
 
     #[test]
-    fn test_normalize_quote_amount_rejects_large_amount() {
-        let large = super::fee::MAX_SAFE_AMOUNT + 1;
+    fn test_normalize_quote_amount_accepts_maximum_amount() {
         assert_eq!(
-            super::normalize_quote_amount(large),
-            Err(super::ContractError::Overflow)
+            super::normalize_quote_amount(i128::MAX),
+            Ok(Some(i128::MAX))
         );
     }
 
@@ -26151,7 +26366,10 @@ mod tests {
     #[test]
     fn test_apply_percentage_fee_overflow() {
         // Multiplication overflows before division
-        assert_eq!(fee::apply_percentage_fee(i128::MAX, 2), None);
+        assert_eq!(
+            fee::apply_percentage_fee(i128::MAX, 2),
+            Some(i128::MAX / 5_000)
+        );
     }
 
     #[test]
@@ -26266,7 +26484,7 @@ mod tests {
     fn test_fee_split_truncation_1_stroop() {
         // 1 * 1000 / 10_000 = 0 protocol, 1 creator (remainder to creator)
         // Truncation causes the full amount to go to creator.
-        let (creator, protocol) = fee::compute_fee_split(1, 9000, 1000);
+        let (creator, protocol) = fee::compute_fee_split(1, 9000, 1000).unwrap();
         assert_eq!(protocol, 0, "1 stroop: protocol fee truncated to 0");
         assert_eq!(creator, 1, "1 stroop: creator gets full amount");
         assert_eq!(creator + protocol, 1, "conservation holds");
@@ -26275,7 +26493,7 @@ mod tests {
     #[test]
     fn test_fee_split_truncation_10_stroops() {
         // 10 * 1000 / 10_000 = 1 protocol, 9 creator
-        let (creator, protocol) = fee::compute_fee_split(10, 9000, 1000);
+        let (creator, protocol) = fee::compute_fee_split(10, 9000, 1000).unwrap();
         assert_eq!(protocol, 1, "10 stroops: protocol fee is 1");
         assert_eq!(creator, 9, "10 stroops: creator gets 9");
         assert_eq!(creator + protocol, 10, "conservation holds");
@@ -26284,7 +26502,7 @@ mod tests {
     #[test]
     fn test_fee_split_truncation_100_stroops() {
         // 100 * 1000 / 10_000 = 10 protocol, 90 creator
-        let (creator, protocol) = fee::compute_fee_split(100, 9000, 1000);
+        let (creator, protocol) = fee::compute_fee_split(100, 9000, 1000).unwrap();
         assert_eq!(protocol, 10, "100 stroops: protocol fee is 10");
         assert_eq!(creator, 90, "100 stroops: creator gets 90");
         assert_eq!(creator + protocol, 100, "conservation holds");
@@ -27084,6 +27302,9 @@ mod test_issue_1000;
 
 #[cfg(test)]
 mod test_proxy;
+
+#[cfg(test)]
+mod test_upgrade_rehearsal;
 
 #[cfg(test)]
 mod test_announcements;

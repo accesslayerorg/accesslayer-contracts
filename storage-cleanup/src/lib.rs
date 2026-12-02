@@ -545,6 +545,17 @@ mod test {
     }
 
     #[test]
+    fn test_cleanable_balance_requires_key_id() {
+        let (env, client, _admin) = setup();
+        let holder = Address::generate(&env);
+
+        let status = client.cleanable(&RecordKind::Balance, &holder, &1);
+
+        assert!(!status.can_remove);
+        assert_eq!(status.reason, String::from_str(&env, "key_id_required"));
+    }
+
+    #[test]
     fn test_cleanup_already_removed_record_reverts() {
         let (env, client, _admin) = setup();
         let cleaner = Address::generate(&env);
