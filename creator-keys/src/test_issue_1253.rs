@@ -133,7 +133,7 @@ fn voted_against_holder_can_ragequit_and_payout_is_pro_rata() {
     // Open rage-quit window
     advance_ledgers(&ctx.env, DEFAULT_RAGEQUIT_WINDOW_LEDGERS / 2 + 1);
 
-    assert_eq!(ctx.client.ragequit_open(&pid), true);
+    assert!(ctx.client.ragequit_open(&pid));
 
     let proposal = ctx.client.get_protocol_proposal(&pid);
     let supply_before = proposal.snapshot_supply;
