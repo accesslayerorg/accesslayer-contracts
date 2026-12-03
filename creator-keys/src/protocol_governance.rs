@@ -12,7 +12,7 @@ use crate::{
 };
 use common::guard::ReentrancyGuard;
 use soroban_sdk::{
-    contractimpl, contracttype, symbol_short, Address, Env, String, TryFromVal, Val,
+    contractimpl, contracttype, symbol_short, Address, Env, Map, String, Symbol, TryFromVal, Val,
 };
 
 pub const VOTING_SECONDS: u64 = 72 * 60 * 60;
@@ -115,6 +115,29 @@ pub enum GovernanceKey {
     RageQuitExited(u32, Address),
 }
 
+fn proposal_field<T>(env: &Env, fields: &Map<Symbol, Val>, name: &str) -> Result<T, ContractError>
+where
+    T: TryFromVal<Env, Val>,
+{
+    let value = fields
+        .get(Symbol::new(env, name))
+        .ok_or(ContractError::SchemaVersionUnsupported)?;
+    T::try_from_val(env, &value).map_err(|_| ContractError::SchemaVersionUnsupported)
+}
+
+fn optional_u32_proposal_field(
+    env: &Env,
+    fields: &Map<Symbol, Val>,
+    name: &str,
+) -> Result<u32, ContractError> {
+    match fields.get(Symbol::new(env, name)) {
+        Some(value) => {
+            u32::try_from_val(env, &value).map_err(|_| ContractError::SchemaVersionUnsupported)
+        }
+        None => Ok(0),
+    }
+}
+
 fn read_proposal(env: &Env, id: u32) -> Result<ProtocolProposal, ContractError> {
     let key = GovernanceKey::ProtocolGovProposal(id);
     let stored: Val = env
@@ -122,33 +145,40 @@ fn read_proposal(env: &Env, id: u32) -> Result<ProtocolProposal, ContractError> 
         .persistent()
         .get(&key)
         .ok_or(ContractError::ProposalNotFound)?;
-    let proposal = match ProtocolProposal::try_from_val(env, &stored) {
-        Ok(proposal) => proposal,
-        Err(_) => {
-            let legacy = LegacyProtocolProposal::try_from_val(env, &stored)
-                .map_err(|_| ContractError::SchemaVersionUnsupported)?;
-            let proposal = ProtocolProposal {
-                id: legacy.id,
-                proposer: legacy.proposer,
-                key_id: legacy.key_id,
-                parameter: legacy.parameter,
-                new_value: legacy.new_value,
-                description: legacy.description,
-                snapshot_supply: legacy.snapshot_supply,
-                voting_ends_at: legacy.voting_ends_at,
-                executable_at: legacy.executable_at,
-                votes_for: legacy.votes_for,
-                votes_against: legacy.votes_against,
-                executed: legacy.executed,
-                ragequit_window_start_ledger: 0,
-                ragequit_window_end_ledger: 0,
-                ragequit_exits: 0,
-                ragequit_cap: 0,
-            };
-            env.storage().persistent().set(&key, &proposal);
-            proposal
-        }
+    let fields = Map::<Symbol, Val>::try_from_val(env, &stored)
+        .map_err(|_| ContractError::SchemaVersionUnsupported)?;
+    let is_legacy = fields
+        .get(Symbol::new(env, "ragequit_window_start_ledger"))
+        .is_none();
+    let proposal = ProtocolProposal {
+        id: proposal_field(env, &fields, "id")?,
+        proposer: proposal_field(env, &fields, "proposer")?,
+        key_id: proposal_field(env, &fields, "key_id")?,
+        parameter: proposal_field(env, &fields, "parameter")?,
+        new_value: proposal_field(env, &fields, "new_value")?,
+        description: proposal_field(env, &fields, "description")?,
+        snapshot_supply: proposal_field(env, &fields, "snapshot_supply")?,
+        voting_ends_at: proposal_field(env, &fields, "voting_ends_at")?,
+        executable_at: proposal_field(env, &fields, "executable_at")?,
+        votes_for: proposal_field(env, &fields, "votes_for")?,
+        votes_against: proposal_field(env, &fields, "votes_against")?,
+        executed: proposal_field(env, &fields, "executed")?,
+        ragequit_window_start_ledger: optional_u32_proposal_field(
+            env,
+            &fields,
+            "ragequit_window_start_ledger",
+        )?,
+        ragequit_window_end_ledger: optional_u32_proposal_field(
+            env,
+            &fields,
+            "ragequit_window_end_ledger",
+        )?,
+        ragequit_exits: optional_u32_proposal_field(env, &fields, "ragequit_exits")?,
+        ragequit_cap: optional_u32_proposal_field(env, &fields, "ragequit_cap")?,
     };
+    if is_legacy {
+        env.storage().persistent().set(&key, &proposal);
+    }
     extend_key_ttl_to_full_window(env, &key);
     Ok(proposal)
 }

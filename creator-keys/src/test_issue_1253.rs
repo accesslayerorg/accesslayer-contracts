@@ -25,6 +25,11 @@ struct Ctx {
 
 fn setup() -> Ctx {
     let env = Env::default();
+    env.ledger().with_mut(|ledger| {
+        ledger.min_persistent_entry_ttl = 200_000;
+        ledger.min_temp_entry_ttl = 200_000;
+        ledger.max_entry_ttl = 200_000;
+    });
     env.mock_all_auths();
     let cid = env.register(CreatorKeysContract, ());
     let client = CreatorKeysContractClient::new(&env, &cid);

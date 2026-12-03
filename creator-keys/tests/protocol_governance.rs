@@ -32,6 +32,11 @@ fn storage_keys_do_not_alias_existing_governance_or_leaderboard_keys() {
 #[test]
 fn threshold_snapshot_quorum_timelock_and_execution() {
     let env = test_env_with_auths();
+    env.ledger().with_mut(|ledger| {
+        ledger.min_persistent_entry_ttl = 200_000;
+        ledger.min_temp_entry_ttl = 200_000;
+        ledger.max_entry_ttl = 200_000;
+    });
     let (client, contract) = register_creator_keys(&env);
     let admin = set_pricing_and_fees(&env, &client, 1_000, 9_000, 1_000);
     let creator = register_test_creator(&env, &client, "electorate");
@@ -102,8 +107,11 @@ fn threshold_snapshot_quorum_timelock_and_execution() {
         Err(Ok(ContractError::AlreadyApproved))
     );
     // Below 10% turnout must fail even after both waiting periods.
-    env.ledger()
-        .with_mut(|ledger| ledger.timestamp = VOTING_SECONDS + EXECUTION_DELAY_SECONDS);
+    let proposal = client.get_protocol_proposal(&id);
+    env.ledger().with_mut(|ledger| {
+        ledger.timestamp = VOTING_SECONDS + EXECUTION_DELAY_SECONDS;
+        ledger.sequence_number = proposal.ragequit_window_end_ledger;
+    });
     assert_eq!(
         client.try_execute_proposal(&id),
         Err(Ok(ContractError::Unauthorized))
@@ -136,8 +144,10 @@ fn threshold_snapshot_quorum_timelock_and_execution() {
         client.try_cast_proposal_vote(&whale, &id, &false),
         Err(Ok(ContractError::DeadlinePassed))
     );
-    env.ledger()
-        .with_mut(|ledger| ledger.timestamp = proposal.executable_at);
+    env.ledger().with_mut(|ledger| {
+        ledger.timestamp = proposal.executable_at;
+        ledger.sequence_number = proposal.ragequit_window_end_ledger;
+    });
     client.execute_proposal(&id);
     let (_, topics, data) = env.events().all().last().unwrap();
     let name: Symbol = topics.get(0).unwrap().into_val(&env);
