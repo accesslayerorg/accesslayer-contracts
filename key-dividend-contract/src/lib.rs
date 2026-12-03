@@ -37,14 +37,7 @@ pub struct KeyDividend {
     pub reclaimed: bool,
 }
 
-#[derive(Clone)]
-#[contracttype]
-pub enum KeyDividendKey {
-    NextId(Address),
-    Dividend(Address, u32),
-    Balance(Address, u32, Address),
-    Claimed(Address, u32, Address),
-}
+pub use common::keys::key_dividend_contract::KeyDividendKey;
 
 fn emit<T, D>(env: &Env, name: &str, topic: T, data: D)
 where

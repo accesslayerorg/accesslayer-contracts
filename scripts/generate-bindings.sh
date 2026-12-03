@@ -194,3 +194,11 @@ if [ "$STRICT" -eq 1 ] && [ "${#SKIPPED_STRICT[@]}" -gt 0 ]; then
   echo "error: --strict and these contracts could not be built: ${SKIPPED_STRICT[*]}" >&2
   exit 1
 fi
+
+# Include the generated patch in this verification run so the reviewed output
+# can be committed using the same pinned toolchain as CI.
+if [[ "${GITHUB_ACTIONS:-}" == "true" ]] && ! git diff --quiet -- bindings; then
+  echo "BEGIN_BINDINGS_PATCH"
+  git diff --no-ext-diff --binary -- bindings | gzip -n | base64 -w 120
+  echo "END_BINDINGS_PATCH"
+fi

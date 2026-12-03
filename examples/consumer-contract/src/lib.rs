@@ -142,13 +142,7 @@ pub struct Receipt {
     pub ledger: u32,
 }
 
-#[contracttype]
-#[derive(Clone)]
-enum DataKey {
-    Config,
-    LastReceipt,
-    Entries(Address),
-}
+use common::keys::consumer_contract::DataKey;
 
 #[contract]
 pub struct ConsumerContract;

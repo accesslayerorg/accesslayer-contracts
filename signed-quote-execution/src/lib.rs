@@ -53,24 +53,7 @@ pub enum QuoteError {
     ArithmeticOverflow = 15,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub enum DataKey {
-    Admin,
-    PaymentToken,
-    KeyToken,
-    Treasury,
-    RoyaltyRecipient,
-    CurveOracle,
-    ProtocolFeeBps,
-    RoyaltyBps,
-    MaxDeviationBps,
-    WindowLedgers,
-    QuoterKey(Address),
-    Quoter(Address),
-    Inventory(Address, Address),
-    UsedNonce(Address, u64),
-}
+pub use common::keys::signed_quote_execution::DataKey;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[contracttype]

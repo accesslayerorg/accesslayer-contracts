@@ -862,6 +862,7 @@ dependencies = [
 name = "keeper-registry"
 version = "0.1.0"
 dependencies = [
+ "common",
  "soroban-sdk",
 ]
 
@@ -1065,6 +1066,7 @@ dependencies = [
 name = "presale-reservations"
 version = "0.1.0"
 dependencies = [
+ "common",
  "soroban-sdk",
 ]
 
@@ -1377,6 +1379,7 @@ dependencies = [
 name = "signed-quote-execution"
 version = "0.1.0"
 dependencies = [
+ "common",
  "ed25519-dalek",
  "soroban-sdk",
 ]

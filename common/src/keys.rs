@@ -451,3 +451,128 @@ pub mod vote_escrow_contract {
         }
     }
 }
+
+/// Storage keys of the `bounty-board` contract.
+pub mod bounty_board {
+    use soroban_sdk::Address;
+
+    crate::storage_keys! {
+        #[derive(Clone)]
+        pub enum DataKey for "bounty-board" {
+            Config => Instance,
+            NextBountyId => Instance,
+            Bounty(u64) => Persistent,
+            Submission(u64, Address) => Persistent,
+        }
+    }
+}
+
+/// Storage keys of the `consumer-contract` contract.
+pub mod consumer_contract {
+    use soroban_sdk::Address;
+
+    crate::storage_keys! {
+        #[derive(Clone)]
+        pub enum DataKey for "consumer-contract" {
+            Config => Instance,
+            LastReceipt => Instance,
+            Entries(Address) => Persistent,
+        }
+    }
+}
+
+/// Storage keys of the `keeper-registry` contract.
+pub mod keeper_registry {
+    use soroban_sdk::Address;
+
+    crate::storage_keys! {
+        #[derive(Clone)]
+        pub enum DataKey for "keeper-registry" {
+            Admin => Instance,
+            Governor => Instance,
+            BondToken => Instance,
+            Treasury => Instance,
+            MinBond => Instance,
+            UnbondingDelay => Instance,
+            KeeperOnly => Instance,
+            ExclusiveUntil => Instance,
+            RewardPeriod => Instance,
+            RewardPool => Instance,
+            PeriodSuccesses => Instance,
+            KeeperList => Instance,
+            Keeper(Address) => Persistent,
+            Rewarded(Address, u64) => Persistent,
+        }
+    }
+}
+
+/// Storage keys of the `key-dividend-contract` contract.
+pub mod key_dividend_contract {
+    use soroban_sdk::Address;
+
+    crate::storage_keys! {
+        #[derive(Clone)]
+        pub enum KeyDividendKey for "key-dividend-contract" {
+            NextId(Address) => Persistent,
+            Dividend(Address, u32) => Persistent,
+            Balance(Address, u32, Address) => Persistent,
+            Claimed(Address, u32, Address) => Persistent,
+        }
+    }
+}
+
+/// Storage keys of the `presale-reservations` contract.
+pub mod presale_reservations {
+    use soroban_sdk::Address;
+
+    crate::storage_keys! {
+        #[derive(Clone)]
+        pub enum DataKey for "presale-reservations" {
+            Admin => Instance,
+            PaymentToken => Instance,
+            KeyToken => Instance,
+            Treasury => Instance,
+            RoyaltyRecipient => Instance,
+            Sale(Address) => Persistent,
+            Reservation(Address, Address) => Persistent,
+        }
+    }
+}
+
+/// Storage keys of the `signed-quote-execution` contract.
+pub mod signed_quote_execution {
+    use soroban_sdk::Address;
+
+    crate::storage_keys! {
+        #[derive(Clone, Debug, Eq, PartialEq)]
+        pub enum DataKey for "signed-quote-execution" {
+            Admin => Instance,
+            PaymentToken => Instance,
+            KeyToken => Instance,
+            Treasury => Instance,
+            RoyaltyRecipient => Instance,
+            CurveOracle => Instance,
+            ProtocolFeeBps => Instance,
+            RoyaltyBps => Instance,
+            MaxDeviationBps => Instance,
+            WindowLedgers => Instance,
+            QuoterKey(Address) => Persistent,
+            Quoter(Address) => Persistent,
+            Inventory(Address, Address) => Persistent,
+            UsedNonce(Address, u64) => Persistent,
+        }
+    }
+}
+
+/// Storage keys of the `vesting-contract` contract.
+pub mod vesting_contract {
+    crate::storage_keys! {
+        #[derive(Clone, Debug, Eq, PartialEq)]
+        pub enum DataKey for "vesting-contract" {
+            Admin => Instance,
+            PendingAdmin => Instance,
+            NextVestId => Instance,
+            Vest(u64) => Persistent,
+        }
+    }
+}

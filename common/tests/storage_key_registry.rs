@@ -296,6 +296,117 @@ pub fn all_entries(env: &Env) -> std::vec::Vec<Entry> {
         ],
         &mut out,
     );
+    {
+        use keys::bounty_board::DataKey as K;
+        encode(
+            env,
+            "DataKey",
+            std::vec![
+                K::Config,
+                K::NextBountyId,
+                K::Bounty(1u64),
+                K::Submission(1u64, addr(env, 2)),
+            ],
+            &mut out,
+        );
+    }
+    {
+        use keys::consumer_contract::DataKey as K;
+        encode(
+            env,
+            "DataKey",
+            std::vec![K::Config, K::LastReceipt, K::Entries(addr(env, 1)),],
+            &mut out,
+        );
+    }
+    {
+        use keys::keeper_registry::DataKey as K;
+        encode(
+            env,
+            "DataKey",
+            std::vec![
+                K::Admin,
+                K::Governor,
+                K::BondToken,
+                K::Treasury,
+                K::MinBond,
+                K::UnbondingDelay,
+                K::KeeperOnly,
+                K::ExclusiveUntil,
+                K::RewardPeriod,
+                K::RewardPool,
+                K::PeriodSuccesses,
+                K::KeeperList,
+                K::Keeper(addr(env, 1)),
+                K::Rewarded(addr(env, 1), 2u64),
+            ],
+            &mut out,
+        );
+    }
+    {
+        use keys::key_dividend_contract::KeyDividendKey as K;
+        encode(
+            env,
+            "KeyDividendKey",
+            std::vec![
+                K::NextId(addr(env, 1)),
+                K::Dividend(addr(env, 1), 2u32),
+                K::Balance(addr(env, 1), 2u32, addr(env, 3)),
+                K::Claimed(addr(env, 1), 2u32, addr(env, 3)),
+            ],
+            &mut out,
+        );
+    }
+    {
+        use keys::presale_reservations::DataKey as K;
+        encode(
+            env,
+            "DataKey",
+            std::vec![
+                K::Admin,
+                K::PaymentToken,
+                K::KeyToken,
+                K::Treasury,
+                K::RoyaltyRecipient,
+                K::Sale(addr(env, 1)),
+                K::Reservation(addr(env, 1), addr(env, 2)),
+            ],
+            &mut out,
+        );
+    }
+    {
+        use keys::signed_quote_execution::DataKey as K;
+        encode(
+            env,
+            "DataKey",
+            std::vec![
+                K::Admin,
+                K::PaymentToken,
+                K::KeyToken,
+                K::Treasury,
+                K::RoyaltyRecipient,
+                K::CurveOracle,
+                K::ProtocolFeeBps,
+                K::RoyaltyBps,
+                K::MaxDeviationBps,
+                K::WindowLedgers,
+                K::QuoterKey(addr(env, 1)),
+                K::Quoter(addr(env, 1)),
+                K::Inventory(addr(env, 1), addr(env, 2)),
+                K::UsedNonce(addr(env, 1), 2u64),
+            ],
+            &mut out,
+        );
+    }
+    {
+        use keys::vesting_contract::DataKey as K;
+        encode(
+            env,
+            "DataKey",
+            std::vec![K::Admin, K::PendingAdmin, K::NextVestId, K::Vest(1u64),],
+            &mut out,
+        );
+    }
     out
 }
 
