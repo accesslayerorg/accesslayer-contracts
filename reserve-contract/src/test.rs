@@ -54,6 +54,7 @@ fn emits_reserve_accrual_and_deployment_events() {
     assert_eq!(client.get_reserve_balance(&key_id), 50);
 }
 
+// Invariant: INV-RES-002 (deployment capped at 50% of reserve).
 #[test]
 fn deployment_is_limited_to_half_of_the_current_reserve() {
     let (env, client, _, key_id) = setup();
@@ -67,6 +68,7 @@ fn deployment_is_limited_to_half_of_the_current_reserve() {
     assert_eq!(client.get_reserve_balance(&key_id), 100);
 }
 
+// Invariant: INV-AUTH-003 (deployment requires the stored admin).
 #[test]
 fn deployment_requires_admin_authorization() {
     let (_, client, _, key_id) = setup();
@@ -84,4 +86,43 @@ fn rejects_invalid_amounts() {
         client.try_accrue_reserve(&key_id, &0),
         Err(Ok(ReserveError::NotPositiveAmount))
     );
+}
+
+// Invariant: INV-RES-001 (total reserves equal the sum of per-key reserves).
+#[test]
+fn invariant_res_001_total_reserves_match_sum_of_key_reserves() {
+    let (env, client, _, key_one) = setup();
+    let key_two = Address::generate(&env);
+
+    client.accrue_reserve(&key_one, &1_000);
+    client.accrue_reserve(&key_two, &2_000);
+    client.accrue_reserve(&key_one, &400);
+
+    assert_eq!(client.get_reserve_balance(&key_one), 70);
+    assert_eq!(client.get_reserve_balance(&key_two), 100);
+    assert_eq!(client.total_reserves(), 170);
+
+    env.mock_all_auths();
+    client.deploy_reserve(&key_one, &35);
+
+    assert_eq!(client.get_reserve_balance(&key_one), 35);
+    assert_eq!(client.get_reserve_balance(&key_two), 100);
+    assert_eq!(client.total_reserves(), 135);
+}
+
+// Invariant: INV-RES-003 (solvency is total reserves versus liabilities).
+#[test]
+fn invariant_res_003_solvency_matches_reserves_and_liabilities() {
+    let (env, client, _, key_id) = setup();
+    client.accrue_reserve(&key_id, &2_000);
+
+    assert_eq!(client.total_reserves(), 100);
+    assert!(client.is_solvent(&0));
+    assert!(client.is_solvent(&100));
+    assert!(!client.is_solvent(&101));
+    assert!(!client.is_solvent(&-1));
+
+    env.mock_all_auths();
+    client.set_outstanding_liabilities(&100);
+    assert!(client.is_solvent(&100));
 }
