@@ -133,6 +133,10 @@ fn deposit_governance_slash_and_deprecation_release_move_xlm() {
         votes_for: 100,
         votes_against: 0,
         executed: false,
+        ragequit_window_start_ledger: 0,
+        ragequit_window_end_ledger: 0,
+        ragequit_exits: 0,
+        ragequit_cap: 0,
     };
     env.as_contract(&contract, || {
         env.storage()
@@ -207,6 +211,10 @@ fn token_callback_cannot_reenter_governance_and_transfer_rolls_back() {
         votes_for: 100,
         votes_against: 0,
         executed: false,
+        ragequit_window_start_ledger: 0,
+        ragequit_window_end_ledger: 0,
+        ragequit_exits: 0,
+        ragequit_cap: 0,
     };
     env.as_contract(&contract, || {
         env.storage()
