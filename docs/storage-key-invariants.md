@@ -476,6 +476,15 @@ env.storage().persistent().set(&creator_key, &profile);
 
 ## Storage Migration
 
+### Protocol governance proposals (#1253)
+
+Storage version 2 adds rage-quit window, exit-count, and cap fields to
+`ProtocolProposal`. `migrate` advances the storage version without scanning an
+unbounded proposal set. On first read, a legacy proposal is decoded from its
+previous schema and rewritten with zero rage-quit fields. It therefore cannot
+be rage-quit retroactively, and execution is not delayed by a window that did
+not exist when it was created. All previous proposal fields are preserved.
+
 If storage structure changes in a future version:
 
 1. **Document the migration**: Describe old and new formats

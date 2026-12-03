@@ -121,6 +121,7 @@ pub mod vote_delegation;
 pub use vote_delegation::VoteDelegationKey;
 
 pub mod test_feature_impl;
+pub mod test_issue_1253;
 pub mod test_issues_1086_1087_1088_1093;
 pub mod test_new_features;
 
@@ -482,6 +483,19 @@ pub enum ContractError {
     InvalidWeights = 186,
     NoticePeriodActive = 187,
     CyclicReferral = 188,
+    // --- Rage-quit (Issue #1253) ---
+    /// The holder voted in favour of the proposal and is not eligible to rage-quit.
+    RageQuitVotedFor = 200,
+    /// The rage-quit window for this proposal has not opened yet (voting still ongoing)
+    /// or has already closed.
+    RageQuitWindowClosed = 201,
+    /// The holder did not hold any keys at the proposal snapshot and cannot rage-quit.
+    RageQuitNotEligible = 202,
+    /// The rage-quit cap (max_ragequit_bps of snapshot supply) has been reached for
+    /// this proposal.
+    RageQuitCapReached = 203,
+    /// The rage-quit window ledger setting is zero or exceeds the allowed ceiling.
+    InvalidRageQuitWindow = 204,
 }
 
 impl ContractError {
@@ -2128,7 +2142,7 @@ pub struct RetentionPolicy {
 }
 
 /// Current storage layout version. Bump when `DataKey` or stored types change.
-pub const CURRENT_STORAGE_VERSION: u32 = 1;
+pub const CURRENT_STORAGE_VERSION: u32 = 2;
 /// Lifecycle state of a creator's archive (#709).
 ///
 /// A creator is `Active` until `archive_creator` records a manifest for it.
@@ -10360,7 +10374,8 @@ impl CreatorKeysContract {
     ///
     /// Admin only. Fails with [`ContractError::AlreadyMigrated`] once the stored
     /// version has reached the current one. Existing balances, supply and
-    /// pending records are not rewritten.
+    /// pending records are not rewritten. Legacy governance proposals are
+    /// upgraded lazily when read.
     pub fn migrate(env: Env, admin: Address) -> Result<u32, ContractError> {
         admin.require_auth();
         assert_is_admin(&env, &admin)?;
