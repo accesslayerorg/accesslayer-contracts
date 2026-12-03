@@ -1,0 +1,229 @@
+// AUTO-GENERATED FILE - DO NOT EDIT.
+// Source contract: keeper-registry
+// Interface SHA-256: 632b4dafb5aab5a4ca0867847b77f4e341d65f33ff8d47e5734245d5122be985
+// Regenerate with: ./scripts/generate-bindings.sh
+import { Buffer } from "buffer";
+import { Address } from "@stellar/stellar-sdk";
+import {
+  AssembledTransaction,
+  Client as ContractClient,
+  ClientOptions as ContractClientOptions,
+  MethodOptions,
+  Result,
+  Spec as ContractSpec,
+} from "@stellar/stellar-sdk/contract";
+import type {
+  u32,
+  i32,
+  u64,
+  i64,
+  u128,
+  i128,
+  u256,
+  i256,
+  Option,
+  Timepoint,
+  Duration,
+} from "@stellar/stellar-sdk/contract";
+export * from "@stellar/stellar-sdk";
+export * as contract from "@stellar/stellar-sdk/contract";
+export * as rpc from "@stellar/stellar-sdk/rpc";
+
+if (typeof window !== "undefined") {
+  //@ts-ignore Buffer exists
+  window.Buffer = window.Buffer || Buffer;
+}
+
+
+
+
+export type DataKey = {tag: "Admin", values: void} | {tag: "Governor", values: void} | {tag: "BondToken", values: void} | {tag: "Treasury", values: void} | {tag: "MinBond", values: void} | {tag: "UnbondingDelay", values: void} | {tag: "KeeperOnly", values: void} | {tag: "ExclusiveUntil", values: void} | {tag: "RewardPeriod", values: void} | {tag: "RewardPool", values: void} | {tag: "PeriodSuccesses", values: void} | {tag: "KeeperList", values: void} | {tag: "Keeper", values: readonly [string]} | {tag: "Rewarded", values: readonly [string, u64]};
+
+
+export interface KeeperStats {
+  active_bond: i128;
+  deregister_at: Option<u32>;
+  failed_submissions: u64;
+  slashed_amount: i128;
+  successful_actions: u64;
+}
+
+
+export interface KeeperRecord {
+  bond: i128;
+  /**
+ * Ledger at which the keeper stops being active. `None` while active.
+ */
+deregister_at: Option<u32>;
+  failed_submissions: u64;
+  last_period: u64;
+  period_successes: u64;
+  registered_at: u32;
+  slashed: i128;
+  successful_actions: u64;
+}
+
+
+export interface KeeperSlashedEvent {
+  amount: i128;
+  evidence_hash: Buffer;
+  removed: boolean;
+}
+
+export const KeeperRegistryError = {
+  1: {message:"AlreadyInitialized"},
+  2: {message:"NotInitialized"},
+  3: {message:"Unauthorized"},
+  4: {message:"InvalidAmount"},
+  5: {message:"BondTooLow"},
+  6: {message:"AlreadyRegistered"},
+  7: {message:"NotRegistered"},
+  8: {message:"UnbondingInProgress"},
+  9: {message:"UnbondingNotReady"},
+  10: {message:"InsufficientBond"},
+  11: {message:"NoRewardPool"},
+  12: {message:"NoSuccessfulActions"},
+  13: {message:"AlreadyRewarded"},
+  14: {message:"ArithmeticOverflow"},
+  15: {message:"InvalidConfiguration"}
+}
+
+
+export interface KeeperRewardedEvent {
+  amount: i128;
+  period: u64;
+  successful_actions: u64;
+}
+
+
+export interface KeeperRegisteredEvent {
+  bond: i128;
+  registered_at: u32;
+}
+
+export interface Client {
+  /**
+   * Construct and simulate a initialize transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Configures the registry. `exclusive_delay` is counted from the
+   * initialization ledger; after it, protected entrypoints accept anyone.
+   */
+  initialize: ({admin, governor, bond_token, treasury, min_bond, unbonding_delay, exclusive_delay, keeper_only}: {admin: string, governor: string, bond_token: string, treasury: string, min_bond: i128, unbonding_delay: u32, exclusive_delay: u32, keeper_only: boolean}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a fund_rewards transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Adds protocol fees to the reward pool for the current period.
+   */
+  fund_rewards: ({funder, amount}: {funder: string, amount: i128}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a keeper_stats transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * View of a keeper's recorded performance. Unknown keepers return zeros.
+   */
+  keeper_stats: ({keeper}: {keeper: string}, options?: MethodOptions) => Promise<AssembledTransaction<KeeperStats>>
+
+  /**
+   * Construct and simulate a slash_keeper transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Slashes up to a keeper's remaining bond for provable misbehaviour.
+   * Keepers whose remaining bond falls below the minimum are removed.
+   */
+  slash_keeper: ({governor, keeper, amount, evidence_hash}: {governor: string, keeper: string, amount: i128, evidence_hash: Buffer}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a record_action transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Representative keeper-only entrypoint. During the exclusive window only
+   * active bonded keepers may call it; afterwards it is permissionless.
+   */
+  record_action: ({caller, success}: {caller: string, success: boolean}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a advance_period transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Advances the reward period; successful-action counters reset on the
+   * next action or distribution.
+   */
+  advance_period: ({admin}: {admin: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<u64>>>
+
+  /**
+   * Construct and simulate a register_keeper transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Locks `bond` tokens and adds `keeper` to the active registry.
+   */
+  register_keeper: ({keeper, bond}: {keeper: string, bond: i128}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a set_keeper_only transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Enables or disables the keeper-only exclusive window.
+   */
+  set_keeper_only: ({admin, enabled, exclusive_delay}: {admin: string, enabled: boolean, exclusive_delay: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a deregister_keeper transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Starts the unbonding delay. The keeper remains active until
+   * `finalize_deregistration` is called after the delay elapses.
+   */
+  deregister_keeper: ({keeper}: {keeper: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a distribute_rewards transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Distributes the current reward pool pro-rata to successful actions.
+   * Integer dust remains in the pool for the next period.
+   */
+  distribute_rewards: (options?: MethodOptions) => Promise<AssembledTransaction<Result<i128>>>
+
+  /**
+   * Construct and simulate a finalize_deregistration transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Releases the remaining bond once the unbonding delay has elapsed.
+   */
+  finalize_deregistration: ({keeper}: {keeper: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<i128>>>
+
+}
+export class Client extends ContractClient {
+  static async deploy<T = Client>(
+    /** Options for initializing a Client as well as for calling a method, with extras specific to deploying. */
+    options: MethodOptions &
+      Omit<ContractClientOptions, "contractId"> & {
+        /** The hash of the Wasm blob, which must already be installed on-chain. */
+        wasmHash: Buffer | string;
+        /** Salt used to generate the contract's ID. Passed through to {@link Operation.createCustomContract}. Default: random. */
+        salt?: Buffer | Uint8Array;
+        /** The format used to decode `wasmHash`, if it's provided as a string. */
+        format?: "hex" | "base64";
+      }
+  ): Promise<AssembledTransaction<T>> {
+    return ContractClient.deploy(null, options)
+  }
+  constructor(public readonly options: ContractClientOptions) {
+    super(
+      new ContractSpec([ "AAAAAgAAAAAAAAAAAAAAB0RhdGFLZXkAAAAADgAAAAAAAAAAAAAABUFkbWluAAAAAAAAAAAAAAAAAAAIR292ZXJub3IAAAAAAAAAAAAAAAlCb25kVG9rZW4AAAAAAAAAAAAAAAAAAAhUcmVhc3VyeQAAAAAAAAAAAAAAB01pbkJvbmQAAAAAAAAAAAAAAAAOVW5ib25kaW5nRGVsYXkAAAAAAAAAAAAAAAAACktlZXBlck9ubHkAAAAAAAAAAAAAAAAADkV4Y2x1c2l2ZVVudGlsAAAAAAAAAAAAAAAAAAxSZXdhcmRQZXJpb2QAAAAAAAAAAAAAAApSZXdhcmRQb29sAAAAAAAAAAAAAAAAAA9QZXJpb2RTdWNjZXNzZXMAAAAAAAAAAAAAAAAKS2VlcGVyTGlzdAAAAAAAAQAAAAAAAAAGS2VlcGVyAAAAAAABAAAAEwAAAAEAAAAAAAAACFJld2FyZGVkAAAAAgAAABMAAAAG",
+        "AAAAAAAAAIRDb25maWd1cmVzIHRoZSByZWdpc3RyeS4gYGV4Y2x1c2l2ZV9kZWxheWAgaXMgY291bnRlZCBmcm9tIHRoZQppbml0aWFsaXphdGlvbiBsZWRnZXI7IGFmdGVyIGl0LCBwcm90ZWN0ZWQgZW50cnlwb2ludHMgYWNjZXB0IGFueW9uZS4AAAAKaW5pdGlhbGl6ZQAAAAAACAAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAAAAAAhnb3Zlcm5vcgAAABMAAAAAAAAACmJvbmRfdG9rZW4AAAAAABMAAAAAAAAACHRyZWFzdXJ5AAAAEwAAAAAAAAAIbWluX2JvbmQAAAALAAAAAAAAAA91bmJvbmRpbmdfZGVsYXkAAAAABAAAAAAAAAAPZXhjbHVzaXZlX2RlbGF5AAAAAAQAAAAAAAAAC2tlZXBlcl9vbmx5AAAAAAEAAAABAAAD6QAAA+0AAAAAAAAH0AAAABNLZWVwZXJSZWdpc3RyeUVycm9yAA==",
+        "AAAAAAAAAD1BZGRzIHByb3RvY29sIGZlZXMgdG8gdGhlIHJld2FyZCBwb29sIGZvciB0aGUgY3VycmVudCBwZXJpb2QuAAAAAAAADGZ1bmRfcmV3YXJkcwAAAAIAAAAAAAAABmZ1bmRlcgAAAAAAEwAAAAAAAAAGYW1vdW50AAAAAAALAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAATS2VlcGVyUmVnaXN0cnlFcnJvcgA=",
+        "AAAAAAAAAEZWaWV3IG9mIGEga2VlcGVyJ3MgcmVjb3JkZWQgcGVyZm9ybWFuY2UuIFVua25vd24ga2VlcGVycyByZXR1cm4gemVyb3MuAAAAAAAMa2VlcGVyX3N0YXRzAAAAAQAAAAAAAAAGa2VlcGVyAAAAAAATAAAAAQAAB9AAAAALS2VlcGVyU3RhdHMA",
+        "AAAAAAAAAIRTbGFzaGVzIHVwIHRvIGEga2VlcGVyJ3MgcmVtYWluaW5nIGJvbmQgZm9yIHByb3ZhYmxlIG1pc2JlaGF2aW91ci4KS2VlcGVycyB3aG9zZSByZW1haW5pbmcgYm9uZCBmYWxscyBiZWxvdyB0aGUgbWluaW11bSBhcmUgcmVtb3ZlZC4AAAAMc2xhc2hfa2VlcGVyAAAABAAAAAAAAAAIZ292ZXJub3IAAAATAAAAAAAAAAZrZWVwZXIAAAAAABMAAAAAAAAABmFtb3VudAAAAAAACwAAAAAAAAANZXZpZGVuY2VfaGFzaAAAAAAAA+4AAAAgAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAATS2VlcGVyUmVnaXN0cnlFcnJvcgA=",
+        "AAAAAAAAAItSZXByZXNlbnRhdGl2ZSBrZWVwZXItb25seSBlbnRyeXBvaW50LiBEdXJpbmcgdGhlIGV4Y2x1c2l2ZSB3aW5kb3cgb25seQphY3RpdmUgYm9uZGVkIGtlZXBlcnMgbWF5IGNhbGwgaXQ7IGFmdGVyd2FyZHMgaXQgaXMgcGVybWlzc2lvbmxlc3MuAAAAAA1yZWNvcmRfYWN0aW9uAAAAAAAAAgAAAAAAAAAGY2FsbGVyAAAAAAATAAAAAAAAAAdzdWNjZXNzAAAAAAEAAAABAAAD6QAAA+0AAAAAAAAH0AAAABNLZWVwZXJSZWdpc3RyeUVycm9yAA==",
+        "AAAAAQAAAAAAAAAAAAAAC0tlZXBlclN0YXRzAAAAAAUAAAAAAAAAC2FjdGl2ZV9ib25kAAAAAAsAAAAAAAAADWRlcmVnaXN0ZXJfYXQAAAAAAAPoAAAABAAAAAAAAAASZmFpbGVkX3N1Ym1pc3Npb25zAAAAAAAGAAAAAAAAAA5zbGFzaGVkX2Ftb3VudAAAAAAACwAAAAAAAAASc3VjY2Vzc2Z1bF9hY3Rpb25zAAAAAAAG",
+        "AAAAAAAAAGBBZHZhbmNlcyB0aGUgcmV3YXJkIHBlcmlvZDsgc3VjY2Vzc2Z1bC1hY3Rpb24gY291bnRlcnMgcmVzZXQgb24gdGhlCm5leHQgYWN0aW9uIG9yIGRpc3RyaWJ1dGlvbi4AAAAOYWR2YW5jZV9wZXJpb2QAAAAAAAEAAAAAAAAABWFkbWluAAAAAAAAEwAAAAEAAAPpAAAABgAAB9AAAAATS2VlcGVyUmVnaXN0cnlFcnJvcgA=",
+        "AAAAAQAAAAAAAAAAAAAADEtlZXBlclJlY29yZAAAAAgAAAAAAAAABGJvbmQAAAALAAAAQ0xlZGdlciBhdCB3aGljaCB0aGUga2VlcGVyIHN0b3BzIGJlaW5nIGFjdGl2ZS4gYE5vbmVgIHdoaWxlIGFjdGl2ZS4AAAAADWRlcmVnaXN0ZXJfYXQAAAAAAAPoAAAABAAAAAAAAAASZmFpbGVkX3N1Ym1pc3Npb25zAAAAAAAGAAAAAAAAAAtsYXN0X3BlcmlvZAAAAAAGAAAAAAAAABBwZXJpb2Rfc3VjY2Vzc2VzAAAABgAAAAAAAAANcmVnaXN0ZXJlZF9hdAAAAAAAAAQAAAAAAAAAB3NsYXNoZWQAAAAACwAAAAAAAAASc3VjY2Vzc2Z1bF9hY3Rpb25zAAAAAAAG",
+        "AAAAAAAAAD1Mb2NrcyBgYm9uZGAgdG9rZW5zIGFuZCBhZGRzIGBrZWVwZXJgIHRvIHRoZSBhY3RpdmUgcmVnaXN0cnkuAAAAAAAAD3JlZ2lzdGVyX2tlZXBlcgAAAAACAAAAAAAAAAZrZWVwZXIAAAAAABMAAAAAAAAABGJvbmQAAAALAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAATS2VlcGVyUmVnaXN0cnlFcnJvcgA=",
+        "AAAAAAAAADVFbmFibGVzIG9yIGRpc2FibGVzIHRoZSBrZWVwZXItb25seSBleGNsdXNpdmUgd2luZG93LgAAAAAAAA9zZXRfa2VlcGVyX29ubHkAAAAAAwAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAAAAAAdlbmFibGVkAAAAAAEAAAAAAAAAD2V4Y2x1c2l2ZV9kZWxheQAAAAAEAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAATS2VlcGVyUmVnaXN0cnlFcnJvcgA=",
+        "AAAAAAAAAHhTdGFydHMgdGhlIHVuYm9uZGluZyBkZWxheS4gVGhlIGtlZXBlciByZW1haW5zIGFjdGl2ZSB1bnRpbApgZmluYWxpemVfZGVyZWdpc3RyYXRpb25gIGlzIGNhbGxlZCBhZnRlciB0aGUgZGVsYXkgZWxhcHNlcy4AAAARZGVyZWdpc3Rlcl9rZWVwZXIAAAAAAAABAAAAAAAAAAZrZWVwZXIAAAAAABMAAAABAAAD6QAAA+0AAAAAAAAH0AAAABNLZWVwZXJSZWdpc3RyeUVycm9yAA==",
+        "AAAAAAAAAHlEaXN0cmlidXRlcyB0aGUgY3VycmVudCByZXdhcmQgcG9vbCBwcm8tcmF0YSB0byBzdWNjZXNzZnVsIGFjdGlvbnMuCkludGVnZXIgZHVzdCByZW1haW5zIGluIHRoZSBwb29sIGZvciB0aGUgbmV4dCBwZXJpb2QuAAAAAAAAEmRpc3RyaWJ1dGVfcmV3YXJkcwAAAAAAAAAAAAEAAAPpAAAACwAAB9AAAAATS2VlcGVyUmVnaXN0cnlFcnJvcgA=",
+        "AAAAAQAAAAAAAAAAAAAAEktlZXBlclNsYXNoZWRFdmVudAAAAAAAAwAAAAAAAAAGYW1vdW50AAAAAAALAAAAAAAAAA1ldmlkZW5jZV9oYXNoAAAAAAAD7gAAACAAAAAAAAAAB3JlbW92ZWQAAAAAAQ==",
+        "AAAABAAAAAAAAAAAAAAAE0tlZXBlclJlZ2lzdHJ5RXJyb3IAAAAADwAAAAAAAAASQWxyZWFkeUluaXRpYWxpemVkAAAAAAABAAAAAAAAAA5Ob3RJbml0aWFsaXplZAAAAAAAAgAAAAAAAAAMVW5hdXRob3JpemVkAAAAAwAAAAAAAAANSW52YWxpZEFtb3VudAAAAAAAAAQAAAAAAAAACkJvbmRUb29Mb3cAAAAAAAUAAAAAAAAAEUFscmVhZHlSZWdpc3RlcmVkAAAAAAAABgAAAAAAAAANTm90UmVnaXN0ZXJlZAAAAAAAAAcAAAAAAAAAE1VuYm9uZGluZ0luUHJvZ3Jlc3MAAAAACAAAAAAAAAARVW5ib25kaW5nTm90UmVhZHkAAAAAAAAJAAAAAAAAABBJbnN1ZmZpY2llbnRCb25kAAAACgAAAAAAAAAMTm9SZXdhcmRQb29sAAAACwAAAAAAAAATTm9TdWNjZXNzZnVsQWN0aW9ucwAAAAAMAAAAAAAAAA9BbHJlYWR5UmV3YXJkZWQAAAAADQAAAAAAAAASQXJpdGhtZXRpY092ZXJmbG93AAAAAAAOAAAAAAAAABRJbnZhbGlkQ29uZmlndXJhdGlvbgAAAA8=",
+        "AAAAAQAAAAAAAAAAAAAAE0tlZXBlclJld2FyZGVkRXZlbnQAAAAAAwAAAAAAAAAGYW1vdW50AAAAAAALAAAAAAAAAAZwZXJpb2QAAAAAAAYAAAAAAAAAEnN1Y2Nlc3NmdWxfYWN0aW9ucwAAAAAABg==",
+        "AAAAAAAAAEFSZWxlYXNlcyB0aGUgcmVtYWluaW5nIGJvbmQgb25jZSB0aGUgdW5ib25kaW5nIGRlbGF5IGhhcyBlbGFwc2VkLgAAAAAAABdmaW5hbGl6ZV9kZXJlZ2lzdHJhdGlvbgAAAAABAAAAAAAAAAZrZWVwZXIAAAAAABMAAAABAAAD6QAAAAsAAAfQAAAAE0tlZXBlclJlZ2lzdHJ5RXJyb3IA",
+        "AAAAAQAAAAAAAAAAAAAAFUtlZXBlclJlZ2lzdGVyZWRFdmVudAAAAAAAAAIAAAAAAAAABGJvbmQAAAALAAAAAAAAAA1yZWdpc3RlcmVkX2F0AAAAAAAABA==" ]),
+      options
+    )
+  }
+  public readonly fromJSON = {
+    initialize: this.txFromJSON<Result<void>>,
+        fund_rewards: this.txFromJSON<Result<void>>,
+        keeper_stats: this.txFromJSON<KeeperStats>,
+        slash_keeper: this.txFromJSON<Result<void>>,
+        record_action: this.txFromJSON<Result<void>>,
+        advance_period: this.txFromJSON<Result<u64>>,
+        register_keeper: this.txFromJSON<Result<void>>,
+        set_keeper_only: this.txFromJSON<Result<void>>,
+        deregister_keeper: this.txFromJSON<Result<void>>,
+        distribute_rewards: this.txFromJSON<Result<i128>>,
+        finalize_deregistration: this.txFromJSON<Result<i128>>
+  }
+}

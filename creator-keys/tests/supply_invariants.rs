@@ -105,6 +105,7 @@ fn test_supply_alternating_buys_and_sells() {
 
 // ── Multi-participant scenarios ───────────────────────────────────────────
 
+// Invariant: INV-SUP-001 (stored supply equals the sum of holder balances).
 #[test]
 fn test_supply_three_buyers_sum_equals_total() {
     let env = test_env_with_auths();
