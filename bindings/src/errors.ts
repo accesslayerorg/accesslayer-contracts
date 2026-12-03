@@ -5,10 +5,60 @@
 // Regenerate with: ./scripts/generate-bindings.sh
 
 import { Errors as batchTradeContract_Error } from "./contracts/batch-trade-contract.js";
+import { ContractError as bountyBoard_ContractError } from "./contracts/bounty-board.js";
+import { Errors as bountyBoard_Error } from "./contracts/bounty-board.js";
+import { AllowanceError as creatorKeys_AllowanceError } from "./contracts/creator-keys.js";
+import { AttestationError as creatorKeys_AttestationError } from "./contracts/creator-keys.js";
+import { BondError as creatorKeys_BondError } from "./contracts/creator-keys.js";
+import { BundleError as creatorKeys_BundleError } from "./contracts/creator-keys.js";
+import { CircuitBreakerRemoteError as creatorKeys_CircuitBreakerRemoteError } from "./contracts/creator-keys.js";
+import { CooldownError as creatorKeys_CooldownError } from "./contracts/creator-keys.js";
+import { CurveConfigError as creatorKeys_CurveConfigError } from "./contracts/creator-keys.js";
+import { EmergencyPauseError as creatorKeys_EmergencyPauseError } from "./contracts/creator-keys.js";
+import { Errors as creatorKeys_Error } from "./contracts/creator-keys.js";
+import { EscalationError as creatorKeys_EscalationError } from "./contracts/creator-keys.js";
+import { EventError as creatorKeys_EventError } from "./contracts/creator-keys.js";
+import { FeatureError as creatorKeys_FeatureError } from "./contracts/creator-keys.js";
+import { LpRewardError as creatorKeys_LpRewardError } from "./contracts/creator-keys.js";
+import { PollError as creatorKeys_PollError } from "./contracts/creator-keys.js";
+import { RatingError as creatorKeys_RatingError } from "./contracts/creator-keys.js";
+import { ReputationError as creatorKeys_ReputationError } from "./contracts/creator-keys.js";
+import { RescueError as creatorKeys_RescueError } from "./contracts/creator-keys.js";
+import { SellTaxError as creatorKeys_SellTaxError } from "./contracts/creator-keys.js";
+import { StakingError as creatorKeys_StakingError } from "./contracts/creator-keys.js";
+import { SubscriptionTierError as creatorKeys_SubscriptionTierError } from "./contracts/creator-keys.js";
+import { SwapError as creatorKeys_SwapError } from "./contracts/creator-keys.js";
+import { TradeLimitError as creatorKeys_TradeLimitError } from "./contracts/creator-keys.js";
+import { AllowanceError as creatorKeysFactory_AllowanceError } from "./contracts/creator-keys-factory.js";
+import { AttestationError as creatorKeysFactory_AttestationError } from "./contracts/creator-keys-factory.js";
+import { BondError as creatorKeysFactory_BondError } from "./contracts/creator-keys-factory.js";
+import { BundleError as creatorKeysFactory_BundleError } from "./contracts/creator-keys-factory.js";
+import { CircuitBreakerRemoteError as creatorKeysFactory_CircuitBreakerRemoteError } from "./contracts/creator-keys-factory.js";
+import { CooldownError as creatorKeysFactory_CooldownError } from "./contracts/creator-keys-factory.js";
+import { CurveConfigError as creatorKeysFactory_CurveConfigError } from "./contracts/creator-keys-factory.js";
+import { EmergencyPauseError as creatorKeysFactory_EmergencyPauseError } from "./contracts/creator-keys-factory.js";
+import { Errors as creatorKeysFactory_Error } from "./contracts/creator-keys-factory.js";
+import { EscalationError as creatorKeysFactory_EscalationError } from "./contracts/creator-keys-factory.js";
+import { EventError as creatorKeysFactory_EventError } from "./contracts/creator-keys-factory.js";
+import { FactoryError as creatorKeysFactory_FactoryError } from "./contracts/creator-keys-factory.js";
+import { FeatureError as creatorKeysFactory_FeatureError } from "./contracts/creator-keys-factory.js";
+import { LpRewardError as creatorKeysFactory_LpRewardError } from "./contracts/creator-keys-factory.js";
+import { PollError as creatorKeysFactory_PollError } from "./contracts/creator-keys-factory.js";
+import { RatingError as creatorKeysFactory_RatingError } from "./contracts/creator-keys-factory.js";
+import { ReputationError as creatorKeysFactory_ReputationError } from "./contracts/creator-keys-factory.js";
+import { RescueError as creatorKeysFactory_RescueError } from "./contracts/creator-keys-factory.js";
+import { SellTaxError as creatorKeysFactory_SellTaxError } from "./contracts/creator-keys-factory.js";
+import { StakingError as creatorKeysFactory_StakingError } from "./contracts/creator-keys-factory.js";
+import { SubscriptionTierError as creatorKeysFactory_SubscriptionTierError } from "./contracts/creator-keys-factory.js";
+import { SwapError as creatorKeysFactory_SwapError } from "./contracts/creator-keys-factory.js";
+import { TradeLimitError as creatorKeysFactory_TradeLimitError } from "./contracts/creator-keys-factory.js";
 import { Errors as creatorPenalty_Error } from "./contracts/creator-penalty.js";
 import { Errors as feeDiscountContract_Error } from "./contracts/fee-discount-contract.js";
 import { Errors as holderInsurancePool_Error } from "./contracts/holder-insurance-pool.js";
+import { KeeperRegistryError as keeperRegistry_KeeperRegistryError } from "./contracts/keeper-registry.js";
 import { AnalyticsSnapshotError as keyAnalytics_AnalyticsSnapshotError } from "./contracts/key-analytics.js";
+import { Errors as keyDividendContract_Error } from "./contracts/key-dividend-contract.js";
+import { KeyDividendError as keyDividendContract_KeyDividendError } from "./contracts/key-dividend-contract.js";
 import { HealthScoreError as keyHealthScore_HealthScoreError } from "./contracts/key-health-score.js";
 import { LiquidityDepthError as keyLiquidityDepth_LiquidityDepthError } from "./contracts/key-liquidity-depth.js";
 import { KeyStakingError as keyStakingContract_KeyStakingError } from "./contracts/key-staking-contract.js";
@@ -17,20 +67,77 @@ import { LpRewardError as lpRewardContract_LpRewardError } from "./contracts/lp-
 import { MultisigError as multisigAdmin_MultisigError } from "./contracts/multisig-admin.js";
 import { NonceRegistryError as nonceRegistry_NonceRegistryError } from "./contracts/nonce-registry.js";
 import { PersonhoodError as personhoodHook_PersonhoodError } from "./contracts/personhood-hook.js";
+import { ReservationError as presaleReservations_ReservationError } from "./contracts/presale-reservations.js";
 import { ContractError as referralContract_ContractError } from "./contracts/referral-contract.js";
 import { Errors as safeModeContract_Error } from "./contracts/safe-mode-contract.js";
 import { Errors as sealedLaunchAuction_Error } from "./contracts/sealed-launch-auction.js";
 import { SessionNonceError as sessionNonce_SessionNonceError } from "./contracts/session-nonce.js";
+import { QuoteError as signedQuoteExecution_QuoteError } from "./contracts/signed-quote-execution.js";
 import { Errors as socialMetadataContract_Error } from "./contracts/social-metadata-contract.js";
 import { Errors as sponsoredTransactions_Error } from "./contracts/sponsored-transactions.js";
 import { CleanupError as storageCleanup_CleanupError } from "./contracts/storage-cleanup.js";
 import { ContractError as subscriptionContract_ContractError } from "./contracts/subscription-contract.js";
 import { DiversificationError as treasuryDiversification_DiversificationError } from "./contracts/treasury-diversification.js";
+import { ContractError as vestingContract_ContractError } from "./contracts/vesting-contract.js";
+import { Errors as vestingContract_Error } from "./contracts/vesting-contract.js";
 import { Errors as voteEscrowContract_Error } from "./contracts/vote-escrow-contract.js";
 
 export const contractErrorEnums = {
   "batch-trade-contract": {
     "Error": batchTradeContract_Error,
+  },
+  "bounty-board": {
+    "ContractError": bountyBoard_ContractError,
+    "Error": bountyBoard_Error,
+  },
+  "creator-keys": {
+    "AllowanceError": creatorKeys_AllowanceError,
+    "AttestationError": creatorKeys_AttestationError,
+    "BondError": creatorKeys_BondError,
+    "BundleError": creatorKeys_BundleError,
+    "CircuitBreakerRemoteError": creatorKeys_CircuitBreakerRemoteError,
+    "CooldownError": creatorKeys_CooldownError,
+    "CurveConfigError": creatorKeys_CurveConfigError,
+    "EmergencyPauseError": creatorKeys_EmergencyPauseError,
+    "Error": creatorKeys_Error,
+    "EscalationError": creatorKeys_EscalationError,
+    "EventError": creatorKeys_EventError,
+    "FeatureError": creatorKeys_FeatureError,
+    "LpRewardError": creatorKeys_LpRewardError,
+    "PollError": creatorKeys_PollError,
+    "RatingError": creatorKeys_RatingError,
+    "ReputationError": creatorKeys_ReputationError,
+    "RescueError": creatorKeys_RescueError,
+    "SellTaxError": creatorKeys_SellTaxError,
+    "StakingError": creatorKeys_StakingError,
+    "SubscriptionTierError": creatorKeys_SubscriptionTierError,
+    "SwapError": creatorKeys_SwapError,
+    "TradeLimitError": creatorKeys_TradeLimitError,
+  },
+  "creator-keys-factory": {
+    "AllowanceError": creatorKeysFactory_AllowanceError,
+    "AttestationError": creatorKeysFactory_AttestationError,
+    "BondError": creatorKeysFactory_BondError,
+    "BundleError": creatorKeysFactory_BundleError,
+    "CircuitBreakerRemoteError": creatorKeysFactory_CircuitBreakerRemoteError,
+    "CooldownError": creatorKeysFactory_CooldownError,
+    "CurveConfigError": creatorKeysFactory_CurveConfigError,
+    "EmergencyPauseError": creatorKeysFactory_EmergencyPauseError,
+    "Error": creatorKeysFactory_Error,
+    "EscalationError": creatorKeysFactory_EscalationError,
+    "EventError": creatorKeysFactory_EventError,
+    "FactoryError": creatorKeysFactory_FactoryError,
+    "FeatureError": creatorKeysFactory_FeatureError,
+    "LpRewardError": creatorKeysFactory_LpRewardError,
+    "PollError": creatorKeysFactory_PollError,
+    "RatingError": creatorKeysFactory_RatingError,
+    "ReputationError": creatorKeysFactory_ReputationError,
+    "RescueError": creatorKeysFactory_RescueError,
+    "SellTaxError": creatorKeysFactory_SellTaxError,
+    "StakingError": creatorKeysFactory_StakingError,
+    "SubscriptionTierError": creatorKeysFactory_SubscriptionTierError,
+    "SwapError": creatorKeysFactory_SwapError,
+    "TradeLimitError": creatorKeysFactory_TradeLimitError,
   },
   "creator-penalty": {
     "Error": creatorPenalty_Error,
@@ -41,8 +148,15 @@ export const contractErrorEnums = {
   "holder-insurance-pool": {
     "Error": holderInsurancePool_Error,
   },
+  "keeper-registry": {
+    "KeeperRegistryError": keeperRegistry_KeeperRegistryError,
+  },
   "key-analytics": {
     "AnalyticsSnapshotError": keyAnalytics_AnalyticsSnapshotError,
+  },
+  "key-dividend-contract": {
+    "Error": keyDividendContract_Error,
+    "KeyDividendError": keyDividendContract_KeyDividendError,
   },
   "key-health-score": {
     "HealthScoreError": keyHealthScore_HealthScoreError,
@@ -68,6 +182,9 @@ export const contractErrorEnums = {
   "personhood-hook": {
     "PersonhoodError": personhoodHook_PersonhoodError,
   },
+  "presale-reservations": {
+    "ReservationError": presaleReservations_ReservationError,
+  },
   "referral-contract": {
     "ContractError": referralContract_ContractError,
   },
@@ -79,6 +196,9 @@ export const contractErrorEnums = {
   },
   "session-nonce": {
     "SessionNonceError": sessionNonce_SessionNonceError,
+  },
+  "signed-quote-execution": {
+    "QuoteError": signedQuoteExecution_QuoteError,
   },
   "social-metadata-contract": {
     "Error": socialMetadataContract_Error,
@@ -94,6 +214,10 @@ export const contractErrorEnums = {
   },
   "treasury-diversification": {
     "DiversificationError": treasuryDiversification_DiversificationError,
+  },
+  "vesting-contract": {
+    "ContractError": vestingContract_ContractError,
+    "Error": vestingContract_Error,
   },
   "vote-escrow-contract": {
     "Error": voteEscrowContract_Error,

@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: sponsored-transactions
-// Interface SHA-256: 07b6615815c237a463b5c5dab866c33f9d2ca0f23415a5b472455a705c83ef92
+// Interface SHA-256: e0534a8cf43dcd749d3cb561ce2733d5f251f6d834fda1d27cdd4cc16b835efb
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -38,10 +38,25 @@ if (typeof window !== "undefined") {
 
 
 export const Errors = {
+  /**
+   * Contract has already been initialized.
+   */
   1: {message:"AlreadyInitialized"},
+  /**
+   * Caller is not authorized to perform this action.
+   */
   2: {message:"Unauthorized"},
+  /**
+   * Transaction nonce has already been used.
+   */
   3: {message:"NonceUsed"},
+  /**
+   * Sponsored transaction has expired.
+   */
   4: {message:"Expired"},
+  /**
+   * Fee amount is invalid or below the required minimum.
+   */
   5: {message:"InvalidFee"}
 }
 
@@ -82,7 +97,7 @@ export class Client extends ContractClient {
   constructor(public readonly options: ContractClientOptions) {
     super(
       new ContractSpec([ "AAAAAAAAAAAAAAAHaXNfdXNlZAAAAAACAAAAAAAAAAR1c2VyAAAAEwAAAAAAAAAFbm9uY2UAAAAAAAAGAAAAAQAAAAE=",
-        "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAABQAAAAAAAAASQWxyZWFkeUluaXRpYWxpemVkAAAAAAABAAAAAAAAAAxVbmF1dGhvcml6ZWQAAAACAAAAAAAAAAlOb25jZVVzZWQAAAAAAAADAAAAAAAAAAdFeHBpcmVkAAAAAAQAAAAAAAAACkludmFsaWRGZWUAAAAAAAU=",
+        "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAABQAAACZDb250cmFjdCBoYXMgYWxyZWFkeSBiZWVuIGluaXRpYWxpemVkLgAAAAAAEkFscmVhZHlJbml0aWFsaXplZAAAAAAAAQAAADBDYWxsZXIgaXMgbm90IGF1dGhvcml6ZWQgdG8gcGVyZm9ybSB0aGlzIGFjdGlvbi4AAAAMVW5hdXRob3JpemVkAAAAAgAAAChUcmFuc2FjdGlvbiBub25jZSBoYXMgYWxyZWFkeSBiZWVuIHVzZWQuAAAACU5vbmNlVXNlZAAAAAAAAAMAAAAiU3BvbnNvcmVkIHRyYW5zYWN0aW9uIGhhcyBleHBpcmVkLgAAAAAAB0V4cGlyZWQAAAAABAAAADRGZWUgYW1vdW50IGlzIGludmFsaWQgb3IgYmVsb3cgdGhlIHJlcXVpcmVkIG1pbmltdW0uAAAACkludmFsaWRGZWUAAAAAAAU=",
         "AAAAAAAAAK1SZWNvcmRzIGEgcmVsYXllZCBpbnZvY2F0aW9uIGFmdGVyIHRoZSB1c2VyIGhhcyBhdXRoZW50aWNhdGVkIGl0cyBub25jZSBhbmQgZXhwaXJ5LgpFeGVjdXRpb24gb2YgdGhlIHRhcmdldCBjYWxsIHJlbWFpbnMgYXRvbWljIGluIHRoZSBjYWxsZXI7IHRoaXMgY29udHJhY3QgcHJldmVudHMgcmVwbGF5LgAAAAAAAAlhdXRob3JpemUAAAAAAAAFAAAAAAAAAAR1c2VyAAAAEwAAAAAAAAAHcmVsYXllcgAAAAATAAAAAAAAAAVub25jZQAAAAAAAAYAAAAAAAAACmV4cGlyZXNfYXQAAAAAAAYAAAAAAAAAB21heF9mZWUAAAAACwAAAAEAAAPpAAAD7QAAAAAAAAAD",
         "AAAAAAAAAAAAAAAKaW5pdGlhbGl6ZQAAAAAAAQAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAQAAA+kAAAPtAAAAAAAAAAM=" ]),
       options

@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: storage-cleanup
-// Interface SHA-256: 09c111ce399ae643e925d8c6ff380b4a021726d2afbeacd5ee92f6984263600e
+// Interface SHA-256: 099fce5dc83990f2842e1db041c940c796c53cd4de3e836217c1e607479d08e3
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -88,6 +88,12 @@ export interface Client {
   cleanup_balance: ({caller, holder, key_id}: {caller: string, holder: string, key_id: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
+   * Construct and simulate a cleanable_balance transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Check the balance row for a specific holder and key.
+   */
+  cleanable_balance: ({holder, key_id}: {holder: string, key_id: string}, options?: MethodOptions) => Promise<AssembledTransaction<CleanableStatus>>
+
+  /**
    * Construct and simulate a cleanup_checkpoint transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    */
   cleanup_checkpoint: ({caller, holder, checkpoint_id}: {caller: string, holder: string, checkpoint_id: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
@@ -123,6 +129,7 @@ export class Client extends ContractClient {
         "AAAABAAAAAAAAAAAAAAADENsZWFudXBFcnJvcgAAAAgAAAAAAAAAEkFscmVhZHlJbml0aWFsaXplZAAAAAAAAQAAAAAAAAAMVW5hdXRob3JpemVkAAAAAgAAAAAAAAAMUmVjb3JkQWN0aXZlAAAAAwAAAAAAAAAOUmVjb3JkTm90Rm91bmQAAAAAAAQAAAAAAAAAEEluc3VmZmljaWVudEZ1bmQAAAAFAAAAAAAAABRSZWZlcmVuY2VkQnlTbmFwc2hvdAAAAAYAAAAAAAAAEVJlZmVyZW5jZWRCeUNsYWltAAAAAAAABwAAAAAAAAASQXJpdGhtZXRpY092ZXJmbG93AAAAAAAI",
         "AAAAAAAAAAAAAAAPY2xlYW51cF9hdWN0aW9uAAAAAAIAAAAAAAAABmNhbGxlcgAAAAAAEwAAAAAAAAAKYXVjdGlvbl9pZAAAAAAABgAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADENsZWFudXBFcnJvcg==",
         "AAAAAAAAAAAAAAAPY2xlYW51cF9iYWxhbmNlAAAAAAMAAAAAAAAABmNhbGxlcgAAAAAAEwAAAAAAAAAGaG9sZGVyAAAAAAATAAAAAAAAAAZrZXlfaWQAAAAAABMAAAABAAAD6QAAA+0AAAAAAAAH0AAAAAxDbGVhbnVwRXJyb3I=",
+        "AAAAAAAAADRDaGVjayB0aGUgYmFsYW5jZSByb3cgZm9yIGEgc3BlY2lmaWMgaG9sZGVyIGFuZCBrZXkuAAAAEWNsZWFuYWJsZV9iYWxhbmNlAAAAAAAAAgAAAAAAAAAGaG9sZGVyAAAAAAATAAAAAAAAAAZrZXlfaWQAAAAAABMAAAABAAAH0AAAAA9DbGVhbmFibGVTdGF0dXMA",
         "AAAAAQAAAAAAAAAAAAAAD0NsZWFuYWJsZVN0YXR1cwAAAAACAAAAAAAAAApjYW5fcmVtb3ZlAAAAAAABAAAAAAAAAAZyZWFzb24AAAAAABA=",
         "AAAAAAAAAAAAAAASY2xlYW51cF9jaGVja3BvaW50AAAAAAADAAAAAAAAAAZjYWxsZXIAAAAAABMAAAAAAAAABmhvbGRlcgAAAAAAEwAAAAAAAAANY2hlY2twb2ludF9pZAAAAAAAAAYAAAABAAAD6QAAA+0AAAAAAAAH0AAAAAxDbGVhbnVwRXJyb3I=",
         "AAAAAAAAAAAAAAATY2xlYW51cF9yZXNlcnZhdGlvbgAAAAADAAAAAAAAAAZjYWxsZXIAAAAAABMAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAAFYnV5ZXIAAAAAAAATAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAAMQ2xlYW51cEVycm9y" ]),
@@ -136,6 +143,7 @@ export class Client extends ContractClient {
         cleanup_order: this.txFromJSON<Result<void>>,
         cleanup_auction: this.txFromJSON<Result<void>>,
         cleanup_balance: this.txFromJSON<Result<void>>,
+        cleanable_balance: this.txFromJSON<CleanableStatus>,
         cleanup_checkpoint: this.txFromJSON<Result<void>>,
         cleanup_reservation: this.txFromJSON<Result<void>>
   }

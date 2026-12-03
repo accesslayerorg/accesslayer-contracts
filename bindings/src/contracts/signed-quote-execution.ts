@@ -1,0 +1,232 @@
+// AUTO-GENERATED FILE - DO NOT EDIT.
+// Source contract: signed-quote-execution
+// Interface SHA-256: 2157ce69b3c683beefb82be7463c6c0a392068d58b49fa94a2d07164542ce110
+// Regenerate with: ./scripts/generate-bindings.sh
+import { Buffer } from "buffer";
+import { Address } from "@stellar/stellar-sdk";
+import {
+  AssembledTransaction,
+  Client as ContractClient,
+  ClientOptions as ContractClientOptions,
+  MethodOptions,
+  Result,
+  Spec as ContractSpec,
+} from "@stellar/stellar-sdk/contract";
+import type {
+  u32,
+  i32,
+  u64,
+  i64,
+  u128,
+  i128,
+  u256,
+  i256,
+  Option,
+  Timepoint,
+  Duration,
+} from "@stellar/stellar-sdk/contract";
+export * from "@stellar/stellar-sdk";
+export * as contract from "@stellar/stellar-sdk/contract";
+export * as rpc from "@stellar/stellar-sdk/rpc";
+
+if (typeof window !== "undefined") {
+  //@ts-ignore Buffer exists
+  window.Buffer = window.Buffer || Buffer;
+}
+
+
+
+
+export type DataKey = {tag: "Admin", values: void} | {tag: "PaymentToken", values: void} | {tag: "KeyToken", values: void} | {tag: "Treasury", values: void} | {tag: "RoyaltyRecipient", values: void} | {tag: "CurveOracle", values: void} | {tag: "ProtocolFeeBps", values: void} | {tag: "RoyaltyBps", values: void} | {tag: "MaxDeviationBps", values: void} | {tag: "WindowLedgers", values: void} | {tag: "QuoterKey", values: readonly [string]} | {tag: "Quoter", values: readonly [string]} | {tag: "Inventory", values: readonly [string, string]} | {tag: "UsedNonce", values: readonly [string, u64]};
+
+
+export interface PriceQuote {
+  /**
+ * Last ledger at which the quote may be executed, inclusive.
+ */
+expiry: u32;
+  key_id: string;
+  nonce: u64;
+  /**
+ * Quoted price per key, in payment-token units.
+ */
+price: i128;
+  /**
+ * Number of keys to settle.
+ */
+quantity: i128;
+  quoter: string;
+  /**
+ * [`SIDE_BUY`] or [`SIDE_SELL`].
+ */
+side: u32;
+}
+
+export const QuoteError = {
+  1: {message:"AlreadyInitialized"},
+  2: {message:"NotInitialized"},
+  3: {message:"Unauthorized"},
+  4: {message:"InvalidConfiguration"},
+  5: {message:"InvalidAmount"},
+  6: {message:"InvalidSide"},
+  7: {message:"QuoterNotConfigured"},
+  8: {message:"QuoterNotApproved"},
+  9: {message:"Expired"},
+  10: {message:"NonceUsed"},
+  11: {message:"NotionalLimitExceeded"},
+  12: {message:"PriceDeviationTooHigh"},
+  13: {message:"InsufficientInventory"},
+  14: {message:"QuoteMismatch"},
+  15: {message:"ArithmeticOverflow"}
+}
+
+
+export interface QuoterProfile {
+  approved: boolean;
+  max_notional: i128;
+  public_key: Buffer;
+  window_notional: i128;
+  window_start: u32;
+}
+
+
+export interface QuoteInventory {
+  keys: i128;
+  payment: i128;
+}
+
+
+export interface QuoteExecutedEvent {
+  notional: i128;
+  price: i128;
+  protocol_fee: i128;
+  quantity: i128;
+  royalty_fee: i128;
+  side: u32;
+}
+
+export interface Client {
+  /**
+   * Construct and simulate a initialize transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   */
+  initialize: ({admin, payment_token, key_token, treasury, royalty_recipient, curve_oracle, protocol_fee_bps, royalty_bps, max_deviation_bps, window_ledgers}: {admin: string, payment_token: string, key_token: string, treasury: string, royalty_recipient: string, curve_oracle: string, protocol_fee_bps: u32, royalty_bps: u32, max_deviation_bps: u32, window_ledgers: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a execute_quote transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Settles a signed quote once. Both sides are covered by escrow, so the
+   * taker can execute without the quoter sending a second transaction.
+   */
+  execute_quote: ({taker, quote, signature}: {taker: string, quote: PriceQuote, signature: Buffer}, options?: MethodOptions) => Promise<AssembledTransaction<Result<QuoteExecutedEvent>>>
+
+  /**
+   * Construct and simulate a is_nonce_used transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   */
+  is_nonce_used: ({quoter, nonce}: {quoter: string, nonce: u64}, options?: MethodOptions) => Promise<AssembledTransaction<boolean>>
+
+  /**
+   * Construct and simulate a quote_payload transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Canonical bytes signed by the quoter. Exposed so off-chain signers and
+   * tests can reproduce the payload exactly.
+   */
+  quote_payload: ({quote}: {quote: PriceQuote}, options?: MethodOptions) => Promise<AssembledTransaction<Buffer>>
+
+  /**
+   * Construct and simulate a revoke_quoter transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   */
+  revoke_quoter: ({admin, quoter}: {admin: string, quoter: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a approve_quoter transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Approves `quoter` with a per-window notional cap. The public key must
+   * already be configured with [`Self::set_quoter_public_key`].
+   */
+  approve_quoter: ({admin, quoter, max_notional}: {admin: string, quoter: string, max_notional: i128}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a quoter_profile transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   */
+  quoter_profile: ({quoter}: {quoter: string}, options?: MethodOptions) => Promise<AssembledTransaction<Option<QuoterProfile>>>
+
+  /**
+   * Construct and simulate a quote_inventory transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   */
+  quote_inventory: ({quoter, key_id}: {quoter: string, key_id: string}, options?: MethodOptions) => Promise<AssembledTransaction<QuoteInventory>>
+
+  /**
+   * Construct and simulate a set_quoter_public_key transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Registers the ed25519 key trusted to sign quotes for `quoter`.
+   */
+  set_quoter_public_key: ({admin, quoter, public_key}: {admin: string, quoter: string, public_key: Buffer}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a approve_quoter_with_key transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Configures the signing key and approval in one call.
+   */
+  approve_quoter_with_key: ({admin, quoter, public_key, max_notional}: {admin: string, quoter: string, public_key: Buffer, max_notional: i128}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a deposit_quote_inventory transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Escrows keys and payment inventory so either side can execute without
+   * requiring the quoter's interactive on-chain authorization.
+   */
+  deposit_quote_inventory: ({quoter, key_id, keys, payment}: {quoter: string, key_id: string, keys: i128, payment: i128}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a withdraw_quote_inventory transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   */
+  withdraw_quote_inventory: ({quoter, key_id, keys, payment}: {quoter: string, key_id: string, keys: i128, payment: i128}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+}
+export class Client extends ContractClient {
+  static async deploy<T = Client>(
+    /** Options for initializing a Client as well as for calling a method, with extras specific to deploying. */
+    options: MethodOptions &
+      Omit<ContractClientOptions, "contractId"> & {
+        /** The hash of the Wasm blob, which must already be installed on-chain. */
+        wasmHash: Buffer | string;
+        /** Salt used to generate the contract's ID. Passed through to {@link Operation.createCustomContract}. Default: random. */
+        salt?: Buffer | Uint8Array;
+        /** The format used to decode `wasmHash`, if it's provided as a string. */
+        format?: "hex" | "base64";
+      }
+  ): Promise<AssembledTransaction<T>> {
+    return ContractClient.deploy(null, options)
+  }
+  constructor(public readonly options: ContractClientOptions) {
+    super(
+      new ContractSpec([ "AAAAAgAAAAAAAAAAAAAAB0RhdGFLZXkAAAAADgAAAAAAAAAAAAAABUFkbWluAAAAAAAAAAAAAAAAAAAMUGF5bWVudFRva2VuAAAAAAAAAAAAAAAIS2V5VG9rZW4AAAAAAAAAAAAAAAhUcmVhc3VyeQAAAAAAAAAAAAAAEFJveWFsdHlSZWNpcGllbnQAAAAAAAAAAAAAAAtDdXJ2ZU9yYWNsZQAAAAAAAAAAAAAAAA5Qcm90b2NvbEZlZUJwcwAAAAAAAAAAAAAAAAAKUm95YWx0eUJwcwAAAAAAAAAAAAAAAAAPTWF4RGV2aWF0aW9uQnBzAAAAAAAAAAAAAAAADVdpbmRvd0xlZGdlcnMAAAAAAAABAAAAAAAAAAlRdW90ZXJLZXkAAAAAAAABAAAAEwAAAAEAAAAAAAAABlF1b3RlcgAAAAAAAQAAABMAAAABAAAAAAAAAAlJbnZlbnRvcnkAAAAAAAACAAAAEwAAABMAAAABAAAAAAAAAAlVc2VkTm9uY2UAAAAAAAACAAAAEwAAAAY=",
+        "AAAAAAAAAAAAAAAKaW5pdGlhbGl6ZQAAAAAACgAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAAAAAA1wYXltZW50X3Rva2VuAAAAAAAAEwAAAAAAAAAJa2V5X3Rva2VuAAAAAAAAEwAAAAAAAAAIdHJlYXN1cnkAAAATAAAAAAAAABFyb3lhbHR5X3JlY2lwaWVudAAAAAAAABMAAAAAAAAADGN1cnZlX29yYWNsZQAAABMAAAAAAAAAEHByb3RvY29sX2ZlZV9icHMAAAAEAAAAAAAAAAtyb3lhbHR5X2JwcwAAAAAEAAAAAAAAABFtYXhfZGV2aWF0aW9uX2JwcwAAAAAAAAQAAAAAAAAADndpbmRvd19sZWRnZXJzAAAAAAAEAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAAKUXVvdGVFcnJvcgAA",
+        "AAAAAQAAAAAAAAAAAAAAClByaWNlUXVvdGUAAAAAAAcAAAA6TGFzdCBsZWRnZXIgYXQgd2hpY2ggdGhlIHF1b3RlIG1heSBiZSBleGVjdXRlZCwgaW5jbHVzaXZlLgAAAAAABmV4cGlyeQAAAAAABAAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAAAAAAVub25jZQAAAAAAAAYAAAAtUXVvdGVkIHByaWNlIHBlciBrZXksIGluIHBheW1lbnQtdG9rZW4gdW5pdHMuAAAAAAAABXByaWNlAAAAAAAACwAAABlOdW1iZXIgb2Yga2V5cyB0byBzZXR0bGUuAAAAAAAACHF1YW50aXR5AAAACwAAAAAAAAAGcXVvdGVyAAAAAAATAAAAHltgU0lERV9CVVlgXSBvciBbYFNJREVfU0VMTGBdLgAAAAAABHNpZGUAAAAE",
+        "AAAABAAAAAAAAAAAAAAAClF1b3RlRXJyb3IAAAAAAA8AAAAAAAAAEkFscmVhZHlJbml0aWFsaXplZAAAAAAAAQAAAAAAAAAOTm90SW5pdGlhbGl6ZWQAAAAAAAIAAAAAAAAADFVuYXV0aG9yaXplZAAAAAMAAAAAAAAAFEludmFsaWRDb25maWd1cmF0aW9uAAAABAAAAAAAAAANSW52YWxpZEFtb3VudAAAAAAAAAUAAAAAAAAAC0ludmFsaWRTaWRlAAAAAAYAAAAAAAAAE1F1b3Rlck5vdENvbmZpZ3VyZWQAAAAABwAAAAAAAAARUXVvdGVyTm90QXBwcm92ZWQAAAAAAAAIAAAAAAAAAAdFeHBpcmVkAAAAAAkAAAAAAAAACU5vbmNlVXNlZAAAAAAAAAoAAAAAAAAAFU5vdGlvbmFsTGltaXRFeGNlZWRlZAAAAAAAAAsAAAAAAAAAFVByaWNlRGV2aWF0aW9uVG9vSGlnaAAAAAAAAAwAAAAAAAAAFUluc3VmZmljaWVudEludmVudG9yeQAAAAAAAA0AAAAAAAAADVF1b3RlTWlzbWF0Y2gAAAAAAAAOAAAAAAAAABJBcml0aG1ldGljT3ZlcmZsb3cAAAAAAA8=",
+        "AAAAAAAAAIhTZXR0bGVzIGEgc2lnbmVkIHF1b3RlIG9uY2UuIEJvdGggc2lkZXMgYXJlIGNvdmVyZWQgYnkgZXNjcm93LCBzbyB0aGUKdGFrZXIgY2FuIGV4ZWN1dGUgd2l0aG91dCB0aGUgcXVvdGVyIHNlbmRpbmcgYSBzZWNvbmQgdHJhbnNhY3Rpb24uAAAADWV4ZWN1dGVfcXVvdGUAAAAAAAADAAAAAAAAAAV0YWtlcgAAAAAAABMAAAAAAAAABXF1b3RlAAAAAAAH0AAAAApQcmljZVF1b3RlAAAAAAAAAAAACXNpZ25hdHVyZQAAAAAAA+4AAABAAAAAAQAAA+kAAAfQAAAAElF1b3RlRXhlY3V0ZWRFdmVudAAAAAAH0AAAAApRdW90ZUVycm9yAAA=",
+        "AAAAAAAAAAAAAAANaXNfbm9uY2VfdXNlZAAAAAAAAAIAAAAAAAAABnF1b3RlcgAAAAAAEwAAAAAAAAAFbm9uY2UAAAAAAAAGAAAAAQAAAAE=",
+        "AAAAAAAAAG9DYW5vbmljYWwgYnl0ZXMgc2lnbmVkIGJ5IHRoZSBxdW90ZXIuIEV4cG9zZWQgc28gb2ZmLWNoYWluIHNpZ25lcnMgYW5kCnRlc3RzIGNhbiByZXByb2R1Y2UgdGhlIHBheWxvYWQgZXhhY3RseS4AAAAADXF1b3RlX3BheWxvYWQAAAAAAAABAAAAAAAAAAVxdW90ZQAAAAAAB9AAAAAKUHJpY2VRdW90ZQAAAAAAAQAAAA4=",
+        "AAAAAAAAAAAAAAANcmV2b2tlX3F1b3RlcgAAAAAAAAIAAAAAAAAABWFkbWluAAAAAAAAEwAAAAAAAAAGcXVvdGVyAAAAAAATAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAAKUXVvdGVFcnJvcgAA",
+        "AAAAAAAAAIFBcHByb3ZlcyBgcXVvdGVyYCB3aXRoIGEgcGVyLXdpbmRvdyBub3Rpb25hbCBjYXAuIFRoZSBwdWJsaWMga2V5IG11c3QKYWxyZWFkeSBiZSBjb25maWd1cmVkIHdpdGggW2BTZWxmOjpzZXRfcXVvdGVyX3B1YmxpY19rZXlgXS4AAAAAAAAOYXBwcm92ZV9xdW90ZXIAAAAAAAMAAAAAAAAABWFkbWluAAAAAAAAEwAAAAAAAAAGcXVvdGVyAAAAAAATAAAAAAAAAAxtYXhfbm90aW9uYWwAAAALAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAAKUXVvdGVFcnJvcgAA",
+        "AAAAAAAAAAAAAAAOcXVvdGVyX3Byb2ZpbGUAAAAAAAEAAAAAAAAABnF1b3RlcgAAAAAAEwAAAAEAAAPoAAAH0AAAAA1RdW90ZXJQcm9maWxlAAAA",
+        "AAAAAAAAAAAAAAAPcXVvdGVfaW52ZW50b3J5AAAAAAIAAAAAAAAABnF1b3RlcgAAAAAAEwAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAQAAB9AAAAAOUXVvdGVJbnZlbnRvcnkAAA==",
+        "AAAAAQAAAAAAAAAAAAAADVF1b3RlclByb2ZpbGUAAAAAAAAFAAAAAAAAAAhhcHByb3ZlZAAAAAEAAAAAAAAADG1heF9ub3Rpb25hbAAAAAsAAAAAAAAACnB1YmxpY19rZXkAAAAAA+4AAAAgAAAAAAAAAA93aW5kb3dfbm90aW9uYWwAAAAACwAAAAAAAAAMd2luZG93X3N0YXJ0AAAABA==",
+        "AAAAAQAAAAAAAAAAAAAADlF1b3RlSW52ZW50b3J5AAAAAAACAAAAAAAAAARrZXlzAAAACwAAAAAAAAAHcGF5bWVudAAAAAAL",
+        "AAAAAQAAAAAAAAAAAAAAElF1b3RlRXhlY3V0ZWRFdmVudAAAAAAABgAAAAAAAAAIbm90aW9uYWwAAAALAAAAAAAAAAVwcmljZQAAAAAAAAsAAAAAAAAADHByb3RvY29sX2ZlZQAAAAsAAAAAAAAACHF1YW50aXR5AAAACwAAAAAAAAALcm95YWx0eV9mZWUAAAAACwAAAAAAAAAEc2lkZQAAAAQ=",
+        "AAAAAAAAAD5SZWdpc3RlcnMgdGhlIGVkMjU1MTkga2V5IHRydXN0ZWQgdG8gc2lnbiBxdW90ZXMgZm9yIGBxdW90ZXJgLgAAAAAAFXNldF9xdW90ZXJfcHVibGljX2tleQAAAAAAAAMAAAAAAAAABWFkbWluAAAAAAAAEwAAAAAAAAAGcXVvdGVyAAAAAAATAAAAAAAAAApwdWJsaWNfa2V5AAAAAAPuAAAAIAAAAAEAAAPpAAAD7QAAAAAAAAfQAAAAClF1b3RlRXJyb3IAAA==",
+        "AAAAAAAAADRDb25maWd1cmVzIHRoZSBzaWduaW5nIGtleSBhbmQgYXBwcm92YWwgaW4gb25lIGNhbGwuAAAAF2FwcHJvdmVfcXVvdGVyX3dpdGhfa2V5AAAAAAQAAAAAAAAABWFkbWluAAAAAAAAEwAAAAAAAAAGcXVvdGVyAAAAAAATAAAAAAAAAApwdWJsaWNfa2V5AAAAAAPuAAAAIAAAAAAAAAAMbWF4X25vdGlvbmFsAAAACwAAAAEAAAPpAAAD7QAAAAAAAAfQAAAAClF1b3RlRXJyb3IAAA==",
+        "AAAAAAAAAIBFc2Nyb3dzIGtleXMgYW5kIHBheW1lbnQgaW52ZW50b3J5IHNvIGVpdGhlciBzaWRlIGNhbiBleGVjdXRlIHdpdGhvdXQKcmVxdWlyaW5nIHRoZSBxdW90ZXIncyBpbnRlcmFjdGl2ZSBvbi1jaGFpbiBhdXRob3JpemF0aW9uLgAAABdkZXBvc2l0X3F1b3RlX2ludmVudG9yeQAAAAAEAAAAAAAAAAZxdW90ZXIAAAAAABMAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAAEa2V5cwAAAAsAAAAAAAAAB3BheW1lbnQAAAAACwAAAAEAAAPpAAAD7QAAAAAAAAfQAAAAClF1b3RlRXJyb3IAAA==",
+        "AAAAAAAAAAAAAAAYd2l0aGRyYXdfcXVvdGVfaW52ZW50b3J5AAAABAAAAAAAAAAGcXVvdGVyAAAAAAATAAAAAAAAAAZrZXlfaWQAAAAAABMAAAAAAAAABGtleXMAAAALAAAAAAAAAAdwYXltZW50AAAAAAsAAAABAAAD6QAAA+0AAAAAAAAH0AAAAApRdW90ZUVycm9yAAA=" ]),
+      options
+    )
+  }
+  public readonly fromJSON = {
+    initialize: this.txFromJSON<Result<void>>,
+        execute_quote: this.txFromJSON<Result<QuoteExecutedEvent>>,
+        is_nonce_used: this.txFromJSON<boolean>,
+        quote_payload: this.txFromJSON<Buffer>,
+        revoke_quoter: this.txFromJSON<Result<void>>,
+        approve_quoter: this.txFromJSON<Result<void>>,
+        quoter_profile: this.txFromJSON<Option<QuoterProfile>>,
+        quote_inventory: this.txFromJSON<QuoteInventory>,
+        set_quoter_public_key: this.txFromJSON<Result<void>>,
+        approve_quoter_with_key: this.txFromJSON<Result<void>>,
+        deposit_quote_inventory: this.txFromJSON<Result<void>>,
+        withdraw_quote_inventory: this.txFromJSON<Result<void>>
+  }
+}

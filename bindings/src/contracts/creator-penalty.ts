@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: creator-penalty
-// Interface SHA-256: f0b5d94543a65cc492618fc354303c4626ade17a978d4eea2959b6d3188aadfe
+// Interface SHA-256: 81ab89d5db65075b4a1ace6286c1dd842646c47af3381a0426ae2aee535ff5f4
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -38,10 +38,25 @@ if (typeof window !== "undefined") {
 
 
 export const Errors = {
+  /**
+   * Contract has already been initialized.
+   */
   1: {message:"AlreadyInitialized"},
+  /**
+   * Caller is not authorized to perform this action.
+   */
   2: {message:"Unauthorized"},
+  /**
+   * Penalty amount must be greater than zero.
+   */
   3: {message:"InvalidAmount"},
+  /**
+   * Creator or slash record not found.
+   */
   4: {message:"NotFound"},
+  /**
+   * Creator has already been slashed for this violation.
+   */
   5: {message:"AlreadySlashed"}
 }
 
@@ -94,7 +109,7 @@ export class Client extends ContractClient {
     super(
       new ContractSpec([ "AAAAAAAAAAAAAAAFc2xhc2gAAAAAAAADAAAAAAAAAAdjcmVhdG9yAAAAABMAAAAAAAAABmFtb3VudAAAAAAACwAAAAAAAAAGcmVhc29uAAAAAAAQAAAAAQAAA+kAAAPtAAAAAAAAAAM=",
         "AAAAAAAAAAAAAAAHcmVzb2x2ZQAAAAABAAAAAAAAAAdjcmVhdG9yAAAAABMAAAABAAAD6QAAA+0AAAAAAAAAAw==",
-        "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAABQAAAAAAAAASQWxyZWFkeUluaXRpYWxpemVkAAAAAAABAAAAAAAAAAxVbmF1dGhvcml6ZWQAAAACAAAAAAAAAA1JbnZhbGlkQW1vdW50AAAAAAAAAwAAAAAAAAAITm90Rm91bmQAAAAEAAAAAAAAAA5BbHJlYWR5U2xhc2hlZAAAAAAABQ==",
+        "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAABQAAACZDb250cmFjdCBoYXMgYWxyZWFkeSBiZWVuIGluaXRpYWxpemVkLgAAAAAAEkFscmVhZHlJbml0aWFsaXplZAAAAAAAAQAAADBDYWxsZXIgaXMgbm90IGF1dGhvcml6ZWQgdG8gcGVyZm9ybSB0aGlzIGFjdGlvbi4AAAAMVW5hdXRob3JpemVkAAAAAgAAAClQZW5hbHR5IGFtb3VudCBtdXN0IGJlIGdyZWF0ZXIgdGhhbiB6ZXJvLgAAAAAAAA1JbnZhbGlkQW1vdW50AAAAAAAAAwAAACJDcmVhdG9yIG9yIHNsYXNoIHJlY29yZCBub3QgZm91bmQuAAAAAAAITm90Rm91bmQAAAAEAAAANENyZWF0b3IgaGFzIGFscmVhZHkgYmVlbiBzbGFzaGVkIGZvciB0aGlzIHZpb2xhdGlvbi4AAAAOQWxyZWFkeVNsYXNoZWQAAAAAAAU=",
         "AAAAAAAAAAAAAAAKaW5pdGlhbGl6ZQAAAAAAAQAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAQAAA+kAAAPtAAAAAAAAAAM=",
         "AAAAAQAAAAAAAAAAAAAACVZpb2xhdGlvbgAAAAAAAAQAAAAAAAAABmFtb3VudAAAAAAACwAAAAAAAAAHY3JlYXRvcgAAAAATAAAAAAAAAAZyZWFzb24AAAAAABAAAAAAAAAACHJlc29sdmVkAAAAAQ==",
         "AAAAAAAAAAAAAAANZ2V0X3Zpb2xhdGlvbgAAAAAAAAEAAAAAAAAAB2NyZWF0b3IAAAAAEwAAAAEAAAPpAAAH0AAAAAlWaW9sYXRpb24AAAAAAAAD" ]),
