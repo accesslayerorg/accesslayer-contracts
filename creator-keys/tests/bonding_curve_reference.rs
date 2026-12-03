@@ -28,8 +28,7 @@ fn replay_reference_vectors() {
         let expected_fee = parse(8);
         let actual_buy = compute_price(base, slope, supply, quantity, preset).unwrap();
         let actual_sell = compute_price(base, slope, supply, quantity, preset).unwrap();
-        let actual_fee =
-            creator_keys::CreatorKeysContract::apply_percentage_fee(actual_buy, bps).unwrap();
+        let actual_fee = creator_keys::math::apply_percentage_fee(actual_buy, bps).unwrap();
         for (name, expected, actual) in [
             ("buy", expected_buy, actual_buy),
             ("sell", expected_sell, actual_sell),
@@ -47,8 +46,7 @@ fn replay_reference_vectors() {
             actual_buy - actual_fee <= actual_buy,
             "buy fee increased trader proceeds: {line}"
         );
-        let sell_fee =
-            creator_keys::CreatorKeysContract::apply_percentage_fee(actual_sell, bps).unwrap();
+        let sell_fee = creator_keys::math::apply_percentage_fee(actual_sell, bps).unwrap();
         assert!(
             actual_sell - sell_fee <= actual_buy + actual_fee,
             "round trip creates value: {line}"
