@@ -5,12 +5,15 @@
 //! receive a pro-rata share of the creator's fee reserve before the proposal takes
 //! effect. Execution is blocked until the window closes.
 use crate::{
-    assert_is_admin, balance_checkpoints, constants, extend_key_ttl_to_full_window,
-    read_creator_fee_recipient_balance, read_registered_creator_profile, write_creator_supply,
-    ContractError, CreatorKeysContract, CreatorKeysContractArgs, CreatorKeysContractClient,
+    assert_is_admin, balance_checkpoints, constants, credit_holder_pending_dividend,
+    extend_key_ttl_to_full_window, read_creator_fee_recipient_balance,
+    read_registered_creator_profile, write_creator_supply, ContractError, CreatorKeysContract,
+    CreatorKeysContractArgs, CreatorKeysContractClient,
 };
 use common::guard::ReentrancyGuard;
-use soroban_sdk::{contractimpl, contracttype, symbol_short, Address, Env, String};
+use soroban_sdk::{
+    contractimpl, contracttype, symbol_short, Address, Env, String, TryFromVal, Val,
+};
 
 pub const VOTING_SECONDS: u64 = 72 * 60 * 60;
 pub const EXECUTION_DELAY_SECONDS: u64 = 24 * 60 * 60;
@@ -67,6 +70,23 @@ pub struct ProtocolProposal {
     pub ragequit_cap: u32,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub(crate) struct LegacyProtocolProposal {
+    pub id: u32,
+    pub proposer: Address,
+    pub key_id: Address,
+    pub parameter: ProtocolParameter,
+    pub new_value: i128,
+    pub description: String,
+    pub snapshot_supply: u32,
+    pub voting_ends_at: u64,
+    pub executable_at: u64,
+    pub votes_for: u64,
+    pub votes_against: u64,
+    pub executed: bool,
+}
+
 /// Rage-quit settings stored per-proposal in persistent storage.
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[contracttype]
@@ -97,11 +117,38 @@ pub enum GovernanceKey {
 
 fn read_proposal(env: &Env, id: u32) -> Result<ProtocolProposal, ContractError> {
     let key = GovernanceKey::ProtocolGovProposal(id);
-    let proposal = env
+    let stored: Val = env
         .storage()
         .persistent()
         .get(&key)
         .ok_or(ContractError::ProposalNotFound)?;
+    let proposal = match ProtocolProposal::try_from_val(env, &stored) {
+        Ok(proposal) => proposal,
+        Err(_) => {
+            let legacy = LegacyProtocolProposal::try_from_val(env, &stored)
+                .map_err(|_| ContractError::SchemaVersionUnsupported)?;
+            let proposal = ProtocolProposal {
+                id: legacy.id,
+                proposer: legacy.proposer,
+                key_id: legacy.key_id,
+                parameter: legacy.parameter,
+                new_value: legacy.new_value,
+                description: legacy.description,
+                snapshot_supply: legacy.snapshot_supply,
+                voting_ends_at: legacy.voting_ends_at,
+                executable_at: legacy.executable_at,
+                votes_for: legacy.votes_for,
+                votes_against: legacy.votes_against,
+                executed: legacy.executed,
+                ragequit_window_start_ledger: 0,
+                ragequit_window_end_ledger: 0,
+                ragequit_exits: 0,
+                ragequit_cap: 0,
+            };
+            env.storage().persistent().set(&key, &proposal);
+            proposal
+        }
+    };
     extend_key_ttl_to_full_window(env, &key);
     Ok(proposal)
 }
@@ -365,6 +412,9 @@ impl CreatorKeysContract {
     /// - The proposal must not have been executed yet.
     /// - The cumulative exits for this proposal must not exceed the cap.
     /// - The holder must not have already rage-quit on this proposal.
+    ///
+    /// Any payout is credited to the holder's claimable dividend balance. The
+    /// returned amount is informational; this contract does not transfer tokens.
     pub fn ragequit(
         env: Env,
         holder: Address,
@@ -470,6 +520,7 @@ impl CreatorKeysContract {
             env.storage().persistent().set(&reserve_key, &new_reserve);
             extend_key_ttl_to_full_window(&env, &reserve_key);
         }
+        credit_holder_pending_dividend(&env, &proposal.key_id, &holder, payout)?;
 
         // 4. Mark holder as exited.
         env.storage().persistent().set(&exited_key, &true);

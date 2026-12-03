@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: creator-keys
-// Interface SHA-256: e4151c334baaecb24d8468bb90dfb059a84375badfc948f4a9dcc02347115364
+// Interface SHA-256: f5c7fd7b676bfec562acf713ca070b96e68402b9357966a4ea2a6d552d75bfb3
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -3334,7 +3334,18 @@ export interface PaymentAssetRemovedEvent {
   token: string;
 }
 
-export type GovernanceKey = {tag: "ProtocolGovConfig", values: void} | {tag: "ProtocolGovNextId", values: void} | {tag: "ProtocolGovProposal", values: readonly [u32]} | {tag: "ProtocolGovWeight", values: readonly [u32, string]} | {tag: "ProtocolGovVoted", values: readonly [u32, string]};
+export type GovernanceKey = {tag: "ProtocolGovConfig", values: void} | {tag: "ProtocolGovNextId", values: void} | {tag: "ProtocolGovProposal", values: readonly [u32]} | {tag: "ProtocolGovWeight", values: readonly [u32, string]} | {tag: "ProtocolGovVoted", values: readonly [u32, string]} | {tag: "ProtocolGovVoteDir", values: readonly [u32, string]} | {tag: "RageQuitWindowLedgers", values: void} | {tag: "MaxRageQuitBps", values: void} | {tag: "RageQuitExited", values: readonly [u32, string]};
+
+
+/**
+ * Rage-quit settings stored per-proposal in persistent storage.
+ */
+export interface RageQuitEvent {
+  holder: string;
+  keys_burned: u32;
+  payout: i128;
+  proposal_id: u32;
+}
 
 
 export interface GovernanceConfig {
@@ -3352,6 +3363,24 @@ export interface ProtocolProposal {
   new_value: i128;
   parameter: ProtocolParameter;
   proposer: string;
+  /**
+ * Maximum keys that may rage-quit (max_ragequit_bps * snapshot_supply / 10_000).
+ */
+ragequit_cap: u32;
+  /**
+ * Running total of keys burned through rage-quit for this proposal.
+ */
+ragequit_exits: u32;
+  /**
+ * Ledger sequence number at which the rage-quit window closes. Execution is
+ * blocked before this ledger.
+ */
+ragequit_window_end_ledger: u32;
+  /**
+ * Ledger sequence number at which the rage-quit window opens (= voting end ledger).
+ * Zero means rage-quit is not configured for this proposal.
+ */
+ragequit_window_start_ledger: u32;
   snapshot_supply: u32;
   votes_against: u64;
   votes_for: u64;
@@ -12533,6 +12562,26 @@ export interface Client {
   compact_supply: ({caller, key_id, before_ledger}: {caller: string, key_id: string, before_ledger: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<u32>>>
 
   /**
+   * Construct and simulate a ragequit transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Burn `amount` keys and receive a pro-rata share of the creator's fee reserve.
+   * 
+   * Eligibility:
+   * - The holder must NOT have voted in favour of the proposal.
+   * - The holder must have held keys at the snapshot (`ProtocolGovWeight > 0`).
+   * - The rage-quit window must be open (after voting ends, before `ragequit_window_end_ledger`).
+   * - The proposal must not have been executed yet.
+   * - The cumulative exits for this proposal must not exceed the cap.
+   * - The holder must not have already rage-quit on this proposal.
+   */
+  ragequit: ({holder, proposal_id, amount}: {holder: string, proposal_id: u32, amount: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<i128>>>
+
+  /**
+   * Construct and simulate a ragequit_open transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Returns `true` when the rage-quit window for `proposal_id` is currently open.
+   */
+  ragequit_open: ({proposal_id}: {proposal_id: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<boolean>>>
+
+  /**
    * Construct and simulate a create_proposal transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    */
   create_proposal: ({proposer, parameter, new_value, description}: {proposer: string, parameter: ProtocolParameter, new_value: i128, description: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<u32>>>
@@ -12541,6 +12590,7 @@ export interface Client {
    * Construct and simulate a execute_proposal transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Permissionless execution, after 72h voting and a further 24h delay.
    * At least 10% of snapshot supply must vote, with a strict yes majority.
+   * Blocked until the rage-quit window has closed.
    */
   execute_proposal: ({proposal_id}: {proposal_id: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
@@ -12548,6 +12598,20 @@ export interface Client {
    * Construct and simulate a cast_proposal_vote transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    */
   cast_proposal_vote: ({voter, proposal_id, support}: {voter: string, proposal_id: u32, support: boolean}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a set_ragequit_window transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Admin sets the number of ledgers the rage-quit window stays open after
+   * voting closes. Must be in `1..=MAX_RAGEQUIT_WINDOW_LEDGERS`.
+   */
+  set_ragequit_window: ({admin, window_ledgers}: {admin: string, window_ledgers: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a set_max_ragequit_bps transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Admin sets the maximum fraction of snapshot supply that may rage-quit per
+   * proposal, expressed in basis points. Must be in `1..=MAX_RAGEQUIT_BPS_CEILING`.
+   */
+  set_max_ragequit_bps: ({admin, max_bps}: {admin: string, max_bps: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a get_protocol_proposal transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
@@ -13410,13 +13474,18 @@ export class Client extends ContractClient {
         "AAAAAQAAAAAAAAAAAAAAElBheW1lbnRBc3NldENvbmZpZwAAAAAABAAAAAAAAAAIZGVjaW1hbHMAAAAEAAAAAAAAAAlpc19hY3RpdmUAAAAAAAABAAAAAAAAAAtyYXRlX29yYWNsZQAAAAATAAAAAAAAAAV0b2tlbgAAAAAAABM=",
         "AAAAAQAAAAAAAAAAAAAAFlBheW1lbnRBc3NldEFkZGVkRXZlbnQAAAAAAAQAAAAAAAAABWFkbWluAAAAAAAAEwAAAAAAAAAIZGVjaW1hbHMAAAAEAAAAAAAAAAtyYXRlX29yYWNsZQAAAAATAAAAAAAAAAV0b2tlbgAAAAAAABM=",
         "AAAAAQAAAAAAAAAAAAAAGFBheW1lbnRBc3NldFJlbW92ZWRFdmVudAAAAAIAAAAAAAAABWFkbWluAAAAAAAAEwAAAAAAAAAFdG9rZW4AAAAAAAAT",
+        "AAAAAAAAAfJCdXJuIGBhbW91bnRgIGtleXMgYW5kIHJlY2VpdmUgYSBwcm8tcmF0YSBzaGFyZSBvZiB0aGUgY3JlYXRvcidzIGZlZSByZXNlcnZlLgoKRWxpZ2liaWxpdHk6Ci0gVGhlIGhvbGRlciBtdXN0IE5PVCBoYXZlIHZvdGVkIGluIGZhdm91ciBvZiB0aGUgcHJvcG9zYWwuCi0gVGhlIGhvbGRlciBtdXN0IGhhdmUgaGVsZCBrZXlzIGF0IHRoZSBzbmFwc2hvdCAoYFByb3RvY29sR292V2VpZ2h0ID4gMGApLgotIFRoZSByYWdlLXF1aXQgd2luZG93IG11c3QgYmUgb3BlbiAoYWZ0ZXIgdm90aW5nIGVuZHMsIGJlZm9yZSBgcmFnZXF1aXRfd2luZG93X2VuZF9sZWRnZXJgKS4KLSBUaGUgcHJvcG9zYWwgbXVzdCBub3QgaGF2ZSBiZWVuIGV4ZWN1dGVkIHlldC4KLSBUaGUgY3VtdWxhdGl2ZSBleGl0cyBmb3IgdGhpcyBwcm9wb3NhbCBtdXN0IG5vdCBleGNlZWQgdGhlIGNhcC4KLSBUaGUgaG9sZGVyIG11c3Qgbm90IGhhdmUgYWxyZWFkeSByYWdlLXF1aXQgb24gdGhpcyBwcm9wb3NhbC4AAAAAAAhyYWdlcXVpdAAAAAMAAAAAAAAABmhvbGRlcgAAAAAAEwAAAAAAAAALcHJvcG9zYWxfaWQAAAAABAAAAAAAAAAGYW1vdW50AAAAAAAEAAAAAQAAA+kAAAALAAAH0AAAAA1Db250cmFjdEVycm9yAAAA",
+        "AAAAAAAAAE1SZXR1cm5zIGB0cnVlYCB3aGVuIHRoZSByYWdlLXF1aXQgd2luZG93IGZvciBgcHJvcG9zYWxfaWRgIGlzIGN1cnJlbnRseSBvcGVuLgAAAAAAAA1yYWdlcXVpdF9vcGVuAAAAAAAAAQAAAAAAAAALcHJvcG9zYWxfaWQAAAAABAAAAAEAAAPpAAAAAQAAB9AAAAANQ29udHJhY3RFcnJvcgAAAA==",
         "AAAAAAAAAAAAAAAPY3JlYXRlX3Byb3Bvc2FsAAAAAAQAAAAAAAAACHByb3Bvc2VyAAAAEwAAAAAAAAAJcGFyYW1ldGVyAAAAAAAH0AAAABFQcm90b2NvbFBhcmFtZXRlcgAAAAAAAAAAAAAJbmV3X3ZhbHVlAAAAAAAACwAAAAAAAAALZGVzY3JpcHRpb24AAAAAEAAAAAEAAAPpAAAABAAAB9AAAAANQ29udHJhY3RFcnJvcgAAAA==",
-        "AAAAAgAAAAAAAAAAAAAADUdvdmVybmFuY2VLZXkAAAAAAAAFAAAAAAAAAAAAAAARUHJvdG9jb2xHb3ZDb25maWcAAAAAAAAAAAAAAAAAABFQcm90b2NvbEdvdk5leHRJZAAAAAAAAAEAAAAAAAAAE1Byb3RvY29sR292UHJvcG9zYWwAAAAAAQAAAAQAAAABAAAAAAAAABFQcm90b2NvbEdvdldlaWdodAAAAAAAAAIAAAAEAAAAEwAAAAEAAAAAAAAAEFByb3RvY29sR292Vm90ZWQAAAACAAAABAAAABM=",
-        "AAAAAAAAAIpQZXJtaXNzaW9ubGVzcyBleGVjdXRpb24sIGFmdGVyIDcyaCB2b3RpbmcgYW5kIGEgZnVydGhlciAyNGggZGVsYXkuCkF0IGxlYXN0IDEwJSBvZiBzbmFwc2hvdCBzdXBwbHkgbXVzdCB2b3RlLCB3aXRoIGEgc3RyaWN0IHllcyBtYWpvcml0eS4AAAAAABBleGVjdXRlX3Byb3Bvc2FsAAAAAQAAAAAAAAALcHJvcG9zYWxfaWQAAAAABAAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADUNvbnRyYWN0RXJyb3IAAAA=",
+        "AAAAAgAAAAAAAAAAAAAADUdvdmVybmFuY2VLZXkAAAAAAAAJAAAAAAAAAAAAAAARUHJvdG9jb2xHb3ZDb25maWcAAAAAAAAAAAAAAAAAABFQcm90b2NvbEdvdk5leHRJZAAAAAAAAAEAAAAAAAAAE1Byb3RvY29sR292UHJvcG9zYWwAAAAAAQAAAAQAAAABAAAAAAAAABFQcm90b2NvbEdvdldlaWdodAAAAAAAAAIAAAAEAAAAEwAAAAEAAAAAAAAAEFByb3RvY29sR292Vm90ZWQAAAACAAAABAAAABMAAAABAAAAUShwcm9wb3NhbF9pZCwgaG9sZGVyKSAtPiB2b3RlIGRpcmVjdGlvbjogdHJ1ZSA9IHZvdGVkIGZvciwgZmFsc2UgPSB2b3RlZCBhZ2FpbnN0LgAAAAAAABJQcm90b2NvbEdvdlZvdGVEaXIAAAAAAAIAAAAEAAAAEwAAAAAAAAA0UmFnZS1xdWl0IHdpbmRvdyBsZW5ndGggaW4gbGVkZ2VycyAoZ2xvYmFsIHNldHRpbmcpLgAAABVSYWdlUXVpdFdpbmRvd0xlZGdlcnMAAAAAAAAAAAAAQU1heGltdW0gcmFnZS1xdWl0IGNhcCBpbiBicHMgb2Ygc25hcHNob3Qgc3VwcGx5IChnbG9iYWwgc2V0dGluZykuAAAAAAAADk1heFJhZ2VRdWl0QnBzAAAAAAABAAAATShwcm9wb3NhbF9pZCwgaG9sZGVyKSAtPiB0cnVlIHdoZW4gdGhlIGhvbGRlciBoYXMgcmFnZS1xdWl0IG9uIHRoaXMgcHJvcG9zYWwuAAAAAAAADlJhZ2VRdWl0RXhpdGVkAAAAAAACAAAABAAAABM=",
+        "AAAAAQAAAD1SYWdlLXF1aXQgc2V0dGluZ3Mgc3RvcmVkIHBlci1wcm9wb3NhbCBpbiBwZXJzaXN0ZW50IHN0b3JhZ2UuAAAAAAAAAAAAAA1SYWdlUXVpdEV2ZW50AAAAAAAABAAAAAAAAAAGaG9sZGVyAAAAAAATAAAAAAAAAAtrZXlzX2J1cm5lZAAAAAAEAAAAAAAAAAZwYXlvdXQAAAAAAAsAAAAAAAAAC3Byb3Bvc2FsX2lkAAAAAAQ=",
+        "AAAAAAAAALlQZXJtaXNzaW9ubGVzcyBleGVjdXRpb24sIGFmdGVyIDcyaCB2b3RpbmcgYW5kIGEgZnVydGhlciAyNGggZGVsYXkuCkF0IGxlYXN0IDEwJSBvZiBzbmFwc2hvdCBzdXBwbHkgbXVzdCB2b3RlLCB3aXRoIGEgc3RyaWN0IHllcyBtYWpvcml0eS4KQmxvY2tlZCB1bnRpbCB0aGUgcmFnZS1xdWl0IHdpbmRvdyBoYXMgY2xvc2VkLgAAAAAAABBleGVjdXRlX3Byb3Bvc2FsAAAAAQAAAAAAAAALcHJvcG9zYWxfaWQAAAAABAAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADUNvbnRyYWN0RXJyb3IAAAA=",
         "AAAAAAAAAAAAAAASY2FzdF9wcm9wb3NhbF92b3RlAAAAAAADAAAAAAAAAAV2b3RlcgAAAAAAABMAAAAAAAAAC3Byb3Bvc2FsX2lkAAAAAAQAAAAAAAAAB3N1cHBvcnQAAAAAAQAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADUNvbnRyYWN0RXJyb3IAAAA=",
         "AAAAAQAAAAAAAAAAAAAAEEdvdmVybmFuY2VDb25maWcAAAACAAAAAAAAAAZrZXlfaWQAAAAAABMAAAAAAAAAD21pbmltdW1fYmFsYW5jZQAAAAAE",
-        "AAAAAQAAAAAAAAAAAAAAEFByb3RvY29sUHJvcG9zYWwAAAAMAAAAAAAAAAtkZXNjcmlwdGlvbgAAAAAQAAAAAAAAAA1leGVjdXRhYmxlX2F0AAAAAAAABgAAAAAAAAAIZXhlY3V0ZWQAAAABAAAAAAAAAAJpZAAAAAAABAAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAAAAAAluZXdfdmFsdWUAAAAAAAALAAAAAAAAAAlwYXJhbWV0ZXIAAAAAAAfQAAAAEVByb3RvY29sUGFyYW1ldGVyAAAAAAAAAAAAAAhwcm9wb3NlcgAAABMAAAAAAAAAD3NuYXBzaG90X3N1cHBseQAAAAAEAAAAAAAAAA12b3Rlc19hZ2FpbnN0AAAAAAAABgAAAAAAAAAJdm90ZXNfZm9yAAAAAAAABgAAAAAAAAAOdm90aW5nX2VuZHNfYXQAAAAAAAY=",
+        "AAAAAQAAAAAAAAAAAAAAEFByb3RvY29sUHJvcG9zYWwAAAAQAAAAAAAAAAtkZXNjcmlwdGlvbgAAAAAQAAAAAAAAAA1leGVjdXRhYmxlX2F0AAAAAAAABgAAAAAAAAAIZXhlY3V0ZWQAAAABAAAAAAAAAAJpZAAAAAAABAAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAAAAAAluZXdfdmFsdWUAAAAAAAALAAAAAAAAAAlwYXJhbWV0ZXIAAAAAAAfQAAAAEVByb3RvY29sUGFyYW1ldGVyAAAAAAAAAAAAAAhwcm9wb3NlcgAAABMAAABOTWF4aW11bSBrZXlzIHRoYXQgbWF5IHJhZ2UtcXVpdCAobWF4X3JhZ2VxdWl0X2JwcyAqIHNuYXBzaG90X3N1cHBseSAvIDEwXzAwMCkuAAAAAAAMcmFnZXF1aXRfY2FwAAAABAAAAEFSdW5uaW5nIHRvdGFsIG9mIGtleXMgYnVybmVkIHRocm91Z2ggcmFnZS1xdWl0IGZvciB0aGlzIHByb3Bvc2FsLgAAAAAAAA5yYWdlcXVpdF9leGl0cwAAAAAABAAAAGVMZWRnZXIgc2VxdWVuY2UgbnVtYmVyIGF0IHdoaWNoIHRoZSByYWdlLXF1aXQgd2luZG93IGNsb3Nlcy4gRXhlY3V0aW9uIGlzCmJsb2NrZWQgYmVmb3JlIHRoaXMgbGVkZ2VyLgAAAAAAABpyYWdlcXVpdF93aW5kb3dfZW5kX2xlZGdlcgAAAAAABAAAAItMZWRnZXIgc2VxdWVuY2UgbnVtYmVyIGF0IHdoaWNoIHRoZSByYWdlLXF1aXQgd2luZG93IG9wZW5zICg9IHZvdGluZyBlbmQgbGVkZ2VyKS4KWmVybyBtZWFucyByYWdlLXF1aXQgaXMgbm90IGNvbmZpZ3VyZWQgZm9yIHRoaXMgcHJvcG9zYWwuAAAAABxyYWdlcXVpdF93aW5kb3dfc3RhcnRfbGVkZ2VyAAAABAAAAAAAAAAPc25hcHNob3Rfc3VwcGx5AAAAAAQAAAAAAAAADXZvdGVzX2FnYWluc3QAAAAAAAAGAAAAAAAAAAl2b3Rlc19mb3IAAAAAAAAGAAAAAAAAAA52b3RpbmdfZW5kc19hdAAAAAAABg==",
+        "AAAAAAAAAINBZG1pbiBzZXRzIHRoZSBudW1iZXIgb2YgbGVkZ2VycyB0aGUgcmFnZS1xdWl0IHdpbmRvdyBzdGF5cyBvcGVuIGFmdGVyCnZvdGluZyBjbG9zZXMuIE11c3QgYmUgaW4gYDEuLj1NQVhfUkFHRVFVSVRfV0lORE9XX0xFREdFUlNgLgAAAAATc2V0X3JhZ2VxdWl0X3dpbmRvdwAAAAACAAAAAAAAAAVhZG1pbgAAAAAAABMAAAAAAAAADndpbmRvd19sZWRnZXJzAAAAAAAEAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAANQ29udHJhY3RFcnJvcgAAAA==",
         "AAAAAgAAAAAAAAAAAAAAEVByb3RvY29sUGFyYW1ldGVyAAAAAAAAAwAAAAAAAAAAAAAACEtleVByaWNlAAAAAAAAAAAAAAAKQ3VydmVTbG9wZQAAAAAAAAAAAAAAAAAJQm9uZFNsYXNoAAAA",
+        "AAAAAAAAAJlBZG1pbiBzZXRzIHRoZSBtYXhpbXVtIGZyYWN0aW9uIG9mIHNuYXBzaG90IHN1cHBseSB0aGF0IG1heSByYWdlLXF1aXQgcGVyCnByb3Bvc2FsLCBleHByZXNzZWQgaW4gYmFzaXMgcG9pbnRzLiBNdXN0IGJlIGluIGAxLi49TUFYX1JBR0VRVUlUX0JQU19DRUlMSU5HYC4AAAAAAAAUc2V0X21heF9yYWdlcXVpdF9icHMAAAACAAAAAAAAAAVhZG1pbgAAAAAAABMAAAAAAAAAB21heF9icHMAAAAABAAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADUNvbnRyYWN0RXJyb3IAAAA=",
         "AAAAAAAAAAAAAAAVZ2V0X3Byb3RvY29sX3Byb3Bvc2FsAAAAAAAAAQAAAAAAAAALcHJvcG9zYWxfaWQAAAAABAAAAAEAAAPpAAAH0AAAABBQcm90b2NvbFByb3Bvc2FsAAAH0AAAAA1Db250cmFjdEVycm9yAAAA",
         "AAAAAAAAAI9BZG1pbiBzZWxlY3RzIHRoZSBwcm90b2NvbCdzIGVsZWN0b3JhdGUgb25jZS4gUHJvcG9zZXJzIGNhbm5vdCBjaG9vc2UKdGhlaXIgb3duIHF1b3J1bSwgZWxpZ2liaWxpdHksIHZvdGluZyB3aW5kb3cgb3IgZXhlY3V0YWJsZSBwYXJhbWV0ZXIgc2V0LgAAAAAdY29uZmlndXJlX3Byb3RvY29sX2dvdmVybmFuY2UAAAAAAAADAAAAAAAAAAVhZG1pbgAAAAAAABMAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAAPbWluaW11bV9iYWxhbmNlAAAAAAQAAAABAAAD6QAAA+0AAAAAAAAH0AAAAA1Db250cmFjdEVycm9yAAAA",
         "AAAAAwAAACRBY3Rpb25zIHRoYXQgY2FuIGJlIGdhdGVkIGJ5IGJhZGdlcy4AAAAAAAAAEEJhZGdlR2F0ZWRBY3Rpb24AAAADAAAAAAAAAANCdXkAAAAAAQAAAAAAAAAFQ2xhaW0AAAAAAAACAAAAAAAAAARWb3RlAAAAAw==",
@@ -14179,9 +14248,13 @@ export class Client extends ContractClient {
         supply_at: this.txFromJSON<u32>,
         balance_at: this.txFromJSON<u32>,
         compact_supply: this.txFromJSON<Result<u32>>,
+        ragequit: this.txFromJSON<Result<i128>>,
+        ragequit_open: this.txFromJSON<Result<boolean>>,
         create_proposal: this.txFromJSON<Result<u32>>,
         execute_proposal: this.txFromJSON<Result<void>>,
         cast_proposal_vote: this.txFromJSON<Result<void>>,
+        set_ragequit_window: this.txFromJSON<Result<void>>,
+        set_max_ragequit_bps: this.txFromJSON<Result<void>>,
         get_protocol_proposal: this.txFromJSON<Result<ProtocolProposal>>,
         configure_protocol_governance: this.txFromJSON<Result<void>>,
         bundle_buy: this.txFromJSON<Result<BundleExecutedEvent>>,

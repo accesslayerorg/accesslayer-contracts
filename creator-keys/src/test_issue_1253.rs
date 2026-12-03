@@ -3,8 +3,9 @@
 #![cfg(test)]
 
 use crate::{
-    protocol_governance::ProtocolParameter, ContractError, CreatorKeysContract,
-    CreatorKeysContractClient, RegisterCreatorParams,
+    protocol_governance::{GovernanceKey, LegacyProtocolProposal, ProtocolParameter},
+    ContractError, CreatorKeysContract, CreatorKeysContractClient, RegisterCreatorParams,
+    CURRENT_STORAGE_VERSION,
 };
 use soroban_sdk::{
     testutils::{Address as _, Events as _, Ledger as _},
@@ -17,6 +18,7 @@ const SLOPE: i128 = 100;
 struct Ctx {
     env: Env,
     client: CreatorKeysContractClient<'static>,
+    contract_id: Address,
     admin: Address,
     creator: Address,
 }
@@ -56,6 +58,7 @@ fn setup() -> Ctx {
     Ctx {
         env,
         client,
+        contract_id: cid,
         admin,
         creator,
     }
@@ -157,6 +160,10 @@ fn voted_against_holder_can_ragequit_and_payout_is_pro_rata() {
     // holder_a rage-quits 1 key — payout is non-negative
     let payout = ctx.client.ragequit(&holder_a, &pid, &1u32);
     assert!(payout >= 0, "payout must be non-negative");
+    assert_eq!(
+        ctx.client.get_claimable_dividend(&ctx.creator, &holder_a),
+        payout
+    );
 
     // Balance reduced by 1
     assert_eq!(ctx.client.get_key_balance(&ctx.creator, &holder_a), 0);
@@ -358,6 +365,44 @@ fn non_snapshot_holder_cannot_ragequit() {
 
     let result = ctx.client.try_ragequit(&late_holder, &pid, &1u32);
     assert_eq!(result, Err(Ok(ContractError::RageQuitNotEligible)));
+}
+
+#[test]
+fn migration_disables_ragequit_for_legacy_proposals() {
+    let ctx = setup();
+    let legacy = LegacyProtocolProposal {
+        id: 0,
+        proposer: ctx.admin.clone(),
+        key_id: ctx.creator.clone(),
+        parameter: ProtocolParameter::KeyPrice,
+        new_value: 2_000,
+        description: String::from_str(&ctx.env, "legacy proposal"),
+        snapshot_supply: 1,
+        voting_ends_at: 10_000,
+        executable_at: 20_000,
+        votes_for: 0,
+        votes_against: 0,
+        executed: false,
+    };
+    ctx.env.as_contract(&ctx.contract_id, || {
+        ctx.env
+            .storage()
+            .persistent()
+            .set(&GovernanceKey::ProtocolGovNextId, &1u32);
+        ctx.env
+            .storage()
+            .persistent()
+            .set(&GovernanceKey::ProtocolGovProposal(0), &legacy);
+    });
+
+    assert_eq!(ctx.client.migrate(&ctx.admin), CURRENT_STORAGE_VERSION);
+
+    let migrated = ctx.client.get_protocol_proposal(&0);
+    assert_eq!(migrated.ragequit_window_start_ledger, 0);
+    assert_eq!(migrated.ragequit_window_end_ledger, 0);
+    assert_eq!(migrated.ragequit_exits, 0);
+    assert_eq!(migrated.ragequit_cap, 0);
+    assert!(!ctx.client.ragequit_open(&0));
 }
 
 // ─── Acceptance criterion: set_ragequit_window validates bounds ──────────────

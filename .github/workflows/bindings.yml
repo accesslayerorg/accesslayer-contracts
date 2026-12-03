@@ -56,12 +56,17 @@ jobs:
       - name: Generate bindings
         run: ./scripts/generate-bindings.sh
 
+      - name: Refresh creator-keys upgrade fixture
+        run: cp target/wasm32v1-none/release/creator_keys.wasm creator-keys/test_wasm/contract.wasm
+
       - name: Upload generated bindings
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: generated-bindings
-          path: bindings/
+          name: generated-contract-artifacts
+          path: |
+            bindings/
+            creator-keys/test_wasm/contract.wasm
 
       - name: Fail if committed bindings are stale
         run: |

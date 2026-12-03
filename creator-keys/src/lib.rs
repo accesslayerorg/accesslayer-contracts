@@ -2142,7 +2142,7 @@ pub struct RetentionPolicy {
 }
 
 /// Current storage layout version. Bump when `DataKey` or stored types change.
-pub const CURRENT_STORAGE_VERSION: u32 = 1;
+pub const CURRENT_STORAGE_VERSION: u32 = 2;
 /// Lifecycle state of a creator's archive (#709).
 ///
 /// A creator is `Active` until `archive_creator` records a manifest for it.
@@ -10374,7 +10374,8 @@ impl CreatorKeysContract {
     ///
     /// Admin only. Fails with [`ContractError::AlreadyMigrated`] once the stored
     /// version has reached the current one. Existing balances, supply and
-    /// pending records are not rewritten.
+    /// pending records are not rewritten. Legacy governance proposals are
+    /// upgraded lazily when read.
     pub fn migrate(env: Env, admin: Address) -> Result<u32, ContractError> {
         admin.require_auth();
         assert_is_admin(&env, &admin)?;
