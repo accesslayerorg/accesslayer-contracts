@@ -3,8 +3,8 @@
 #![cfg(test)]
 
 use crate::{
-    protocol_governance::{ProtocolParameter, DEFAULT_RAGEQUIT_WINDOW_LEDGERS},
-    ContractError, CreatorKeysContract, CreatorKeysContractClient, RegisterCreatorParams,
+    protocol_governance::ProtocolParameter, ContractError, CreatorKeysContract,
+    CreatorKeysContractClient, RegisterCreatorParams,
 };
 use soroban_sdk::{
     testutils::{Address as _, Events as _, Ledger as _},
@@ -75,6 +75,22 @@ fn advance_time(env: &Env, secs: u64) {
     env.ledger().set(l);
 }
 
+fn advance_to_ragequit_open(ctx: &Ctx, proposal_id: &u32) {
+    let proposal = ctx.client.get_protocol_proposal(proposal_id);
+    let current = ctx.env.ledger().sequence();
+    if current < proposal.ragequit_window_start_ledger {
+        advance_ledgers(&ctx.env, proposal.ragequit_window_start_ledger - current);
+    }
+}
+
+fn advance_past_ragequit_window(ctx: &Ctx, proposal_id: &u32) {
+    let proposal = ctx.client.get_protocol_proposal(proposal_id);
+    let current = ctx.env.ledger().sequence();
+    if current < proposal.ragequit_window_end_ledger {
+        advance_ledgers(&ctx.env, proposal.ragequit_window_end_ledger - current);
+    }
+}
+
 /// Helper: buy one key for `buyer` and return the payment used.
 fn buy_one(ctx: &Ctx, buyer: &Address) {
     let quote = ctx.client.get_buy_quote(&ctx.creator);
@@ -106,7 +122,7 @@ fn voted_for_holder_cannot_ragequit() {
     ctx.client.cast_proposal_vote(&holder, &pid, &true);
 
     // Open rage-quit window
-    advance_ledgers(&ctx.env, DEFAULT_RAGEQUIT_WINDOW_LEDGERS / 2 + 1);
+    advance_to_ragequit_open(&ctx, &pid);
 
     let result = ctx.client.try_ragequit(&holder, &pid, &1u32);
     assert_eq!(result, Err(Ok(ContractError::RageQuitVotedFor)));
@@ -131,7 +147,7 @@ fn voted_against_holder_can_ragequit_and_payout_is_pro_rata() {
     ctx.client.cast_proposal_vote(&holder_b, &pid, &true);
 
     // Open rage-quit window
-    advance_ledgers(&ctx.env, DEFAULT_RAGEQUIT_WINDOW_LEDGERS / 2 + 1);
+    advance_to_ragequit_open(&ctx, &pid);
 
     assert!(ctx.client.ragequit_open(&pid));
 
@@ -167,7 +183,7 @@ fn abstainer_can_ragequit() {
     let pid = make_proposal(&ctx, &holder);
     // holder does NOT vote
 
-    advance_ledgers(&ctx.env, DEFAULT_RAGEQUIT_WINDOW_LEDGERS / 2 + 1);
+    advance_to_ragequit_open(&ctx, &pid);
 
     // Should succeed (payout may be 0 if no reserve)
     let result = ctx.client.try_ragequit(&holder, &pid, &1u32);
@@ -193,16 +209,11 @@ fn execution_blocked_while_ragequit_window_open() {
     // Advance past voting + execution delay (timestamp)
     advance_time(&ctx.env, 72 * 3600 + 24 * 3600 + 1);
 
-    // But ledger sequence is still inside the window
-    // (window end hasn't been reached)
-    let proposal = ctx.client.get_protocol_proposal(&pid);
-    // Advance ledger to just before window end
-    let now = ctx.env.ledger().sequence();
-    if now < proposal.ragequit_window_end_ledger {
-        // Still inside window → execute should fail
-        let result = ctx.client.try_execute_proposal(&pid);
-        assert_eq!(result, Err(Ok(ContractError::RageQuitWindowClosed)));
-    }
+    advance_to_ragequit_open(&ctx, &pid);
+
+    // The voting delay has elapsed, but the rage-quit window is still open.
+    let result = ctx.client.try_execute_proposal(&pid);
+    assert_eq!(result, Err(Ok(ContractError::RageQuitWindowClosed)));
 }
 
 // ─── Acceptance criterion: execution succeeds after window closes ─────────────
@@ -218,7 +229,7 @@ fn execution_succeeds_after_ragequit_window_closes() {
 
     // Advance both timestamp (past timelock) and ledger (past window)
     advance_time(&ctx.env, 72 * 3600 + 24 * 3600 + 1);
-    advance_ledgers(&ctx.env, DEFAULT_RAGEQUIT_WINDOW_LEDGERS + 1);
+    advance_past_ragequit_window(&ctx, &pid);
 
     // Should succeed now
     ctx.client.execute_proposal(&pid);
@@ -238,7 +249,7 @@ fn ragequit_after_window_reverts() {
     let pid = make_proposal(&ctx, &holder);
 
     // Advance ledger past window end
-    advance_ledgers(&ctx.env, DEFAULT_RAGEQUIT_WINDOW_LEDGERS + 1);
+    advance_past_ragequit_window(&ctx, &pid);
 
     let result = ctx.client.try_ragequit(&holder, &pid, &1u32);
     assert_eq!(result, Err(Ok(ContractError::RageQuitWindowClosed)));
@@ -271,7 +282,7 @@ fn ragequit_cap_is_enforced() {
         ctx.client.cast_proposal_vote(h, &pid, &false);
     }
 
-    advance_ledgers(&ctx.env, DEFAULT_RAGEQUIT_WINDOW_LEDGERS / 2 + 1);
+    advance_to_ragequit_open(&ctx, &pid);
 
     let proposal = ctx.client.get_protocol_proposal(&pid);
     let cap = proposal.ragequit_cap; // should be 2
@@ -312,7 +323,7 @@ fn ragequit_emits_event() {
     let pid = make_proposal(&ctx, &holder);
     // abstainer — no vote cast
 
-    advance_ledgers(&ctx.env, DEFAULT_RAGEQUIT_WINDOW_LEDGERS / 2 + 1);
+    advance_to_ragequit_open(&ctx, &pid);
 
     ctx.client.ragequit(&holder, &pid, &1u32);
 
@@ -343,7 +354,7 @@ fn non_snapshot_holder_cannot_ragequit() {
     let late_holder = Address::generate(&ctx.env);
     buy_one(&ctx, &late_holder);
 
-    advance_ledgers(&ctx.env, DEFAULT_RAGEQUIT_WINDOW_LEDGERS / 2 + 1);
+    advance_to_ragequit_open(&ctx, &pid);
 
     let result = ctx.client.try_ragequit(&late_holder, &pid, &1u32);
     assert_eq!(result, Err(Ok(ContractError::RageQuitNotEligible)));
