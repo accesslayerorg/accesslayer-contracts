@@ -169,13 +169,17 @@ impl PersonhoodHookContract {
             .instance()
             .get(&DataKey::UnlinkCooldown)
             .unwrap_or(0);
-        let now = env.ledger().timestamp();
-        if let Some(last_unlink) = env
+        let last_unlink: Option<u64> = env
             .storage()
             .persistent()
-            .get::<_, u64>(&DataKey::LastUnlink(wallet.clone()))
-        {
-            if now < last_unlink.saturating_add(cooldown) {
+            .get(&DataKey::LastUnlink(wallet.clone()));
+        let now = env.ledger().timestamp();
+
+        if let Some(last_unlink) = last_unlink {
+            let cooldown_ends_at = last_unlink
+                .checked_add(cooldown)
+                .ok_or(PersonhoodError::ArithmeticOverflow)?;
+            if now < cooldown_ends_at {
                 return Err(PersonhoodError::CooldownActive);
             }
         }
@@ -316,7 +320,12 @@ impl PersonhoodHookContract {
 #[cfg(test)]
 mod test {
     use super::*;
-    use soroban_sdk::{testutils::Address as _, Env};
+    use soroban_sdk::{
+        testutils::{Address as _, Ledger as _},
+        Env,
+    };
+
+    const UNLINK_COOLDOWN_SECONDS: u64 = 86_400;
 
     fn setup() -> (Env, PersonhoodHookContractClient<'static>, Address) {
         let env = Env::default();
@@ -324,7 +333,7 @@ mod test {
         let admin = Address::generate(&env);
         let contract_id = env.register(PersonhoodHookContract, ());
         let client = PersonhoodHookContractClient::new(&env, &contract_id);
-        client.initialize(&admin, &1, &86400); // 1 wallet, 1 day cooldown
+        client.initialize(&admin, &1, &UNLINK_COOLDOWN_SECONDS);
         (env, client, admin)
     }
 
@@ -385,15 +394,18 @@ mod test {
     #[test]
     fn test_unlinking_subject_to_cooldown() {
         let (env, client, _admin) = setup();
+        // The first unlink should succeed even at timestamp zero.
+        env.ledger().set_timestamp(0);
         let wallet = Address::generate(&env);
         let person_id = BytesN::from_array(&env, &[1u8; 32]);
-        let valid_until = env.ledger().timestamp() + 3600;
+        let now = env.ledger().timestamp();
+        let valid_until = now + UNLINK_COOLDOWN_SECONDS + 1;
         let signature = Bytes::from_array(&env, &[1, 2, 3, 4]);
 
         client.link_person(&wallet, &person_id, &valid_until, &signature);
         client.unlink_person(&wallet);
 
-        // Try to link again immediately (cooldown: 86400 seconds)
+        // Relinking is allowed immediately; the cooldown applies to the next unlink.
         let person_id_2 = BytesN::from_array(&env, &[2u8; 32]);
         client.link_person(&wallet, &person_id_2, &valid_until, &signature);
 
@@ -402,6 +414,10 @@ mod test {
             client.try_unlink_person(&wallet),
             Err(Ok(PersonhoodError::CooldownActive))
         );
+
+        env.ledger().set_timestamp(now + UNLINK_COOLDOWN_SECONDS);
+        client.unlink_person(&wallet);
+        assert_eq!(client.person_of(&wallet), None);
     }
 
     #[test]
@@ -459,7 +475,7 @@ mod test {
         let (env, client, _admin) = setup();
         let wallet = Address::generate(&env);
         let person_id = BytesN::from_array(&env, &[1u8; 32]);
-        let valid_until = 0u64; // Expired: timestamp 0 is never in the future
+        let valid_until = 0; // Expired at the default ledger timestamp.
         let signature = Bytes::from_array(&env, &[1, 2, 3, 4]);
 
         assert_eq!(

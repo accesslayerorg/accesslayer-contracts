@@ -1,0 +1,217 @@
+// AUTO-GENERATED FILE - DO NOT EDIT.
+// Source contract: presale-reservations
+// Interface SHA-256: 9a8b41a0d00b59af104aecceb2b5e5429f67145e87c46b14b80a858015e61154
+// Regenerate with: ./scripts/generate-bindings.sh
+import { Buffer } from "buffer";
+import { Address } from "@stellar/stellar-sdk";
+import {
+  AssembledTransaction,
+  Client as ContractClient,
+  ClientOptions as ContractClientOptions,
+  MethodOptions,
+  Result,
+  Spec as ContractSpec,
+} from "@stellar/stellar-sdk/contract";
+import type {
+  u32,
+  i32,
+  u64,
+  i64,
+  u128,
+  i128,
+  u256,
+  i256,
+  Option,
+  Timepoint,
+  Duration,
+} from "@stellar/stellar-sdk/contract";
+export * from "@stellar/stellar-sdk";
+export * as contract from "@stellar/stellar-sdk/contract";
+export * as rpc from "@stellar/stellar-sdk/rpc";
+
+if (typeof window !== "undefined") {
+  //@ts-ignore Buffer exists
+  window.Buffer = window.Buffer || Buffer;
+}
+
+
+
+
+export type DataKey = {tag: "Admin", values: void} | {tag: "PaymentToken", values: void} | {tag: "KeyToken", values: void} | {tag: "Treasury", values: void} | {tag: "RoyaltyRecipient", values: void} | {tag: "Sale", values: readonly [string]} | {tag: "Reservation", values: readonly [string, string]};
+
+
+export interface SaleConfig {
+  available_keys: i128;
+  cancellation_fee_bps: u32;
+  creator: string;
+  deposit_per_key: i128;
+  end_ledger: u32;
+  key_id: string;
+  launch_configured: boolean;
+  launch_price: i128;
+  max_per_wallet: u32;
+  max_reservations: u32;
+  proceeds: i128;
+  protocol_fee_bps: u32;
+  public_open_ledger: u32;
+  royalty_bps: u32;
+  total_reserved: u32;
+}
+
+
+export interface Reservation {
+  deposit: i128;
+  quantity: u32;
+}
+
+export const ReservationError = {
+  1: {message:"AlreadyInitialized"},
+  2: {message:"NotInitialized"},
+  3: {message:"Unauthorized"},
+  4: {message:"AlreadyOpen"},
+  5: {message:"SaleNotFound"},
+  6: {message:"InvalidConfiguration"},
+  7: {message:"InvalidAmount"},
+  8: {message:"ReservationClosed"},
+  9: {message:"ReservationExists"},
+  10: {message:"NoReservation"},
+  11: {message:"CapacityExceeded"},
+  12: {message:"WalletCapExceeded"},
+  13: {message:"LaunchNotConfigured"},
+  14: {message:"ConversionNotOpen"},
+  15: {message:"ConversionWindowClosed"},
+  16: {message:"InsufficientKeys"},
+  17: {message:"ArithmeticOverflow"}
+}
+
+
+export interface ReservationEvent {
+  amount: i128;
+  quantity: u32;
+}
+
+export interface Client {
+  /**
+   * Construct and simulate a convert transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Converts a reservation during the priority window, crediting the
+   * deposit against the launch cost and fees.
+   */
+  convert: ({buyer, key_id}: {buyer: string, key_id: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<i128>>>
+
+  /**
+   * Construct and simulate a reserve transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Locks `quantity * deposit_per_key` for `buyer`.
+   */
+  reserve: ({buyer, key_id, quantity}: {buyer: string, key_id: string, quantity: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<i128>>>
+
+  /**
+   * Construct and simulate a get_sale transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   */
+  get_sale: ({key_id}: {key_id: string}, options?: MethodOptions) => Promise<AssembledTransaction<Option<SaleConfig>>>
+
+  /**
+   * Construct and simulate a fund_keys transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Escrows keys that will be delivered on conversion or public purchase.
+   */
+  fund_keys: ({creator, key_id, amount}: {creator: string, key_id: string, amount: i128}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a initialize transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   */
+  initialize: ({admin, payment_token, key_token, treasury, royalty_recipient}: {admin: string, payment_token: string, key_token: string, treasury: string, royalty_recipient: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a public_buy transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Public purchases only become available after the priority window.
+   */
+  public_buy: ({buyer, key_id, quantity}: {buyer: string, key_id: string, quantity: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<i128>>>
+
+  /**
+   * Construct and simulate a get_reservation transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   */
+  get_reservation: ({buyer, key_id}: {buyer: string, key_id: string}, options?: MethodOptions) => Promise<AssembledTransaction<Option<Reservation>>>
+
+  /**
+   * Construct and simulate a configure_launch transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Sets launch pricing, the priority window and fee configuration.
+   */
+  configure_launch: ({creator, key_id, launch_price, max_per_wallet, public_open_ledger, cancellation_fee_bps, protocol_fee_bps, royalty_bps}: {creator: string, key_id: string, launch_price: i128, max_per_wallet: u32, public_open_ledger: u32, cancellation_fee_bps: u32, protocol_fee_bps: u32, royalty_bps: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a open_reservations transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Opens the reservation book for `key_id`. The launch parameters are
+   * configured separately with [`Self::configure_launch`].
+   */
+  open_reservations: ({creator, key_id, max_reservations, deposit_per_key, end_ledger}: {creator: string, key_id: string, max_reservations: u32, deposit_per_key: i128, end_ledger: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a withdraw_proceeds transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Creator withdraws sale proceeds held after fees are paid out.
+   */
+  withdraw_proceeds: ({creator, key_id}: {creator: string, key_id: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<i128>>>
+
+  /**
+   * Construct and simulate a cancel_reservation transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Refunds the deposit minus the configured fee before the deadline.
+   */
+  cancel_reservation: ({buyer, key_id}: {buyer: string, key_id: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<i128>>>
+
+  /**
+   * Construct and simulate a refund_unconverted transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Refunds unconverted deposits after the priority window closes.
+   */
+  refund_unconverted: ({buyer, key_id}: {buyer: string, key_id: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<i128>>>
+
+}
+export class Client extends ContractClient {
+  static async deploy<T = Client>(
+    /** Options for initializing a Client as well as for calling a method, with extras specific to deploying. */
+    options: MethodOptions &
+      Omit<ContractClientOptions, "contractId"> & {
+        /** The hash of the Wasm blob, which must already be installed on-chain. */
+        wasmHash: Buffer | string;
+        /** Salt used to generate the contract's ID. Passed through to {@link Operation.createCustomContract}. Default: random. */
+        salt?: Buffer | Uint8Array;
+        /** The format used to decode `wasmHash`, if it's provided as a string. */
+        format?: "hex" | "base64";
+      }
+  ): Promise<AssembledTransaction<T>> {
+    return ContractClient.deploy(null, options)
+  }
+  constructor(public readonly options: ContractClientOptions) {
+    super(
+      new ContractSpec([ "AAAAAAAAAGpDb252ZXJ0cyBhIHJlc2VydmF0aW9uIGR1cmluZyB0aGUgcHJpb3JpdHkgd2luZG93LCBjcmVkaXRpbmcgdGhlCmRlcG9zaXQgYWdhaW5zdCB0aGUgbGF1bmNoIGNvc3QgYW5kIGZlZXMuAAAAAAAHY29udmVydAAAAAACAAAAAAAAAAVidXllcgAAAAAAABMAAAAAAAAABmtleV9pZAAAAAAAEwAAAAEAAAPpAAAACwAAB9AAAAAQUmVzZXJ2YXRpb25FcnJvcg==",
+        "AAAAAAAAAC9Mb2NrcyBgcXVhbnRpdHkgKiBkZXBvc2l0X3Blcl9rZXlgIGZvciBgYnV5ZXJgLgAAAAAHcmVzZXJ2ZQAAAAADAAAAAAAAAAVidXllcgAAAAAAABMAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAAIcXVhbnRpdHkAAAAEAAAAAQAAA+kAAAALAAAH0AAAABBSZXNlcnZhdGlvbkVycm9y",
+        "AAAAAAAAAAAAAAAIZ2V0X3NhbGUAAAABAAAAAAAAAAZrZXlfaWQAAAAAABMAAAABAAAD6AAAB9AAAAAKU2FsZUNvbmZpZwAA",
+        "AAAAAAAAAEVFc2Nyb3dzIGtleXMgdGhhdCB3aWxsIGJlIGRlbGl2ZXJlZCBvbiBjb252ZXJzaW9uIG9yIHB1YmxpYyBwdXJjaGFzZS4AAAAAAAAJZnVuZF9rZXlzAAAAAAAAAwAAAAAAAAAHY3JlYXRvcgAAAAATAAAAAAAAAAZrZXlfaWQAAAAAABMAAAAAAAAABmFtb3VudAAAAAAACwAAAAEAAAPpAAAD7QAAAAAAAAfQAAAAEFJlc2VydmF0aW9uRXJyb3I=",
+        "AAAAAgAAAAAAAAAAAAAAB0RhdGFLZXkAAAAABwAAAAAAAAAAAAAABUFkbWluAAAAAAAAAAAAAAAAAAAMUGF5bWVudFRva2VuAAAAAAAAAAAAAAAIS2V5VG9rZW4AAAAAAAAAAAAAAAhUcmVhc3VyeQAAAAAAAAAAAAAAEFJveWFsdHlSZWNpcGllbnQAAAABAAAAAAAAAARTYWxlAAAAAQAAABMAAAABAAAAAAAAAAtSZXNlcnZhdGlvbgAAAAACAAAAEwAAABM=",
+        "AAAAAAAAAAAAAAAKaW5pdGlhbGl6ZQAAAAAABQAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAAAAAA1wYXltZW50X3Rva2VuAAAAAAAAEwAAAAAAAAAJa2V5X3Rva2VuAAAAAAAAEwAAAAAAAAAIdHJlYXN1cnkAAAATAAAAAAAAABFyb3lhbHR5X3JlY2lwaWVudAAAAAAAABMAAAABAAAD6QAAA+0AAAAAAAAH0AAAABBSZXNlcnZhdGlvbkVycm9y",
+        "AAAAAAAAAEFQdWJsaWMgcHVyY2hhc2VzIG9ubHkgYmVjb21lIGF2YWlsYWJsZSBhZnRlciB0aGUgcHJpb3JpdHkgd2luZG93LgAAAAAAAApwdWJsaWNfYnV5AAAAAAADAAAAAAAAAAVidXllcgAAAAAAABMAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAAIcXVhbnRpdHkAAAAEAAAAAQAAA+kAAAALAAAH0AAAABBSZXNlcnZhdGlvbkVycm9y",
+        "AAAAAQAAAAAAAAAAAAAAClNhbGVDb25maWcAAAAAAA8AAAAAAAAADmF2YWlsYWJsZV9rZXlzAAAAAAALAAAAAAAAABRjYW5jZWxsYXRpb25fZmVlX2JwcwAAAAQAAAAAAAAAB2NyZWF0b3IAAAAAEwAAAAAAAAAPZGVwb3NpdF9wZXJfa2V5AAAAAAsAAAAAAAAACmVuZF9sZWRnZXIAAAAAAAQAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAARbGF1bmNoX2NvbmZpZ3VyZWQAAAAAAAABAAAAAAAAAAxsYXVuY2hfcHJpY2UAAAALAAAAAAAAAA5tYXhfcGVyX3dhbGxldAAAAAAABAAAAAAAAAAQbWF4X3Jlc2VydmF0aW9ucwAAAAQAAAAAAAAACHByb2NlZWRzAAAACwAAAAAAAAAQcHJvdG9jb2xfZmVlX2JwcwAAAAQAAAAAAAAAEnB1YmxpY19vcGVuX2xlZGdlcgAAAAAABAAAAAAAAAALcm95YWx0eV9icHMAAAAABAAAAAAAAAAOdG90YWxfcmVzZXJ2ZWQAAAAAAAQ=",
+        "AAAAAQAAAAAAAAAAAAAAC1Jlc2VydmF0aW9uAAAAAAIAAAAAAAAAB2RlcG9zaXQAAAAACwAAAAAAAAAIcXVhbnRpdHkAAAAE",
+        "AAAAAAAAAAAAAAAPZ2V0X3Jlc2VydmF0aW9uAAAAAAIAAAAAAAAABWJ1eWVyAAAAAAAAEwAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAQAAA+gAAAfQAAAAC1Jlc2VydmF0aW9uAA==",
+        "AAAAAAAAAD9TZXRzIGxhdW5jaCBwcmljaW5nLCB0aGUgcHJpb3JpdHkgd2luZG93IGFuZCBmZWUgY29uZmlndXJhdGlvbi4AAAAAEGNvbmZpZ3VyZV9sYXVuY2gAAAAIAAAAAAAAAAdjcmVhdG9yAAAAABMAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAAMbGF1bmNoX3ByaWNlAAAACwAAAAAAAAAObWF4X3Blcl93YWxsZXQAAAAAAAQAAAAAAAAAEnB1YmxpY19vcGVuX2xlZGdlcgAAAAAABAAAAAAAAAAUY2FuY2VsbGF0aW9uX2ZlZV9icHMAAAAEAAAAAAAAABBwcm90b2NvbF9mZWVfYnBzAAAABAAAAAAAAAALcm95YWx0eV9icHMAAAAABAAAAAEAAAPpAAAD7QAAAAAAAAfQAAAAEFJlc2VydmF0aW9uRXJyb3I=",
+        "AAAAAAAAAHlPcGVucyB0aGUgcmVzZXJ2YXRpb24gYm9vayBmb3IgYGtleV9pZGAuIFRoZSBsYXVuY2ggcGFyYW1ldGVycyBhcmUKY29uZmlndXJlZCBzZXBhcmF0ZWx5IHdpdGggW2BTZWxmOjpjb25maWd1cmVfbGF1bmNoYF0uAAAAAAAAEW9wZW5fcmVzZXJ2YXRpb25zAAAAAAAABQAAAAAAAAAHY3JlYXRvcgAAAAATAAAAAAAAAAZrZXlfaWQAAAAAABMAAAAAAAAAEG1heF9yZXNlcnZhdGlvbnMAAAAEAAAAAAAAAA9kZXBvc2l0X3Blcl9rZXkAAAAACwAAAAAAAAAKZW5kX2xlZGdlcgAAAAAABAAAAAEAAAPpAAAD7QAAAAAAAAfQAAAAEFJlc2VydmF0aW9uRXJyb3I=",
+        "AAAAAAAAAD1DcmVhdG9yIHdpdGhkcmF3cyBzYWxlIHByb2NlZWRzIGhlbGQgYWZ0ZXIgZmVlcyBhcmUgcGFpZCBvdXQuAAAAAAAAEXdpdGhkcmF3X3Byb2NlZWRzAAAAAAAAAgAAAAAAAAAHY3JlYXRvcgAAAAATAAAAAAAAAAZrZXlfaWQAAAAAABMAAAABAAAD6QAAAAsAAAfQAAAAEFJlc2VydmF0aW9uRXJyb3I=",
+        "AAAAAAAAAEFSZWZ1bmRzIHRoZSBkZXBvc2l0IG1pbnVzIHRoZSBjb25maWd1cmVkIGZlZSBiZWZvcmUgdGhlIGRlYWRsaW5lLgAAAAAAABJjYW5jZWxfcmVzZXJ2YXRpb24AAAAAAAIAAAAAAAAABWJ1eWVyAAAAAAAAEwAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAQAAA+kAAAALAAAH0AAAABBSZXNlcnZhdGlvbkVycm9y",
+        "AAAAAAAAAD5SZWZ1bmRzIHVuY29udmVydGVkIGRlcG9zaXRzIGFmdGVyIHRoZSBwcmlvcml0eSB3aW5kb3cgY2xvc2VzLgAAAAAAEnJlZnVuZF91bmNvbnZlcnRlZAAAAAAAAgAAAAAAAAAFYnV5ZXIAAAAAAAATAAAAAAAAAAZrZXlfaWQAAAAAABMAAAABAAAD6QAAAAsAAAfQAAAAEFJlc2VydmF0aW9uRXJyb3I=",
+        "AAAABAAAAAAAAAAAAAAAEFJlc2VydmF0aW9uRXJyb3IAAAARAAAAAAAAABJBbHJlYWR5SW5pdGlhbGl6ZWQAAAAAAAEAAAAAAAAADk5vdEluaXRpYWxpemVkAAAAAAACAAAAAAAAAAxVbmF1dGhvcml6ZWQAAAADAAAAAAAAAAtBbHJlYWR5T3BlbgAAAAAEAAAAAAAAAAxTYWxlTm90Rm91bmQAAAAFAAAAAAAAABRJbnZhbGlkQ29uZmlndXJhdGlvbgAAAAYAAAAAAAAADUludmFsaWRBbW91bnQAAAAAAAAHAAAAAAAAABFSZXNlcnZhdGlvbkNsb3NlZAAAAAAAAAgAAAAAAAAAEVJlc2VydmF0aW9uRXhpc3RzAAAAAAAACQAAAAAAAAANTm9SZXNlcnZhdGlvbgAAAAAAAAoAAAAAAAAAEENhcGFjaXR5RXhjZWVkZWQAAAALAAAAAAAAABFXYWxsZXRDYXBFeGNlZWRlZAAAAAAAAAwAAAAAAAAAE0xhdW5jaE5vdENvbmZpZ3VyZWQAAAAADQAAAAAAAAARQ29udmVyc2lvbk5vdE9wZW4AAAAAAAAOAAAAAAAAABZDb252ZXJzaW9uV2luZG93Q2xvc2VkAAAAAAAPAAAAAAAAABBJbnN1ZmZpY2llbnRLZXlzAAAAEAAAAAAAAAASQXJpdGhtZXRpY092ZXJmbG93AAAAAAAR",
+        "AAAAAQAAAAAAAAAAAAAAEFJlc2VydmF0aW9uRXZlbnQAAAACAAAAAAAAAAZhbW91bnQAAAAAAAsAAAAAAAAACHF1YW50aXR5AAAABA==" ]),
+      options
+    )
+  }
+  public readonly fromJSON = {
+    convert: this.txFromJSON<Result<i128>>,
+        reserve: this.txFromJSON<Result<i128>>,
+        get_sale: this.txFromJSON<Option<SaleConfig>>,
+        fund_keys: this.txFromJSON<Result<void>>,
+        initialize: this.txFromJSON<Result<void>>,
+        public_buy: this.txFromJSON<Result<i128>>,
+        get_reservation: this.txFromJSON<Option<Reservation>>,
+        configure_launch: this.txFromJSON<Result<void>>,
+        open_reservations: this.txFromJSON<Result<void>>,
+        withdraw_proceeds: this.txFromJSON<Result<i128>>,
+        cancel_reservation: this.txFromJSON<Result<i128>>,
+        refund_unconverted: this.txFromJSON<Result<i128>>
+  }
+}
