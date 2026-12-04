@@ -139,14 +139,6 @@ fn calculate_unlocked_amount(
     }
 
     let elapsed = elapsed_since(current_timestamp, schedule.start_timestamp);
-    let unlocked = (schedule
-        .amount
-        .checked_mul(elapsed as i128)
-        .ok_or(ContractError::ArithmeticOverflow)?)
-        / (schedule.duration_seconds as i128);
-    let elapsed = current_timestamp
-        .checked_sub(schedule.start_timestamp)
-        .ok_or(ContractError::ArithmeticOverflow)?;
     let unlocked = checked_mul_div(
         env,
         schedule.amount,
