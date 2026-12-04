@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: subscription-contract
-// Interface SHA-256: 0796ab6bf7cb47da54f94cdf6326953abf82bbc144fde8b8cfa5afa7a64c0524
+// Interface SHA-256: bb3f7ee60e2a6904a7da0576fdf2849f3884c55e44e17c5de45bf9a4d5ed4d23
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -36,8 +36,6 @@ if (typeof window !== "undefined") {
 
 
 
-
-export type DataKey = {tag: "Subscription", values: readonly [string, u64]};
 
 
 /**
@@ -143,7 +141,6 @@ export class Client extends ContractClient {
   constructor(public readonly options: ContractClientOptions) {
     super(
       new ContractSpec([ "AAAAAAAAAOJDcmVhdGVzIGEgbmV3IHN1YnNjcmlwdGlvbiBmb3IgYSB3YWxsZXQgdG8gYWNjZXNzIGEgY3JlYXRvciBrZXkncyBnYXRlZCBjb250ZW50LgpMb2NrcyBzdWJzY3JpcHRpb24gZmVlIChpbiBhIHJlYWwgaW1wbGVtZW50YXRpb24sIHRoaXMgd291bGQgaGFuZGxlIHBheW1lbnQpLgpTZXRzIGV4cGlyeSB0aW1lc3RhbXAgYmFzZWQgb24gY3VycmVudCBsZWRnZXIgdGltZSArIGR1cmF0aW9uX2RheXMuAAAAAAAJc3Vic2NyaWJlAAAAAAAAAwAAAAAAAAAGd2FsbGV0AAAAAAATAAAAAAAAAAZrZXlfaWQAAAAAAAYAAAAAAAAADWR1cmF0aW9uX2RheXMAAAAAAAAGAAAAAQAAA+kAAAAGAAAH0AAAAA1Db250cmFjdEVycm9yAAAA",
-        "AAAAAgAAAAAAAAAAAAAAB0RhdGFLZXkAAAAAAQAAAAEAAAAAAAAADFN1YnNjcmlwdGlvbgAAAAIAAAATAAAABg==",
         "AAAAAQAAACtTdWJzY3JpcHRpb24gZGF0YSBzdG9yaW5nIGV4cGlyeSB0aW1lc3RhbXAuAAAAAAAAAAAMU3Vic2NyaXB0aW9uAAAAAQAAAAAAAAAGZXhwaXJ5AAAAAAAG",
         "AAAABAAAAAAAAAAAAAAADUNvbnRyYWN0RXJyb3IAAAAAAAADAAAAAAAAABNOb3RQb3NpdGl2ZUR1cmF0aW9uAAAAAAEAAAAAAAAAFFN1YnNjcmlwdGlvbk5vdEZvdW5kAAAAAgAAAAAAAAASQXJpdGhtZXRpY092ZXJmbG93AAAAAAAD",
         "AAAAAAAAAFVSZXR1cm5zIHN1YnNjcmlwdGlvbiBpbmZvcm1hdGlvbiBpbmNsdWRpbmcgYWN0aXZlIHN0YXR1cywgZXhwaXJ5LCBhbmQgZGF5cyByZW1haW5pbmcuAAAAAAAAEGdldF9zdWJzY3JpcHRpb24AAAACAAAAAAAAAAZ3YWxsZXQAAAAAABMAAAAAAAAABmtleV9pZAAAAAAABgAAAAEAAAfQAAAAEFN1YnNjcmlwdGlvbkluZm8=",

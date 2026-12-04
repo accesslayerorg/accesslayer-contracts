@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: fee-discount-contract
-// Interface SHA-256: 13878dc0a50b51d04d0f460abd2b90f1b5de173c7b2a9696d3ab93c0cea0cd6a
+// Interface SHA-256: 2fbc0afe6bf6cd1d9a69e4d7e4a27691d492259be99ea3b426d3a863eab03dc1
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -56,6 +56,10 @@ export interface Discount {
   tier: u32;
 }
 
+export const Errors = {
+  1: {message:"Reentrant"}
+}
+
 export interface Client {
   /**
    * Construct and simulate a set_tiers transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
@@ -101,7 +105,8 @@ export class Client extends ContractClient {
         "AAAAAAAAAAAAAAAKaW5pdGlhbGl6ZQAAAAAAAQAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAQAAA+kAAAPtAAAAAAAAAAM=",
         "AAAAAQAAAAAAAAAAAAAACERpc2NvdW50AAAAAgAAAAAAAAAMZGlzY291bnRfYnBzAAAABAAAAAAAAAAEdGllcgAAAAQ=",
         "AAAAAAAAAAAAAAAMZ2V0X2Rpc2NvdW50AAAAAQAAAAAAAAAGd2FsbGV0AAAAAAATAAAAAQAAB9AAAAAIRGlzY291bnQ=",
-        "AAAAAAAAAAAAAAANcmVjb3JkX3ZvbHVtZQAAAAAAAAIAAAAAAAAABndhbGxldAAAAAAAEwAAAAAAAAAGYW1vdW50AAAAAAALAAAAAQAAA+kAAAfQAAAACERpc2NvdW50AAAAAw==" ]),
+        "AAAAAAAAAAAAAAANcmVjb3JkX3ZvbHVtZQAAAAAAAAIAAAAAAAAABndhbGxldAAAAAAAEwAAAAAAAAAGYW1vdW50AAAAAAALAAAAAQAAA+kAAAfQAAAACERpc2NvdW50AAAAAw==",
+        "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAAAQAAAAAAAAAJUmVlbnRyYW50AAAAAAAAAQ==" ]),
       options
     )
   }
