@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: key-dividend-contract
-// Interface SHA-256: 3b31ce49b52c8e21d4857b976d28f458f731165c7bef17900bce1ec2c12920ea
+// Interface SHA-256: 94d12725fa5314e9e184dad65f549bf8ac66f54c4e35a4c067a37cef6324d735
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";

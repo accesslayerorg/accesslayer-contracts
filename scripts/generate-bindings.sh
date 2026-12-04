@@ -194,10 +194,3 @@ if [ "$STRICT" -eq 1 ] && [ "${#SKIPPED_STRICT[@]}" -gt 0 ]; then
   echo "error: --strict and these contracts could not be built: ${SKIPPED_STRICT[*]}" >&2
   exit 1
 fi
-
-# Report the generated diff when verifying the merged contract interfaces.
-if [[ "${GITHUB_ACTIONS:-}" == "true" ]]; then
-  echo "BEGIN_GENERATED_BINDINGS_DIFF"
-  git diff --no-ext-diff -- bindings
-  echo "END_GENERATED_BINDINGS_DIFF"
-fi
