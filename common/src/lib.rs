@@ -4,6 +4,7 @@ use soroban_sdk::{contractclient, symbol_short, token::TokenClient, Address, Byt
 
 pub mod guard;
 pub mod math;
+pub mod time;
 
 /// Error returned when a token transfer delivers a different amount than expected.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
