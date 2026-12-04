@@ -174,6 +174,26 @@ fn test_place_bid_locks_funds_in_escrow_and_emits_event() {
     assert_eq!(client.get_escrow_balance(&auction_id, &bidder), 1500);
 }
 
+// Invariant: INV-ESC-001 (escrow equals cumulative bids before settlement).
+#[test]
+fn invariant_esc_001_escrow_accumulates_across_multiple_bids() {
+    let env = test_env();
+    let (client, _) = register_launch_auction(&env);
+    let creator = Address::generate(&env);
+    let bidder = Address::generate(&env);
+    let other = Address::generate(&env);
+
+    let auction_id = client.create_auction(&creator, &5u32, &3600u64, &100i128);
+
+    client.place_bid(&bidder, &auction_id, &150i128);
+    client.place_bid(&bidder, &auction_id, &250i128);
+    client.place_bid(&other, &auction_id, &300i128);
+
+    assert_eq!(client.get_escrow_balance(&auction_id, &bidder), 400);
+    assert_eq!(client.get_escrow_balance(&auction_id, &other), 300);
+}
+
+// Invariant: INV-ESC-003 (settlement releases every escrow entry).
 #[test]
 fn test_settle_auction_allocates_from_highest_bid_downward_and_refunds_losing_bids() {
     let env = test_env();
@@ -242,6 +262,7 @@ fn test_settle_auction_allocates_from_highest_bid_downward_and_refunds_losing_bi
     assert_eq!(client.get_clearing_price(&auction_id), Some(500));
 }
 
+// Invariant: INV-ESC-004 (no early or double settlement).
 #[test]
 fn test_cannot_settle_before_close_or_double_settle() {
     let env = test_env();
@@ -288,6 +309,7 @@ fn test_cannot_bid_after_expiration() {
     );
 }
 
+// Invariant: INV-ESC-002 (allocation never exceeds auction supply).
 #[test]
 fn test_undersubscribed_auction_allocates_to_all_bidders() {
     let env = test_env();

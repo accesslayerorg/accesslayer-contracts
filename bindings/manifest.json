@@ -1,0 +1,683 @@
+{
+  "package": "@accesslayer/contracts-bindings",
+  "version": "0.1.0",
+  "sorobanSdk": "22.0.11",
+  "generator": "scripts/generate-bindings.sh",
+  "contracts": [
+    {
+      "name": "batch-trade-contract",
+      "crate": "batch-trade-contract",
+      "crateDir": "batch-trade-contract",
+      "interfaceSha256": "ad4c537f4567493fcbd6986fa6935569dce20a0b5242beb1deb944bfe5bbdc78",
+      "entrypoints": 3,
+      "errorEnums": [
+        "Error"
+      ],
+      "events": [
+        "batch"
+      ]
+    },
+    {
+      "name": "bounty-board",
+      "crate": "bounty-board",
+      "crateDir": "bounty-board",
+      "interfaceSha256": "35791429ca359147bf5e02d255f7b824dae4db29cb3ea9285046211548e8f04d",
+      "entrypoints": 8,
+      "errorEnums": [
+        "ContractError",
+        "Error"
+      ],
+      "events": []
+    },
+    {
+      "name": "creator-keys",
+      "crate": "creator-keys",
+      "crateDir": "creator-keys",
+      "interfaceSha256": "e4151c334baaecb24d8468bb90dfb059a84375badfc948f4a9dcc02347115364",
+      "entrypoints": 540,
+      "errorEnums": [
+        "AllowanceError",
+        "AttestationError",
+        "BondError",
+        "BundleError",
+        "CircuitBreakerRemoteError",
+        "CooldownError",
+        "CurveConfigError",
+        "EmergencyPauseError",
+        "Error",
+        "EscalationError",
+        "EventError",
+        "FeatureError",
+        "LpRewardError",
+        "PollError",
+        "RatingError",
+        "ReputationError",
+        "RescueError",
+        "SellTaxError",
+        "StakingError",
+        "SubscriptionTierError",
+        "SwapError",
+        "TradeLimitError"
+      ],
+      "events": [
+        "acl_upd",
+        "act_canc",
+        "act_exec",
+        "act_prop",
+        "airdrop",
+        "alert_cxl",
+        "alert_reg",
+        "alert_trg",
+        "all_pause",
+        "all_resum",
+        "alloc_clm",
+        "alloc_lck",
+        "alloc_set",
+        "approval",
+        "asset_cfg",
+        "atom_swap",
+        "attester_rotated",
+        "attester_set",
+        "auc_buy",
+        "auc_cfg",
+        "auc_cxl",
+        "auct_cncl",
+        "auct_ext",
+        "auct_fail",
+        "auct_sccs",
+        "auct_strt",
+        "badge_add",
+        "badge_clr",
+        "badge_rmv",
+        "badge_set",
+        "basket_created",
+        "basket_minted",
+        "basket_redeemed",
+        "bat_buy",
+        "bat_sell",
+        "bat_xfer",
+        "BatchTradeExecuted",
+        "bb_fee",
+        "bid_plcd",
+        "bid_refnd",
+        "bond_forf",
+        "BondSlashed",
+        "bundle",
+        "buy_lim",
+        "buyback",
+        "c_fee_upd",
+        "cap_reach",
+        "cap_set",
+        "cb_trig",
+        "cc_add",
+        "cc_rm",
+        "cd_blk",
+        "cd_set",
+        "cd_viol",
+        "ceil_hit",
+        "ceil_rai",
+        "ceil_set",
+        "cfg_upd",
+        "change_approved",
+        "change_executed",
+        "change_proposed",
+        "co_set",
+        "curve_mig",
+        "curve_rst",
+        "CurveUpdateExecuted",
+        "CurveUpdateProposed",
+        "dep_exec",
+        "dep_prop",
+        "deprec",
+        "div_claim",
+        "div_clm",
+        "div_dep",
+        "div_dist",
+        "div_reinv",
+        "dlg_rev",
+        "dlg_set",
+        "erl_unst",
+        "esc_cfg",
+        "evt_clo",
+        "evt_crt",
+        "evt_rdm",
+        "fee_adj",
+        "fee_coll",
+        "fee_tier",
+        "fee_upd",
+        "fl_block",
+        "gov_exec",
+        "gov_new",
+        "gov_snap",
+        "gov_sprn",
+        "gov_vote",
+        "hc_chg",
+        "hcap_upd",
+        "imp_cfg",
+        "imp_ex",
+        "init",
+        "joint_key_created",
+        "key_dep",
+        "key_frz",
+        "key_init",
+        "key_pau",
+        "key_rdm",
+        "key_tier",
+        "key_unfrz",
+        "KeysMerged",
+        "lck_blk",
+        "lck_crt",
+        "lck_rel",
+        "ldbrd_cf",
+        "ldbrd_pr",
+        "ldbrd_tk",
+        "lnch_pnl",
+        "lnch_set",
+        "logic_upg",
+        "lp_alloc",
+        "lp_claim",
+        "lp_rate",
+        "lp_rem",
+        "LPAdded",
+        "m_buy_cmp",
+        "mbq_upd",
+        "merge_ex",
+        "merge_vt",
+        "MergeExecuted",
+        "MergeProposed",
+        "MergeVoteCast",
+        "meta_upd",
+        "mig_exec",
+        "mig_prop",
+        "MIN_HOLD",
+        "ms_reach",
+        "oracle_outlier",
+        "orc_upd",
+        "own_acpt",
+        "own_exec",
+        "own_prop",
+        "p_fee_upd",
+        "pf_trg",
+        "plat_pau",
+        "plat_res",
+        "plat_rq",
+        "poll_cls",
+        "poll_end",
+        "poll_new",
+        "poll_vote",
+        "pp_exec",
+        "pp_prop",
+        "pr_claim",
+        "pr_fund",
+        "prc_snap",
+        "pri_qry",
+        "prop_exec",
+        "prop_ext",
+        "prop_new",
+        "prop_vote",
+        "prot_rev",
+        "qrm_upd",
+        "rated",
+        "recovery_approved",
+        "recovery_cancelled",
+        "recovery_executed",
+        "recovery_initiated",
+        "ref_paid",
+        "referral",
+        "register",
+        "rep_upd",
+        "Rescued",
+        "RescueQueued",
+        "ret_exec",
+        "ret_prop",
+        "rev_clm",
+        "rev_dist",
+        "RoleGranted",
+        "RoleRevoked",
+        "roy_upd",
+        "royalty",
+        "RoyaltyPaid",
+        "rwd_top",
+        "sec_roy",
+        "sell",
+        "sf_add",
+        "SlippageExceeded",
+        "slp_ok",
+        "snap_prn",
+        "snap_take",
+        "SplitExecuted",
+        "SplitProposed",
+        "sprd_upd",
+        "stake",
+        "stk_chl",
+        "stk_clm",
+        "stk_ext",
+        "sub_grant",
+        "sunset",
+        "SupplyMilestoneUnlocked",
+        "swap_exec",
+        "swap_slp",
+        "tax_col",
+        "tax_upd",
+        "tier_new",
+        "tl_canc",
+        "tl_exc",
+        "tl_exec",
+        "tl_prop",
+        "tl_upd",
+        "treas_out",
+        "ttl_ext",
+        "twap_upd",
+        "uniq_trd",
+        "upg_appr",
+        "upg_exec",
+        "vest_clm",
+        "vest_ext",
+        "vest_new",
+        "vlt_dep",
+        "vlt_wdr",
+        "wl_add",
+        "wl_dis",
+        "wl_en",
+        "wl_rem",
+        "xfer",
+        "xfer_from"
+      ]
+    },
+    {
+      "name": "creator-keys-factory",
+      "crate": "creator-keys-factory",
+      "crateDir": "creator-keys-factory",
+      "interfaceSha256": "b9306f2bb3513f90b3a039b2269dcc4adab42f6f2e6b14a78b914f073a172db7",
+      "entrypoints": 549,
+      "errorEnums": [
+        "AllowanceError",
+        "AttestationError",
+        "BondError",
+        "BundleError",
+        "CircuitBreakerRemoteError",
+        "CooldownError",
+        "CurveConfigError",
+        "EmergencyPauseError",
+        "Error",
+        "EscalationError",
+        "EventError",
+        "FactoryError",
+        "FeatureError",
+        "LpRewardError",
+        "PollError",
+        "RatingError",
+        "ReputationError",
+        "RescueError",
+        "SellTaxError",
+        "StakingError",
+        "SubscriptionTierError",
+        "SwapError",
+        "TradeLimitError"
+      ],
+      "events": [
+        "key_depl"
+      ]
+    },
+    {
+      "name": "creator-penalty",
+      "crate": "creator-penalty",
+      "crateDir": "creator-penalty",
+      "interfaceSha256": "81ab89d5db65075b4a1ace6286c1dd842646c47af3381a0426ae2aee535ff5f4",
+      "entrypoints": 4,
+      "errorEnums": [
+        "Error"
+      ],
+      "events": [
+        "slash"
+      ]
+    },
+    {
+      "name": "fee-discount-contract",
+      "crate": "fee-discount-contract",
+      "crateDir": "fee-discount-contract",
+      "interfaceSha256": "13878dc0a50b51d04d0f460abd2b90f1b5de173c7b2a9696d3ab93c0cea0cd6a",
+      "entrypoints": 4,
+      "errorEnums": [
+        "Error"
+      ],
+      "events": [
+        "tier"
+      ]
+    },
+    {
+      "name": "holder-insurance-pool",
+      "crate": "holder-insurance-pool",
+      "crateDir": "holder-insurance-pool",
+      "interfaceSha256": "6b54bd48a955072dc6fa37a97b1c1e14fb8a2aa1e6c9833f92ae789cc66169ff",
+      "entrypoints": 6,
+      "errorEnums": [
+        "Error"
+      ],
+      "events": [
+        "claim",
+        "trigger"
+      ]
+    },
+    {
+      "name": "keeper-registry",
+      "crate": "keeper-registry",
+      "crateDir": "keeper-registry",
+      "interfaceSha256": "632b4dafb5aab5a4ca0867847b77f4e341d65f33ff8d47e5734245d5122be985",
+      "entrypoints": 11,
+      "errorEnums": [
+        "KeeperRegistryError"
+      ],
+      "events": []
+    },
+    {
+      "name": "key-analytics",
+      "crate": "key-analytics",
+      "crateDir": "key-analytics",
+      "interfaceSha256": "af5b013e74c6f932034fe2182a4343f42c02e03a51aed6c5559cbb1f7c2b90b2",
+      "entrypoints": 5,
+      "errorEnums": [
+        "AnalyticsSnapshotError"
+      ],
+      "events": [
+        "snp_take"
+      ]
+    },
+    {
+      "name": "key-dividend-contract",
+      "crate": "key-dividend-contract",
+      "crateDir": "key-dividend-contract",
+      "interfaceSha256": "5b9959270a4074feb18c00d8f4e14f623f01efc8b455fa3385d0bd7f96bda003",
+      "entrypoints": 5,
+      "errorEnums": [
+        "Error",
+        "KeyDividendError"
+      ],
+      "events": []
+    },
+    {
+      "name": "key-health-score",
+      "crate": "key-health-score",
+      "crateDir": "key-health-score",
+      "interfaceSha256": "d897b994c57521fb6f3b629aca5db36064492d90e5057a31aa61f8583f432f70",
+      "entrypoints": 8,
+      "errorEnums": [
+        "HealthScoreError"
+      ],
+      "events": []
+    },
+    {
+      "name": "key-liquidity-depth",
+      "crate": "key-liquidity-depth",
+      "crateDir": "key-liquidity-depth",
+      "interfaceSha256": "11d8c5d109ac438906a459fe8587475cdd4789ea1703bfc79837ddde949712b2",
+      "entrypoints": 6,
+      "errorEnums": [
+        "LiquidityDepthError"
+      ],
+      "events": [
+        "depth_upd"
+      ]
+    },
+    {
+      "name": "key-staking-contract",
+      "crate": "key-staking-contract",
+      "crateDir": "key-staking-contract",
+      "interfaceSha256": "841c02c950804cf0e201e00633d65acffcf477907dd88b43ff5cf926ae6fa217",
+      "entrypoints": 11,
+      "errorEnums": [
+        "KeyStakingError"
+      ],
+      "events": [
+        "ep_dist",
+        "ep_fund",
+        "staked",
+        "unstaked"
+      ]
+    },
+    {
+      "name": "launch-auction",
+      "crate": "launch-auction",
+      "crateDir": "launch-auction",
+      "interfaceSha256": "4fe2a3798b2db0261f3ecea46bde7a75ade3db43a0f20ad1989111012699e547",
+      "entrypoints": 9,
+      "errorEnums": [
+        "AuctionError"
+      ],
+      "events": [
+        "auc_creat",
+        "auc_settl",
+        "bid_place"
+      ]
+    },
+    {
+      "name": "lp-reward-contract",
+      "crate": "lp-reward-contract",
+      "crateDir": "lp-reward-contract",
+      "interfaceSha256": "d149b0cbce369b08dd0734228ed855baad38607781bddf57f1e9357eca051197",
+      "entrypoints": 9,
+      "errorEnums": [
+        "LpRewardError"
+      ],
+      "events": [
+        "lp_claim",
+        "lp_rem",
+        "LPAdded"
+      ]
+    },
+    {
+      "name": "multisig-admin",
+      "crate": "multisig-admin",
+      "crateDir": "multisig-admin",
+      "interfaceSha256": "31eee1d6b354f440ff35a214db31e2bc1b5ae6bc963f6ace88700f245469232f",
+      "entrypoints": 12,
+      "errorEnums": [
+        "MultisigError"
+      ],
+      "events": [
+        "initialized",
+        "ThresholdUpdateExecuted",
+        "ThresholdUpdateProposed"
+      ]
+    },
+    {
+      "name": "nonce-registry",
+      "crate": "nonce-registry",
+      "crateDir": "nonce-registry",
+      "interfaceSha256": "a8fe9c417902fa5c95689fa5ec30a7474a214d37ef9a9beb0e3a3980483c6e3c",
+      "entrypoints": 3,
+      "errorEnums": [
+        "NonceRegistryError"
+      ],
+      "events": []
+    },
+    {
+      "name": "personhood-hook",
+      "crate": "personhood-hook",
+      "crateDir": "personhood-hook",
+      "interfaceSha256": "160ed8c66ab9f58fe45661a4a4e8a9abcb8b04b383d78d9a0f8b1bbd3678b25a",
+      "entrypoints": 9,
+      "errorEnums": [
+        "PersonhoodError"
+      ],
+      "events": []
+    },
+    {
+      "name": "presale-reservations",
+      "crate": "presale-reservations",
+      "crateDir": "presale-reservations",
+      "interfaceSha256": "9a8b41a0d00b59af104aecceb2b5e5429f67145e87c46b14b80a858015e61154",
+      "entrypoints": 12,
+      "errorEnums": [
+        "ReservationError"
+      ],
+      "events": []
+    },
+    {
+      "name": "referral-contract",
+      "crate": "referral-contract",
+      "crateDir": "referral-contract",
+      "interfaceSha256": "8678498646ccd7bbe18e414da18c61d798c6fd4971c75190b6e91ba62417a11c",
+      "entrypoints": 30,
+      "errorEnums": [
+        "ContractError"
+      ],
+      "events": [
+        "init",
+        "ref_clm",
+        "ref_dist",
+        "ref_rwd",
+        "tier_upg"
+      ]
+    },
+    {
+      "name": "safe-mode-contract",
+      "crate": "safe-mode-contract",
+      "crateDir": "safe-mode-contract",
+      "interfaceSha256": "71ccd52f75e1ed8679aaea629d39a92d398b06fd957d0b3f125d71111c0ef6a5",
+      "entrypoints": 5,
+      "errorEnums": [
+        "Error"
+      ],
+      "events": [
+        "mode"
+      ]
+    },
+    {
+      "name": "sealed-launch-auction",
+      "crate": "sealed-launch-auction",
+      "crateDir": "sealed-launch-auction",
+      "interfaceSha256": "fa3afa9a7595fbcadf28cb5c907199ee46dd707c5fa8a6978b6de1fb88ef6956",
+      "entrypoints": 4,
+      "errorEnums": [
+        "Error"
+      ],
+      "events": [
+        "settled"
+      ]
+    },
+    {
+      "name": "session-nonce",
+      "crate": "session-nonce",
+      "crateDir": "session-nonce",
+      "interfaceSha256": "e5d32cc1e810752e612eefb364617d203723aaf100315692293a6befa151dd88",
+      "entrypoints": 2,
+      "errorEnums": [
+        "SessionNonceError"
+      ],
+      "events": []
+    },
+    {
+      "name": "signed-quote-execution",
+      "crate": "signed-quote-execution",
+      "crateDir": "signed-quote-execution",
+      "interfaceSha256": "2157ce69b3c683beefb82be7463c6c0a392068d58b49fa94a2d07164542ce110",
+      "entrypoints": 12,
+      "errorEnums": [
+        "QuoteError"
+      ],
+      "events": []
+    },
+    {
+      "name": "social-metadata-contract",
+      "crate": "social-metadata-contract",
+      "crateDir": "social-metadata-contract",
+      "interfaceSha256": "f41dac852c8bb0991399f1b4a48053970f6964d939cedce79a8162844c82e48d",
+      "entrypoints": 4,
+      "errorEnums": [
+        "Error"
+      ],
+      "events": [
+        "metadata"
+      ]
+    },
+    {
+      "name": "sponsored-transactions",
+      "crate": "sponsored-transactions",
+      "crateDir": "sponsored-transactions",
+      "interfaceSha256": "e0534a8cf43dcd749d3cb561ce2733d5f251f6d834fda1d27cdd4cc16b835efb",
+      "entrypoints": 3,
+      "errorEnums": [
+        "Error"
+      ],
+      "events": [
+        "sponsor"
+      ]
+    },
+    {
+      "name": "storage-cleanup",
+      "crate": "storage-cleanup",
+      "crateDir": "storage-cleanup",
+      "interfaceSha256": "099fce5dc83990f2842e1db041c940c796c53cd4de3e836217c1e607479d08e3",
+      "entrypoints": 9,
+      "errorEnums": [
+        "CleanupError"
+      ],
+      "events": []
+    },
+    {
+      "name": "subscription-contract",
+      "crate": "subscription-contract",
+      "crateDir": "subscription-contract",
+      "interfaceSha256": "0796ab6bf7cb47da54f94cdf6326953abf82bbc144fde8b8cfa5afa7a64c0524",
+      "entrypoints": 4,
+      "errorEnums": [
+        "ContractError"
+      ],
+      "events": [
+        "sub_crt",
+        "sub_ren"
+      ]
+    },
+    {
+      "name": "treasury-diversification",
+      "crate": "treasury-diversification",
+      "crateDir": "treasury-diversification",
+      "interfaceSha256": "c13f603b5848b0122d85da3080b8ea14cd8ee3730fa351c6bda418a70099c392",
+      "entrypoints": 9,
+      "errorEnums": [
+        "DiversificationError"
+      ],
+      "events": []
+    },
+    {
+      "name": "vesting-contract",
+      "crate": "vesting-contract",
+      "crateDir": "vesting-contract",
+      "interfaceSha256": "ba99d2348271cace1912a0720a4246bc3d2eb45482b39aaaf3a078c76a1b0abc",
+      "entrypoints": 10,
+      "errorEnums": [
+        "ContractError",
+        "Error"
+      ],
+      "events": [
+        "admin_accepted",
+        "admin_proposed",
+        "admin_transfer_cancelled",
+        "vest_clm",
+        "vest_new"
+      ]
+    },
+    {
+      "name": "vote-escrow-contract",
+      "crate": "vote-escrow-contract",
+      "crateDir": "vote-escrow-contract",
+      "interfaceSha256": "77e29735292345c995abc2645b3540f77f2da1e36756fc9f942e2d3dac1bc36a",
+      "entrypoints": 6,
+      "errorEnums": [
+        "Error"
+      ],
+      "events": [
+        "extended",
+        "locked",
+        "withdraw"
+      ]
+    }
+  ],
+  "skipped": [
+    {
+      "crate": "dividend-contract",
+      "reason": "wasm build failed"
+    }
+  ]
+}

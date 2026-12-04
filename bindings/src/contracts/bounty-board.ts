@@ -1,0 +1,237 @@
+// AUTO-GENERATED FILE - DO NOT EDIT.
+// Source contract: bounty-board
+// Interface SHA-256: 35791429ca359147bf5e02d255f7b824dae4db29cb3ea9285046211548e8f04d
+// Regenerate with: ./scripts/generate-bindings.sh
+import { Buffer } from "buffer";
+import { Address } from "@stellar/stellar-sdk";
+import {
+  AssembledTransaction,
+  Client as ContractClient,
+  ClientOptions as ContractClientOptions,
+  MethodOptions,
+  Result,
+  Spec as ContractSpec,
+} from "@stellar/stellar-sdk/contract";
+import type {
+  u32,
+  i32,
+  u64,
+  i64,
+  u128,
+  i128,
+  u256,
+  i256,
+  Option,
+  Timepoint,
+  Duration,
+} from "@stellar/stellar-sdk/contract";
+export * from "@stellar/stellar-sdk";
+export * as contract from "@stellar/stellar-sdk/contract";
+export * as rpc from "@stellar/stellar-sdk/rpc";
+
+if (typeof window !== "undefined") {
+  //@ts-ignore Buffer exists
+  window.Buffer = window.Buffer || Buffer;
+}
+
+
+
+
+
+export interface Bounty {
+  bounty_id: u64;
+  creator: string;
+  deadline_ledger: u32;
+  key_id: string;
+  max_winners: u32;
+  paid: i128;
+  reclaimed: boolean;
+  reward: i128;
+  reward_token: string;
+  winners: u32;
+}
+
+
+/**
+ * Contract-wide configuration. A zero `min_holder_balance` disables holder
+ * gating; a positive value requires every worker to hold at least that many
+ * `key_id` keys when submitting.
+ */
+export interface Config {
+  creator_keys: string;
+  min_holder_balance: u32;
+  reward_token: string;
+}
+
+export type DataKey = {tag: "Config", values: void} | {tag: "NextBountyId", values: void} | {tag: "Bounty", values: readonly [u64]} | {tag: "Submission", values: readonly [u64, string]};
+
+
+export interface Submission {
+  active: boolean;
+  awarded: boolean;
+  proof_hash: Buffer;
+  worker: string;
+}
+
+/**
+ * Contract error variants. Append only — discriminants are ABI.
+ */
+export const ContractError = {
+  1: {message:"AlreadyInitialized"},
+  2: {message:"NotInitialized"},
+  3: {message:"Unauthorized"},
+  4: {message:"InvalidReward"},
+  5: {message:"InvalidMaxWinners"},
+  6: {message:"InvalidDeadline"},
+  7: {message:"BountyNotFound"},
+  8: {message:"DeadlinePassed"},
+  9: {message:"DeadlineNotReached"},
+  10: {message:"NotAHolder"},
+  11: {message:"AlreadyActiveSubmission"},
+  12: {message:"SubmissionNotFound"},
+  13: {message:"NoActiveSubmission"},
+  14: {message:"MaxWinnersReached"},
+  15: {message:"AlreadyReclaimed"},
+  16: {message:"Overflow"}
+}
+
+
+export interface BountyPostedEvent {
+  bounty_id: u64;
+  creator: string;
+  deadline_ledger: u32;
+  key_id: string;
+  max_winners: u32;
+  reward: i128;
+}
+
+
+export interface BountyAwardedEvent {
+  amount: i128;
+  bounty_id: u64;
+  winners: u32;
+  worker: string;
+}
+
+
+export interface SubmissionMadeEvent {
+  bounty_id: u64;
+  proof_hash: Buffer;
+  worker: string;
+}
+
+
+export interface BountyReclaimedEvent {
+  amount: i128;
+  bounty_id: u64;
+  creator: string;
+}
+
+export const Errors = {
+  1: {message:"Reentrant"}
+}
+
+export interface Client {
+  /**
+   * Construct and simulate a init transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Sets the reward token, creator-keys address and holder threshold.
+   * Requires a positive `max_winners` and a future `deadline_ledger` at
+   * posting time. A zero holder threshold disables gating.
+   */
+  init: ({reward_token, creator_keys, min_holder_balance}: {reward_token: string, creator_keys: string, min_holder_balance: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a award transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Awards `reward / max_winners` to an active submission. Only the bounty
+   * creator may award, and no more than `max_winners` workers can be paid.
+   */
+  award: ({creator, bounty_id, worker}: {creator: string, bounty_id: u64, worker: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<i128>>>
+
+  /**
+   * Construct and simulate a submit transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Registers an active submission for `worker`. Each worker may hold only
+   * one active submission per bounty, and re-submission after rejection is
+   * allowed. Holder-gated bounties require the configured key balance.
+   */
+  submit: ({worker, bounty_id, proof_hash}: {worker: string, bounty_id: u64, proof_hash: Buffer}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a get_bounty transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   */
+  get_bounty: ({bounty_id}: {bounty_id: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Result<Bounty>>>
+
+  /**
+   * Construct and simulate a post_bounty transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Creates a bounty and escrows the entire `reward` from `creator`.
+   */
+  post_bounty: ({creator, key_id, reward, deadline_ledger, max_winners}: {creator: string, key_id: string, reward: i128, deadline_ledger: u32, max_winners: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<u64>>>
+
+  /**
+   * Construct and simulate a get_submission transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   */
+  get_submission: ({bounty_id, worker}: {bounty_id: u64, worker: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<Submission>>>
+
+  /**
+   * Construct and simulate a reclaim_unawarded transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Returns the still-unpaid portion of the escrow to the creator once the
+   * deadline has been reached. Already-awarded rewards are never reclaimed.
+   */
+  reclaim_unawarded: ({creator, bounty_id}: {creator: string, bounty_id: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Result<i128>>>
+
+  /**
+   * Construct and simulate a reject_submission transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Deactivates a submission without paying it, freeing the worker to
+   * submit again. Only the bounty creator may reject.
+   */
+  reject_submission: ({creator, bounty_id, worker}: {creator: string, bounty_id: u64, worker: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+}
+export class Client extends ContractClient {
+  static async deploy<T = Client>(
+    /** Options for initializing a Client as well as for calling a method, with extras specific to deploying. */
+    options: MethodOptions &
+      Omit<ContractClientOptions, "contractId"> & {
+        /** The hash of the Wasm blob, which must already be installed on-chain. */
+        wasmHash: Buffer | string;
+        /** Salt used to generate the contract's ID. Passed through to {@link Operation.createCustomContract}. Default: random. */
+        salt?: Buffer | Uint8Array;
+        /** The format used to decode `wasmHash`, if it's provided as a string. */
+        format?: "hex" | "base64";
+      }
+  ): Promise<AssembledTransaction<T>> {
+    return ContractClient.deploy(null, options)
+  }
+  constructor(public readonly options: ContractClientOptions) {
+    super(
+      new ContractSpec([ "AAAAAAAAALxTZXRzIHRoZSByZXdhcmQgdG9rZW4sIGNyZWF0b3Ita2V5cyBhZGRyZXNzIGFuZCBob2xkZXIgdGhyZXNob2xkLgpSZXF1aXJlcyBhIHBvc2l0aXZlIGBtYXhfd2lubmVyc2AgYW5kIGEgZnV0dXJlIGBkZWFkbGluZV9sZWRnZXJgIGF0CnBvc3RpbmcgdGltZS4gQSB6ZXJvIGhvbGRlciB0aHJlc2hvbGQgZGlzYWJsZXMgZ2F0aW5nLgAAAARpbml0AAAAAwAAAAAAAAAMcmV3YXJkX3Rva2VuAAAAEwAAAAAAAAAMY3JlYXRvcl9rZXlzAAAAEwAAAAAAAAASbWluX2hvbGRlcl9iYWxhbmNlAAAAAAAEAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAANQ29udHJhY3RFcnJvcgAAAA==",
+        "AAAAAAAAAI1Bd2FyZHMgYHJld2FyZCAvIG1heF93aW5uZXJzYCB0byBhbiBhY3RpdmUgc3VibWlzc2lvbi4gT25seSB0aGUgYm91bnR5CmNyZWF0b3IgbWF5IGF3YXJkLCBhbmQgbm8gbW9yZSB0aGFuIGBtYXhfd2lubmVyc2Agd29ya2VycyBjYW4gYmUgcGFpZC4AAAAAAAAFYXdhcmQAAAAAAAADAAAAAAAAAAdjcmVhdG9yAAAAABMAAAAAAAAACWJvdW50eV9pZAAAAAAAAAYAAAAAAAAABndvcmtlcgAAAAAAEwAAAAEAAAPpAAAACwAAB9AAAAANQ29udHJhY3RFcnJvcgAAAA==",
+        "AAAAAAAAANBSZWdpc3RlcnMgYW4gYWN0aXZlIHN1Ym1pc3Npb24gZm9yIGB3b3JrZXJgLiBFYWNoIHdvcmtlciBtYXkgaG9sZCBvbmx5Cm9uZSBhY3RpdmUgc3VibWlzc2lvbiBwZXIgYm91bnR5LCBhbmQgcmUtc3VibWlzc2lvbiBhZnRlciByZWplY3Rpb24gaXMKYWxsb3dlZC4gSG9sZGVyLWdhdGVkIGJvdW50aWVzIHJlcXVpcmUgdGhlIGNvbmZpZ3VyZWQga2V5IGJhbGFuY2UuAAAABnN1Ym1pdAAAAAAAAwAAAAAAAAAGd29ya2VyAAAAAAATAAAAAAAAAAlib3VudHlfaWQAAAAAAAAGAAAAAAAAAApwcm9vZl9oYXNoAAAAAAPuAAAAIAAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADUNvbnRyYWN0RXJyb3IAAAA=",
+        "AAAAAQAAAAAAAAAAAAAABkJvdW50eQAAAAAACgAAAAAAAAAJYm91bnR5X2lkAAAAAAAABgAAAAAAAAAHY3JlYXRvcgAAAAATAAAAAAAAAA9kZWFkbGluZV9sZWRnZXIAAAAABAAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAAAAAAttYXhfd2lubmVycwAAAAAEAAAAAAAAAARwYWlkAAAACwAAAAAAAAAJcmVjbGFpbWVkAAAAAAAAAQAAAAAAAAAGcmV3YXJkAAAAAAALAAAAAAAAAAxyZXdhcmRfdG9rZW4AAAATAAAAAAAAAAd3aW5uZXJzAAAAAAQ=",
+        "AAAAAQAAALFDb250cmFjdC13aWRlIGNvbmZpZ3VyYXRpb24uIEEgemVybyBgbWluX2hvbGRlcl9iYWxhbmNlYCBkaXNhYmxlcyBob2xkZXIKZ2F0aW5nOyBhIHBvc2l0aXZlIHZhbHVlIHJlcXVpcmVzIGV2ZXJ5IHdvcmtlciB0byBob2xkIGF0IGxlYXN0IHRoYXQgbWFueQpga2V5X2lkYCBrZXlzIHdoZW4gc3VibWl0dGluZy4AAAAAAAAAAAAABkNvbmZpZwAAAAAAAwAAAAAAAAAMY3JlYXRvcl9rZXlzAAAAEwAAAAAAAAASbWluX2hvbGRlcl9iYWxhbmNlAAAAAAAEAAAAAAAAAAxyZXdhcmRfdG9rZW4AAAAT",
+        "AAAAAgAAAAAAAAAAAAAAB0RhdGFLZXkAAAAABAAAAAAAAAAAAAAABkNvbmZpZwAAAAAAAAAAAAAAAAAMTmV4dEJvdW50eUlkAAAAAQAAAAAAAAAGQm91bnR5AAAAAAABAAAABgAAAAEAAAAAAAAAClN1Ym1pc3Npb24AAAAAAAIAAAAGAAAAEw==",
+        "AAAAAAAAAAAAAAAKZ2V0X2JvdW50eQAAAAAAAQAAAAAAAAAJYm91bnR5X2lkAAAAAAAABgAAAAEAAAPpAAAH0AAAAAZCb3VudHkAAAAAB9AAAAANQ29udHJhY3RFcnJvcgAAAA==",
+        "AAAAAAAAAEBDcmVhdGVzIGEgYm91bnR5IGFuZCBlc2Nyb3dzIHRoZSBlbnRpcmUgYHJld2FyZGAgZnJvbSBgY3JlYXRvcmAuAAAAC3Bvc3RfYm91bnR5AAAAAAUAAAAAAAAAB2NyZWF0b3IAAAAAEwAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAAAAAAZyZXdhcmQAAAAAAAsAAAAAAAAAD2RlYWRsaW5lX2xlZGdlcgAAAAAEAAAAAAAAAAttYXhfd2lubmVycwAAAAAEAAAAAQAAA+kAAAAGAAAH0AAAAA1Db250cmFjdEVycm9yAAAA",
+        "AAAAAQAAAAAAAAAAAAAAClN1Ym1pc3Npb24AAAAAAAQAAAAAAAAABmFjdGl2ZQAAAAAAAQAAAAAAAAAHYXdhcmRlZAAAAAABAAAAAAAAAApwcm9vZl9oYXNoAAAAAAPuAAAAIAAAAAAAAAAGd29ya2VyAAAAAAAT",
+        "AAAAAAAAAAAAAAAOZ2V0X3N1Ym1pc3Npb24AAAAAAAIAAAAAAAAACWJvdW50eV9pZAAAAAAAAAYAAAAAAAAABndvcmtlcgAAAAAAEwAAAAEAAAPpAAAH0AAAAApTdWJtaXNzaW9uAAAAAAfQAAAADUNvbnRyYWN0RXJyb3IAAAA=",
+        "AAAABAAAAD9Db250cmFjdCBlcnJvciB2YXJpYW50cy4gQXBwZW5kIG9ubHkg4oCUIGRpc2NyaW1pbmFudHMgYXJlIEFCSS4AAAAAAAAAAA1Db250cmFjdEVycm9yAAAAAAAAEAAAAAAAAAASQWxyZWFkeUluaXRpYWxpemVkAAAAAAABAAAAAAAAAA5Ob3RJbml0aWFsaXplZAAAAAAAAgAAAAAAAAAMVW5hdXRob3JpemVkAAAAAwAAAAAAAAANSW52YWxpZFJld2FyZAAAAAAAAAQAAAAAAAAAEUludmFsaWRNYXhXaW5uZXJzAAAAAAAABQAAAAAAAAAPSW52YWxpZERlYWRsaW5lAAAAAAYAAAAAAAAADkJvdW50eU5vdEZvdW5kAAAAAAAHAAAAAAAAAA5EZWFkbGluZVBhc3NlZAAAAAAACAAAAAAAAAASRGVhZGxpbmVOb3RSZWFjaGVkAAAAAAAJAAAAAAAAAApOb3RBSG9sZGVyAAAAAAAKAAAAAAAAABdBbHJlYWR5QWN0aXZlU3VibWlzc2lvbgAAAAALAAAAAAAAABJTdWJtaXNzaW9uTm90Rm91bmQAAAAAAAwAAAAAAAAAEk5vQWN0aXZlU3VibWlzc2lvbgAAAAAADQAAAAAAAAARTWF4V2lubmVyc1JlYWNoZWQAAAAAAAAOAAAAAAAAABBBbHJlYWR5UmVjbGFpbWVkAAAADwAAAAAAAAAIT3ZlcmZsb3cAAAAQ",
+        "AAAAAAAAAI5SZXR1cm5zIHRoZSBzdGlsbC11bnBhaWQgcG9ydGlvbiBvZiB0aGUgZXNjcm93IHRvIHRoZSBjcmVhdG9yIG9uY2UgdGhlCmRlYWRsaW5lIGhhcyBiZWVuIHJlYWNoZWQuIEFscmVhZHktYXdhcmRlZCByZXdhcmRzIGFyZSBuZXZlciByZWNsYWltZWQuAAAAAAARcmVjbGFpbV91bmF3YXJkZWQAAAAAAAACAAAAAAAAAAdjcmVhdG9yAAAAABMAAAAAAAAACWJvdW50eV9pZAAAAAAAAAYAAAABAAAD6QAAAAsAAAfQAAAADUNvbnRyYWN0RXJyb3IAAAA=",
+        "AAAAAAAAAHNEZWFjdGl2YXRlcyBhIHN1Ym1pc3Npb24gd2l0aG91dCBwYXlpbmcgaXQsIGZyZWVpbmcgdGhlIHdvcmtlciB0bwpzdWJtaXQgYWdhaW4uIE9ubHkgdGhlIGJvdW50eSBjcmVhdG9yIG1heSByZWplY3QuAAAAABFyZWplY3Rfc3VibWlzc2lvbgAAAAAAAAMAAAAAAAAAB2NyZWF0b3IAAAAAEwAAAAAAAAAJYm91bnR5X2lkAAAAAAAABgAAAAAAAAAGd29ya2VyAAAAAAATAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAANQ29udHJhY3RFcnJvcgAAAA==",
+        "AAAAAQAAAAAAAAAAAAAAEUJvdW50eVBvc3RlZEV2ZW50AAAAAAAABgAAAAAAAAAJYm91bnR5X2lkAAAAAAAABgAAAAAAAAAHY3JlYXRvcgAAAAATAAAAAAAAAA9kZWFkbGluZV9sZWRnZXIAAAAABAAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAAAAAAttYXhfd2lubmVycwAAAAAEAAAAAAAAAAZyZXdhcmQAAAAAAAs=",
+        "AAAAAQAAAAAAAAAAAAAAEkJvdW50eUF3YXJkZWRFdmVudAAAAAAABAAAAAAAAAAGYW1vdW50AAAAAAALAAAAAAAAAAlib3VudHlfaWQAAAAAAAAGAAAAAAAAAAd3aW5uZXJzAAAAAAQAAAAAAAAABndvcmtlcgAAAAAAEw==",
+        "AAAAAQAAAAAAAAAAAAAAE1N1Ym1pc3Npb25NYWRlRXZlbnQAAAAAAwAAAAAAAAAJYm91bnR5X2lkAAAAAAAABgAAAAAAAAAKcHJvb2ZfaGFzaAAAAAAD7gAAACAAAAAAAAAABndvcmtlcgAAAAAAEw==",
+        "AAAAAQAAAAAAAAAAAAAAFEJvdW50eVJlY2xhaW1lZEV2ZW50AAAAAwAAAAAAAAAGYW1vdW50AAAAAAALAAAAAAAAAAlib3VudHlfaWQAAAAAAAAGAAAAAAAAAAdjcmVhdG9yAAAAABM=",
+        "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAAAQAAAAAAAAAJUmVlbnRyYW50AAAAAAAAAQ==" ]),
+      options
+    )
+  }
+  public readonly fromJSON = {
+    init: this.txFromJSON<Result<void>>,
+        award: this.txFromJSON<Result<i128>>,
+        submit: this.txFromJSON<Result<void>>,
+        get_bounty: this.txFromJSON<Result<Bounty>>,
+        post_bounty: this.txFromJSON<Result<u64>>,
+        get_submission: this.txFromJSON<Result<Submission>>,
+        reclaim_unawarded: this.txFromJSON<Result<i128>>,
+        reject_submission: this.txFromJSON<Result<void>>
+  }
+}
