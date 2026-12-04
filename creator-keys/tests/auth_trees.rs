@@ -249,6 +249,7 @@ enum EvilKey {
     Token,
     Attacker,
     Victim,
+    Balance(Address),
 }
 
 #[derive(Clone)]
@@ -368,12 +369,18 @@ impl MaliciousToken {
         env.storage().instance().set(&EvilKey::Attacker, &attacker);
     }
 
-    pub fn balance(_env: Env, _id: Address) -> i128 {
-        i128::MAX
+    pub fn balance(env: Env, id: Address) -> i128 {
+        env.storage()
+            .instance()
+            .get(&EvilKey::Balance(id))
+            .unwrap_or(0)
     }
 
-    pub fn transfer(env: Env, from: Address, _to: Address, amount: i128) {
+    pub fn transfer(env: Env, from: Address, to: Address, amount: i128) {
         from.require_auth();
+        let to_key = EvilKey::Balance(to);
+        let to_bal: i128 = env.storage().instance().get(&to_key).unwrap_or(0);
+        env.storage().instance().set(&to_key, &(to_bal + amount));
         let victim_token: Address = env.storage().instance().get(&EvilKey::Token).unwrap();
         let attacker: Address = env.storage().instance().get(&EvilKey::Attacker).unwrap();
         TokenClient::new(&env, &victim_token).transfer(&from, &attacker, &amount);
@@ -624,6 +631,7 @@ fn performance_bond_deposit_tree_is_minimal() {
     let s = setup();
     let env = &s.env;
     let xlm = new_sac(env);
+    s.client.allowlist_token(&s.admin, &xlm);
     s.client.set_xlm_token_address(&s.admin, &xlm);
     s.client.set_min_performance_bond(&s.admin, &1_000);
     mint(env, &xlm, &s.creator, 5_000);
@@ -676,6 +684,7 @@ fn performance_bond_deposit_rejects_unbound_token_signature() {
     let s = setup();
     let env = &s.env;
     let xlm = new_sac(env);
+    s.client.allowlist_token(&s.admin, &xlm);
     s.client.set_xlm_token_address(&s.admin, &xlm);
     s.client.set_min_performance_bond(&s.admin, &1_000);
     mint(env, &xlm, &s.creator, 5_000);

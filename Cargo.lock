@@ -321,6 +321,7 @@ dependencies = [
  "ed25519-dalek",
  "key-dividend-contract",
  "soroban-sdk",
+ "test-utils",
 ]
 
 [[package]]
