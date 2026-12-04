@@ -34,14 +34,7 @@ pub enum ContractError {
     Overflow = 16,
 }
 
-#[derive(Clone)]
-#[contracttype]
-pub enum DataKey {
-    Config,
-    NextBountyId,
-    Bounty(u64),
-    Submission(u64, Address),
-}
+pub use common::keys::bounty_board::DataKey;
 
 /// Contract-wide configuration. A zero `min_holder_balance` disables holder
 /// gating; a positive value requires every worker to hold at least that many

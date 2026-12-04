@@ -401,26 +401,50 @@ function referencesUdt(value, name) {
     (value.udt?.name === name || Object.values(value).some((child) => referencesUdt(child, name)));
 }
 
+function nextDeclarationName(name, seen, reserved) {
+  if (!seen.has(name)) {
+    seen.add(name);
+    return name;
+  }
+  let suffix = 2;
+  while (reserved.has(`${name}_${suffix}`) || seen.has(`${name}_${suffix}`)) suffix += 1;
+  const unique = `${name}_${suffix}`;
+  seen.add(unique);
+  return unique;
+}
+
 export function sanitizeBindings(source, spec) {
-  const names = listExportedTypes(source);
+  const reserved = listExportedTypes(source);
   const seen = new Set();
-  // Distinct Rust modules can export structs with the same unqualified name.
-  // Keep their TypeScript interfaces separate without modifying the wire spec.
-  const client = source.replace(/^export interface (\w+) \{$/gm, (declaration, name) => {
-    if (!seen.has(name)) {
-      seen.add(name);
-      return declaration;
-    }
-    if (referencesUdt(spec, name)) {
+  // Linked Rust modules can contribute identically named types or error tables.
+  // Preserve the original export for callers and disambiguate later declarations.
+  const client = source.replace(/^export (interface|const) (\w+)(?= \{| = \{)/gm, (declaration, kind, name) => {
+    const unique = nextDeclarationName(name, seen, reserved);
+    if (unique === name) return declaration;
+    if (kind === "interface" && referencesUdt(spec, name)) {
       throw new Error(`cannot disambiguate duplicate interface ${name} referenced by the contract spec`);
     }
-    let suffix = 2;
-    while (names.has(`${name}_${suffix}`)) suffix += 1;
-    const uniqueName = `${name}_${suffix}`;
-    names.add(uniqueName);
-    return `export interface ${uniqueName} {`;
+    return `export ${kind} ${unique}`;
   });
   return sanitizeParameterBindings(client);
+}
+
+export function resolveErrorExports(spec, rawClient, contractName) {
+  const enums = spec.filter((entry) => entry.udt_error_enum_v0).map((entry) => entry.udt_error_enum_v0);
+  const rawExports = listExportedTypes(rawClient);
+  const enumNames = new Set(enums.map((entry) => entry.name));
+  const seenNames = new Set();
+  const seenExports = new Set();
+  // Follow spec order, as the CLI does when emitting error tables. Sort only
+  // after pairing each table with its public registry name.
+  return enums.map(({ name }) => {
+    const exported = [name, `${name}s`].find((candidate) => rawExports.has(candidate));
+    if (!exported) throw new Error(`${contractName}: no client export for error enum ${name}`);
+    return {
+      name: nextDeclarationName(name, seenNames, enumNames),
+      exportedName: nextDeclarationName(exported, seenExports, rawExports),
+    };
+  }).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 function main() {
@@ -452,7 +476,8 @@ function main() {
     const clientPath = join(args.work, descriptor.name, "client", "src", "index.ts");
     const specPath = join(args.work, descriptor.name, "spec.json");
     const spec = JSON.parse(readFileSync(specPath, "utf8"));
-    const client = sanitizeBindings(readFileSync(clientPath, "utf8"), spec).replace(/\s+$/, "\n");
+    const rawClient = readFileSync(clientPath, "utf8");
+    const client = sanitizeBindings(rawClient, spec).replace(/\s+$/, "\n");
     const alias = snakeToCamel(descriptor.name);
 
     writeFileSync(
@@ -462,27 +487,13 @@ function main() {
     indexLines.push(`export * as ${alias} from "./contracts/${descriptor.name}.js";`);
 
     // --- error enums -------------------------------------------------------
-    const errorEnums = spec
-      .filter((entry) => entry.udt_error_enum_v0)
-      .map((entry) => entry.udt_error_enum_v0)
-      .sort((a, b) => a.name.localeCompare(b.name));
+    const errorEnums = resolveErrorExports(spec, rawClient, descriptor.name);
     const exportedTypes = listExportedTypes(client);
     const registryEntries = [];
-    for (const errorEnum of errorEnums) {
-      // The CLI appends an `s` when the Rust enum name would shadow a global
-      // (e.g. `Error` is exported as `Errors`), so resolve the actual export.
-      const exportedName = [errorEnum.name, `${errorEnum.name}s`].find((candidate) =>
-        exportedTypes.has(candidate),
-      );
-      if (exportedName === undefined) {
-        throw new Error(
-          `${descriptor.name}: error enum ${errorEnum.name} is in the contract spec ` +
-            "but the generated client does not export it",
-        );
-      }
-      const local = `${alias}_${errorEnum.name}`;
+    for (const { name, exportedName } of errorEnums) {
+      const local = `${alias}_${name}`;
       errorImports.push(`import { ${exportedName} as ${local} } from "./contracts/${descriptor.name}.js";`);
-      registryEntries.push(`    "${errorEnum.name}": ${local},`);
+      registryEntries.push(`    "${name}": ${local},`);
     }
     if (registryEntries.length > 0) {
       errorRegistry.push(`  "${descriptor.name}": {\n${registryEntries.join("\n")}\n  },`);

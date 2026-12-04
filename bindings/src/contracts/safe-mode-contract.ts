@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: safe-mode-contract
-// Interface SHA-256: 71ccd52f75e1ed8679aaea629d39a92d398b06fd957d0b3f125d71111c0ef6a5
+// Interface SHA-256: 41add247fed9b76f8eed0f66bd14b8e668dc3b8e4ba029bd07627eb66c3f3d5f
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -57,6 +57,10 @@ export enum Action {
   Admin = 2,
 }
 
+export const Errors_2 = {
+  1: {message:"Reentrant"}
+}
+
 export interface Client {
   /**
    * Construct and simulate a mode transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
@@ -108,7 +112,8 @@ export class Client extends ContractClient {
         "AAAAAwAAAAAAAAAAAAAABkFjdGlvbgAAAAAAAwAAAAAAAAAEUmlzawAAAAAAAAAAAAAABEV4aXQAAAABAAAAAAAAAAVBZG1pbgAAAAAAAAI=",
         "AAAAAAAAAAAAAAAKaW5pdGlhbGl6ZQAAAAAAAQAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAQAAA+kAAAPtAAAAAAAAAAM=",
         "AAAAAAAAAAAAAAAMcmVxdWlyZV9tb2RlAAAAAQAAAAAAAAAGYWN0aW9uAAAAAAfQAAAABkFjdGlvbgAAAAAAAQAAA+kAAAPtAAAAAAAAAAM=",
-        "AAAAAAAAAAAAAAAPYWN0aXZhdGVfbm9ybWFsAAAAAAEAAAAAAAAABWFkbWluAAAAAAAAEwAAAAEAAAPpAAAD7QAAAAAAAAAD" ]),
+        "AAAAAAAAAAAAAAAPYWN0aXZhdGVfbm9ybWFsAAAAAAEAAAAAAAAABWFkbWluAAAAAAAAEwAAAAEAAAPpAAAD7QAAAAAAAAAD",
+        "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAAAQAAAAAAAAAJUmVlbnRyYW50AAAAAAAAAQ==" ]),
       options
     )
   }

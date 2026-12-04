@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: multisig-admin
-// Interface SHA-256: 31eee1d6b354f440ff35a214db31e2bc1b5ae6bc963f6ace88700f245469232f
+// Interface SHA-256: 079f3a925f405e16ef10af01d9b3107df93c5836ef0d1b220377ec513a9fbac8
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -87,6 +87,10 @@ export interface ContractCallAction {
 export interface UpdateSignersAction {
   signers: Array<string>;
   threshold: u32;
+}
+
+export const Errors = {
+  1: {message:"Reentrant"}
 }
 
 export interface Client {
@@ -192,7 +196,8 @@ export class Client extends ContractClient {
         "AAAAAAAAAAAAAAAXY2FuY2VsX3RocmVzaG9sZF91cGRhdGUAAAAAAQAAAAAAAAADd2hvAAAAABMAAAABAAAD6QAAA+0AAAAAAAAH0AAAAA1NdWx0aXNpZ0Vycm9yAAAA",
         "AAAAAAAAAAAAAAAYZXhlY3V0ZV90aHJlc2hvbGRfdXBkYXRlAAAAAQAAAAAAAAADd2hvAAAAABMAAAABAAAD6QAAA+0AAAAAAAAH0AAAAA1NdWx0aXNpZ0Vycm9yAAAA",
         "AAAAAAAAAAAAAAAYcHJvcG9zZV90aHJlc2hvbGRfdXBkYXRlAAAAAgAAAAAAAAADd2hvAAAAABMAAAAAAAAAA25ldwAAAAAEAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAANTXVsdGlzaWdFcnJvcgAAAA==",
-        "AAAAAAAAAAAAAAAcZ2V0X3BlbmRpbmdfdGhyZXNob2xkX3VwZGF0ZQAAAAAAAAABAAAD6QAAA+0AAAACAAAABAAAAAYAAAfQAAAADU11bHRpc2lnRXJyb3IAAAA=" ]),
+        "AAAAAAAAAAAAAAAcZ2V0X3BlbmRpbmdfdGhyZXNob2xkX3VwZGF0ZQAAAAAAAAABAAAD6QAAA+0AAAACAAAABAAAAAYAAAfQAAAADU11bHRpc2lnRXJyb3IAAAA=",
+        "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAAAQAAAAAAAAAJUmVlbnRyYW50AAAAAAAAAQ==" ]),
       options
     )
   }

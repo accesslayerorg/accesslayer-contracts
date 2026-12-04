@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: sponsored-transactions
-// Interface SHA-256: e0534a8cf43dcd749d3cb561ce2733d5f251f6d834fda1d27cdd4cc16b835efb
+// Interface SHA-256: f4983272e24a9a161f5a51f32e69140f3d5b5ae59ed103dfd04850562df936da
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -60,6 +60,10 @@ export const Errors = {
   5: {message:"InvalidFee"}
 }
 
+export const Errors_2 = {
+  1: {message:"Reentrant"}
+}
+
 export interface Client {
   /**
    * Construct and simulate a is_used transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
@@ -99,7 +103,8 @@ export class Client extends ContractClient {
       new ContractSpec([ "AAAAAAAAAAAAAAAHaXNfdXNlZAAAAAACAAAAAAAAAAR1c2VyAAAAEwAAAAAAAAAFbm9uY2UAAAAAAAAGAAAAAQAAAAE=",
         "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAABQAAACZDb250cmFjdCBoYXMgYWxyZWFkeSBiZWVuIGluaXRpYWxpemVkLgAAAAAAEkFscmVhZHlJbml0aWFsaXplZAAAAAAAAQAAADBDYWxsZXIgaXMgbm90IGF1dGhvcml6ZWQgdG8gcGVyZm9ybSB0aGlzIGFjdGlvbi4AAAAMVW5hdXRob3JpemVkAAAAAgAAAChUcmFuc2FjdGlvbiBub25jZSBoYXMgYWxyZWFkeSBiZWVuIHVzZWQuAAAACU5vbmNlVXNlZAAAAAAAAAMAAAAiU3BvbnNvcmVkIHRyYW5zYWN0aW9uIGhhcyBleHBpcmVkLgAAAAAAB0V4cGlyZWQAAAAABAAAADRGZWUgYW1vdW50IGlzIGludmFsaWQgb3IgYmVsb3cgdGhlIHJlcXVpcmVkIG1pbmltdW0uAAAACkludmFsaWRGZWUAAAAAAAU=",
         "AAAAAAAAAK1SZWNvcmRzIGEgcmVsYXllZCBpbnZvY2F0aW9uIGFmdGVyIHRoZSB1c2VyIGhhcyBhdXRoZW50aWNhdGVkIGl0cyBub25jZSBhbmQgZXhwaXJ5LgpFeGVjdXRpb24gb2YgdGhlIHRhcmdldCBjYWxsIHJlbWFpbnMgYXRvbWljIGluIHRoZSBjYWxsZXI7IHRoaXMgY29udHJhY3QgcHJldmVudHMgcmVwbGF5LgAAAAAAAAlhdXRob3JpemUAAAAAAAAFAAAAAAAAAAR1c2VyAAAAEwAAAAAAAAAHcmVsYXllcgAAAAATAAAAAAAAAAVub25jZQAAAAAAAAYAAAAAAAAACmV4cGlyZXNfYXQAAAAAAAYAAAAAAAAAB21heF9mZWUAAAAACwAAAAEAAAPpAAAD7QAAAAAAAAAD",
-        "AAAAAAAAAAAAAAAKaW5pdGlhbGl6ZQAAAAAAAQAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAQAAA+kAAAPtAAAAAAAAAAM=" ]),
+        "AAAAAAAAAAAAAAAKaW5pdGlhbGl6ZQAAAAAAAQAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAQAAA+kAAAPtAAAAAAAAAAM=",
+        "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAAAQAAAAAAAAAJUmVlbnRyYW50AAAAAAAAAQ==" ]),
       options
     )
   }

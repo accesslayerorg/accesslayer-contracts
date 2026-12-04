@@ -103,14 +103,7 @@ pub struct PendingAdmin {
     pub expiry_ledger: u32,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub enum DataKey {
-    Admin,
-    PendingAdmin,
-    NextVestId,
-    Vest(u64),
-}
+pub use common::keys::vesting_contract::DataKey;
 
 #[contract]
 pub struct VestingContract;

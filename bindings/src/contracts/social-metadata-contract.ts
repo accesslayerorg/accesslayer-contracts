@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: social-metadata-contract
-// Interface SHA-256: f41dac852c8bb0991399f1b4a48053970f6964d939cedce79a8162844c82e48d
+// Interface SHA-256: 2c606e85674f28750e3e6cc455ef9f5b97b6df80c0335aed7c39e42e45298330
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -54,6 +54,10 @@ export interface SocialMetadata {
   website: string;
 }
 
+export const Errors_2 = {
+  1: {message:"Reentrant"}
+}
+
 export interface Client {
   /**
    * Construct and simulate a initialize transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
@@ -98,7 +102,8 @@ export class Client extends ContractClient {
         "AAAAAAAAAAAAAAAMcmVnaXN0ZXJfa2V5AAAAAwAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAAAAAANrZXkAAAAAEwAAAAAAAAAHY3JlYXRvcgAAAAATAAAAAQAAA+kAAAPtAAAAAAAAAAM=",
         "AAAAAQAAAAAAAAAAAAAADlNvY2lhbE1ldGFkYXRhAAAAAAAGAAAAAAAAAAphdmF0YXJfY2lkAAAAAAAQAAAAAAAAAANiaW8AAAAAEAAAAAAAAAAHZGlzY29yZAAAAAAQAAAAAAAAAAxkaXNwbGF5X25hbWUAAAAQAAAAAAAAAAd0d2l0dGVyAAAAABAAAAAAAAAAB3dlYnNpdGUAAAAAEA==",
         "AAAAAAAAAAAAAAATZ2V0X3NvY2lhbF9tZXRhZGF0YQAAAAABAAAAAAAAAANrZXkAAAAAEwAAAAEAAAPpAAAH0AAAAA5Tb2NpYWxNZXRhZGF0YQAAAAAAAw==",
-        "AAAAAAAAAAAAAAATc2V0X3NvY2lhbF9tZXRhZGF0YQAAAAACAAAAAAAAAANrZXkAAAAAEwAAAAAAAAAEZGF0YQAAB9AAAAAOU29jaWFsTWV0YWRhdGEAAAAAAAEAAAPpAAAD7QAAAAAAAAAD" ]),
+        "AAAAAAAAAAAAAAATc2V0X3NvY2lhbF9tZXRhZGF0YQAAAAACAAAAAAAAAANrZXkAAAAAEwAAAAAAAAAEZGF0YQAAB9AAAAAOU29jaWFsTWV0YWRhdGEAAAAAAAEAAAPpAAAD7QAAAAAAAAAD",
+        "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAAAQAAAAAAAAAJUmVlbnRyYW50AAAAAAAAAQ==" ]),
       options
     )
   }

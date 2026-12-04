@@ -48,17 +48,7 @@ pub enum ReservationError {
     ArithmeticOverflow = 17,
 }
 
-#[derive(Clone)]
-#[contracttype]
-pub enum DataKey {
-    Admin,
-    PaymentToken,
-    KeyToken,
-    Treasury,
-    RoyaltyRecipient,
-    Sale(Address),
-    Reservation(Address, Address),
-}
+pub use common::keys::presale_reservations::DataKey;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[contracttype]
