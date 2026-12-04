@@ -54,7 +54,7 @@ export interface SocialMetadata {
   website: string;
 }
 
-export const Errors = {
+export const Errors_2 = {
   1: {message:"Reentrant"}
 }
 

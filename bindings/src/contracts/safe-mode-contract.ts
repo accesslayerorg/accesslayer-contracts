@@ -57,7 +57,7 @@ export enum Action {
   Admin = 2,
 }
 
-export const Errors = {
+export const Errors_2 = {
   1: {message:"Reentrant"}
 }
 

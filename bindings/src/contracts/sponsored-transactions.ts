@@ -60,7 +60,7 @@ export const Errors = {
   5: {message:"InvalidFee"}
 }
 
-export const Errors = {
+export const Errors_2 = {
   1: {message:"Reentrant"}
 }
 

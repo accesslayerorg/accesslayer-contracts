@@ -54,7 +54,9 @@ import { SwapError as creatorKeysFactory_SwapError } from "./contracts/creator-k
 import { TradeLimitError as creatorKeysFactory_TradeLimitError } from "./contracts/creator-keys-factory.js";
 import { Errors as creatorPenalty_Error } from "./contracts/creator-penalty.js";
 import { Errors as feeDiscountContract_Error } from "./contracts/fee-discount-contract.js";
+import { Errors_2 as feeDiscountContract_Error_2 } from "./contracts/fee-discount-contract.js";
 import { Errors as holderInsurancePool_Error } from "./contracts/holder-insurance-pool.js";
+import { Errors_2 as holderInsurancePool_Error_2 } from "./contracts/holder-insurance-pool.js";
 import { Errors as keeperRegistry_Error } from "./contracts/keeper-registry.js";
 import { KeeperRegistryError as keeperRegistry_KeeperRegistryError } from "./contracts/keeper-registry.js";
 import { AnalyticsSnapshotError as keyAnalytics_AnalyticsSnapshotError } from "./contracts/key-analytics.js";
@@ -78,12 +80,16 @@ import { Errors as presaleReservations_Error } from "./contracts/presale-reserva
 import { ReservationError as presaleReservations_ReservationError } from "./contracts/presale-reservations.js";
 import { ContractError as referralContract_ContractError } from "./contracts/referral-contract.js";
 import { Errors as safeModeContract_Error } from "./contracts/safe-mode-contract.js";
+import { Errors_2 as safeModeContract_Error_2 } from "./contracts/safe-mode-contract.js";
 import { Errors as sealedLaunchAuction_Error } from "./contracts/sealed-launch-auction.js";
+import { Errors_2 as sealedLaunchAuction_Error_2 } from "./contracts/sealed-launch-auction.js";
 import { SessionNonceError as sessionNonce_SessionNonceError } from "./contracts/session-nonce.js";
 import { Errors as signedQuoteExecution_Error } from "./contracts/signed-quote-execution.js";
 import { QuoteError as signedQuoteExecution_QuoteError } from "./contracts/signed-quote-execution.js";
 import { Errors as socialMetadataContract_Error } from "./contracts/social-metadata-contract.js";
+import { Errors_2 as socialMetadataContract_Error_2 } from "./contracts/social-metadata-contract.js";
 import { Errors as sponsoredTransactions_Error } from "./contracts/sponsored-transactions.js";
+import { Errors_2 as sponsoredTransactions_Error_2 } from "./contracts/sponsored-transactions.js";
 import { CleanupError as storageCleanup_CleanupError } from "./contracts/storage-cleanup.js";
 import { ContractError as subscriptionContract_ContractError } from "./contracts/subscription-contract.js";
 import { DiversificationError as treasuryDiversification_DiversificationError } from "./contracts/treasury-diversification.js";
@@ -91,6 +97,7 @@ import { Errors as treasuryDiversification_Error } from "./contracts/treasury-di
 import { ContractError as vestingContract_ContractError } from "./contracts/vesting-contract.js";
 import { Errors as vestingContract_Error } from "./contracts/vesting-contract.js";
 import { Errors as voteEscrowContract_Error } from "./contracts/vote-escrow-contract.js";
+import { Errors_2 as voteEscrowContract_Error_2 } from "./contracts/vote-escrow-contract.js";
 
 export const contractErrorEnums = {
   "batch-trade-contract": {
@@ -154,11 +161,11 @@ export const contractErrorEnums = {
   },
   "fee-discount-contract": {
     "Error": feeDiscountContract_Error,
-    "Error": feeDiscountContract_Error,
+    "Error_2": feeDiscountContract_Error_2,
   },
   "holder-insurance-pool": {
     "Error": holderInsurancePool_Error,
-    "Error": holderInsurancePool_Error,
+    "Error_2": holderInsurancePool_Error_2,
   },
   "keeper-registry": {
     "Error": keeperRegistry_Error,
@@ -210,11 +217,11 @@ export const contractErrorEnums = {
   },
   "safe-mode-contract": {
     "Error": safeModeContract_Error,
-    "Error": safeModeContract_Error,
+    "Error_2": safeModeContract_Error_2,
   },
   "sealed-launch-auction": {
     "Error": sealedLaunchAuction_Error,
-    "Error": sealedLaunchAuction_Error,
+    "Error_2": sealedLaunchAuction_Error_2,
   },
   "session-nonce": {
     "SessionNonceError": sessionNonce_SessionNonceError,
@@ -225,11 +232,11 @@ export const contractErrorEnums = {
   },
   "social-metadata-contract": {
     "Error": socialMetadataContract_Error,
-    "Error": socialMetadataContract_Error,
+    "Error_2": socialMetadataContract_Error_2,
   },
   "sponsored-transactions": {
     "Error": sponsoredTransactions_Error,
-    "Error": sponsoredTransactions_Error,
+    "Error_2": sponsoredTransactions_Error_2,
   },
   "storage-cleanup": {
     "CleanupError": storageCleanup_CleanupError,
@@ -247,7 +254,7 @@ export const contractErrorEnums = {
   },
   "vote-escrow-contract": {
     "Error": voteEscrowContract_Error,
-    "Error": voteEscrowContract_Error,
+    "Error_2": voteEscrowContract_Error_2,
   },
 } as const;
 

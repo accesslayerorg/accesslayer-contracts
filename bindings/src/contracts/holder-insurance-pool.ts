@@ -58,7 +58,7 @@ export const Errors = {
   7: {message:"ReserveViolation"}
 }
 
-export const Errors = {
+export const Errors_2 = {
   1: {message:"Reentrant"}
 }
 

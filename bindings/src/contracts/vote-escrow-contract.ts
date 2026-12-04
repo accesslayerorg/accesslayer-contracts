@@ -56,7 +56,7 @@ export const Errors = {
   6: {message:"Overflow"}
 }
 
-export const Errors = {
+export const Errors_2 = {
   1: {message:"Reentrant"}
 }
 

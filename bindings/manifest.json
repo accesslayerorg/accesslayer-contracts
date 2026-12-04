@@ -340,7 +340,7 @@
       "entrypoints": 4,
       "errorEnums": [
         "Error",
-        "Error"
+        "Error_2"
       ],
       "events": [
         "tier"
@@ -354,7 +354,7 @@
       "entrypoints": 6,
       "errorEnums": [
         "Error",
-        "Error"
+        "Error_2"
       ],
       "events": [
         "claim",
@@ -548,7 +548,7 @@
       "entrypoints": 5,
       "errorEnums": [
         "Error",
-        "Error"
+        "Error_2"
       ],
       "events": [
         "mode"
@@ -562,7 +562,7 @@
       "entrypoints": 4,
       "errorEnums": [
         "Error",
-        "Error"
+        "Error_2"
       ],
       "events": [
         "settled"
@@ -599,7 +599,7 @@
       "entrypoints": 4,
       "errorEnums": [
         "Error",
-        "Error"
+        "Error_2"
       ],
       "events": [
         "metadata"
@@ -613,7 +613,7 @@
       "entrypoints": 3,
       "errorEnums": [
         "Error",
-        "Error"
+        "Error_2"
       ],
       "events": [
         "sponsor"
@@ -682,7 +682,7 @@
       "entrypoints": 6,
       "errorEnums": [
         "Error",
-        "Error"
+        "Error_2"
       ],
       "events": [
         "extended",

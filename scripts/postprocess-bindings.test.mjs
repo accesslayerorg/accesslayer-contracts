@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { sanitizeBindings } from "./postprocess-bindings.mjs";
+import { resolveErrorExports, sanitizeBindings } from "./postprocess-bindings.mjs";
 
 test("keeps contract options distinct from SDK method options", () => {
   const source = `export interface Client {
@@ -23,4 +23,22 @@ const spec = new ContractSpec(["YWJj"]);`;
 
   const spec = [{ function_v0: { outputs: [{ vec: { element_type: { udt: { name: "VolumeBucket" } } } }] } }];
   assert.throws(() => sanitizeBindings(source, spec), /duplicate interface VolumeBucket referenced/);
+});
+
+test("keeps colliding contract and guard error codes in separate tables", () => {
+  const source = 'export const Errors = { 1: {message:"Unauthorized"} }\nexport const Errors = { 1: {message:"Reentrant"} }';
+  const spec = Array.from({ length: 2 }, () => ({ udt_error_enum_v0: { name: "Error" } }));
+  assert.equal(sanitizeBindings(source, spec), source.replace('Errors = { 1: {message:"Reentrant"}', 'Errors_2 = { 1: {message:"Reentrant"}'));
+  assert.deepEqual(resolveErrorExports(spec, source, "contract"), [
+    { name: "Error", exportedName: "Errors" },
+    { name: "Error_2", exportedName: "Errors_2" },
+  ]);
+});
+
+test("reserves existing names before assigning suffixes", () => {
+  const source = ["Error", "Error", "Error_2"].map((name) => `export const ${name} = {}`).join("\n");
+  const spec = ["Error", "Error", "Error_2"].map((name) => ({ udt_error_enum_v0: { name } }));
+  assert.equal(sanitizeBindings(source, spec), "export const Error = {}\nexport const Error_3 = {}\nexport const Error_2 = {}");
+  assert.deepEqual(resolveErrorExports(spec, source, "contract").map(({ exportedName }) => exportedName), ["Error", "Error_2", "Error_3"]);
+  assert.throws(() => resolveErrorExports(spec, "", "contract"), /no client export/);
 });

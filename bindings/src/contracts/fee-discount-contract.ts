@@ -56,7 +56,7 @@ export interface Discount {
   tier: u32;
 }
 
-export const Errors = {
+export const Errors_2 = {
   1: {message:"Reentrant"}
 }
 
