@@ -54,33 +54,50 @@ import { SwapError as creatorKeysFactory_SwapError } from "./contracts/creator-k
 import { TradeLimitError as creatorKeysFactory_TradeLimitError } from "./contracts/creator-keys-factory.js";
 import { Errors as creatorPenalty_Error } from "./contracts/creator-penalty.js";
 import { Errors as feeDiscountContract_Error } from "./contracts/fee-discount-contract.js";
+import { Errors_2 as feeDiscountContract_Error_2 } from "./contracts/fee-discount-contract.js";
 import { Errors as holderInsurancePool_Error } from "./contracts/holder-insurance-pool.js";
+import { Errors_2 as holderInsurancePool_Error_2 } from "./contracts/holder-insurance-pool.js";
+import { Errors as keeperRegistry_Error } from "./contracts/keeper-registry.js";
 import { KeeperRegistryError as keeperRegistry_KeeperRegistryError } from "./contracts/keeper-registry.js";
 import { AnalyticsSnapshotError as keyAnalytics_AnalyticsSnapshotError } from "./contracts/key-analytics.js";
+import { Errors as keyAnalytics_Error } from "./contracts/key-analytics.js";
 import { Errors as keyDividendContract_Error } from "./contracts/key-dividend-contract.js";
 import { KeyDividendError as keyDividendContract_KeyDividendError } from "./contracts/key-dividend-contract.js";
 import { HealthScoreError as keyHealthScore_HealthScoreError } from "./contracts/key-health-score.js";
 import { LiquidityDepthError as keyLiquidityDepth_LiquidityDepthError } from "./contracts/key-liquidity-depth.js";
+import { Errors as keyStakingContract_Error } from "./contracts/key-staking-contract.js";
 import { KeyStakingError as keyStakingContract_KeyStakingError } from "./contracts/key-staking-contract.js";
 import { AuctionError as launchAuction_AuctionError } from "./contracts/launch-auction.js";
+import { Errors as launchAuction_Error } from "./contracts/launch-auction.js";
+import { Errors as lpRewardContract_Error } from "./contracts/lp-reward-contract.js";
 import { LpRewardError as lpRewardContract_LpRewardError } from "./contracts/lp-reward-contract.js";
+import { Errors as multisigAdmin_Error } from "./contracts/multisig-admin.js";
 import { MultisigError as multisigAdmin_MultisigError } from "./contracts/multisig-admin.js";
 import { NonceRegistryError as nonceRegistry_NonceRegistryError } from "./contracts/nonce-registry.js";
+import { Errors as personhoodHook_Error } from "./contracts/personhood-hook.js";
 import { PersonhoodError as personhoodHook_PersonhoodError } from "./contracts/personhood-hook.js";
+import { Errors as presaleReservations_Error } from "./contracts/presale-reservations.js";
 import { ReservationError as presaleReservations_ReservationError } from "./contracts/presale-reservations.js";
 import { ContractError as referralContract_ContractError } from "./contracts/referral-contract.js";
 import { Errors as safeModeContract_Error } from "./contracts/safe-mode-contract.js";
+import { Errors_2 as safeModeContract_Error_2 } from "./contracts/safe-mode-contract.js";
 import { Errors as sealedLaunchAuction_Error } from "./contracts/sealed-launch-auction.js";
+import { Errors_2 as sealedLaunchAuction_Error_2 } from "./contracts/sealed-launch-auction.js";
 import { SessionNonceError as sessionNonce_SessionNonceError } from "./contracts/session-nonce.js";
+import { Errors as signedQuoteExecution_Error } from "./contracts/signed-quote-execution.js";
 import { QuoteError as signedQuoteExecution_QuoteError } from "./contracts/signed-quote-execution.js";
 import { Errors as socialMetadataContract_Error } from "./contracts/social-metadata-contract.js";
+import { Errors_2 as socialMetadataContract_Error_2 } from "./contracts/social-metadata-contract.js";
 import { Errors as sponsoredTransactions_Error } from "./contracts/sponsored-transactions.js";
+import { Errors_2 as sponsoredTransactions_Error_2 } from "./contracts/sponsored-transactions.js";
 import { CleanupError as storageCleanup_CleanupError } from "./contracts/storage-cleanup.js";
 import { ContractError as subscriptionContract_ContractError } from "./contracts/subscription-contract.js";
 import { DiversificationError as treasuryDiversification_DiversificationError } from "./contracts/treasury-diversification.js";
+import { Errors as treasuryDiversification_Error } from "./contracts/treasury-diversification.js";
 import { ContractError as vestingContract_ContractError } from "./contracts/vesting-contract.js";
 import { Errors as vestingContract_Error } from "./contracts/vesting-contract.js";
 import { Errors as voteEscrowContract_Error } from "./contracts/vote-escrow-contract.js";
+import { Errors_2 as voteEscrowContract_Error_2 } from "./contracts/vote-escrow-contract.js";
 
 export const contractErrorEnums = {
   "batch-trade-contract": {
@@ -144,15 +161,19 @@ export const contractErrorEnums = {
   },
   "fee-discount-contract": {
     "Error": feeDiscountContract_Error,
+    "Error_2": feeDiscountContract_Error_2,
   },
   "holder-insurance-pool": {
     "Error": holderInsurancePool_Error,
+    "Error_2": holderInsurancePool_Error_2,
   },
   "keeper-registry": {
+    "Error": keeperRegistry_Error,
     "KeeperRegistryError": keeperRegistry_KeeperRegistryError,
   },
   "key-analytics": {
     "AnalyticsSnapshotError": keyAnalytics_AnalyticsSnapshotError,
+    "Error": keyAnalytics_Error,
   },
   "key-dividend-contract": {
     "Error": keyDividendContract_Error,
@@ -165,24 +186,30 @@ export const contractErrorEnums = {
     "LiquidityDepthError": keyLiquidityDepth_LiquidityDepthError,
   },
   "key-staking-contract": {
+    "Error": keyStakingContract_Error,
     "KeyStakingError": keyStakingContract_KeyStakingError,
   },
   "launch-auction": {
     "AuctionError": launchAuction_AuctionError,
+    "Error": launchAuction_Error,
   },
   "lp-reward-contract": {
+    "Error": lpRewardContract_Error,
     "LpRewardError": lpRewardContract_LpRewardError,
   },
   "multisig-admin": {
+    "Error": multisigAdmin_Error,
     "MultisigError": multisigAdmin_MultisigError,
   },
   "nonce-registry": {
     "NonceRegistryError": nonceRegistry_NonceRegistryError,
   },
   "personhood-hook": {
+    "Error": personhoodHook_Error,
     "PersonhoodError": personhoodHook_PersonhoodError,
   },
   "presale-reservations": {
+    "Error": presaleReservations_Error,
     "ReservationError": presaleReservations_ReservationError,
   },
   "referral-contract": {
@@ -190,21 +217,26 @@ export const contractErrorEnums = {
   },
   "safe-mode-contract": {
     "Error": safeModeContract_Error,
+    "Error_2": safeModeContract_Error_2,
   },
   "sealed-launch-auction": {
     "Error": sealedLaunchAuction_Error,
+    "Error_2": sealedLaunchAuction_Error_2,
   },
   "session-nonce": {
     "SessionNonceError": sessionNonce_SessionNonceError,
   },
   "signed-quote-execution": {
+    "Error": signedQuoteExecution_Error,
     "QuoteError": signedQuoteExecution_QuoteError,
   },
   "social-metadata-contract": {
     "Error": socialMetadataContract_Error,
+    "Error_2": socialMetadataContract_Error_2,
   },
   "sponsored-transactions": {
     "Error": sponsoredTransactions_Error,
+    "Error_2": sponsoredTransactions_Error_2,
   },
   "storage-cleanup": {
     "CleanupError": storageCleanup_CleanupError,
@@ -214,6 +246,7 @@ export const contractErrorEnums = {
   },
   "treasury-diversification": {
     "DiversificationError": treasuryDiversification_DiversificationError,
+    "Error": treasuryDiversification_Error,
   },
   "vesting-contract": {
     "ContractError": vestingContract_ContractError,
@@ -221,6 +254,7 @@ export const contractErrorEnums = {
   },
   "vote-escrow-contract": {
     "Error": voteEscrowContract_Error,
+    "Error_2": voteEscrowContract_Error_2,
   },
 } as const;
 

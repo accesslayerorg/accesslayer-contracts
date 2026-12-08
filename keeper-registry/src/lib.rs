@@ -46,24 +46,7 @@ pub enum KeeperRegistryError {
     InvalidConfiguration = 15,
 }
 
-#[derive(Clone)]
-#[contracttype]
-pub enum DataKey {
-    Admin,
-    Governor,
-    BondToken,
-    Treasury,
-    MinBond,
-    UnbondingDelay,
-    KeeperOnly,
-    ExclusiveUntil,
-    RewardPeriod,
-    RewardPool,
-    PeriodSuccesses,
-    KeeperList,
-    Keeper(Address),
-    Rewarded(Address, u64),
-}
+pub use common::keys::keeper_registry::DataKey;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[contracttype]
