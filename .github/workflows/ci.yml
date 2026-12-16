@@ -28,11 +28,17 @@ jobs:
           rustc --version
           cargo fmt --version
 
+      - name: Check reference vectors are current
+        run: python3 tools/reference/generate_vectors.py --check
+
       - name: Format check
         run: cargo fmt --all -- --check
 
       - name: Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets --keep-going -- -D warnings
 
       - name: Test
-        run: cargo test --workspace
+        run: cargo test --workspace --no-fail-fast
+
+      - name: Invariant coverage check
+        run: node scripts/check-invariants.mjs

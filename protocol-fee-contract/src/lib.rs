@@ -216,6 +216,7 @@ mod test {
         pub fn receive_fee(_env: Env, _amount: i128) {}
     }
 
+    // Invariant: INV-FEE-002 (collected amount is fully conserved).
     #[test]
     fn collects_default_split_and_withdraws_to_destinations() {
         let env = Env::default();
@@ -238,6 +239,7 @@ mod test {
         assert_eq!(client.get_balance(&treasury), 0);
     }
 
+    // Invariant: INV-FEE-001 (split components sum to 10,000 bps).
     #[test]
     fn rejects_invalid_split_and_untrusted_collector() {
         let env = Env::default();
@@ -265,5 +267,35 @@ mod test {
             client.try_collect_fee(&other, &key_id, &100),
             Err(Ok(FeeError::Unauthorized))
         );
+    }
+
+    // Invariant: INV-FEE-003 (withdrawals are destination-bound).
+    #[test]
+    fn invariant_fee_003_withdraw_rejects_unconfigured_destination() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let admin = Address::generate(&env);
+        let swapper = Address::generate(&env);
+        let treasury = env.register(MockReceiver, ());
+        let lp = env.register(MockReceiver, ());
+        let staking = env.register(MockReceiver, ());
+        let contract_id = env.register(ProtocolFeeContract, ());
+        let client = ProtocolFeeContractClient::new(&env, &contract_id);
+        client.initialize(&admin, &swapper, &treasury, &lp, &staking);
+
+        let key_id = Address::generate(&env);
+        client.collect_fee(&swapper, &key_id, &100);
+
+        let outsider = Address::generate(&env);
+        assert_eq!(
+            client.try_withdraw(&outsider),
+            Err(Ok(FeeError::Unauthorized))
+        );
+        assert_eq!(client.get_balance(&treasury), 50);
+        assert_eq!(client.get_balance(&lp), 25);
+        assert_eq!(client.get_balance(&staking), 25);
+
+        assert_eq!(client.withdraw(&treasury), 50);
+        assert_eq!(client.get_balance(&treasury), 0);
     }
 }

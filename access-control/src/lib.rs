@@ -141,6 +141,7 @@ mod test {
         }
     }
 
+    // Invariant: INV-AUTH-001 (only Admin can change roles).
     #[test]
     fn non_admin_cannot_change_roles() {
         let env = Env::default();
