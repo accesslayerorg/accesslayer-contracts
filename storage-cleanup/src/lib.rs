@@ -430,7 +430,7 @@ mod test {
         let status = client.cleanable(&RecordKind::Balance, &holder, &0);
 
         assert!(!status.can_remove);
-        assert_eq!(status.reason, String::from_str(&env, "unsupported"));
+        assert_eq!(status.reason, String::from_str(&env, "key_id_required"));
     }
 
     #[test]
