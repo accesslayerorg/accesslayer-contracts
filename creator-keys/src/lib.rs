@@ -431,6 +431,16 @@ pub enum ContractError {
     NoGuardians = 159,
     /// Emergency reserve escape is not enabled yet.
     EscapeNotEnabled = 160,
+    /// A multi-buy was called without any legs.
+    LegsEmpty = 161,
+    /// A multi-buy contained more than ten legs.
+    TooManyLegs = 162,
+    /// The same creator appeared in more than one multi-buy leg.
+    DuplicateCreator = 163,
+    /// The buyer cannot cover the worst-case cost of a multi-buy.
+    InsufficientFunds = 164,
+    /// A sell was attempted at or below its configured price floor.
+    PriceFloorBreached = 165,
     // --- New error variants for issues #1283-#1286 ---
     /// Badge required for this action (Issue #1286).
     BadgeRequired = 189,
