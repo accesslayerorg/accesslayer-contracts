@@ -46,6 +46,13 @@
 # ---------------------------------------------------------------------------
 
 [[advisories]]
+id = "RUSTSEC-2026-0620"
+reason = "curve25519-dalek 4.1.3 is a transitive dependency of soroban-env-host through ed25519-dalek 2.2.0, which requires ^4 and blocks the 5.1.0 fix. The advisory only affects the AVX-512 backend, which requires nightly Rust and explicit AVX-512 build flags. This workspace builds on stable Rust and the Soroban wasm target, so the serial, fiat and AVX2 backends are used and the bug is not reachable. Remove this entry when soroban-sdk ships an ed25519-dalek release that allows curve25519-dalek >= 5.1.0."
+owner = "@accesslayerorg"
+expires = "2027-06-30"
+ticket = "#1319"
+
+[[advisories]]
 id = "RUSTSEC-2026-0387"
 reason = "crypto-bigint 0.5.5 is a transitive dependency of soroban-env-host through k256/ecdsa. The advisory covers timing variability in constant-time arithmetic over secret integers. Soroban contract execution is deterministic, receives its inputs from the public ledger and this workspace never handles secp256k1 secret keys, so the remote timing-attack precondition does not apply. Remove this entry once soroban-sdk ships an elliptic-curve/k256 version that resolves crypto-bigint >= 0.7.6."
 owner = "@accesslayerorg"

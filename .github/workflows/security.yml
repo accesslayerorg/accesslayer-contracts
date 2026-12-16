@@ -138,7 +138,7 @@ jobs:
           mkdir -p security-reports
           cargo deny --config target/security/deny.toml --format json check \
             advisories bans licenses sources \
-            > security-reports/cargo-deny.json || true
+            > security-reports/cargo-deny.json 2>&1 || true
 
       - name: Upload cargo-deny reports
         if: always()

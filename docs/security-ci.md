@@ -199,7 +199,8 @@ Run the audit locally:
 
 ```bash
 make audit
-# ignore reviewed advisories exactly like CI does:
+# equivalent to:
+python3 scripts/security/check_suppressions.py
 cargo audit $(python3 scripts/security/check_suppressions.py --audit-ignore-ids | sed 's/^/--ignore /')
 ```
 

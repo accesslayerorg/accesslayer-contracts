@@ -57,8 +57,10 @@ deny:
 	cargo deny --config target/security/deny.toml check advisories bans licenses sources
 
 ## Known-advisory check. Requires cargo-audit: cargo install cargo-audit --locked
+## Reviewed suppressions are validated and ignored exactly like CI does.
 audit:
-	cargo audit
+	python3 scripts/security/check_suppressions.py
+	cargo audit $$(python3 scripts/security/check_suppressions.py --audit-ignore-ids | sed 's/^/--ignore /')
 
 ## Unit tests for the CI security policy scripts.
 security-tests:
