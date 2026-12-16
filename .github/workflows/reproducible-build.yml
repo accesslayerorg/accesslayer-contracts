@@ -1,0 +1,28 @@
+name: Reproducible WASM Build Check
+
+on:
+  pull_request:
+    paths:
+      - 'contracts/**'
+      - 'rust-toolchain.toml'
+      - 'Cargo.lock'
+      - 'scripts/verify-deployment.sh'
+  workflow_dispatch:
+
+jobs:
+  determinism:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Verify deterministic WASM build
+        run: |
+          export RUSTFLAGS="--remap-path-prefix=$(pwd)=/workspace --remap-path-prefix=$HOME=/home/builder"
+          cargo build --release --target wasm32-unknown-unknown --locked
+          sha256sum target/wasm32-unknown-unknown/release/*.wasm > /tmp/hashes-1.txt
+          cargo clean -p $(cargo metadata --no-deps --format-version 1 | jq -r '.packages[].name' | tr '\n' ' ') || cargo clean
+          cargo build --release --target wasm32-unknown-unknown --locked
+          sha256sum target/wasm32-unknown-unknown/release/*.wasm > /tmp/hashes-2.txt
+          diff -u /tmp/hashes-1.txt /tmp/hashes-2.txt
