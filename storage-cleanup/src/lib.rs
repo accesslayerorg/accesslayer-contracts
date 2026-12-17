@@ -51,6 +51,7 @@ pub enum CleanupError {
     ReferencedBySnapshot = 6,
     ReferencedByClaim = 7,
     ArithmeticOverflow = 8,
+    InvalidAmount = 9,
 }
 
 #[contract]
@@ -81,6 +82,7 @@ impl StorageCleanupContract {
 
     pub fn fund_cleanup(env: Env, funder: Address, amount: i128) -> Result<(), CleanupError> {
         funder.require_auth();
+        common::require_positive_amount(amount).map_err(|_| CleanupError::InvalidAmount)?;
         let current_fund: i128 = env
             .storage()
             .instance()

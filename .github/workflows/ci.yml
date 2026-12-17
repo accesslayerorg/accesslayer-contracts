@@ -28,6 +28,9 @@ jobs:
       - name: Check reference vectors are current
         run: python3 tools/reference/generate_vectors.py --check
 
+      - name: Check event catalog is current
+        run: python3 tools/events/generate_event_catalog.py --check
+
       - name: Format check
         run: cargo fmt --all -- --check
 

@@ -12,6 +12,7 @@
 use soroban_sdk::{
     contract, contractclient, contractimpl, contracttype, token, Address, Env, Symbol,
 };
+use crate::growing_storage::GrowingStorage;
 
 use crate::ContractError;
 use common::math::{checked_add, checked_mul_div, RoundingDirection};
@@ -86,14 +87,12 @@ pub mod swap_contract {
             )
             .map_err(|_| ContractError::UnsupportedToken)?;
 
-            let id: u32 = env
-                .storage()
-                .instance()
+            let id: u32 = env.growing()
                 .get(&SwapKey::NextId)
                 .unwrap_or(0u32)
                 .checked_add(1)
                 .ok_or(ContractError::Overflow)?;
-            env.storage().instance().set(&SwapKey::NextId, &id);
+            env.growing().set(&SwapKey::NextId, &id);
             let proposal = SwapProposal {
                 proposer: proposer.clone(),
                 counterparty: counterparty.clone(),
@@ -299,14 +298,12 @@ pub mod stream_contract {
             if rate_per_ledger <= 0 || cap <= 0 {
                 return Err(ContractError::NotPositiveAmount);
             }
-            let id: u32 = env
-                .storage()
-                .instance()
+            let id: u32 = env.growing()
                 .get(&StreamKey::NextId)
                 .unwrap_or(0u32)
                 .checked_add(1)
                 .ok_or(ContractError::Overflow)?;
-            env.storage().instance().set(&StreamKey::NextId, &id);
+            env.growing().set(&StreamKey::NextId, &id);
             env.storage().persistent().set(
                 &StreamKey::Stream(id),
                 &PayoutStream {
