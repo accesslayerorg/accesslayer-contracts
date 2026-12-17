@@ -7,6 +7,7 @@ use contract_test_env::{
 };
 use soroban_sdk::{testutils::Address as _, Address};
 
+// Invariant: INV-SUP-002 (transfers conserve total supply).
 #[test]
 fn test_transfer_keys_keeps_supply_and_same_level_quotes_unchanged() {
     let env = test_env_with_auths();
