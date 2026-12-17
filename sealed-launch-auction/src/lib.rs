@@ -36,6 +36,9 @@ pub struct Auction {
 use common::keys::sealed_launch_auction::Key;
 #[contract]
 pub struct SealedLaunchAuction;
+
+#[cfg(test)]
+mod test;
 #[contractimpl]
 impl SealedLaunchAuction {
     pub fn create_sealed_auction(

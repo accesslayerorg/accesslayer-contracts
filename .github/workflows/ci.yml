@@ -28,6 +28,9 @@ jobs:
       - name: Check reference vectors are current
         run: python3 tools/reference/generate_vectors.py --check
 
+      - name: Check workspace coverage
+        run: python3 scripts/check-workspace-members.py
+
       - name: Format check
         run: cargo fmt --all -- --check
 
