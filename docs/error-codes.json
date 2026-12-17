@@ -1,0 +1,4898 @@
+[
+  {
+    "contract": "access-control",
+    "description": "",
+    "enum": "AccessControlError",
+    "name": "AlreadyInitialized",
+    "source": "access-control/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "access-control",
+    "description": "",
+    "enum": "AccessControlError",
+    "name": "NotInitialized",
+    "source": "access-control/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "access-control",
+    "description": "",
+    "enum": "AccessControlError",
+    "name": "Unauthorized",
+    "source": "access-control/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "auto-invest-registry",
+    "description": "The specified rule ID was not found.",
+    "enum": "AutoInvestError",
+    "name": "NotFound",
+    "source": "auto-invest-registry/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "auto-invest-registry",
+    "description": "Minimum rating must be between 100 and 500 (scaled by 100, e.g. 450 = 4.50).",
+    "enum": "AutoInvestError",
+    "name": "MinRatingOutOfRange",
+    "source": "auto-invest-registry/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "auto-invest-registry",
+    "description": "Maximum purchase price must be strictly greater than zero.",
+    "enum": "AutoInvestError",
+    "name": "MaxPriceInvalid",
+    "source": "auto-invest-registry/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "auto-invest-registry",
+    "description": "Maximum keys per key ID must be strictly greater than zero.",
+    "enum": "AutoInvestError",
+    "name": "MaxPerKeyZero",
+    "source": "auto-invest-registry/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "auto-invest-registry",
+    "description": "Cannot update a deactivated rule.",
+    "enum": "AutoInvestError",
+    "name": "Deactivated",
+    "source": "auto-invest-registry/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "auto-invest-registry",
+    "description": "Rule has already been deactivated.",
+    "enum": "AutoInvestError",
+    "name": "AlreadyInactive",
+    "source": "auto-invest-registry/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "auto-invest-registry",
+    "description": "Wallet has reached the maximum allowed registered rules (50).",
+    "enum": "AutoInvestError",
+    "name": "TooManyRules",
+    "source": "auto-invest-registry/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "auto-invest-registry",
+    "description": "Arithmetic overflow while incrementing rule counter.",
+    "enum": "AutoInvestError",
+    "name": "ArithmeticOverflow",
+    "source": "auto-invest-registry/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "badge-contract",
+    "description": "",
+    "enum": "BadgeError",
+    "name": "AlreadyInitialized",
+    "source": "badge-contract/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "badge-contract",
+    "description": "",
+    "enum": "BadgeError",
+    "name": "NotInitialized",
+    "source": "badge-contract/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "badge-contract",
+    "description": "",
+    "enum": "BadgeError",
+    "name": "Unauthorized",
+    "source": "badge-contract/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "badge-contract",
+    "description": "",
+    "enum": "BadgeError",
+    "name": "BadgeAlreadyEarned",
+    "source": "badge-contract/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "badge-contract",
+    "description": "",
+    "enum": "BadgeError",
+    "name": "ContractAlreadyAuthorized",
+    "source": "badge-contract/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "badge-contract",
+    "description": "",
+    "enum": "BadgeError",
+    "name": "ContractNotAuthorized",
+    "source": "badge-contract/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "badge-contract",
+    "description": "",
+    "enum": "BadgeError",
+    "name": "ArithmeticOverflow",
+    "source": "badge-contract/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "badge-contract",
+    "description": "",
+    "enum": "BadgeError",
+    "name": "NoAuthorisedContract",
+    "source": "badge-contract/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "batch-trade-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "TooManyItems",
+    "source": "batch-trade-contract/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "batch-trade-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "InvalidAmount",
+    "source": "batch-trade-contract/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "batch-trade-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "SlippageExceeded",
+    "source": "batch-trade-contract/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "batch-trade-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "Overflow",
+    "source": "batch-trade-contract/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "bounty-board",
+    "description": "",
+    "enum": "ContractError",
+    "name": "AlreadyInitialized",
+    "source": "bounty-board/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "bounty-board",
+    "description": "",
+    "enum": "ContractError",
+    "name": "NotInitialized",
+    "source": "bounty-board/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "bounty-board",
+    "description": "",
+    "enum": "ContractError",
+    "name": "Unauthorized",
+    "source": "bounty-board/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "bounty-board",
+    "description": "",
+    "enum": "ContractError",
+    "name": "InvalidReward",
+    "source": "bounty-board/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "bounty-board",
+    "description": "",
+    "enum": "ContractError",
+    "name": "InvalidMaxWinners",
+    "source": "bounty-board/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "bounty-board",
+    "description": "",
+    "enum": "ContractError",
+    "name": "InvalidDeadline",
+    "source": "bounty-board/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "bounty-board",
+    "description": "",
+    "enum": "ContractError",
+    "name": "BountyNotFound",
+    "source": "bounty-board/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "bounty-board",
+    "description": "",
+    "enum": "ContractError",
+    "name": "DeadlinePassed",
+    "source": "bounty-board/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "bounty-board",
+    "description": "",
+    "enum": "ContractError",
+    "name": "DeadlineNotReached",
+    "source": "bounty-board/src/lib.rs",
+    "value": 9
+  },
+  {
+    "contract": "bounty-board",
+    "description": "",
+    "enum": "ContractError",
+    "name": "NotAHolder",
+    "source": "bounty-board/src/lib.rs",
+    "value": 10
+  },
+  {
+    "contract": "bounty-board",
+    "description": "",
+    "enum": "ContractError",
+    "name": "AlreadyActiveSubmission",
+    "source": "bounty-board/src/lib.rs",
+    "value": 11
+  },
+  {
+    "contract": "bounty-board",
+    "description": "",
+    "enum": "ContractError",
+    "name": "SubmissionNotFound",
+    "source": "bounty-board/src/lib.rs",
+    "value": 12
+  },
+  {
+    "contract": "bounty-board",
+    "description": "",
+    "enum": "ContractError",
+    "name": "NoActiveSubmission",
+    "source": "bounty-board/src/lib.rs",
+    "value": 13
+  },
+  {
+    "contract": "bounty-board",
+    "description": "",
+    "enum": "ContractError",
+    "name": "MaxWinnersReached",
+    "source": "bounty-board/src/lib.rs",
+    "value": 14
+  },
+  {
+    "contract": "bounty-board",
+    "description": "",
+    "enum": "ContractError",
+    "name": "AlreadyReclaimed",
+    "source": "bounty-board/src/lib.rs",
+    "value": 15
+  },
+  {
+    "contract": "bounty-board",
+    "description": "",
+    "enum": "ContractError",
+    "name": "Overflow",
+    "source": "bounty-board/src/lib.rs",
+    "value": 16
+  },
+  {
+    "contract": "circuit-breaker",
+    "description": "",
+    "enum": "CircuitBreakerError",
+    "name": "AlreadyInitialized",
+    "source": "circuit-breaker/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "circuit-breaker",
+    "description": "",
+    "enum": "CircuitBreakerError",
+    "name": "Unauthorized",
+    "source": "circuit-breaker/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "circuit-breaker",
+    "description": "",
+    "enum": "CircuitBreakerError",
+    "name": "InvalidThreshold",
+    "source": "circuit-breaker/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "circuit-breaker",
+    "description": "",
+    "enum": "CircuitBreakerError",
+    "name": "CircuitBreakerActive",
+    "source": "circuit-breaker/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "circuit-breaker",
+    "description": "",
+    "enum": "CircuitBreakerError",
+    "name": "ArithmeticOverflow",
+    "source": "circuit-breaker/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "common",
+    "description": "",
+    "enum": "Error",
+    "name": "Reentrant",
+    "source": "common/src/guard.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The caller is not the protocol admin.",
+    "enum": "AttestationError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/balance_attestation.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "No attester key has been configured.",
+    "enum": "AttestationError",
+    "name": "AttesterNotSet",
+    "source": "creator-keys/src/balance_attestation.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "An attester key is already configured; use `rotate_attester`.",
+    "enum": "AttestationError",
+    "name": "AttesterAlreadySet",
+    "source": "creator-keys/src/balance_attestation.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The attestation is older than [`ATTESTATION_TTL_LEDGERS`].",
+    "enum": "AttestationError",
+    "name": "AttestationExpired",
+    "source": "creator-keys/src/balance_attestation.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The attested ledger is later than the current ledger.",
+    "enum": "AttestationError",
+    "name": "FutureLedger",
+    "source": "creator-keys/src/balance_attestation.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The new attester key equals the current one.",
+    "enum": "AttestationError",
+    "name": "SameAttester",
+    "source": "creator-keys/src/balance_attestation.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The caller is not the protocol admin.",
+    "enum": "AttestationError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/balance_attestation.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "No attester key has been configured.",
+    "enum": "AttestationError",
+    "name": "AttesterNotSet",
+    "source": "creator-keys/src/balance_attestation.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "An attester key is already configured; use `rotate_attester`.",
+    "enum": "AttestationError",
+    "name": "AttesterAlreadySet",
+    "source": "creator-keys/src/balance_attestation.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The attestation is older than [`ATTESTATION_TTL_LEDGERS`].",
+    "enum": "AttestationError",
+    "name": "AttestationExpired",
+    "source": "creator-keys/src/balance_attestation.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The attested ledger is later than the current ledger.",
+    "enum": "AttestationError",
+    "name": "FutureLedger",
+    "source": "creator-keys/src/balance_attestation.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The new attester key equals the current one.",
+    "enum": "AttestationError",
+    "name": "SameAttester",
+    "source": "creator-keys/src/balance_attestation.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The admin set is unset or a signer is not a member of it.",
+    "enum": "EmergencyPauseError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/emergency_pause.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Fewer than the required number of distinct signers were supplied.",
+    "enum": "EmergencyPauseError",
+    "name": "InsufficientSigners",
+    "source": "creator-keys/src/emergency_pause.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The same signer appeared more than once.",
+    "enum": "EmergencyPauseError",
+    "name": "DuplicateSigner",
+    "source": "creator-keys/src/emergency_pause.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "`pause_platform` was called while the platform is already paused.",
+    "enum": "EmergencyPauseError",
+    "name": "AlreadyPaused",
+    "source": "creator-keys/src/emergency_pause.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "A resume action was attempted while the platform is not paused.",
+    "enum": "EmergencyPauseError",
+    "name": "NotPaused",
+    "source": "creator-keys/src/emergency_pause.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "A resume is already queued.",
+    "enum": "EmergencyPauseError",
+    "name": "ResumeAlreadyQueued",
+    "source": "creator-keys/src/emergency_pause.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "`resume_platform` was called without a queued resume.",
+    "enum": "EmergencyPauseError",
+    "name": "ResumeNotQueued",
+    "source": "creator-keys/src/emergency_pause.rs",
+    "value": 7
+  },
+  {
+    "contract": "creator-keys",
+    "description": "`resume_platform` was called before the 24h timelock elapsed.",
+    "enum": "EmergencyPauseError",
+    "name": "TimelockNotElapsed",
+    "source": "creator-keys/src/emergency_pause.rs",
+    "value": 8
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow while computing the resume timestamp.",
+    "enum": "EmergencyPauseError",
+    "name": "Overflow",
+    "source": "creator-keys/src/emergency_pause.rs",
+    "value": 9
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "PollError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/events.rs",
+    "value": 20
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "PollError",
+    "name": "Overflow",
+    "source": "creator-keys/src/events.rs",
+    "value": 21
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "PollError",
+    "name": "InvalidOptionCount",
+    "source": "creator-keys/src/events.rs",
+    "value": 22
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "PollError",
+    "name": "QuestionTooLong",
+    "source": "creator-keys/src/events.rs",
+    "value": 23
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "PollError",
+    "name": "OptionTooLong",
+    "source": "creator-keys/src/events.rs",
+    "value": 24
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "PollError",
+    "name": "PollNotFound",
+    "source": "creator-keys/src/events.rs",
+    "value": 25
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "PollError",
+    "name": "PollExpired",
+    "source": "creator-keys/src/events.rs",
+    "value": 26
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "PollError",
+    "name": "NotAHolder",
+    "source": "creator-keys/src/events.rs",
+    "value": 27
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "PollError",
+    "name": "InvalidOption",
+    "source": "creator-keys/src/events.rs",
+    "value": 28
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "PollError",
+    "name": "QuorumNotReached",
+    "source": "creator-keys/src/events.rs",
+    "value": 29
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "PollError",
+    "name": "QuorumTooHigh",
+    "source": "creator-keys/src/events.rs",
+    "value": 30
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "PollError",
+    "name": "QuorumTooLow",
+    "source": "creator-keys/src/events.rs",
+    "value": 31
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "PollError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/events.rs",
+    "value": 32
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "PollError",
+    "name": "AlreadyClosed",
+    "source": "creator-keys/src/events.rs",
+    "value": 33
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "CircuitBreakerRemoteError",
+    "name": "AlreadyInitialized",
+    "source": "creator-keys/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "CircuitBreakerRemoteError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "CircuitBreakerRemoteError",
+    "name": "InvalidThreshold",
+    "source": "creator-keys/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "CircuitBreakerRemoteError",
+    "name": "CircuitBreakerActive",
+    "source": "creator-keys/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "CircuitBreakerRemoteError",
+    "name": "ArithmeticOverflow",
+    "source": "creator-keys/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The event does not exist.",
+    "enum": "EventError",
+    "name": "EventNotFound",
+    "source": "creator-keys/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The current ledger is outside `[start_ledger, end_ledger]`.",
+    "enum": "EventError",
+    "name": "EventNotActive",
+    "source": "creator-keys/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "`close_event` was called on an already closed event.",
+    "enum": "EventError",
+    "name": "EventClosed",
+    "source": "creator-keys/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The holder's available balance is below `min_balance`.",
+    "enum": "EventError",
+    "name": "InsufficientBalance",
+    "source": "creator-keys/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The event has reached `max_redemptions`.",
+    "enum": "EventError",
+    "name": "CapacityExceeded",
+    "source": "creator-keys/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The holder has already redeemed this event.",
+    "enum": "EventError",
+    "name": "AlreadyRedeemed",
+    "source": "creator-keys/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The caller is not the key's creator.",
+    "enum": "EventError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow.",
+    "enum": "EventError",
+    "name": "Overflow",
+    "source": "creator-keys/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The event does not exist.",
+    "enum": "EventError",
+    "name": "EventNotFound",
+    "source": "creator-keys/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The current ledger is outside `[start_ledger, end_ledger]`.",
+    "enum": "EventError",
+    "name": "EventNotActive",
+    "source": "creator-keys/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "`close_event` was called on an already closed event.",
+    "enum": "EventError",
+    "name": "EventClosed",
+    "source": "creator-keys/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The holder's available balance is below `min_balance`.",
+    "enum": "EventError",
+    "name": "InsufficientBalance",
+    "source": "creator-keys/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The event has reached `max_redemptions`.",
+    "enum": "EventError",
+    "name": "CapacityExceeded",
+    "source": "creator-keys/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The holder has already redeemed this event.",
+    "enum": "EventError",
+    "name": "AlreadyRedeemed",
+    "source": "creator-keys/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The caller is not the key's creator.",
+    "enum": "EventError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow.",
+    "enum": "EventError",
+    "name": "Overflow",
+    "source": "creator-keys/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow.",
+    "enum": "StakingError",
+    "name": "Overflow",
+    "source": "creator-keys/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The requested amount (or lock period) was zero.",
+    "enum": "StakingError",
+    "name": "NotPositiveAmount",
+    "source": "creator-keys/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The holder's liquid (non-staked) balance is smaller than the staked amount.",
+    "enum": "StakingError",
+    "name": "InsufficientBalance",
+    "source": "creator-keys/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "No staking position exists for the given `(creator, holder, stake_id)`.",
+    "enum": "StakingError",
+    "name": "PositionNotFound",
+    "source": "creator-keys/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The position is no longer locked, so `early_unstake` cannot be used.",
+    "enum": "StakingError",
+    "name": "PositionNotLocked",
+    "source": "creator-keys/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The position is still locked, so `claim_stake_reward` cannot be used yet.",
+    "enum": "StakingError",
+    "name": "PositionLocked",
+    "source": "creator-keys/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator is not registered.",
+    "enum": "StakingError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The contract is paused.",
+    "enum": "StakingError",
+    "name": "ProtocolPaused",
+    "source": "creator-keys/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow.",
+    "enum": "StakingError",
+    "name": "Overflow",
+    "source": "creator-keys/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The requested amount (or lock period) was zero.",
+    "enum": "StakingError",
+    "name": "NotPositiveAmount",
+    "source": "creator-keys/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The holder's liquid (non-staked) balance is smaller than the staked amount.",
+    "enum": "StakingError",
+    "name": "InsufficientBalance",
+    "source": "creator-keys/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "No staking position exists for the given `(creator, holder, stake_id)`.",
+    "enum": "StakingError",
+    "name": "PositionNotFound",
+    "source": "creator-keys/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The position is no longer locked, so `early_unstake` cannot be used.",
+    "enum": "StakingError",
+    "name": "PositionNotLocked",
+    "source": "creator-keys/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The position is still locked, so `claim_stake_reward` cannot be used yet.",
+    "enum": "StakingError",
+    "name": "PositionLocked",
+    "source": "creator-keys/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator is not registered.",
+    "enum": "StakingError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The contract is paused.",
+    "enum": "StakingError",
+    "name": "ProtocolPaused",
+    "source": "creator-keys/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The `caller` is not the `creator` owning the key.",
+    "enum": "FeatureError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "`remove_co_creator` was called but no co-creator is configured.",
+    "enum": "FeatureError",
+    "name": "NoCoCreatorSet",
+    "source": "creator-keys/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator is not registered.",
+    "enum": "FeatureError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "An auction is already in progress (supply > 0) and cannot be configured or cancelled.",
+    "enum": "FeatureError",
+    "name": "AuctionAlreadyStarted",
+    "source": "creator-keys/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "A price or quantity was zero when a positive value was required.",
+    "enum": "FeatureError",
+    "name": "NotPositiveAmount",
+    "source": "creator-keys/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The auction supply was outside the valid range (1..=10_000).",
+    "enum": "FeatureError",
+    "name": "InvalidAuctionConfig",
+    "source": "creator-keys/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "`cancel_auction` or `buy_key` (auction path) but no auction is configured.",
+    "enum": "FeatureError",
+    "name": "NoAuctionConfigured",
+    "source": "creator-keys/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "creator-keys",
+    "description": "A one-time key configuration has already been stored.",
+    "enum": "FeatureError",
+    "name": "AlreadyConfigured",
+    "source": "creator-keys/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Supply slope tiers are empty, too numerous, unsorted, or negative.",
+    "enum": "FeatureError",
+    "name": "InvalidCurveMilestones",
+    "source": "creator-keys/src/lib.rs",
+    "value": 9
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The buyer's last purchase was too recent; the per-key cooldown period has not yet elapsed.",
+    "enum": "CooldownError",
+    "name": "CooldownActive",
+    "source": "creator-keys/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The requested cooldown exceeds the maximum of 720 ledgers (~1 hour).",
+    "enum": "CooldownError",
+    "name": "CooldownTooLong",
+    "source": "creator-keys/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator address is not registered.",
+    "enum": "CooldownError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "A trade (buy or sell) was blocked because the per-wallet trade cooldown window has not yet elapsed since the last trade. The number of seconds remaining is emitted in the accompanying `CooldownViolationEvent`.",
+    "enum": "CooldownError",
+    "name": "CooldownViolation",
+    "source": "creator-keys/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The requested cooldown duration exceeds the allowed maximum of [`MAX_TRADE_COOLDOWN_SECS`].",
+    "enum": "CooldownError",
+    "name": "DurationTooLong",
+    "source": "creator-keys/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The buyer's last purchase was too recent; the per-key cooldown period has not yet elapsed.",
+    "enum": "CooldownError",
+    "name": "CooldownActive",
+    "source": "creator-keys/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The requested cooldown exceeds the maximum of 720 ledgers (~1 hour).",
+    "enum": "CooldownError",
+    "name": "CooldownTooLong",
+    "source": "creator-keys/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator address is not registered.",
+    "enum": "CooldownError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "A trade (buy or sell) was blocked because the per-wallet trade cooldown window has not yet elapsed since the last trade. The number of seconds remaining is emitted in the accompanying `CooldownViolationEvent`.",
+    "enum": "CooldownError",
+    "name": "CooldownViolation",
+    "source": "creator-keys/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The requested cooldown duration exceeds the allowed maximum of [`MAX_TRADE_COOLDOWN_SECS`].",
+    "enum": "CooldownError",
+    "name": "DurationTooLong",
+    "source": "creator-keys/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow while accumulating a reputation delta.",
+    "enum": "ReputationError",
+    "name": "Overflow",
+    "source": "creator-keys/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator address is not registered.",
+    "enum": "ReputationError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The caller is not the protocol admin.",
+    "enum": "ReputationError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The supplied violation penalty is not positive.",
+    "enum": "ReputationError",
+    "name": "NotPositiveAmount",
+    "source": "creator-keys/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow while accumulating a reputation delta.",
+    "enum": "ReputationError",
+    "name": "Overflow",
+    "source": "creator-keys/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator address is not registered.",
+    "enum": "ReputationError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The caller is not the protocol admin.",
+    "enum": "ReputationError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The supplied violation penalty is not positive.",
+    "enum": "ReputationError",
+    "name": "NotPositiveAmount",
+    "source": "creator-keys/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow while decrementing a balance or allowance.",
+    "enum": "AllowanceError",
+    "name": "Overflow",
+    "source": "creator-keys/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The requested transfer amount was zero.",
+    "enum": "AllowanceError",
+    "name": "ZeroAmount",
+    "source": "creator-keys/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The spender attempted to transfer to itself.",
+    "enum": "AllowanceError",
+    "name": "SelfTransfer",
+    "source": "creator-keys/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The owner's live (non-frozen) key balance is smaller than the amount.",
+    "enum": "AllowanceError",
+    "name": "InsufficientBalance",
+    "source": "creator-keys/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The spender's approved allowance is smaller than the amount.",
+    "enum": "AllowanceError",
+    "name": "InsufficientAllowance",
+    "source": "creator-keys/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator address is not registered.",
+    "enum": "AllowanceError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The contract is paused.",
+    "enum": "AllowanceError",
+    "name": "ProtocolPaused",
+    "source": "creator-keys/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The sender's keys are frozen and cannot be transferred.",
+    "enum": "AllowanceError",
+    "name": "FrozenPosition",
+    "source": "creator-keys/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The recipient would exceed the creator's per-wallet holding cap.",
+    "enum": "AllowanceError",
+    "name": "HoldingCapExceeded",
+    "source": "creator-keys/src/lib.rs",
+    "value": 9
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The spender address was the zero address.",
+    "enum": "AllowanceError",
+    "name": "ZeroAddress",
+    "source": "creator-keys/src/lib.rs",
+    "value": 10
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The sender is still inside the creator's post-buy cooldown window.",
+    "enum": "AllowanceError",
+    "name": "CooldownActive",
+    "source": "creator-keys/src/lib.rs",
+    "value": 11
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The key is frozen, so the transfer is rejected.",
+    "enum": "AllowanceError",
+    "name": "KeyFrozen",
+    "source": "creator-keys/src/lib.rs",
+    "value": 12
+  },
+  {
+    "contract": "creator-keys",
+    "description": "A receiver callback is in progress, so a nested transfer is rejected.",
+    "enum": "AllowanceError",
+    "name": "CallbackInProgress",
+    "source": "creator-keys/src/lib.rs",
+    "value": 13
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow while decrementing a balance or allowance.",
+    "enum": "AllowanceError",
+    "name": "Overflow",
+    "source": "creator-keys/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The requested transfer amount was zero.",
+    "enum": "AllowanceError",
+    "name": "ZeroAmount",
+    "source": "creator-keys/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The spender attempted to transfer to itself.",
+    "enum": "AllowanceError",
+    "name": "SelfTransfer",
+    "source": "creator-keys/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The owner's live (non-frozen) key balance is smaller than the amount.",
+    "enum": "AllowanceError",
+    "name": "InsufficientBalance",
+    "source": "creator-keys/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The spender's approved allowance is smaller than the amount.",
+    "enum": "AllowanceError",
+    "name": "InsufficientAllowance",
+    "source": "creator-keys/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator address is not registered.",
+    "enum": "AllowanceError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The contract is paused.",
+    "enum": "AllowanceError",
+    "name": "ProtocolPaused",
+    "source": "creator-keys/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The sender's keys are frozen and cannot be transferred.",
+    "enum": "AllowanceError",
+    "name": "FrozenPosition",
+    "source": "creator-keys/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The recipient would exceed the creator's per-wallet holding cap.",
+    "enum": "AllowanceError",
+    "name": "HoldingCapExceeded",
+    "source": "creator-keys/src/lib.rs",
+    "value": 9
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The spender address was the zero address.",
+    "enum": "AllowanceError",
+    "name": "ZeroAddress",
+    "source": "creator-keys/src/lib.rs",
+    "value": 10
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The sender is still inside the creator's post-buy cooldown window.",
+    "enum": "AllowanceError",
+    "name": "CooldownActive",
+    "source": "creator-keys/src/lib.rs",
+    "value": 11
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The key is frozen, so the transfer is rejected.",
+    "enum": "AllowanceError",
+    "name": "KeyFrozen",
+    "source": "creator-keys/src/lib.rs",
+    "value": 12
+  },
+  {
+    "contract": "creator-keys",
+    "description": "A receiver callback is in progress, so a nested transfer is rejected.",
+    "enum": "AllowanceError",
+    "name": "CallbackInProgress",
+    "source": "creator-keys/src/lib.rs",
+    "value": 13
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The caller is not the creator owning the key.",
+    "enum": "SellTaxError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator address is not registered.",
+    "enum": "SellTaxError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The requested tax exceeds the protocol ceiling (`MAX_SELL_TAX_BPS`).",
+    "enum": "SellTaxError",
+    "name": "TaxExceedsMax",
+    "source": "creator-keys/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow while accruing the tax into the buyback pool.",
+    "enum": "SellTaxError",
+    "name": "Overflow",
+    "source": "creator-keys/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The caller is not the creator owning the key.",
+    "enum": "SellTaxError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator address is not registered.",
+    "enum": "SellTaxError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The requested tax exceeds the protocol ceiling (`MAX_SELL_TAX_BPS`).",
+    "enum": "SellTaxError",
+    "name": "TaxExceedsMax",
+    "source": "creator-keys/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow while accruing the tax into the buyback pool.",
+    "enum": "SellTaxError",
+    "name": "Overflow",
+    "source": "creator-keys/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The caller is not the protocol admin.",
+    "enum": "EscalationError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The poll does not exist for the creator.",
+    "enum": "EscalationError",
+    "name": "PollNotFound",
+    "source": "creator-keys/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The poll has already been closed.",
+    "enum": "EscalationError",
+    "name": "AlreadyClosed",
+    "source": "creator-keys/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow while extending a deadline.",
+    "enum": "EscalationError",
+    "name": "Overflow",
+    "source": "creator-keys/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The proposal is not close enough to its deadline to be evaluated.",
+    "enum": "EscalationError",
+    "name": "TooEarlyToEscalate",
+    "source": "creator-keys/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Participation is not within the escalation threshold of quorum.",
+    "enum": "EscalationError",
+    "name": "BelowEscalationThreshold",
+    "source": "creator-keys/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The proposal already consumed its maximum number of extensions.",
+    "enum": "EscalationError",
+    "name": "MaxExtensionsReached",
+    "source": "creator-keys/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Quorum escalation is disabled because no config is set.",
+    "enum": "EscalationError",
+    "name": "EscalationDisabled",
+    "source": "creator-keys/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The supplied escalation configuration is invalid.",
+    "enum": "EscalationError",
+    "name": "InvalidEscalationConfig",
+    "source": "creator-keys/src/lib.rs",
+    "value": 9
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator address is not registered.",
+    "enum": "EscalationError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/lib.rs",
+    "value": 10
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The caller is not the protocol admin.",
+    "enum": "EscalationError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The poll does not exist for the creator.",
+    "enum": "EscalationError",
+    "name": "PollNotFound",
+    "source": "creator-keys/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The poll has already been closed.",
+    "enum": "EscalationError",
+    "name": "AlreadyClosed",
+    "source": "creator-keys/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow while extending a deadline.",
+    "enum": "EscalationError",
+    "name": "Overflow",
+    "source": "creator-keys/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The proposal is not close enough to its deadline to be evaluated.",
+    "enum": "EscalationError",
+    "name": "TooEarlyToEscalate",
+    "source": "creator-keys/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Participation is not within the escalation threshold of quorum.",
+    "enum": "EscalationError",
+    "name": "BelowEscalationThreshold",
+    "source": "creator-keys/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The proposal already consumed its maximum number of extensions.",
+    "enum": "EscalationError",
+    "name": "MaxExtensionsReached",
+    "source": "creator-keys/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Quorum escalation is disabled because no config is set.",
+    "enum": "EscalationError",
+    "name": "EscalationDisabled",
+    "source": "creator-keys/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The supplied escalation configuration is invalid.",
+    "enum": "EscalationError",
+    "name": "InvalidEscalationConfig",
+    "source": "creator-keys/src/lib.rs",
+    "value": 9
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator address is not registered.",
+    "enum": "EscalationError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/lib.rs",
+    "value": 10
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Milestones vector is empty or exceeds the maximum of 5.",
+    "enum": "CurveConfigError",
+    "name": "InvalidMilestoneCount",
+    "source": "creator-keys/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Supply thresholds must be strictly ascending.",
+    "enum": "CurveConfigError",
+    "name": "ThresholdNotAscending",
+    "source": "creator-keys/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Exponent must be in the range 1..=5.",
+    "enum": "CurveConfigError",
+    "name": "InvalidExponent",
+    "source": "creator-keys/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator address is not registered.",
+    "enum": "CurveConfigError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow occurred during curve calculation.",
+    "enum": "CurveConfigError",
+    "name": "Overflow",
+    "source": "creator-keys/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The curve is already in use: keys have been sold, so the configuration can no longer change and would reprice existing holdings.",
+    "enum": "CurveConfigError",
+    "name": "CurveAlreadyActive",
+    "source": "creator-keys/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator is not registered.",
+    "enum": "RatingError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The score is outside the accepted range (1\u00e2\u20ac\u201c5).",
+    "enum": "RatingError",
+    "name": "InvalidScore",
+    "source": "creator-keys/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The rater holds zero keys for this creator.",
+    "enum": "RatingError",
+    "name": "NotAHolder",
+    "source": "creator-keys/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The wallet has already rated during the current settlement epoch.",
+    "enum": "RatingError",
+    "name": "AlreadyRated",
+    "source": "creator-keys/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "No live key balance is held by the rater.",
+    "enum": "RatingError",
+    "name": "InsufficientBalance",
+    "source": "creator-keys/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The score must be between zero and one hundred.",
+    "enum": "RatingError",
+    "name": "InvalidScoreRange",
+    "source": "creator-keys/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "A rating accumulator exceeded its representable range.",
+    "enum": "RatingError",
+    "name": "Overflow",
+    "source": "creator-keys/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator is not registered.",
+    "enum": "BundleError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The discounted price is below the minimum price floor.",
+    "enum": "BundleError",
+    "name": "BelowPriceFloor",
+    "source": "creator-keys/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The bundle has expired.",
+    "enum": "BundleError",
+    "name": "BundleExpired",
+    "source": "creator-keys/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The bundle was not found.",
+    "enum": "BundleError",
+    "name": "BundleNotFound",
+    "source": "creator-keys/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The bundle entry list is empty.",
+    "enum": "BundleError",
+    "name": "EmptyBundle",
+    "source": "creator-keys/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The buyer has insufficient balance.",
+    "enum": "BundleError",
+    "name": "InsufficientBalance",
+    "source": "creator-keys/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow.",
+    "enum": "BundleError",
+    "name": "Overflow",
+    "source": "creator-keys/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The caller is not the bundle creator.",
+    "enum": "BundleError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The protocol is paused.",
+    "enum": "BundleError",
+    "name": "ProtocolPaused",
+    "source": "creator-keys/src/lib.rs",
+    "value": 9
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator is not registered.",
+    "enum": "BondError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The bond amount is below the configured minimum.",
+    "enum": "BondError",
+    "name": "BelowMinimumBond",
+    "source": "creator-keys/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "No bond has been staked for this creator.",
+    "enum": "BondError",
+    "name": "BondNotFound",
+    "source": "creator-keys/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The caller is not the protocol admin.",
+    "enum": "BondError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow.",
+    "enum": "BondError",
+    "name": "Overflow",
+    "source": "creator-keys/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The bond amount is not positive.",
+    "enum": "BondError",
+    "name": "NotPositiveAmount",
+    "source": "creator-keys/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "No XLM Stellar Asset Contract has been configured.",
+    "enum": "BondError",
+    "name": "TokenNotConfigured",
+    "source": "creator-keys/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The XLM token address can only be configured once.",
+    "enum": "BondError",
+    "name": "TokenAlreadyConfigured",
+    "source": "creator-keys/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator has already deposited a bond.",
+    "enum": "BondError",
+    "name": "AlreadyDeposited",
+    "source": "creator-keys/src/lib.rs",
+    "value": 9
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The slash basis points are outside `1..=10_000`.",
+    "enum": "BondError",
+    "name": "InvalidSlashBps",
+    "source": "creator-keys/src/lib.rs",
+    "value": 10
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The key has not completed deprecation.",
+    "enum": "BondError",
+    "name": "NotDeprecated",
+    "source": "creator-keys/src/lib.rs",
+    "value": 11
+  },
+  {
+    "contract": "creator-keys",
+    "description": "No treasury address has been configured for slashed XLM.",
+    "enum": "BondError",
+    "name": "TreasuryNotConfigured",
+    "source": "creator-keys/src/lib.rs",
+    "value": 12
+  },
+  {
+    "contract": "creator-keys",
+    "description": "A key has already traded and can no longer make its initial bond deposit.",
+    "enum": "BondError",
+    "name": "AlreadyTrading",
+    "source": "creator-keys/src/lib.rs",
+    "value": 13
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Token transfer received an unexpected amount or token is not allowlisted.",
+    "enum": "BondError",
+    "name": "UnsupportedToken",
+    "source": "creator-keys/src/lib.rs",
+    "value": 14
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator is not registered.",
+    "enum": "SwapError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "One side has insufficient liquid balance.",
+    "enum": "SwapError",
+    "name": "InsufficientBalance",
+    "source": "creator-keys/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "One wallet's position is frozen.",
+    "enum": "SwapError",
+    "name": "FrozenPosition",
+    "source": "creator-keys/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow in fee calculation.",
+    "enum": "SwapError",
+    "name": "Overflow",
+    "source": "creator-keys/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The protocol is paused.",
+    "enum": "SwapError",
+    "name": "ProtocolPaused",
+    "source": "creator-keys/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Swap amount is zero.",
+    "enum": "SwapError",
+    "name": "ZeroAmount",
+    "source": "creator-keys/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The swap amount exceeded the configured per-key buy or sell limit.",
+    "enum": "TradeLimitError",
+    "name": "TradeLimitExceeded",
+    "source": "creator-keys/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The requested trade limit is above the allowed ceiling ([`MAX_TRADE_LIMIT`]).",
+    "enum": "TradeLimitError",
+    "name": "LimitTooHigh",
+    "source": "creator-keys/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The caller is not the protocol admin.",
+    "enum": "TradeLimitError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The swap amount exceeded the configured per-key buy or sell limit.",
+    "enum": "TradeLimitError",
+    "name": "TradeLimitExceeded",
+    "source": "creator-keys/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The requested trade limit is above the allowed ceiling ([`MAX_TRADE_LIMIT`]).",
+    "enum": "TradeLimitError",
+    "name": "LimitTooHigh",
+    "source": "creator-keys/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The caller is not the protocol admin.",
+    "enum": "TradeLimitError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "LpRewardError",
+    "name": "NotPositiveAmount",
+    "source": "creator-keys/src/lp_reward.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "LpRewardError",
+    "name": "PositionNotFound",
+    "source": "creator-keys/src/lp_reward.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "LpRewardError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/lp_reward.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "LpRewardError",
+    "name": "NoRewardsPending",
+    "source": "creator-keys/src/lp_reward.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "LpRewardError",
+    "name": "ZeroLiquidityPool",
+    "source": "creator-keys/src/lp_reward.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "LpRewardError",
+    "name": "PositionAlreadyClosed",
+    "source": "creator-keys/src/lp_reward.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "LpRewardError",
+    "name": "ArithmeticOverflow",
+    "source": "creator-keys/src/lp_reward.rs",
+    "value": 7
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "LpRewardError",
+    "name": "RateOutOfBounds",
+    "source": "creator-keys/src/lp_reward.rs",
+    "value": 8
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "ProxyError",
+    "name": "AlreadyInitialized",
+    "source": "creator-keys/src/proxy.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "ProxyError",
+    "name": "NotInitialized",
+    "source": "creator-keys/src/proxy.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "ProxyError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/proxy.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "ProxyError",
+    "name": "InvalidInterface",
+    "source": "creator-keys/src/proxy.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "ProxyError",
+    "name": "ContractPaused",
+    "source": "creator-keys/src/proxy.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "ProxyError",
+    "name": "NoPendingUpgrade",
+    "source": "creator-keys/src/proxy.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "ProxyError",
+    "name": "TimelockActive",
+    "source": "creator-keys/src/proxy.rs",
+    "value": 7
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The key has not been registered.",
+    "enum": "SubscriptionTierError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/subscription_tiers.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The per-period fee is negative.",
+    "enum": "SubscriptionTierError",
+    "name": "InvalidFee",
+    "source": "creator-keys/src/subscription_tiers.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The period length is zero seconds.",
+    "enum": "SubscriptionTierError",
+    "name": "InvalidPeriod",
+    "source": "creator-keys/src/subscription_tiers.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "A tier already exists for this `(key_id, tier_id)`.",
+    "enum": "SubscriptionTierError",
+    "name": "TierAlreadyExists",
+    "source": "creator-keys/src/subscription_tiers.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "No tier is configured for this `(key_id, tier_id)`.",
+    "enum": "SubscriptionTierError",
+    "name": "TierNotFound",
+    "source": "creator-keys/src/subscription_tiers.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow while storing or extending an expiry.",
+    "enum": "SubscriptionTierError",
+    "name": "Overflow",
+    "source": "creator-keys/src/subscription_tiers.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The caller is not the protocol admin.",
+    "enum": "RescueError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/token_rescue.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The requested amount exceeds the token's untracked surplus.",
+    "enum": "RescueError",
+    "name": "NotRescuable",
+    "source": "creator-keys/src/token_rescue.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The amount or threshold was not positive.",
+    "enum": "RescueError",
+    "name": "NotPositiveAmount",
+    "source": "creator-keys/src/token_rescue.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow or underflow in the tracked-balance ledger.",
+    "enum": "RescueError",
+    "name": "Overflow",
+    "source": "creator-keys/src/token_rescue.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The amount is above the timelock threshold and no matching rescue is queued.",
+    "enum": "RescueError",
+    "name": "TimelockRequired",
+    "source": "creator-keys/src/token_rescue.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "A matching rescue is queued but its timelock delay has not elapsed.",
+    "enum": "RescueError",
+    "name": "TimelockNotElapsed",
+    "source": "creator-keys/src/token_rescue.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "A matching rescue is already queued.",
+    "enum": "RescueError",
+    "name": "AlreadyQueued",
+    "source": "creator-keys/src/token_rescue.rs",
+    "value": 7
+  },
+  {
+    "contract": "creator-keys",
+    "description": "No matching rescue is queued.",
+    "enum": "RescueError",
+    "name": "NotQueued",
+    "source": "creator-keys/src/token_rescue.rs",
+    "value": 8
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The transfer would have left the contract holding less than its tracked balance.",
+    "enum": "RescueError",
+    "name": "TrackedBalanceViolated",
+    "source": "creator-keys/src/token_rescue.rs",
+    "value": 9
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The caller is not the protocol admin.",
+    "enum": "RescueError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/token_rescue.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The requested amount exceeds the token's untracked surplus.",
+    "enum": "RescueError",
+    "name": "NotRescuable",
+    "source": "creator-keys/src/token_rescue.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The amount or threshold was not positive.",
+    "enum": "RescueError",
+    "name": "NotPositiveAmount",
+    "source": "creator-keys/src/token_rescue.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow or underflow in the tracked-balance ledger.",
+    "enum": "RescueError",
+    "name": "Overflow",
+    "source": "creator-keys/src/token_rescue.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The amount is above the timelock threshold and no matching rescue is queued.",
+    "enum": "RescueError",
+    "name": "TimelockRequired",
+    "source": "creator-keys/src/token_rescue.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "A matching rescue is queued but its timelock delay has not elapsed.",
+    "enum": "RescueError",
+    "name": "TimelockNotElapsed",
+    "source": "creator-keys/src/token_rescue.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "A matching rescue is already queued.",
+    "enum": "RescueError",
+    "name": "AlreadyQueued",
+    "source": "creator-keys/src/token_rescue.rs",
+    "value": 7
+  },
+  {
+    "contract": "creator-keys",
+    "description": "No matching rescue is queued.",
+    "enum": "RescueError",
+    "name": "NotQueued",
+    "source": "creator-keys/src/token_rescue.rs",
+    "value": 8
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The transfer would have left the contract holding less than its tracked balance.",
+    "enum": "RescueError",
+    "name": "TrackedBalanceViolated",
+    "source": "creator-keys/src/token_rescue.rs",
+    "value": 9
+  },
+  {
+    "contract": "creator-keys-factory",
+    "description": "",
+    "enum": "FactoryError",
+    "name": "AlreadyInitialised",
+    "source": "creator-keys-factory/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys-factory",
+    "description": "",
+    "enum": "FactoryError",
+    "name": "NotInitialised",
+    "source": "creator-keys-factory/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys-factory",
+    "description": "",
+    "enum": "FactoryError",
+    "name": "Unauthorized",
+    "source": "creator-keys-factory/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys-factory",
+    "description": "",
+    "enum": "FactoryError",
+    "name": "InvalidConfig",
+    "source": "creator-keys-factory/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys-factory",
+    "description": "",
+    "enum": "FactoryError",
+    "name": "InitialisationFailed",
+    "source": "creator-keys-factory/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-penalty",
+    "description": "Contract has already been initialized.",
+    "enum": "Error",
+    "name": "AlreadyInitialized",
+    "source": "creator-penalty/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-penalty",
+    "description": "Caller is not authorized to perform this action.",
+    "enum": "Error",
+    "name": "Unauthorized",
+    "source": "creator-penalty/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-penalty",
+    "description": "Penalty amount must be greater than zero.",
+    "enum": "Error",
+    "name": "InvalidAmount",
+    "source": "creator-penalty/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-penalty",
+    "description": "Creator or slash record not found.",
+    "enum": "Error",
+    "name": "NotFound",
+    "source": "creator-penalty/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-penalty",
+    "description": "Creator has already been slashed for this violation.",
+    "enum": "Error",
+    "name": "AlreadySlashed",
+    "source": "creator-penalty/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "dividend-contract",
+    "description": "`initialize` was never called, or the snapshot id does not exist.",
+    "enum": "DividendError",
+    "name": "NotInitialized",
+    "source": "dividend-contract/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "dividend-contract",
+    "description": "`initialize` was called a second time.",
+    "enum": "DividendError",
+    "name": "AlreadyInitialized",
+    "source": "dividend-contract/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "dividend-contract",
+    "description": "The caller is not the creator owning the key (or not the snapshot's creator).",
+    "enum": "DividendError",
+    "name": "Unauthorized",
+    "source": "dividend-contract/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "dividend-contract",
+    "description": "A supplied amount was zero or negative where a positive value is required.",
+    "enum": "DividendError",
+    "name": "NotPositiveAmount",
+    "source": "dividend-contract/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "dividend-contract",
+    "description": "No snapshot with that id exists.",
+    "enum": "DividendError",
+    "name": "SnapshotNotFound",
+    "source": "dividend-contract/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "dividend-contract",
+    "description": "The holder already claimed this snapshot; each snapshot is claimable once.",
+    "enum": "DividendError",
+    "name": "AlreadyClaimed",
+    "source": "dividend-contract/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "dividend-contract",
+    "description": "The caller has nothing to claim from the snapshot (zero balance, no funding, or not part of the snapshot).",
+    "enum": "DividendError",
+    "name": "NothingToClaim",
+    "source": "dividend-contract/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "dividend-contract",
+    "description": "The key has no recorded holders, so a snapshot would be empty.",
+    "enum": "DividendError",
+    "name": "NoKeyHolders",
+    "source": "dividend-contract/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "dividend-contract",
+    "description": "The key's holder registry is larger than [`MAX_SNAPSHOT_HOLDERS`].",
+    "enum": "DividendError",
+    "name": "HolderLimitExceeded",
+    "source": "dividend-contract/src/lib.rs",
+    "value": 9
+  },
+  {
+    "contract": "dividend-contract",
+    "description": "Arithmetic overflow while accumulating balances or amounts.",
+    "enum": "DividendError",
+    "name": "Overflow",
+    "source": "dividend-contract/src/lib.rs",
+    "value": 10
+  },
+  {
+    "contract": "fee-discount-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "AlreadyInitialized",
+    "source": "fee-discount-contract/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "fee-discount-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "Unauthorized",
+    "source": "fee-discount-contract/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "fee-discount-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "InvalidTier",
+    "source": "fee-discount-contract/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "fee-discount-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "Overflow",
+    "source": "fee-discount-contract/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "holder-insurance-pool",
+    "description": "",
+    "enum": "Error",
+    "name": "Unauthorized",
+    "source": "holder-insurance-pool/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "holder-insurance-pool",
+    "description": "",
+    "enum": "Error",
+    "name": "InvalidAmount",
+    "source": "holder-insurance-pool/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "holder-insurance-pool",
+    "description": "",
+    "enum": "Error",
+    "name": "CapExceeded",
+    "source": "holder-insurance-pool/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "holder-insurance-pool",
+    "description": "",
+    "enum": "Error",
+    "name": "NoTrigger",
+    "source": "holder-insurance-pool/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "holder-insurance-pool",
+    "description": "",
+    "enum": "Error",
+    "name": "Expired",
+    "source": "holder-insurance-pool/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "holder-insurance-pool",
+    "description": "",
+    "enum": "Error",
+    "name": "AlreadyClaimed",
+    "source": "holder-insurance-pool/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "holder-insurance-pool",
+    "description": "",
+    "enum": "Error",
+    "name": "ReserveViolation",
+    "source": "holder-insurance-pool/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "holder-milestones",
+    "description": "Admin address has not been set.",
+    "enum": "ContractError",
+    "name": "AdminNotSet",
+    "source": "holder-milestones/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "holder-milestones",
+    "description": "Caller is not the admin.",
+    "enum": "ContractError",
+    "name": "Unauthorised",
+    "source": "holder-milestones/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "holder-milestones",
+    "description": "milestone_index is \u2265 MILESTONE_COUNT.",
+    "enum": "ContractError",
+    "name": "InvalidMilestoneIndex",
+    "source": "holder-milestones/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "holder-milestones",
+    "description": "The milestone schedule for this key has not been configured.",
+    "enum": "ContractError",
+    "name": "ScheduleNotFound",
+    "source": "holder-milestones/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "holder-milestones",
+    "description": "The holder has no recorded entry timestamp for this key.",
+    "enum": "ContractError",
+    "name": "HoldingNotStarted",
+    "source": "holder-milestones/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "holder-milestones",
+    "description": "The holder has not yet held for the required duration.",
+    "enum": "ContractError",
+    "name": "DurationNotMet",
+    "source": "holder-milestones/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "holder-milestones",
+    "description": "This milestone has already been claimed by the wallet.",
+    "enum": "ContractError",
+    "name": "AlreadyClaimed",
+    "source": "holder-milestones/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "holder-milestones",
+    "description": "Arithmetic overflow.",
+    "enum": "ContractError",
+    "name": "Overflow",
+    "source": "holder-milestones/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "holder-milestones",
+    "description": "A milestone schedule with invalid durations was supplied (must be strictly ascending).",
+    "enum": "ContractError",
+    "name": "InvalidSchedule",
+    "source": "holder-milestones/src/lib.rs",
+    "value": 9
+  },
+  {
+    "contract": "holder-rewards",
+    "description": "Contract has already been initialized.",
+    "enum": "ContractError",
+    "name": "AlreadyInitialized",
+    "source": "holder-rewards/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "holder-rewards",
+    "description": "Contract has not been initialized.",
+    "enum": "ContractError",
+    "name": "NotInitialized",
+    "source": "holder-rewards/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "holder-rewards",
+    "description": "Caller is neither the key creator nor the admin.",
+    "enum": "ContractError",
+    "name": "Unauthorized",
+    "source": "holder-rewards/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "holder-rewards",
+    "description": "`total_amount` is not greater than zero.",
+    "enum": "ContractError",
+    "name": "NotPositiveAmount",
+    "source": "holder-rewards/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "holder-rewards",
+    "description": "No airdrop exists with the given id.",
+    "enum": "ContractError",
+    "name": "AirdropNotFound",
+    "source": "holder-rewards/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "holder-rewards",
+    "description": "The wallet has already claimed this airdrop.",
+    "enum": "ContractError",
+    "name": "AlreadyClaimed",
+    "source": "holder-rewards/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "holder-rewards",
+    "description": "The wallet held no keys at the snapshot block and can claim nothing.",
+    "enum": "ContractError",
+    "name": "NoAllocation",
+    "source": "holder-rewards/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "holder-rewards",
+    "description": "The key has more non-zero holders than [`MAX_AIRDROP_HOLDERS`].",
+    "enum": "ContractError",
+    "name": "HolderLimitExceeded",
+    "source": "holder-rewards/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "holder-rewards",
+    "description": "Arithmetic overflow.",
+    "enum": "ContractError",
+    "name": "Overflow",
+    "source": "holder-rewards/src/lib.rs",
+    "value": 9
+  },
+  {
+    "contract": "holder-rewards",
+    "description": "The key had no holders with a non-zero balance at the snapshot block.",
+    "enum": "ContractError",
+    "name": "NoHolders",
+    "source": "holder-rewards/src/lib.rs",
+    "value": 10
+  },
+  {
+    "contract": "holder-rewards",
+    "description": "Token transfer received an unexpected amount or token is not allowlisted.",
+    "enum": "ContractError",
+    "name": "UnsupportedToken",
+    "source": "holder-rewards/src/lib.rs",
+    "value": 11
+  },
+  {
+    "contract": "keeper-registry",
+    "description": "",
+    "enum": "KeeperRegistryError",
+    "name": "AlreadyInitialized",
+    "source": "keeper-registry/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "keeper-registry",
+    "description": "",
+    "enum": "KeeperRegistryError",
+    "name": "NotInitialized",
+    "source": "keeper-registry/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "keeper-registry",
+    "description": "",
+    "enum": "KeeperRegistryError",
+    "name": "Unauthorized",
+    "source": "keeper-registry/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "keeper-registry",
+    "description": "",
+    "enum": "KeeperRegistryError",
+    "name": "InvalidAmount",
+    "source": "keeper-registry/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "keeper-registry",
+    "description": "",
+    "enum": "KeeperRegistryError",
+    "name": "BondTooLow",
+    "source": "keeper-registry/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "keeper-registry",
+    "description": "",
+    "enum": "KeeperRegistryError",
+    "name": "AlreadyRegistered",
+    "source": "keeper-registry/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "keeper-registry",
+    "description": "",
+    "enum": "KeeperRegistryError",
+    "name": "NotRegistered",
+    "source": "keeper-registry/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "keeper-registry",
+    "description": "",
+    "enum": "KeeperRegistryError",
+    "name": "UnbondingInProgress",
+    "source": "keeper-registry/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "keeper-registry",
+    "description": "",
+    "enum": "KeeperRegistryError",
+    "name": "UnbondingNotReady",
+    "source": "keeper-registry/src/lib.rs",
+    "value": 9
+  },
+  {
+    "contract": "keeper-registry",
+    "description": "",
+    "enum": "KeeperRegistryError",
+    "name": "InsufficientBond",
+    "source": "keeper-registry/src/lib.rs",
+    "value": 10
+  },
+  {
+    "contract": "keeper-registry",
+    "description": "",
+    "enum": "KeeperRegistryError",
+    "name": "NoRewardPool",
+    "source": "keeper-registry/src/lib.rs",
+    "value": 11
+  },
+  {
+    "contract": "keeper-registry",
+    "description": "",
+    "enum": "KeeperRegistryError",
+    "name": "NoSuccessfulActions",
+    "source": "keeper-registry/src/lib.rs",
+    "value": 12
+  },
+  {
+    "contract": "keeper-registry",
+    "description": "",
+    "enum": "KeeperRegistryError",
+    "name": "AlreadyRewarded",
+    "source": "keeper-registry/src/lib.rs",
+    "value": 13
+  },
+  {
+    "contract": "keeper-registry",
+    "description": "",
+    "enum": "KeeperRegistryError",
+    "name": "ArithmeticOverflow",
+    "source": "keeper-registry/src/lib.rs",
+    "value": 14
+  },
+  {
+    "contract": "keeper-registry",
+    "description": "",
+    "enum": "KeeperRegistryError",
+    "name": "InvalidConfiguration",
+    "source": "keeper-registry/src/lib.rs",
+    "value": 15
+  },
+  {
+    "contract": "key-analytics",
+    "description": "A snapshot for this key and date already exists.",
+    "enum": "AnalyticsSnapshotError",
+    "name": "SnapshotExists",
+    "source": "key-analytics/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "key-analytics",
+    "description": "No snapshot was found for this key and date.",
+    "enum": "AnalyticsSnapshotError",
+    "name": "SnapshotNotFound",
+    "source": "key-analytics/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "key-analytics",
+    "description": "`from_date` is strictly greater than `to_date`.",
+    "enum": "AnalyticsSnapshotError",
+    "name": "InvalidRange",
+    "source": "key-analytics/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "key-analytics",
+    "description": "Requested date range span exceeds [`MAX_SNAPSHOT_RANGE_DAYS`].",
+    "enum": "AnalyticsSnapshotError",
+    "name": "RangeTooLarge",
+    "source": "key-analytics/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "key-analytics",
+    "description": "Contract is already initialized.",
+    "enum": "AnalyticsSnapshotError",
+    "name": "AlreadyInitialized",
+    "source": "key-analytics/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "key-analytics",
+    "description": "Contract has not been initialized with the creator-keys address.",
+    "enum": "AnalyticsSnapshotError",
+    "name": "NotInitialized",
+    "source": "key-analytics/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "key-analytics",
+    "description": "Cross-contract metric fetch failed or metric source returned an error.",
+    "enum": "AnalyticsSnapshotError",
+    "name": "MetricFetchFailed",
+    "source": "key-analytics/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "key-analytics",
+    "description": "Arithmetic overflow occurred while computing market capitalization.",
+    "enum": "AnalyticsSnapshotError",
+    "name": "ArithmeticOverflow",
+    "source": "key-analytics/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "key-discovery-registry",
+    "description": "",
+    "enum": "DiscoveryError",
+    "name": "AlreadyInitialised",
+    "source": "key-discovery-registry/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "key-discovery-registry",
+    "description": "",
+    "enum": "DiscoveryError",
+    "name": "NotInitialised",
+    "source": "key-discovery-registry/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "key-discovery-registry",
+    "description": "",
+    "enum": "DiscoveryError",
+    "name": "Unauthorized",
+    "source": "key-discovery-registry/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "key-discovery-registry",
+    "description": "",
+    "enum": "DiscoveryError",
+    "name": "AlreadyRegistered",
+    "source": "key-discovery-registry/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "key-discovery-registry",
+    "description": "",
+    "enum": "DiscoveryError",
+    "name": "KeyNotRegistered",
+    "source": "key-discovery-registry/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "key-discovery-registry",
+    "description": "",
+    "enum": "DiscoveryError",
+    "name": "NotPositiveAmount",
+    "source": "key-discovery-registry/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "key-discovery-registry",
+    "description": "",
+    "enum": "DiscoveryError",
+    "name": "ArithmeticOverflow",
+    "source": "key-discovery-registry/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "key-dividend-contract",
+    "description": "",
+    "enum": "KeyDividendError",
+    "name": "NoDividendClaimable",
+    "source": "key-dividend-contract/src/lib.rs",
+    "value": 19
+  },
+  {
+    "contract": "key-dividend-contract",
+    "description": "",
+    "enum": "KeyDividendError",
+    "name": "ZeroDistributionAmount",
+    "source": "key-dividend-contract/src/lib.rs",
+    "value": 20
+  },
+  {
+    "contract": "key-dividend-contract",
+    "description": "",
+    "enum": "KeyDividendError",
+    "name": "NoKeyHolders",
+    "source": "key-dividend-contract/src/lib.rs",
+    "value": 21
+  },
+  {
+    "contract": "key-dividend-contract",
+    "description": "",
+    "enum": "KeyDividendError",
+    "name": "AlreadyClaimed",
+    "source": "key-dividend-contract/src/lib.rs",
+    "value": 23
+  },
+  {
+    "contract": "key-dividend-contract",
+    "description": "",
+    "enum": "KeyDividendError",
+    "name": "Overflow",
+    "source": "key-dividend-contract/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "key-dividend-contract",
+    "description": "",
+    "enum": "KeyDividendError",
+    "name": "DeadlinePassed",
+    "source": "key-dividend-contract/src/lib.rs",
+    "value": 41
+  },
+  {
+    "contract": "key-dividend-contract",
+    "description": "",
+    "enum": "KeyDividendError",
+    "name": "ProposalNotFound",
+    "source": "key-dividend-contract/src/lib.rs",
+    "value": 45
+  },
+  {
+    "contract": "key-dividend-contract",
+    "description": "",
+    "enum": "KeyDividendError",
+    "name": "SnapshotNotFound",
+    "source": "key-dividend-contract/src/lib.rs",
+    "value": 71
+  },
+  {
+    "contract": "key-dividend-contract",
+    "description": "",
+    "enum": "KeyDividendError",
+    "name": "TimelockNotElapsed",
+    "source": "key-dividend-contract/src/lib.rs",
+    "value": 74
+  },
+  {
+    "contract": "key-dividend-contract",
+    "description": "",
+    "enum": "KeyDividendError",
+    "name": "UnsupportedToken",
+    "source": "key-dividend-contract/src/lib.rs",
+    "value": 200
+  },
+  {
+    "contract": "key-health-score",
+    "description": "",
+    "enum": "HealthScoreError",
+    "name": "AlreadyInitialized",
+    "source": "key-health-score/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "key-health-score",
+    "description": "",
+    "enum": "HealthScoreError",
+    "name": "Unauthorized",
+    "source": "key-health-score/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "key-health-score",
+    "description": "",
+    "enum": "HealthScoreError",
+    "name": "InvalidWeights",
+    "source": "key-health-score/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "key-health-score",
+    "description": "",
+    "enum": "HealthScoreError",
+    "name": "InsufficientHealth",
+    "source": "key-health-score/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "key-health-score",
+    "description": "",
+    "enum": "HealthScoreError",
+    "name": "ArithmeticOverflow",
+    "source": "key-health-score/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "key-insurance",
+    "description": "coverage_amount must be > 0.",
+    "enum": "ContractError",
+    "name": "InvalidCoverageAmount",
+    "source": "key-insurance/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "key-insurance",
+    "description": "threshold_bps must be > 0 and < BPS_MAX.",
+    "enum": "ContractError",
+    "name": "InvalidThresholdBps",
+    "source": "key-insurance/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "key-insurance",
+    "description": "An active policy already exists for this (wallet, key_id) pair.",
+    "enum": "ContractError",
+    "name": "PolicyAlreadyExists",
+    "source": "key-insurance/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "key-insurance",
+    "description": "No active policy found for this (wallet, key_id) pair.",
+    "enum": "ContractError",
+    "name": "PolicyNotFound",
+    "source": "key-insurance/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "key-insurance",
+    "description": "The policy has expired.",
+    "enum": "ContractError",
+    "name": "PolicyExpired",
+    "source": "key-insurance/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "key-insurance",
+    "description": "Current price is at or above the threshold; payout not triggered.",
+    "enum": "ContractError",
+    "name": "PriceAboveThreshold",
+    "source": "key-insurance/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "key-insurance",
+    "description": "Arithmetic overflow during premium or payout calculation.",
+    "enum": "ContractError",
+    "name": "Overflow",
+    "source": "key-insurance/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "key-insurance",
+    "description": "The oracle price must be > 0.",
+    "enum": "ContractError",
+    "name": "InvalidPrice",
+    "source": "key-insurance/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "key-insurance",
+    "description": "Admin address has not been set.",
+    "enum": "ContractError",
+    "name": "AdminNotSet",
+    "source": "key-insurance/src/lib.rs",
+    "value": 9
+  },
+  {
+    "contract": "key-insurance",
+    "description": "Caller is not the admin.",
+    "enum": "ContractError",
+    "name": "Unauthorised",
+    "source": "key-insurance/src/lib.rs",
+    "value": 10
+  },
+  {
+    "contract": "key-insurance",
+    "description": "Key price has not been set via set_key_price.",
+    "enum": "ContractError",
+    "name": "KeyPriceNotSet",
+    "source": "key-insurance/src/lib.rs",
+    "value": 11
+  },
+  {
+    "contract": "key-liquidity-depth",
+    "description": "Price must be strictly positive (> 0).",
+    "enum": "LiquidityDepthError",
+    "name": "InvalidPrice",
+    "source": "key-liquidity-depth/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "key-liquidity-depth",
+    "description": "Amount must be strictly positive (> 0).",
+    "enum": "LiquidityDepthError",
+    "name": "InvalidAmount",
+    "source": "key-liquidity-depth/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "key-liquidity-depth",
+    "description": "Price level was not found when attempting to cancel depth.",
+    "enum": "LiquidityDepthError",
+    "name": "PriceLevelNotFound",
+    "source": "key-liquidity-depth/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "key-liquidity-depth",
+    "description": "Cancellation amount exceeds the available depth volume at the price level.",
+    "enum": "LiquidityDepthError",
+    "name": "InsufficientDepth",
+    "source": "key-liquidity-depth/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "key-liquidity-depth",
+    "description": "Arithmetic overflow in volume calculation.",
+    "enum": "LiquidityDepthError",
+    "name": "ArithmeticOverflow",
+    "source": "key-liquidity-depth/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "key-reputation",
+    "description": "Caller is not in the authorised-callers set.",
+    "enum": "ContractError",
+    "name": "Unauthorised",
+    "source": "key-reputation/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "key-reputation",
+    "description": "A metric value was outside the accepted 0\u20131000 range.",
+    "enum": "ContractError",
+    "name": "MetricOutOfRange",
+    "source": "key-reputation/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "key-reputation",
+    "description": "The requested metric type discriminant is unknown.",
+    "enum": "ContractError",
+    "name": "UnknownMetric",
+    "source": "key-reputation/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "key-reputation",
+    "description": "A weight update would push the total weight beyond 10_000 bps.",
+    "enum": "ContractError",
+    "name": "WeightOverflow",
+    "source": "key-reputation/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "key-reputation",
+    "description": "Admin address has not been set.",
+    "enum": "ContractError",
+    "name": "AdminNotSet",
+    "source": "key-reputation/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "key-reputation",
+    "description": "Arithmetic overflow during score computation.",
+    "enum": "ContractError",
+    "name": "Overflow",
+    "source": "key-reputation/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "key-spotlight",
+    "description": "Admin address has not been set.",
+    "enum": "ContractError",
+    "name": "AdminNotSet",
+    "source": "key-spotlight/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "key-spotlight",
+    "description": "Caller is not the admin.",
+    "enum": "ContractError",
+    "name": "Unauthorised",
+    "source": "key-spotlight/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "key-spotlight",
+    "description": "bid_amount is below the minimum or not greater than the current leader.",
+    "enum": "ContractError",
+    "name": "BidTooLow",
+    "source": "key-spotlight/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "key-spotlight",
+    "description": "duration_days is zero or exceeds MAX_DURATION_DAYS.",
+    "enum": "ContractError",
+    "name": "InvalidDuration",
+    "source": "key-spotlight/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "key-spotlight",
+    "description": "start_time is in the past.",
+    "enum": "ContractError",
+    "name": "StartTimeInPast",
+    "source": "key-spotlight/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "key-spotlight",
+    "description": "Treasury address has not been set.",
+    "enum": "ContractError",
+    "name": "TreasuryNotSet",
+    "source": "key-spotlight/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "key-spotlight",
+    "description": "Arithmetic overflow.",
+    "enum": "ContractError",
+    "name": "Overflow",
+    "source": "key-spotlight/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "key-spotlight",
+    "description": "The slot has already started; no more bids accepted.",
+    "enum": "ContractError",
+    "name": "SlotAlreadyStarted",
+    "source": "key-spotlight/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "key-spotlight",
+    "description": "No spotlight is currently active.",
+    "enum": "ContractError",
+    "name": "NoActiveSpotlight",
+    "source": "key-spotlight/src/lib.rs",
+    "value": 9
+  },
+  {
+    "contract": "key-staking-contract",
+    "description": "",
+    "enum": "KeyStakingError",
+    "name": "NotPositiveAmount",
+    "source": "key-staking-contract/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "key-staking-contract",
+    "description": "",
+    "enum": "KeyStakingError",
+    "name": "InvalidEpochs",
+    "source": "key-staking-contract/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "key-staking-contract",
+    "description": "",
+    "enum": "KeyStakingError",
+    "name": "StakeNotFound",
+    "source": "key-staking-contract/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "key-staking-contract",
+    "description": "The stake's lock period (or the epoch being distributed) has not ended.",
+    "enum": "KeyStakingError",
+    "name": "EpochNotComplete",
+    "source": "key-staking-contract/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "key-staking-contract",
+    "description": "",
+    "enum": "KeyStakingError",
+    "name": "StakeAlreadyClosed",
+    "source": "key-staking-contract/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "key-staking-contract",
+    "description": "",
+    "enum": "KeyStakingError",
+    "name": "AlreadyInitialized",
+    "source": "key-staking-contract/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "key-staking-contract",
+    "description": "",
+    "enum": "KeyStakingError",
+    "name": "NotInitialized",
+    "source": "key-staking-contract/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "key-staking-contract",
+    "description": "The epoch being funded has already ended.",
+    "enum": "KeyStakingError",
+    "name": "EpochEnded",
+    "source": "key-staking-contract/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "key-staking-contract",
+    "description": "",
+    "enum": "KeyStakingError",
+    "name": "EpochAlreadyDistributed",
+    "source": "key-staking-contract/src/lib.rs",
+    "value": 9
+  },
+  {
+    "contract": "key-staking-contract",
+    "description": "",
+    "enum": "KeyStakingError",
+    "name": "ArithmeticOverflow",
+    "source": "key-staking-contract/src/lib.rs",
+    "value": 10
+  },
+  {
+    "contract": "key-staking-contract",
+    "description": "",
+    "enum": "KeyStakingError",
+    "name": "InvalidEpochDuration",
+    "source": "key-staking-contract/src/lib.rs",
+    "value": 11
+  },
+  {
+    "contract": "key-staking-contract",
+    "description": "",
+    "enum": "KeyStakingError",
+    "name": "UnbondingNotReady",
+    "source": "key-staking-contract/src/lib.rs",
+    "value": 12
+  },
+  {
+    "contract": "launch-auction",
+    "description": "Bid amount is below the auction's minimum required bid.",
+    "enum": "AuctionError",
+    "name": "BelowMinimum",
+    "source": "launch-auction/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "launch-auction",
+    "description": "Specified auction was not found.",
+    "enum": "AuctionError",
+    "name": "AuctionNotFound",
+    "source": "launch-auction/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "launch-auction",
+    "description": "Auction has closed and no longer accepts bids.",
+    "enum": "AuctionError",
+    "name": "AuctionExpired",
+    "source": "launch-auction/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "launch-auction",
+    "description": "Auction duration has not ended; cannot settle before close.",
+    "enum": "AuctionError",
+    "name": "AuctionNotClosed",
+    "source": "launch-auction/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "launch-auction",
+    "description": "Auction has already been settled.",
+    "enum": "AuctionError",
+    "name": "AlreadySettled",
+    "source": "launch-auction/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "launch-auction",
+    "description": "Caller is not authorized to perform this operation.",
+    "enum": "AuctionError",
+    "name": "Unauthorized",
+    "source": "launch-auction/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "launch-auction",
+    "description": "Supply must be strictly greater than zero.",
+    "enum": "AuctionError",
+    "name": "InvalidSupply",
+    "source": "launch-auction/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "launch-auction",
+    "description": "Auction duration must be strictly greater than zero.",
+    "enum": "AuctionError",
+    "name": "InvalidDuration",
+    "source": "launch-auction/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "launch-auction",
+    "description": "Minimum bid must be strictly greater than zero.",
+    "enum": "AuctionError",
+    "name": "InvalidMinBid",
+    "source": "launch-auction/src/lib.rs",
+    "value": 9
+  },
+  {
+    "contract": "leaderboard-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "AlreadyInitialized",
+    "source": "leaderboard-contract/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "leaderboard-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "Unauthorized",
+    "source": "leaderboard-contract/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "leaderboard-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "InvalidLimit",
+    "source": "leaderboard-contract/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "leaderboard-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "InvalidScore",
+    "source": "leaderboard-contract/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "lp-reward-contract",
+    "description": "",
+    "enum": "LpRewardError",
+    "name": "NotPositiveAmount",
+    "source": "lp-reward-contract/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "lp-reward-contract",
+    "description": "",
+    "enum": "LpRewardError",
+    "name": "PositionNotFound",
+    "source": "lp-reward-contract/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "lp-reward-contract",
+    "description": "",
+    "enum": "LpRewardError",
+    "name": "Unauthorized",
+    "source": "lp-reward-contract/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "lp-reward-contract",
+    "description": "",
+    "enum": "LpRewardError",
+    "name": "NoRewardsPending",
+    "source": "lp-reward-contract/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "lp-reward-contract",
+    "description": "",
+    "enum": "LpRewardError",
+    "name": "ZeroLiquidityPool",
+    "source": "lp-reward-contract/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "lp-reward-contract",
+    "description": "",
+    "enum": "LpRewardError",
+    "name": "PositionAlreadyClosed",
+    "source": "lp-reward-contract/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "lp-reward-contract",
+    "description": "",
+    "enum": "LpRewardError",
+    "name": "ArithmeticOverflow",
+    "source": "lp-reward-contract/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "multisig-admin",
+    "description": "",
+    "enum": "MultisigError",
+    "name": "AlreadyInitialized",
+    "source": "multisig-admin/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "multisig-admin",
+    "description": "",
+    "enum": "MultisigError",
+    "name": "NotInitialized",
+    "source": "multisig-admin/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "multisig-admin",
+    "description": "",
+    "enum": "MultisigError",
+    "name": "Unauthorized",
+    "source": "multisig-admin/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "multisig-admin",
+    "description": "",
+    "enum": "MultisigError",
+    "name": "InvalidSignerSet",
+    "source": "multisig-admin/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "multisig-admin",
+    "description": "",
+    "enum": "MultisigError",
+    "name": "ProposalNotFound",
+    "source": "multisig-admin/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "multisig-admin",
+    "description": "",
+    "enum": "MultisigError",
+    "name": "AlreadyVoted",
+    "source": "multisig-admin/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "multisig-admin",
+    "description": "",
+    "enum": "MultisigError",
+    "name": "ProposalRejected",
+    "source": "multisig-admin/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "multisig-admin",
+    "description": "",
+    "enum": "MultisigError",
+    "name": "ThresholdNotReached",
+    "source": "multisig-admin/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "multisig-admin",
+    "description": "",
+    "enum": "MultisigError",
+    "name": "AlreadyExecuted",
+    "source": "multisig-admin/src/lib.rs",
+    "value": 9
+  },
+  {
+    "contract": "multisig-admin",
+    "description": "",
+    "enum": "MultisigError",
+    "name": "InvalidAction",
+    "source": "multisig-admin/src/lib.rs",
+    "value": 10
+  },
+  {
+    "contract": "multisig-admin",
+    "description": "",
+    "enum": "MultisigError",
+    "name": "TimelockActive",
+    "source": "multisig-admin/src/lib.rs",
+    "value": 11
+  },
+  {
+    "contract": "multisig-admin",
+    "description": "",
+    "enum": "MultisigError",
+    "name": "NoPendingUpdate",
+    "source": "multisig-admin/src/lib.rs",
+    "value": 12
+  },
+  {
+    "contract": "nonce-registry",
+    "description": "The nonce has already been consumed for this wallet.",
+    "enum": "NonceRegistryError",
+    "name": "NonceAlreadyUsed",
+    "source": "nonce-registry/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "personhood-hook",
+    "description": "",
+    "enum": "PersonhoodError",
+    "name": "AlreadyInitialized",
+    "source": "personhood-hook/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "personhood-hook",
+    "description": "",
+    "enum": "PersonhoodError",
+    "name": "Unauthorized",
+    "source": "personhood-hook/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "personhood-hook",
+    "description": "",
+    "enum": "PersonhoodError",
+    "name": "InvalidAttestation",
+    "source": "personhood-hook/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "personhood-hook",
+    "description": "",
+    "enum": "PersonhoodError",
+    "name": "WalletAlreadyLinked",
+    "source": "personhood-hook/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "personhood-hook",
+    "description": "",
+    "enum": "PersonhoodError",
+    "name": "MaxWalletsReached",
+    "source": "personhood-hook/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "personhood-hook",
+    "description": "",
+    "enum": "PersonhoodError",
+    "name": "CooldownActive",
+    "source": "personhood-hook/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "personhood-hook",
+    "description": "",
+    "enum": "PersonhoodError",
+    "name": "UnverifiedWallet",
+    "source": "personhood-hook/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "personhood-hook",
+    "description": "",
+    "enum": "PersonhoodError",
+    "name": "CapExceeded",
+    "source": "personhood-hook/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "personhood-hook",
+    "description": "",
+    "enum": "PersonhoodError",
+    "name": "AttestationExpired",
+    "source": "personhood-hook/src/lib.rs",
+    "value": 9
+  },
+  {
+    "contract": "personhood-hook",
+    "description": "",
+    "enum": "PersonhoodError",
+    "name": "ArithmeticOverflow",
+    "source": "personhood-hook/src/lib.rs",
+    "value": 10
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "AlreadyInitialized",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "NotInitialized",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "Unauthorized",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "AlreadyOpen",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "SaleNotFound",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "InvalidConfiguration",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "InvalidAmount",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "ReservationClosed",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "ReservationExists",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 9
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "NoReservation",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 10
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "CapacityExceeded",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 11
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "WalletCapExceeded",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 12
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "LaunchNotConfigured",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 13
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "ConversionNotOpen",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 14
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "ConversionWindowClosed",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 15
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "InsufficientKeys",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 16
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "ArithmeticOverflow",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 17
+  },
+  {
+    "contract": "protocol-fee-contract",
+    "description": "",
+    "enum": "FeeError",
+    "name": "AlreadyInitialized",
+    "source": "protocol-fee-contract/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "protocol-fee-contract",
+    "description": "",
+    "enum": "FeeError",
+    "name": "Unauthorized",
+    "source": "protocol-fee-contract/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "protocol-fee-contract",
+    "description": "",
+    "enum": "FeeError",
+    "name": "InvalidSplit",
+    "source": "protocol-fee-contract/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "protocol-fee-contract",
+    "description": "",
+    "enum": "FeeError",
+    "name": "InvalidAmount",
+    "source": "protocol-fee-contract/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "protocol-fee-contract",
+    "description": "",
+    "enum": "FeeError",
+    "name": "ArithmeticOverflow",
+    "source": "protocol-fee-contract/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "rating-contract",
+    "description": "",
+    "enum": "RatingError",
+    "name": "AlreadyInitialized",
+    "source": "rating-contract/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "rating-contract",
+    "description": "",
+    "enum": "RatingError",
+    "name": "Unauthorized",
+    "source": "rating-contract/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "rating-contract",
+    "description": "",
+    "enum": "RatingError",
+    "name": "InvalidScore",
+    "source": "rating-contract/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "rating-contract",
+    "description": "",
+    "enum": "RatingError",
+    "name": "NotAHolder",
+    "source": "rating-contract/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "rating-contract",
+    "description": "",
+    "enum": "RatingError",
+    "name": "AlreadyRated",
+    "source": "rating-contract/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "rating-contract",
+    "description": "",
+    "enum": "RatingError",
+    "name": "NotRated",
+    "source": "rating-contract/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "rating-contract",
+    "description": "",
+    "enum": "RatingError",
+    "name": "ArithmeticOverflow",
+    "source": "rating-contract/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "referral-contract",
+    "description": "",
+    "enum": "ContractError",
+    "name": "AlreadyInitialised",
+    "source": "referral-contract/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "referral-contract",
+    "description": "",
+    "enum": "ContractError",
+    "name": "Unauthorized",
+    "source": "referral-contract/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "referral-contract",
+    "description": "",
+    "enum": "ContractError",
+    "name": "InvalidRate",
+    "source": "referral-contract/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "referral-contract",
+    "description": "",
+    "enum": "ContractError",
+    "name": "InvalidThreshold",
+    "source": "referral-contract/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "referral-contract",
+    "description": "",
+    "enum": "ContractError",
+    "name": "NotPositiveAmount",
+    "source": "referral-contract/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "referral-contract",
+    "description": "",
+    "enum": "ContractError",
+    "name": "ArithmeticOverflow",
+    "source": "referral-contract/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "referral-contract",
+    "description": "",
+    "enum": "ContractError",
+    "name": "NoRewardsPending",
+    "source": "referral-contract/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "referral-contract",
+    "description": "",
+    "enum": "ContractError",
+    "name": "SelfReferral",
+    "source": "referral-contract/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "referral-contract",
+    "description": "",
+    "enum": "ContractError",
+    "name": "ReferralAlreadyRegistered",
+    "source": "referral-contract/src/lib.rs",
+    "value": 9
+  },
+  {
+    "contract": "referral-contract",
+    "description": "",
+    "enum": "ContractError",
+    "name": "InvalidFeeAmount",
+    "source": "referral-contract/src/lib.rs",
+    "value": 10
+  },
+  {
+    "contract": "referral-contract",
+    "description": "",
+    "enum": "ContractError",
+    "name": "CyclicReferral",
+    "source": "referral-contract/src/lib.rs",
+    "value": 11
+  },
+  {
+    "contract": "referral-contract",
+    "description": "",
+    "enum": "ContractError",
+    "name": "InvalidReferralConfig",
+    "source": "referral-contract/src/lib.rs",
+    "value": 12
+  },
+  {
+    "contract": "reserve-contract",
+    "description": "",
+    "enum": "ReserveError",
+    "name": "AlreadyInitialized",
+    "source": "reserve-contract/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "reserve-contract",
+    "description": "",
+    "enum": "ReserveError",
+    "name": "NotInitialized",
+    "source": "reserve-contract/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "reserve-contract",
+    "description": "",
+    "enum": "ReserveError",
+    "name": "NotPositiveAmount",
+    "source": "reserve-contract/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "reserve-contract",
+    "description": "",
+    "enum": "ReserveError",
+    "name": "ArithmeticOverflow",
+    "source": "reserve-contract/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "reserve-contract",
+    "description": "",
+    "enum": "ReserveError",
+    "name": "InsufficientReserve",
+    "source": "reserve-contract/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "reserve-contract",
+    "description": "",
+    "enum": "ReserveError",
+    "name": "ExceedsDeploymentCap",
+    "source": "reserve-contract/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "safe-mode-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "NotInitialized",
+    "source": "safe-mode-contract/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "safe-mode-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "Unauthorized",
+    "source": "safe-mode-contract/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "safe-mode-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "SafeMode",
+    "source": "safe-mode-contract/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "safe-mode-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "Paused",
+    "source": "safe-mode-contract/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "safe-mode-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "Timelock",
+    "source": "safe-mode-contract/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "sealed-launch-auction",
+    "description": "",
+    "enum": "Error",
+    "name": "Unauthorized",
+    "source": "sealed-launch-auction/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "sealed-launch-auction",
+    "description": "",
+    "enum": "Error",
+    "name": "NotFound",
+    "source": "sealed-launch-auction/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "sealed-launch-auction",
+    "description": "",
+    "enum": "Error",
+    "name": "Phase",
+    "source": "sealed-launch-auction/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "sealed-launch-auction",
+    "description": "",
+    "enum": "Error",
+    "name": "InvalidCommitment",
+    "source": "sealed-launch-auction/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "sealed-launch-auction",
+    "description": "",
+    "enum": "Error",
+    "name": "AlreadySettled",
+    "source": "sealed-launch-auction/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "seasonal-rewards",
+    "description": "",
+    "enum": "SeasonalError",
+    "name": "AlreadyInitialized",
+    "source": "seasonal-rewards/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "seasonal-rewards",
+    "description": "",
+    "enum": "SeasonalError",
+    "name": "NotInitialized",
+    "source": "seasonal-rewards/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "seasonal-rewards",
+    "description": "",
+    "enum": "SeasonalError",
+    "name": "Unauthorized",
+    "source": "seasonal-rewards/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "seasonal-rewards",
+    "description": "",
+    "enum": "SeasonalError",
+    "name": "CampaignNotFound",
+    "source": "seasonal-rewards/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "seasonal-rewards",
+    "description": "",
+    "enum": "SeasonalError",
+    "name": "InvalidTimeWindow",
+    "source": "seasonal-rewards/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "seasonal-rewards",
+    "description": "",
+    "enum": "SeasonalError",
+    "name": "CampaignActive",
+    "source": "seasonal-rewards/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "seasonal-rewards",
+    "description": "",
+    "enum": "SeasonalError",
+    "name": "NotQualified",
+    "source": "seasonal-rewards/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "seasonal-rewards",
+    "description": "",
+    "enum": "SeasonalError",
+    "name": "AlreadyClaimed",
+    "source": "seasonal-rewards/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "seasonal-rewards",
+    "description": "",
+    "enum": "SeasonalError",
+    "name": "InvalidCriteria",
+    "source": "seasonal-rewards/src/lib.rs",
+    "value": 9
+  },
+  {
+    "contract": "seasonal-rewards",
+    "description": "",
+    "enum": "SeasonalError",
+    "name": "ArithmeticOverflow",
+    "source": "seasonal-rewards/src/lib.rs",
+    "value": 10
+  },
+  {
+    "contract": "session-nonce",
+    "description": "The supplied nonce is not the wallet's current nonce: it was already consumed (replay) or is ahead of the counter (out of order).",
+    "enum": "SessionNonceError",
+    "name": "NonceAlreadyUsed",
+    "source": "session-nonce/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "session-nonce",
+    "description": "The wallet's nonce counter cannot be incremented further.",
+    "enum": "SessionNonceError",
+    "name": "NonceOverflow",
+    "source": "session-nonce/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "",
+    "enum": "QuoteError",
+    "name": "AlreadyInitialized",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "",
+    "enum": "QuoteError",
+    "name": "NotInitialized",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "",
+    "enum": "QuoteError",
+    "name": "Unauthorized",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "",
+    "enum": "QuoteError",
+    "name": "InvalidConfiguration",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "",
+    "enum": "QuoteError",
+    "name": "InvalidAmount",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "",
+    "enum": "QuoteError",
+    "name": "InvalidSide",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "",
+    "enum": "QuoteError",
+    "name": "QuoterNotConfigured",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "",
+    "enum": "QuoteError",
+    "name": "QuoterNotApproved",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "",
+    "enum": "QuoteError",
+    "name": "Expired",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 9
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "",
+    "enum": "QuoteError",
+    "name": "NonceUsed",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 10
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "",
+    "enum": "QuoteError",
+    "name": "NotionalLimitExceeded",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 11
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "",
+    "enum": "QuoteError",
+    "name": "PriceDeviationTooHigh",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 12
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "",
+    "enum": "QuoteError",
+    "name": "InsufficientInventory",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 13
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "",
+    "enum": "QuoteError",
+    "name": "QuoteMismatch",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 14
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "",
+    "enum": "QuoteError",
+    "name": "ArithmeticOverflow",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 15
+  },
+  {
+    "contract": "social-metadata-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "AlreadyInitialized",
+    "source": "social-metadata-contract/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "social-metadata-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "Unauthorized",
+    "source": "social-metadata-contract/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "social-metadata-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "NameTooLong",
+    "source": "social-metadata-contract/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "social-metadata-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "MissingKey",
+    "source": "social-metadata-contract/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "sponsored-transactions",
+    "description": "Contract has already been initialized.",
+    "enum": "Error",
+    "name": "AlreadyInitialized",
+    "source": "sponsored-transactions/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "sponsored-transactions",
+    "description": "Caller is not authorized to perform this action.",
+    "enum": "Error",
+    "name": "Unauthorized",
+    "source": "sponsored-transactions/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "sponsored-transactions",
+    "description": "Transaction nonce has already been used.",
+    "enum": "Error",
+    "name": "NonceUsed",
+    "source": "sponsored-transactions/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "sponsored-transactions",
+    "description": "Sponsored transaction has expired.",
+    "enum": "Error",
+    "name": "Expired",
+    "source": "sponsored-transactions/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "sponsored-transactions",
+    "description": "Fee amount is invalid or below the required minimum.",
+    "enum": "Error",
+    "name": "InvalidFee",
+    "source": "sponsored-transactions/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "storage-cleanup",
+    "description": "",
+    "enum": "CleanupError",
+    "name": "AlreadyInitialized",
+    "source": "storage-cleanup/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "storage-cleanup",
+    "description": "",
+    "enum": "CleanupError",
+    "name": "Unauthorized",
+    "source": "storage-cleanup/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "storage-cleanup",
+    "description": "",
+    "enum": "CleanupError",
+    "name": "RecordActive",
+    "source": "storage-cleanup/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "storage-cleanup",
+    "description": "",
+    "enum": "CleanupError",
+    "name": "RecordNotFound",
+    "source": "storage-cleanup/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "storage-cleanup",
+    "description": "",
+    "enum": "CleanupError",
+    "name": "InsufficientFund",
+    "source": "storage-cleanup/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "storage-cleanup",
+    "description": "",
+    "enum": "CleanupError",
+    "name": "ReferencedBySnapshot",
+    "source": "storage-cleanup/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "storage-cleanup",
+    "description": "",
+    "enum": "CleanupError",
+    "name": "ReferencedByClaim",
+    "source": "storage-cleanup/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "storage-cleanup",
+    "description": "",
+    "enum": "CleanupError",
+    "name": "ArithmeticOverflow",
+    "source": "storage-cleanup/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "subscription-contract",
+    "description": "",
+    "enum": "ContractError",
+    "name": "NotPositiveDuration",
+    "source": "subscription-contract/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "subscription-contract",
+    "description": "",
+    "enum": "ContractError",
+    "name": "SubscriptionNotFound",
+    "source": "subscription-contract/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "subscription-contract",
+    "description": "",
+    "enum": "ContractError",
+    "name": "ArithmeticOverflow",
+    "source": "subscription-contract/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "timelock",
+    "description": "",
+    "enum": "TimelockError",
+    "name": "AlreadyInitialized",
+    "source": "timelock/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "timelock",
+    "description": "",
+    "enum": "TimelockError",
+    "name": "NotInitialized",
+    "source": "timelock/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "timelock",
+    "description": "",
+    "enum": "TimelockError",
+    "name": "Unauthorized",
+    "source": "timelock/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "timelock",
+    "description": "",
+    "enum": "TimelockError",
+    "name": "MinDelayNotMet",
+    "source": "timelock/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "timelock",
+    "description": "",
+    "enum": "TimelockError",
+    "name": "TimeRemaining",
+    "source": "timelock/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "timelock",
+    "description": "",
+    "enum": "TimelockError",
+    "name": "ActionNotFound",
+    "source": "timelock/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "timelock",
+    "description": "",
+    "enum": "TimelockError",
+    "name": "InvalidDelay",
+    "source": "timelock/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "treasury-diversification",
+    "description": "",
+    "enum": "DiversificationError",
+    "name": "AlreadyInitialized",
+    "source": "treasury-diversification/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "treasury-diversification",
+    "description": "",
+    "enum": "DiversificationError",
+    "name": "Unauthorized",
+    "source": "treasury-diversification/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "treasury-diversification",
+    "description": "",
+    "enum": "DiversificationError",
+    "name": "InvalidRoute",
+    "source": "treasury-diversification/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "treasury-diversification",
+    "description": "",
+    "enum": "DiversificationError",
+    "name": "InvalidSlippage",
+    "source": "treasury-diversification/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "treasury-diversification",
+    "description": "",
+    "enum": "DiversificationError",
+    "name": "CapExceeded",
+    "source": "treasury-diversification/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "treasury-diversification",
+    "description": "",
+    "enum": "DiversificationError",
+    "name": "SwapsPaused",
+    "source": "treasury-diversification/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "treasury-diversification",
+    "description": "",
+    "enum": "DiversificationError",
+    "name": "InvalidTargets",
+    "source": "treasury-diversification/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "treasury-diversification",
+    "description": "",
+    "enum": "DiversificationError",
+    "name": "TimelockActive",
+    "source": "treasury-diversification/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "treasury-diversification",
+    "description": "",
+    "enum": "DiversificationError",
+    "name": "ArithmeticOverflow",
+    "source": "treasury-diversification/src/lib.rs",
+    "value": 9
+  },
+  {
+    "contract": "twap-oracle-contract",
+    "description": "",
+    "enum": "TwapOracleError",
+    "name": "TWAPInvalid",
+    "source": "twap-oracle-contract/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "twap-oracle-contract",
+    "description": "Swap price must be strictly positive.",
+    "enum": "TwapOracleError",
+    "name": "NotPositiveAmount",
+    "source": "twap-oracle-contract/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "twap-oracle-contract",
+    "description": "Requested window is outside the supported range or zero.",
+    "enum": "TwapOracleError",
+    "name": "UnsupportedWindow",
+    "source": "twap-oracle-contract/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "twap-oracle-contract",
+    "description": "Caller is not authorized to perform this operation.",
+    "enum": "TwapOracleError",
+    "name": "Unauthorized",
+    "source": "twap-oracle-contract/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "twap-oracle-contract",
+    "description": "Numerical calculation resulted in an arithmetic overflow.",
+    "enum": "TwapOracleError",
+    "name": "ArithmeticOverflow",
+    "source": "twap-oracle-contract/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "twap-oracle-contract",
+    "description": "Smart contract is already initialized with an admin.",
+    "enum": "TwapOracleError",
+    "name": "AlreadyInitialized",
+    "source": "twap-oracle-contract/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "vesting-contract",
+    "description": "",
+    "enum": "ContractError",
+    "name": "AlreadyInitialized",
+    "source": "vesting-contract/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "vesting-contract",
+    "description": "",
+    "enum": "ContractError",
+    "name": "NotInitialized",
+    "source": "vesting-contract/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "vesting-contract",
+    "description": "",
+    "enum": "ContractError",
+    "name": "Unauthorized",
+    "source": "vesting-contract/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "vesting-contract",
+    "description": "",
+    "enum": "ContractError",
+    "name": "VestNotFound",
+    "source": "vesting-contract/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "vesting-contract",
+    "description": "",
+    "enum": "ContractError",
+    "name": "CliffNotReached",
+    "source": "vesting-contract/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "vesting-contract",
+    "description": "",
+    "enum": "ContractError",
+    "name": "NotPositiveAmount",
+    "source": "vesting-contract/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "vesting-contract",
+    "description": "",
+    "enum": "ContractError",
+    "name": "InvalidDuration",
+    "source": "vesting-contract/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "vesting-contract",
+    "description": "",
+    "enum": "ContractError",
+    "name": "InvalidCliff",
+    "source": "vesting-contract/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "vesting-contract",
+    "description": "",
+    "enum": "ContractError",
+    "name": "NoVestedTokens",
+    "source": "vesting-contract/src/lib.rs",
+    "value": 9
+  },
+  {
+    "contract": "vesting-contract",
+    "description": "",
+    "enum": "ContractError",
+    "name": "ArithmeticOverflow",
+    "source": "vesting-contract/src/lib.rs",
+    "value": 10
+  },
+  {
+    "contract": "vesting-contract",
+    "description": "The proposed admin is the current admin or a zero-equivalent address.",
+    "enum": "ContractError",
+    "name": "InvalidAdmin",
+    "source": "vesting-contract/src/lib.rs",
+    "value": 11
+  },
+  {
+    "contract": "vesting-contract",
+    "description": "There is no pending admin transfer.",
+    "enum": "ContractError",
+    "name": "NoPendingAdmin",
+    "source": "vesting-contract/src/lib.rs",
+    "value": 12
+  },
+  {
+    "contract": "vesting-contract",
+    "description": "The pending admin transfer expired before it was accepted.",
+    "enum": "ContractError",
+    "name": "AdminTransferExpired",
+    "source": "vesting-contract/src/lib.rs",
+    "value": 13
+  },
+  {
+    "contract": "vote-escrow-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "InvalidAmount",
+    "source": "vote-escrow-contract/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "vote-escrow-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "InvalidUnlock",
+    "source": "vote-escrow-contract/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "vote-escrow-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "LockNotFound",
+    "source": "vote-escrow-contract/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "vote-escrow-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "LockActive",
+    "source": "vote-escrow-contract/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "vote-escrow-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "CannotShorten",
+    "source": "vote-escrow-contract/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "vote-escrow-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "Overflow",
+    "source": "vote-escrow-contract/src/lib.rs",
+    "value": 6
+  }
+]
