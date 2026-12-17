@@ -37,6 +37,8 @@ members = [
     "signed-quote-execution",
     "presale-reservations",
     "bounty-board",
+    "holder-rewards",
+    "holder-milestones",
     "examples/consumer-contract",
 ]
 resolver = "2"

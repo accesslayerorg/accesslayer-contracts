@@ -6,6 +6,7 @@ pub mod guard;
 pub mod keys;
 pub mod math;
 pub mod time;
+pub mod ttl;
 
 /// Error returned when a token transfer delivers a different amount than expected.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

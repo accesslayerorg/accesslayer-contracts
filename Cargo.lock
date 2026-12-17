@@ -755,6 +755,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "holder-milestones"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
+]
+
+[[package]]
+name = "holder-rewards"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
+ "test-utils",
+]
+
+[[package]]
 name = "iana-time-zone"
 version = "0.1.65"
 source = "registry+https://github.com/rust-lang/crates.io-index"
