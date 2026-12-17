@@ -44,6 +44,9 @@ pub struct KeyMarket {
 use common::keys::batch_trade_contract::Key;
 #[contract]
 pub struct BatchTradeContract;
+
+#[cfg(test)]
+mod test;
 fn quote(m: &KeyMarket, i: &SwapItem) -> Result<SwapResult, Error> {
     if i.amount <= 0 {
         return Err(Error::InvalidAmount);
