@@ -4,6 +4,7 @@ use soroban_sdk::{contractclient, symbol_short, token::TokenClient, Address, Byt
 
 pub mod guard;
 pub mod keys;
+pub mod limits;
 pub mod math;
 pub mod time;
 

@@ -91,6 +91,7 @@ pub mod curve_subscriptions_swaps;
 pub mod dynamic_fees;
 pub mod emergency_pause;
 pub mod key_merge;
+pub mod payouts;
 pub mod performance_bonds;
 pub mod tipping;
 
@@ -485,6 +486,11 @@ pub enum ContractError {
     /// Token transfer received less/more than expected, decimals are unsupported,
     /// or the token is not on the admin allowlist (Issue #1327).
     UnsupportedToken = 200,
+    /// An admin-configurable parameter is outside its hard bounds (#1406).
+    /// The bounds are listed in `docs/PARAMETER_BOUNDS.md`.
+    ParameterOutOfBounds = 201,
+    /// A key symbol contains a character outside ASCII uppercase letters and digits (#1405).
+    InvalidSymbolCharacter = 202,
 }
 
 impl ContractError {
@@ -748,11 +754,10 @@ pub mod fee {
     /// Largest amount whose direct product with any valid basis-point rate fits in `i128`.
     pub const MAX_SAFE_AMOUNT: i128 = crate::math::MAX_SAFE_AMOUNT;
 
-    /// Maximum protocol share when configuring fees via [`assert_valid_fee_bps`].
-    ///
-    /// Caps the on-chain configured protocol take at 50% so fee settings stay within
-    /// expected economic bounds before they affect market logic.
-    pub const PROTOCOL_BPS_MAX: u32 = 10_000;
+    /// Maximum protocol share when configuring fees via [`assert_valid_fee_bps`]
+    /// (#1406). Taken from [`crate::bounds`]. Before #1406 this was 10 000 (100%),
+    /// although the doc comment said 50%.
+    pub const PROTOCOL_BPS_MAX: u32 = crate::bounds::PROTOCOL_FEE_BPS_MAX;
 
     #[derive(Clone, Eq, PartialEq)]
     #[contracttype]
@@ -769,7 +774,7 @@ pub mod fee {
         let Some(sum) = creator_bps.checked_add(protocol_bps) else {
             return false;
         };
-        sum != 0 && sum <= BPS_MAX
+        sum != 0 && sum <= crate::bounds::COMBINED_FEE_BPS_MAX
     }
 
     /// Shared guard for fee config updates that need structured contract errors.
@@ -778,10 +783,13 @@ pub mod fee {
             return Err(ContractError::ProtocolFeeExceedsCap);
         }
         let Some(sum) = creator_bps.checked_add(protocol_bps) else {
-            return Err(ContractError::InvalidFeeConfig);
+            return Err(ContractError::ParameterOutOfBounds);
         };
-        if sum == 0 || sum > BPS_MAX {
+        if sum == 0 {
             return Err(ContractError::InvalidFeeConfig);
+        }
+        if sum > crate::bounds::COMBINED_FEE_BPS_MAX {
+            return Err(ContractError::ParameterOutOfBounds);
         }
         Ok(())
     }
@@ -1871,20 +1879,13 @@ pub fn assert_schema_version(client_version: u32) -> Result<(), ContractError> {
     Ok(())
 }
 
-pub const HANDLE_LEN_MIN: u32 = 3;
-pub const HANDLE_LEN_MAX: u32 = 32;
-
-/// Maximum byte-length of the `name` field in [`KeyMetadata`].
-pub const METADATA_NAME_MAX_LEN: u32 = 64;
-
-/// Maximum byte-length of the `symbol` field in [`KeyMetadata`].
-pub const METADATA_SYMBOL_MAX_LEN: u32 = 12;
-
-/// Maximum byte-length of the `description` field in [`KeyMetadata`].
-pub const METADATA_DESCRIPTION_MAX_LEN: u32 = 256;
-
-/// Maximum byte-length of the `image_cid` field in [`KeyMetadata`].
-pub const METADATA_IMAGE_CID_MAX_LEN: u32 = 256;
+/// Length and format limits for user-supplied strings (#1405). The values live in
+/// the `common` crate, so every contract shares one definition; they are listed in
+/// `docs/STRING_LIMITS.md`.
+pub use common::limits::{
+    HANDLE_LEN_MAX, HANDLE_LEN_MIN, METADATA_DESCRIPTION_MAX_LEN, METADATA_IMAGE_CID_MAX_LEN,
+    METADATA_NAME_MAX_LEN, METADATA_SYMBOL_MAX_LEN, REASON_MAX_LEN,
+};
 
 /// Backward-compatible alias for [`METADATA_DESCRIPTION_MAX_LEN`].
 pub const METADATA_BIO_MAX_LEN: u32 = METADATA_DESCRIPTION_MAX_LEN;
@@ -1918,6 +1919,39 @@ pub const MAX_BATCH_SELL_SIZE: usize = 5;
 ///
 /// Larger lists revert with [`ContractError::BatchTransferSizeExceeded`].
 pub const MAX_BATCH_TRANSFER_SIZE: u32 = 10;
+
+/// Hard bounds for admin-configurable parameters (#1406). Every value here is
+/// listed in `docs/PARAMETER_BOUNDS.md`, which must be kept in step with this module.
+///
+/// The figures are proposals for maintainer review. Changing one is a policy
+/// decision, not a refactor.
+pub mod bounds {
+    /// Maximum protocol fee, in basis points (10%). Previously 100%.
+    pub const PROTOCOL_FEE_BPS_MAX: u32 = 1_000;
+    /// Maximum creator fee plus protocol fee, in basis points (20%).
+    pub const COMBINED_FEE_BPS_MAX: u32 = 2_000;
+    /// Maximum referral fee, in basis points (10%).
+    pub const REFERRAL_FEE_BPS_MAX: u32 = 1_000;
+    /// Maximum early-exit penalty, in basis points (50%).
+    pub const EARLY_EXIT_PENALTY_BPS_MAX: u32 = 5_000;
+    /// Maximum lockup duration, in seconds (365 days). Longer lockups effectively
+    /// block exits, so they are refused.
+    pub const LOCKUP_DURATION_SECS_MAX: u64 = 31_536_000;
+    /// Maximum creator royalty, in basis points (25%). Unchanged value; now named.
+    pub const CREATOR_ROYALTY_BPS_MAX: u32 = 2_500;
+    /// Maximum secondary-transfer royalty, in basis points (30%). Unchanged value; now named.
+    pub const SECONDARY_TRANSFER_ROYALTY_BPS_MAX: u32 = 3_000;
+    /// Maximum price-impact limit, in basis points (50%). Unchanged value; now named.
+    pub const PRICE_IMPACT_LIMIT_BPS_MAX: u32 = 5_000;
+    /// Maximum poll quorum, in basis points (50%). Unchanged value; now named.
+    pub const QUORUM_BPS_MAX: u32 = 5_000;
+    /// Maximum oracle staleness threshold, in seconds (7 days). Proposed: previously unbounded.
+    pub const ORACLE_STALENESS_SECS_MAX: u64 = 604_800;
+    /// Maximum LP allocation, in basis points (50%). Proposed: previously 100%.
+    pub const LP_ALLOCATION_BPS_MAX: u32 = 5_000;
+    /// Maximum vault tolerance, in basis points (50%). Proposed: previously 100%.
+    pub const VAULT_TOLERANCE_BPS_MAX: u32 = 5_000;
+}
 
 /// Maximum royalty fee basis points (5%).
 pub const MAX_ROYALTY_BPS: u32 = 500;
@@ -3972,9 +4006,26 @@ fn assert_metadata_field_length(
 /// Validates a complete [`KeyMetadata`] payload.
 ///
 /// Rejects empty `name` and `symbol`, and enforces per-field byte-length limits.
+/// Checks a key symbol's characters. The length is checked first, so the buffer below fits (#1405).
+fn assert_symbol_format(symbol: &String) -> Result<(), ContractError> {
+    let len = symbol.len() as usize;
+    let mut bytes = [0u8; METADATA_SYMBOL_MAX_LEN as usize];
+    symbol.copy_into_slice(&mut bytes[..len]);
+    if bytes[..len]
+        .iter()
+        .any(|byte| !common::limits::is_valid_symbol_byte(*byte))
+    {
+        return Err(ContractError::InvalidSymbolCharacter);
+    }
+    Ok(())
+}
+
 fn validate_key_metadata(metadata: &KeyMetadata) -> Result<(), ContractError> {
     if metadata.name.is_empty() || metadata.symbol.is_empty() {
         return Err(ContractError::DisplayNameEmpty);
+    }
+    if metadata.symbol.len() <= METADATA_SYMBOL_MAX_LEN {
+        assert_symbol_format(&metadata.symbol)?;
     }
     assert_metadata_field_length(
         &metadata.name,
@@ -9560,7 +9611,7 @@ impl CreatorKeysContract {
         }
 
         // Reject reason strings longer than 256 bytes.
-        if reason.len() > 256 {
+        if reason.len() > REASON_MAX_LEN {
             return Err(ContractError::BioTooLong);
         }
 
@@ -9858,7 +9909,7 @@ impl CreatorKeysContract {
         if notice_period_days == 0 || notice_period_days > MAX_DEPRECATION_NOTICE_DAYS {
             return Err(ContractError::InvalidNoticePeriod);
         }
-        if reason.len() > 256 {
+        if reason.len() > REASON_MAX_LEN {
             return Err(ContractError::BioTooLong);
         }
 
@@ -10088,7 +10139,7 @@ impl CreatorKeysContract {
         if buyback_price <= 0 {
             return Err(ContractError::NotPositiveAmount);
         }
-        if reason.len() > 256 {
+        if reason.len() > REASON_MAX_LEN {
             return Err(ContractError::BioTooLong);
         }
 
@@ -13767,7 +13818,34 @@ impl CreatorKeysContract {
             .persistent()
             .set(&constants::storage::LP_CONTRACT_ADDRESS, &lp_address);
         extend_key_ttl_to_full_window(&env, &constants::storage::LP_CONTRACT_ADDRESS);
+        env.events().publish(
+            (soroban_sdk::symbol_short!("addr_chg"), Symbol::new(&env, "lp_contract")),
+            lp_address,
+        );
         Ok(())
+    }
+
+    /// Read-only view: the LP contract address (#1407). `None` until configured.
+    pub fn get_lp_contract_address(env: Env) -> Option<Address> {
+        env.storage()
+            .persistent()
+            .get(&constants::storage::LP_CONTRACT_ADDRESS)
+    }
+
+    /// Read-only view: the XLM token address used for performance bonds (#1407).
+    pub fn get_xlm_token_address(env: Env) -> Option<Address> {
+        performance_bonds::get_xlm_token_address(&env)
+    }
+
+    /// Claims the caller's deferred payout in `token` (#1404). The transfer must succeed:
+    /// a recipient that still cannot receive it keeps the amount deferred.
+    pub fn claim_unpaid(env: Env, recipient: Address, token: Address) -> Result<i128, ContractError> {
+        payouts::claim_deferred(&env, recipient, token)
+    }
+
+    /// Read-only view: the amount deferred for `recipient` in `token` (#1404).
+    pub fn get_deferred_payout(env: Env, recipient: Address, token: Address) -> i128 {
+        payouts::get_deferred_payout(&env, &recipient, &token)
     }
 
     /// Sets the LP allocation percentage in basis points.
@@ -13792,8 +13870,8 @@ impl CreatorKeysContract {
         admin.require_auth();
         assert_is_admin(&env, &admin)?;
 
-        if allocation_bps > fee::BPS_MAX {
-            return Err(ContractError::InvalidFeeConfig);
+        if allocation_bps > bounds::LP_ALLOCATION_BPS_MAX {
+            return Err(ContractError::ParameterOutOfBounds);
         }
 
         env.storage()
@@ -13862,8 +13940,12 @@ impl CreatorKeysContract {
     ///
     /// Only callable by an authorized admin. Stores the treasury address used
     /// for protocol fee routing.
-    pub fn set_treasury_address(env: Env, admin: Address, treasury: Address) {
+    /// Admin only. Points protocol fees at `treasury` (#1407). Before this change
+    /// any caller who authorised itself could set it; the admin check is now enforced.
+    pub fn set_treasury_address(env: Env, admin: Address, treasury: Address) -> Result<(), ContractError> {
         admin.require_auth();
+        assert_is_admin(&env, &admin)?;
+        validate_non_zero_address(&env, &treasury)?;
         if env
             .storage()
             .persistent()
@@ -13871,12 +13953,17 @@ impl CreatorKeysContract {
             .as_ref()
             == Some(&treasury)
         {
-            return;
+            return Ok(());
         }
         env.storage()
             .persistent()
             .set(&constants::storage::TREASURY_ADDRESS, &treasury);
         extend_key_ttl_to_full_window(&env, &constants::storage::TREASURY_ADDRESS);
+        env.events().publish(
+            (soroban_sdk::symbol_short!("addr_chg"), Symbol::new(&env, "treasury")),
+            treasury,
+        );
+        Ok(())
     }
 
     /// Read-only view: returns the current protocol treasury address.
@@ -14089,8 +14176,8 @@ impl CreatorKeysContract {
         validate_non_zero_address(&env, &treasury)?;
 
         let resolved_bps = fee_bps.unwrap_or(DEFAULT_PROTOCOL_FEE_BPS);
-        if resolved_bps > fee::BPS_MAX {
-            return Err(ContractError::InvalidFeeConfig);
+        if resolved_bps > bounds::PROTOCOL_FEE_BPS_MAX {
+            return Err(ContractError::ParameterOutOfBounds);
         }
 
         env.storage()
@@ -14211,6 +14298,10 @@ impl CreatorKeysContract {
             .persistent()
             .set(&constants::storage::ADMIN_ADDRESS, &new_admin);
         extend_key_ttl_to_full_window(&env, &constants::storage::ADMIN_ADDRESS);
+        env.events().publish(
+            (soroban_sdk::symbol_short!("addr_chg"), Symbol::new(&env, "protocol_admin")),
+            new_admin,
+        );
         Ok(())
     }
 
@@ -15855,6 +15946,9 @@ impl CreatorKeysContract {
         assert_is_admin(&env, &admin)?;
         if duration_secs == 0 {
             return Err(ContractError::NotPositiveAmount);
+        }
+        if duration_secs > bounds::LOCKUP_DURATION_SECS_MAX {
+            return Err(ContractError::ParameterOutOfBounds);
         }
         env.storage()
             .persistent()
@@ -18473,8 +18567,8 @@ impl CreatorKeysContract {
     pub fn set_referral_fee_bps(env: Env, admin: Address, bps: u32) -> Result<(), ContractError> {
         admin.require_auth();
         assert_is_admin(&env, &admin)?;
-        if bps > fee::BPS_MAX {
-            return Err(ContractError::InvalidFeeConfig);
+        if bps > bounds::REFERRAL_FEE_BPS_MAX {
+            return Err(ContractError::ParameterOutOfBounds);
         }
         let key = constants::storage::referral_fee_bps();
         env.storage().persistent().set(&key, &bps);
@@ -19106,7 +19200,7 @@ impl CreatorKeysContract {
             return Err(PollError::Unauthorized);
         }
 
-        if quorum_bps > 5000 {
+        if quorum_bps > bounds::QUORUM_BPS_MAX {
             return Err(PollError::QuorumTooHigh);
         }
         if quorum_bps < 100 {
@@ -21503,6 +21597,10 @@ impl CreatorKeysContract {
             .persistent()
             .set(&constants::storage::ORACLE_ADDRESS, &oracle);
         extend_key_ttl_to_full_window(&env, &constants::storage::ORACLE_ADDRESS);
+        env.events().publish(
+            (soroban_sdk::symbol_short!("addr_chg"), Symbol::new(&env, "oracle")),
+            oracle,
+        );
         Ok(())
     }
 
@@ -21529,6 +21627,9 @@ impl CreatorKeysContract {
 
         if threshold_secs == 0 {
             return Err(ContractError::NotPositiveAmount);
+        }
+        if threshold_secs > bounds::ORACLE_STALENESS_SECS_MAX {
+            return Err(ContractError::ParameterOutOfBounds);
         }
         env.storage()
             .persistent()
@@ -22582,6 +22683,10 @@ impl CreatorKeysContract {
         env.storage()
             .persistent()
             .set(&constants::storage::fee_router(), &router);
+        env.events().publish(
+            (soroban_sdk::symbol_short!("addr_chg"), Symbol::new(&env, "fee_router")),
+            router,
+        );
         Ok(())
     }
 
@@ -24903,8 +25008,8 @@ pub fn set_vault_tolerance_bps(
 ) -> Result<(), ContractError> {
     admin.require_auth();
     assert_is_admin_or_governance(&env, &admin)?;
-    if tol > fee::BPS_MAX {
-        return Err(ContractError::InvalidTargetWeights);
+    if tol > bounds::VAULT_TOLERANCE_BPS_MAX {
+        return Err(ContractError::ParameterOutOfBounds);
     }
     env.storage()
         .persistent()
@@ -27291,6 +27396,12 @@ mod tests {
 
 #[cfg(test)]
 mod test_issues;
+
+#[cfg(test)]
+mod test_parameter_bounds;
+
+#[cfg(test)]
+mod test_string_limits;
 
 #[cfg(test)]
 mod test;
