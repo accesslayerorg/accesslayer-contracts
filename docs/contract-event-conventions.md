@@ -50,6 +50,12 @@ The following table summarizes the events currently implemented in the `creator-
 | `register` | `(Symbol("register"), creator)` | `creator`, `handle`, `supply`, `holder_count`, `creator_bps`, `protocol_bps` | `struct CreatorRegisteredEvent` |
 | `buy` | `(Symbol("buy"), creator, buyer)` | `supply`, `payment` | `tuple (u32, i128)` |
 | `sell` | `(Symbol("sell"), creator, seller)` | `supply` | `tuple (u32)` |
+| `c_fee_upd` | `(Symbol("c_fee_upd"), creator)` | `creator_id`, `old_recipient`, `new_recipient` | `struct CreatorFeeRecipientUpdatedEvent` |
+
+`c_fee_upd` records only a creator fee-routing change. It does not transfer
+creator authority or migrate creator-scoped balances, stakes, votes, or pending
+claims. See [creator-ownership-transition-policy.md](./creator-ownership-transition-policy.md)
+for the identity and storage policy. The event schema remains unchanged.
 
 ## Data Type Inconsistency
 While the general preference is for `struct` payloads (like `register`), some high-frequency events like `buy` and `sell` use `tuples` for gas efficiency. Indexers should check the `contracttype` encoding to distinguish between map-based structs and array-based tuples.

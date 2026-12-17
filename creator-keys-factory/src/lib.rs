@@ -152,6 +152,13 @@ mod test {
     }
 
     #[test]
+    fn factory_error_codes_match_the_published_catalog() {
+        assert_eq!(FactoryError::AlreadyInitialised as u32, 1);
+        assert_eq!(FactoryError::NotInitialised as u32, 2);
+        assert_eq!(FactoryError::Unauthorized as u32, 3);
+    }
+
+    #[test]
     fn only_admin_manages_allowed_creators_and_init_is_once() {
         let env = Env::default();
         let (client, admin) = setup(&env);

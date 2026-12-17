@@ -33,3 +33,6 @@ jobs:
 
       - name: Test
         run: cargo test --workspace
+
+      - name: Check contract error catalog
+        run: python3 tools/error_catalog.py --check

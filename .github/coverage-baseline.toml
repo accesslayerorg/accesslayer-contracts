@@ -1,0 +1,20 @@
+# Line-coverage baseline for the workspace.
+#
+# These values are the floored percentages observed in the reference
+# `cargo llvm-cov --workspace --all-targets` run. CI fails when a crate's
+# measured line coverage falls below its threshold. Refresh the baseline
+# deliberately (never silently) with:
+#
+#   python3 tools/coverage_summary.py coverage.json \
+#     --baseline .github/coverage-baseline.toml --update-baseline
+#
+# The regenerated file is committed in the same pull request that changes the
+# tested surface, so reviewers see the baseline move.
+
+[thresholds]
+creator-keys = 58.6
+creator-keys-factory = 0.0
+
+[notes]
+policy = "floor at the recorded baseline; raise deliberately with a reviewed PR"
+measurement = "cargo llvm-cov --workspace --all-targets (test utilities and generated code excluded)"

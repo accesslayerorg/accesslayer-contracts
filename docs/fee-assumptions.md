@@ -2,18 +2,22 @@
 
 This document describes the assumptions, behavior, and integration points for creator and protocol fee split logic in Access Layer contracts.
 
+For cross-path conservation equations and the distinction between recorded
+accounting and token settlement, see
+[accounting-conservation-model.md](./accounting-conservation-model.md).
+
 ## Fee Representation
 
 - **Basis points (bps)**: Fee shares are expressed in basis points, where 10,000 = 100%.
-- **Validation**: `creator_bps + protocol_bps` must equal 10,000. Any other sum is rejected.
-- **Protocol cap**: `protocol_bps` is capped at 5,000 (50%) and `set_fee_config` rejects values above the cap with `ContractError::ProtocolFeeExceedsCap`.
+- **Validation**: The current `set_fee_config` path accepts a non-zero sum up to 10,000 bps; it does not require the two shares to total exactly 10,000.
+- **Protocol cap**: The current implementation permits `protocol_bps` up to 10,000 (100%). `ContractError::ProtocolFeeExceedsCap` is returned above that value. This reflects the shipped implementation; the older 5,000-bps comment is stale and must not be used by clients.
 - **Example**: 9,000 creator_bps + 1,000 protocol_bps = 90% creator, 10% protocol.
 
 ## Rounding and Remainder Handling
 
 - **Protocol amount**: Computed as `floor(total * protocol_bps / 10000)`.
-- **Creator amount**: `total - protocol_amount`, so the remainder from integer division goes to the creator.
-- **Balance conservation**: `creator_amount + protocol_amount == total` for all valid inputs.
+- **Creator amount**: When the configured shares sum to 10,000, it is `total - protocol_amount`, so the integer-division remainder goes to the creator. When the sum is below 10,000, it is independently floored as `floor(total * creator_bps / 10000)`.
+- **Unallocated remainder**: For a configured sum below 10,000, `total - creator_amount - protocol_amount` is not credited by this helper. Conservation tests must include this unallocated amount rather than assume it is a recipient credit.
 - **Zero and negative**: For `total <= 0`, returns `(0, 0)`.
 
 ### Examples
@@ -47,16 +51,16 @@ This document describes the assumptions, behavior, and integration points for cr
 | `get_fee_config(env)` | Read current fee config. |
 | `compute_fees_for_payment(env, total)` | Compute `(creator_amount, protocol_amount)` from stored config. |
 
-## Integration with Payment Flow
+## Integration boundary
 
-The fee split logic is designed to be called from the payment handler (see `contracts-economics-02`):
+The contract currently records fee/accounting amounts and does not transfer tokens to external addresses. Quotes/payment arguments are not observable token balance deltas. A future token-settlement integration must be specified and tested separately.
+
+The fee split logic can be used by payment handlers as follows:
 
 1. Receive total payment amount (e.g., from bonding-curve buy).
 2. Call `compute_fees_for_payment(env, total)` to get `(creator_amount, protocol_amount)`.
-3. Transfer `creator_amount` to the creator.
-4. Transfer `protocol_amount` to the protocol treasury.
-
-Token transfers are not implemented in this module.
+3. Record `creator_amount` and `protocol_amount` according to the particular caller's storage and liability policy.
+4. If token transfers are later introduced, execute transfers and liability updates atomically and add a failed-transfer rollback test.
 
 ## Client and Server Implications
 

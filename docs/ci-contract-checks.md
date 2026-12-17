@@ -111,6 +111,37 @@ make test
 - **Integration tests**: Test contract behavior end-to-end with mocked Soroban environment
 - **Snapshot tests**: Verify deterministic output by comparing against stored snapshots
 
+## Error catalog conformance
+
+The public numeric `#[contracterror]` enums are checked against the generated
+machine-readable catalog in [error-catalog.json](./error-catalog.json). Run
+`python3 tools/error_catalog.py --check` locally; CI runs the same command.
+It fails if an error is omitted, added without catalog review, renamed,
+renumbered, or reuses another value within its enum. After an intentional ABI
+addition, run `python3 tools/error_catalog.py --write`, review both generated
+catalog files, and preserve every deployed discriminant. The check is
+deterministic and uses only the Python standard library.
+
+## Line coverage
+
+The separate [Coverage workflow](../.github/workflows/coverage.yml) runs
+`cargo llvm-cov --workspace --all-targets`, reports line coverage per crate,
+enforces the committed floors in
+[coverage-baseline.toml](../.github/coverage-baseline.toml), publishes a
+per-crate table to the pull-request job summary, and uploads an HTML artifact.
+It requests only `contents: read`; fork pull requests do not need write tokens.
+Test harnesses, fixtures, and generated files are excluded from the measured
+surface.
+
+To run locally, install the matching LLVM tools and `cargo-llvm-cov`, then run
+`cargo llvm-cov --workspace --all-targets --html`. To print a per-crate summary
+and enforce the baseline, export an llvm-cov JSON report and pass it to
+`python3 tools/coverage_summary.py <coverage.json> --baseline
+.github/coverage-baseline.toml --format markdown --check`. The downloadable CI
+artifact is named `coverage-html`. Update a baseline only deliberately with
+`python3 tools/coverage_summary.py <coverage.json> --baseline
+.github/coverage-baseline.toml --update-baseline`, and review the baseline diff.
+
 ## Running All Checks Locally
 
 Before pushing code, run all CI checks locally:
@@ -120,6 +151,7 @@ Before pushing code, run all CI checks locally:
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
+python3 tools/error_catalog.py --check
 
 # Or use the Makefile to run all checks
 make verify

@@ -9,7 +9,8 @@ This document is the exhaustive index. For narrower, topic-specific detail see:
 - [storage-key-invariants.md](./storage-key-invariants.md) — invariants that must hold across operations (supply/balance conservation, holder count, etc.)
 - [quote-storage-keys.md](./quote-storage-keys.md) — storage keys touched by `get_buy_quote` / `get_sell_quote`
 - [creator-state-storage-ttl.md](./creator-state-storage-ttl.md) — TTL/rent-bump background for creator profile and holder balance entries
-- [key-staking-storage.md](./key-staking-storage.md) — data model for the key-staking feature (`DataKey::StakePosition`, `DataKey::NextStakeId`); **not yet part of the `DataKey` enum below** — staking storage is a design document for work in progress, not shipped storage
+- [key-staking-storage.md](./key-staking-storage.md) — data model for the shipped key-staking feature and its position state
+- [creator-ownership-transition-policy.md](./creator-ownership-transition-policy.md) — canonical creator identity, fee-recipient rotation, and the explicit no-migration policy
 
 All keys are defined as variants of the single `DataKey` enum in
 [`creator-keys/src/lib.rs`](../creator-keys/src/lib.rs) and are only ever

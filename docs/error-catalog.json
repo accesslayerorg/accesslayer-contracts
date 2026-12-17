@@ -1,0 +1,1004 @@
+{
+  "schema_version": 1,
+  "errors": [
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 1,
+      "name": "AlreadyRegistered",
+      "meaning": "This identity or contract has already been initialized and cannot be initialized again.",
+      "recovery": "Use the existing registration/instance instead of repeating initialization.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 2,
+      "name": "NotRegistered",
+      "meaning": "The referenced creator or record is not registered.",
+      "recovery": "Register the referenced creator or use an address with an existing registration.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 3,
+      "name": "Overflow",
+      "meaning": "The requested arithmetic or accumulated value exceeds the supported range.",
+      "recovery": "Reduce the amount or operation size; do not retry the same values unchanged.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 4,
+      "name": "InsufficientPayment",
+      "meaning": "The available payment is below the required amount.",
+      "recovery": "Provide the missing balance or reduce the requested amount, then refresh any quote.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 5,
+      "name": "KeyPriceNotSet",
+      "meaning": "The contract rejected the request because of the key price not set condition.",
+      "recovery": "Check the named error and entrypoint preconditions, correct the request or state, then retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 6,
+      "name": "NotPositiveAmount",
+      "meaning": "A value required to be positive or non-zero was zero or negative.",
+      "recovery": "Supply a positive, non-zero value within the entrypoint's documented bounds.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 7,
+      "name": "FeeConfigNotSet",
+      "meaning": "The contract rejected the request because of the fee config not set condition.",
+      "recovery": "Check the named error and entrypoint preconditions, correct the request or state, then retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 8,
+      "name": "InvalidFeeConfig",
+      "meaning": "An argument or configured value does not satisfy the contract's validation rules.",
+      "recovery": "Correct the invalid field using the entrypoint's documented range and format.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 9,
+      "name": "InsufficientBalance",
+      "meaning": "The available balance is below the required amount.",
+      "recovery": "Provide the missing balance or reduce the requested amount, then refresh any quote.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 10,
+      "name": "SellUnderflow",
+      "meaning": "The contract rejected the request because of the sell underflow condition.",
+      "recovery": "Check the named error and entrypoint preconditions, correct the request or state, then retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 11,
+      "name": "ProtocolFeeExceedsCap",
+      "meaning": "The contract rejected the request because of the protocol fee exceeds cap condition.",
+      "recovery": "Check the named error and entrypoint preconditions, correct the request or state, then retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 12,
+      "name": "HandleTooShort",
+      "meaning": "The request is below a supported contract minimum (handle too short).",
+      "recovery": "Increase the value to the documented minimum and retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 13,
+      "name": "HandleTooLong",
+      "meaning": "The request is above a supported contract limit (handle too long).",
+      "recovery": "Reduce the value or batch size to the documented maximum and retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 14,
+      "name": "InvalidHandleCharacter",
+      "meaning": "An argument or configured value does not satisfy the contract's validation rules.",
+      "recovery": "Correct the invalid field using the entrypoint's documented range and format.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 15,
+      "name": "ZeroAddress",
+      "meaning": "A value required to be positive or non-zero was zero or negative.",
+      "recovery": "Supply a positive, non-zero value within the entrypoint's documented bounds.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 16,
+      "name": "SlippageExceeded",
+      "meaning": "The request is above a supported contract limit (slippage exceeded).",
+      "recovery": "Reduce the value or batch size to the documented maximum and retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 17,
+      "name": "ProtocolPaused",
+      "meaning": "The requested operation is unavailable while the contract or market is paused.",
+      "recovery": "Wait until an authorized operator resumes the relevant contract or market state.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 18,
+      "name": "Unauthorized",
+      "meaning": "The caller does not satisfy this entrypoint's authorization policy.",
+      "recovery": "Retry with the required authorized address and include its Soroban authorization.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 19,
+      "name": "NoDividendClaimable",
+      "meaning": "The required contract state is absent (no dividend claimable).",
+      "recovery": "Create or locate the required state before retrying; do not retry unchanged.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 20,
+      "name": "ZeroDistributionAmount",
+      "meaning": "A value required to be positive or non-zero was zero or negative.",
+      "recovery": "Supply a positive, non-zero value within the entrypoint's documented bounds.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 21,
+      "name": "NoKeyHolders",
+      "meaning": "The required contract state is absent (no key holders).",
+      "recovery": "Create or locate the required state before retrying; do not retry unchanged.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 22,
+      "name": "AllocationLocked",
+      "meaning": "The requested operation is blocked by an active lock or time delay.",
+      "recovery": "Wait until the documented unlock ledger/time, then refresh the operation state.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 23,
+      "name": "AlreadyClaimed",
+      "meaning": "The requested transition cannot be repeated (already claimed).",
+      "recovery": "Read the current state and submit only a new, valid transition.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 24,
+      "name": "SupplyCapExceeded",
+      "meaning": "The request is above a supported contract limit (supply cap exceeded).",
+      "recovery": "Reduce the value or batch size to the documented maximum and retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 25,
+      "name": "InsufficientSupply",
+      "meaning": "The available supply is below the required amount.",
+      "recovery": "Provide the missing balance or reduce the requested amount, then refresh any quote.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 26,
+      "name": "SelfTransfer",
+      "meaning": "The contract rejected the request because of the self transfer condition.",
+      "recovery": "Check the named error and entrypoint preconditions, correct the request or state, then retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 27,
+      "name": "ZeroTransferAmount",
+      "meaning": "A value required to be positive or non-zero was zero or negative.",
+      "recovery": "Supply a positive, non-zero value within the entrypoint's documented bounds.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 28,
+      "name": "InsufficientTreasuryBalance",
+      "meaning": "The available treasury balance is below the required amount.",
+      "recovery": "Provide the missing balance or reduce the requested amount, then refresh any quote.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 29,
+      "name": "BatchClaimExceedsLimit",
+      "meaning": "The contract rejected the request because of the batch claim exceeds limit condition.",
+      "recovery": "Check the named error and entrypoint preconditions, correct the request or state, then retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 30,
+      "name": "InvalidCoCreatorShare",
+      "meaning": "An argument or configured value does not satisfy the contract's validation rules.",
+      "recovery": "Correct the invalid field using the entrypoint's documented range and format.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 31,
+      "name": "WhitelistOnly",
+      "meaning": "The contract rejected the request because of the whitelist only condition.",
+      "recovery": "Check the named error and entrypoint preconditions, correct the request or state, then retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 32,
+      "name": "WhitelistTooLarge",
+      "meaning": "The contract rejected the request because of the whitelist too large condition.",
+      "recovery": "Check the named error and entrypoint preconditions, correct the request or state, then retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 33,
+      "name": "AirdropRecipientLimitExceeded",
+      "meaning": "The request is above a supported contract limit (airdrop recipient limit exceeded).",
+      "recovery": "Reduce the value or batch size to the documented maximum and retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 34,
+      "name": "InvalidReferrer",
+      "meaning": "An argument or configured value does not satisfy the contract's validation rules.",
+      "recovery": "Correct the invalid field using the entrypoint's documented range and format.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 35,
+      "name": "WalletCapExceeded",
+      "meaning": "The request is above a supported contract limit (wallet cap exceeded).",
+      "recovery": "Reduce the value or batch size to the documented maximum and retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 36,
+      "name": "CooldownActive",
+      "meaning": "The contract rejected the request because of the cooldown active condition.",
+      "recovery": "Check the named error and entrypoint preconditions, correct the request or state, then retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 37,
+      "name": "WalletBlacklisted",
+      "meaning": "The contract rejected the request because of the wallet blacklisted condition.",
+      "recovery": "Check the named error and entrypoint preconditions, correct the request or state, then retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 38,
+      "name": "SchemaVersionTooOld",
+      "meaning": "The contract rejected the request because of the schema version too old condition.",
+      "recovery": "Check the named error and entrypoint preconditions, correct the request or state, then retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 39,
+      "name": "SchemaVersionUnsupported",
+      "meaning": "The contract rejected the request because of the schema version unsupported condition.",
+      "recovery": "Check the named error and entrypoint preconditions, correct the request or state, then retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 40,
+      "name": "DisplayNameEmpty",
+      "meaning": "The contract rejected the request because of the display name empty condition.",
+      "recovery": "Check the named error and entrypoint preconditions, correct the request or state, then retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 41,
+      "name": "DeadlinePassed",
+      "meaning": "The contract rejected the request because of the deadline passed condition.",
+      "recovery": "Check the named error and entrypoint preconditions, correct the request or state, then retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 42,
+      "name": "CapAlreadySet",
+      "meaning": "The requested transition cannot be repeated (cap already set).",
+      "recovery": "Read the current state and submit only a new, valid transition.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 43,
+      "name": "MultisigAdminLimitExceeded",
+      "meaning": "The request is above a supported contract limit (multisig admin limit exceeded).",
+      "recovery": "Reduce the value or batch size to the documented maximum and retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 44,
+      "name": "AlreadyApproved",
+      "meaning": "The requested transition cannot be repeated (already approved).",
+      "recovery": "Read the current state and submit only a new, valid transition.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 45,
+      "name": "ProposalNotFound",
+      "meaning": "The required contract state is absent (proposal not found).",
+      "recovery": "Create or locate the required state before retrying; do not retry unchanged.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 46,
+      "name": "VestingNotFound",
+      "meaning": "The required contract state is absent (vesting not found).",
+      "recovery": "Create or locate the required state before retrying; do not retry unchanged.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 49,
+      "name": "NotWhitelisted",
+      "meaning": "The contract rejected the request because of the not whitelisted condition.",
+      "recovery": "Check the named error and entrypoint preconditions, correct the request or state, then retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 50,
+      "name": "CircuitBreakerTriggered",
+      "meaning": "The contract rejected the request because of the circuit breaker triggered condition.",
+      "recovery": "Check the named error and entrypoint preconditions, correct the request or state, then retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 51,
+      "name": "MaxHoldingExceeded",
+      "meaning": "The request is above a supported contract limit (max holding exceeded).",
+      "recovery": "Reduce the value or batch size to the documented maximum and retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 52,
+      "name": "LockupPeriodActive",
+      "meaning": "The requested operation is blocked by an active lock or time delay.",
+      "recovery": "Wait until the documented unlock ledger/time, then refresh the operation state.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 53,
+      "name": "InvalidHolderCap",
+      "meaning": "An argument or configured value does not satisfy the contract's validation rules.",
+      "recovery": "Correct the invalid field using the entrypoint's documented range and format.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 54,
+      "name": "GlobalTradingHalted",
+      "meaning": "The requested operation is unavailable while the contract or market is paused.",
+      "recovery": "Wait until an authorized operator resumes the relevant contract or market state.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 55,
+      "name": "FlashLoanDetected",
+      "meaning": "The contract rejected the request because of the flash loan detected condition.",
+      "recovery": "Check the named error and entrypoint preconditions, correct the request or state, then retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 56,
+      "name": "FreezeQuantityExceedsBalance",
+      "meaning": "The contract rejected the request because of the freeze quantity exceeds balance condition.",
+      "recovery": "Check the named error and entrypoint preconditions, correct the request or state, then retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 57,
+      "name": "SnapshotHolderLimitExceeded",
+      "meaning": "The request is above a supported contract limit (snapshot holder limit exceeded).",
+      "recovery": "Reduce the value or batch size to the documented maximum and retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 58,
+      "name": "SnapshotAlreadyExists",
+      "meaning": "The requested transition cannot be repeated (snapshot already exists).",
+      "recovery": "Read the current state and submit only a new, valid transition.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 59,
+      "name": "SplitTooHigh",
+      "meaning": "The request is above a supported contract limit (split too high).",
+      "recovery": "Reduce the value or batch size to the documented maximum and retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 60,
+      "name": "NameTooLong",
+      "meaning": "The request is above a supported contract limit (name too long).",
+      "recovery": "Reduce the value or batch size to the documented maximum and retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 61,
+      "name": "BioTooLong",
+      "meaning": "The request is above a supported contract limit (bio too long).",
+      "recovery": "Reduce the value or batch size to the documented maximum and retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 62,
+      "name": "KeyAlreadyInitialised",
+      "meaning": "This identity or contract has already been initialized and cannot be initialized again.",
+      "recovery": "Use the existing registration/instance instead of repeating initialization.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 63,
+      "name": "KeyDeprecated",
+      "meaning": "The contract rejected the request because of the key deprecated condition.",
+      "recovery": "Check the named error and entrypoint preconditions, correct the request or state, then retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 64,
+      "name": "InsufficientEscrow",
+      "meaning": "The available escrow is below the required amount.",
+      "recovery": "Provide the missing balance or reduce the requested amount, then refresh any quote.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 65,
+      "name": "QuantityExceedsLimit",
+      "meaning": "The contract rejected the request because of the quantity exceeds limit condition.",
+      "recovery": "Check the named error and entrypoint preconditions, correct the request or state, then retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 66,
+      "name": "LimitTooHigh",
+      "meaning": "The request is above a supported contract limit (limit too high).",
+      "recovery": "Reduce the value or batch size to the documented maximum and retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 67,
+      "name": "CallerNotApproved",
+      "meaning": "The caller does not satisfy this entrypoint's authorization policy.",
+      "recovery": "Retry with the required authorized address and include its Soroban authorization.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 68,
+      "name": "BatchTransferSizeExceeded",
+      "meaning": "The request is above a supported contract limit (batch transfer size exceeded).",
+      "recovery": "Reduce the value or batch size to the documented maximum and retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 69,
+      "name": "InvalidRecipient",
+      "meaning": "An argument or configured value does not satisfy the contract's validation rules.",
+      "recovery": "Correct the invalid field using the entrypoint's documented range and format.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 70,
+      "name": "BatchSizeExceeded",
+      "meaning": "The request is above a supported contract limit (batch size exceeded).",
+      "recovery": "Reduce the value or batch size to the documented maximum and retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 71,
+      "name": "SnapshotNotFound",
+      "meaning": "The required contract state is absent (snapshot not found).",
+      "recovery": "Create or locate the required state before retrying; do not retry unchanged.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 72,
+      "name": "FrozenPosition",
+      "meaning": "The contract rejected the request because of the frozen position condition.",
+      "recovery": "Check the named error and entrypoint preconditions, correct the request or state, then retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 73,
+      "name": "InvalidCooldown",
+      "meaning": "An argument or configured value does not satisfy the contract's validation rules.",
+      "recovery": "Correct the invalid field using the entrypoint's documented range and format.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 74,
+      "name": "TimelockNotElapsed",
+      "meaning": "The requested operation is blocked by an active lock or time delay.",
+      "recovery": "Wait until the documented unlock ledger/time, then refresh the operation state.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 75,
+      "name": "ActionNotPending",
+      "meaning": "The contract rejected the request because of the action not pending condition.",
+      "recovery": "Check the named error and entrypoint preconditions, correct the request or state, then retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 76,
+      "name": "InvalidTimelockDelay",
+      "meaning": "An argument or configured value does not satisfy the contract's validation rules.",
+      "recovery": "Correct the invalid field using the entrypoint's documented range and format.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 77,
+      "name": "OraclePriceNotSet",
+      "meaning": "The contract rejected the request because of the oracle price not set condition.",
+      "recovery": "Check the named error and entrypoint preconditions, correct the request or state, then retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "ContractError",
+      "code": 78,
+      "name": "InvalidVaultInput",
+      "meaning": "An argument or configured value does not satisfy the contract's validation rules.",
+      "recovery": "Correct the invalid field using the entrypoint's documented range and format.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "CooldownError",
+      "code": 1,
+      "name": "CooldownActive",
+      "meaning": "The contract rejected the request because of the cooldown active condition.",
+      "recovery": "Check the named error and entrypoint preconditions, correct the request or state, then retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "CooldownError",
+      "code": 2,
+      "name": "CooldownTooLong",
+      "meaning": "The request is above a supported contract limit (cooldown too long).",
+      "recovery": "Reduce the value or batch size to the documented maximum and retry.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "CooldownError",
+      "code": 3,
+      "name": "NotRegistered",
+      "meaning": "The referenced creator or record is not registered.",
+      "recovery": "Register the referenced creator or use an address with an existing registration.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "FeatureError",
+      "code": 1,
+      "name": "Unauthorized",
+      "meaning": "The caller does not satisfy this entrypoint's authorization policy.",
+      "recovery": "Retry with the required authorized address and include its Soroban authorization.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "FeatureError",
+      "code": 2,
+      "name": "NoCoCreatorSet",
+      "meaning": "The required contract state is absent (no co creator set).",
+      "recovery": "Create or locate the required state before retrying; do not retry unchanged.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "FeatureError",
+      "code": 3,
+      "name": "NotRegistered",
+      "meaning": "The referenced creator or record is not registered.",
+      "recovery": "Register the referenced creator or use an address with an existing registration.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "FeatureError",
+      "code": 4,
+      "name": "AuctionAlreadyStarted",
+      "meaning": "The requested transition cannot be repeated (auction already started).",
+      "recovery": "Read the current state and submit only a new, valid transition.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "FeatureError",
+      "code": 5,
+      "name": "NotPositiveAmount",
+      "meaning": "A value required to be positive or non-zero was zero or negative.",
+      "recovery": "Supply a positive, non-zero value within the entrypoint's documented bounds.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "FeatureError",
+      "code": 6,
+      "name": "InvalidAuctionConfig",
+      "meaning": "An argument or configured value does not satisfy the contract's validation rules.",
+      "recovery": "Correct the invalid field using the entrypoint's documented range and format.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "FeatureError",
+      "code": 7,
+      "name": "NoAuctionConfigured",
+      "meaning": "The required contract state is absent (no auction configured).",
+      "recovery": "Create or locate the required state before retrying; do not retry unchanged.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "PollError",
+      "code": 20,
+      "name": "NotRegistered",
+      "meaning": "The referenced creator or record is not registered.",
+      "recovery": "Register the referenced creator or use an address with an existing registration.",
+      "source": "creator-keys/src/events.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "PollError",
+      "code": 21,
+      "name": "Overflow",
+      "meaning": "The requested arithmetic or accumulated value exceeds the supported range.",
+      "recovery": "Reduce the amount or operation size; do not retry the same values unchanged.",
+      "source": "creator-keys/src/events.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "PollError",
+      "code": 22,
+      "name": "InvalidOptionCount",
+      "meaning": "An argument or configured value does not satisfy the contract's validation rules.",
+      "recovery": "Correct the invalid field using the entrypoint's documented range and format.",
+      "source": "creator-keys/src/events.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "PollError",
+      "code": 23,
+      "name": "QuestionTooLong",
+      "meaning": "The request is above a supported contract limit (question too long).",
+      "recovery": "Reduce the value or batch size to the documented maximum and retry.",
+      "source": "creator-keys/src/events.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "PollError",
+      "code": 24,
+      "name": "OptionTooLong",
+      "meaning": "The request is above a supported contract limit (option too long).",
+      "recovery": "Reduce the value or batch size to the documented maximum and retry.",
+      "source": "creator-keys/src/events.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "PollError",
+      "code": 25,
+      "name": "PollNotFound",
+      "meaning": "The required contract state is absent (poll not found).",
+      "recovery": "Create or locate the required state before retrying; do not retry unchanged.",
+      "source": "creator-keys/src/events.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "PollError",
+      "code": 26,
+      "name": "PollExpired",
+      "meaning": "The contract rejected the request because of the poll expired condition.",
+      "recovery": "Check the named error and entrypoint preconditions, correct the request or state, then retry.",
+      "source": "creator-keys/src/events.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "PollError",
+      "code": 27,
+      "name": "NotAHolder",
+      "meaning": "The contract rejected the request because of the not aholder condition.",
+      "recovery": "Check the named error and entrypoint preconditions, correct the request or state, then retry.",
+      "source": "creator-keys/src/events.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "PollError",
+      "code": 28,
+      "name": "InvalidOption",
+      "meaning": "An argument or configured value does not satisfy the contract's validation rules.",
+      "recovery": "Correct the invalid field using the entrypoint's documented range and format.",
+      "source": "creator-keys/src/events.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "PollError",
+      "code": 29,
+      "name": "QuorumNotReached",
+      "meaning": "The contract rejected the request because of the quorum not reached condition.",
+      "recovery": "Check the named error and entrypoint preconditions, correct the request or state, then retry.",
+      "source": "creator-keys/src/events.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "PollError",
+      "code": 30,
+      "name": "QuorumTooHigh",
+      "meaning": "The request is above a supported contract limit (quorum too high).",
+      "recovery": "Reduce the value or batch size to the documented maximum and retry.",
+      "source": "creator-keys/src/events.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "PollError",
+      "code": 31,
+      "name": "QuorumTooLow",
+      "meaning": "The request is below a supported contract minimum (quorum too low).",
+      "recovery": "Increase the value to the documented minimum and retry.",
+      "source": "creator-keys/src/events.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "PollError",
+      "code": 32,
+      "name": "Unauthorized",
+      "meaning": "The caller does not satisfy this entrypoint's authorization policy.",
+      "recovery": "Retry with the required authorized address and include its Soroban authorization.",
+      "source": "creator-keys/src/events.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "PollError",
+      "code": 33,
+      "name": "AlreadyClosed",
+      "meaning": "The requested transition cannot be repeated (already closed).",
+      "recovery": "Read the current state and submit only a new, valid transition.",
+      "source": "creator-keys/src/events.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "StakingError",
+      "code": 1,
+      "name": "Overflow",
+      "meaning": "The requested arithmetic or accumulated value exceeds the supported range.",
+      "recovery": "Reduce the amount or operation size; do not retry the same values unchanged.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "StakingError",
+      "code": 2,
+      "name": "NotPositiveAmount",
+      "meaning": "A value required to be positive or non-zero was zero or negative.",
+      "recovery": "Supply a positive, non-zero value within the entrypoint's documented bounds.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "StakingError",
+      "code": 3,
+      "name": "InsufficientBalance",
+      "meaning": "The available balance is below the required amount.",
+      "recovery": "Provide the missing balance or reduce the requested amount, then refresh any quote.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "StakingError",
+      "code": 4,
+      "name": "PositionNotFound",
+      "meaning": "The required contract state is absent (position not found).",
+      "recovery": "Create or locate the required state before retrying; do not retry unchanged.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "StakingError",
+      "code": 5,
+      "name": "PositionNotLocked",
+      "meaning": "The requested operation is blocked by an active lock or time delay.",
+      "recovery": "Wait until the documented unlock ledger/time, then refresh the operation state.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "StakingError",
+      "code": 6,
+      "name": "PositionLocked",
+      "meaning": "The requested operation is blocked by an active lock or time delay.",
+      "recovery": "Wait until the documented unlock ledger/time, then refresh the operation state.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "StakingError",
+      "code": 7,
+      "name": "NotRegistered",
+      "meaning": "The referenced creator or record is not registered.",
+      "recovery": "Register the referenced creator or use an address with an existing registration.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys",
+      "enum": "StakingError",
+      "code": 8,
+      "name": "ProtocolPaused",
+      "meaning": "The requested operation is unavailable while the contract or market is paused.",
+      "recovery": "Wait until an authorized operator resumes the relevant contract or market state.",
+      "source": "creator-keys/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys-factory",
+      "enum": "FactoryError",
+      "code": 1,
+      "name": "AlreadyInitialised",
+      "meaning": "This identity or contract has already been initialized and cannot be initialized again.",
+      "recovery": "Use the existing registration/instance instead of repeating initialization.",
+      "source": "creator-keys-factory/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys-factory",
+      "enum": "FactoryError",
+      "code": 2,
+      "name": "NotInitialised",
+      "meaning": "The contract rejected the request because of the not initialised condition.",
+      "recovery": "Check the named error and entrypoint preconditions, correct the request or state, then retry.",
+      "source": "creator-keys-factory/src/lib.rs"
+    },
+    {
+      "crate": "creator-keys-factory",
+      "enum": "FactoryError",
+      "code": 3,
+      "name": "Unauthorized",
+      "meaning": "The caller does not satisfy this entrypoint's authorization policy.",
+      "recovery": "Retry with the required authorized address and include its Soroban authorization.",
+      "source": "creator-keys-factory/src/lib.rs"
+    }
+  ]
+}
