@@ -416,6 +416,19 @@ pub fn all_entries(env: &Env) -> std::vec::Vec<Entry> {
             &mut out,
         );
     }
+    {
+        use keys::twap_oracle_contract::DataKey as K;
+        encode(
+            env,
+            "DataKey",
+            std::vec![
+                K::Admin,
+                K::Config(addr(env, 1)),
+                K::Observations(addr(env, 1)),
+            ],
+            &mut out,
+        );
+    }
     out
 }
 

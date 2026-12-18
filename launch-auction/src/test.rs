@@ -421,3 +421,98 @@ fn test_get_bids_returns_all_placed_bids() {
     assert_eq!(bids.get(1).unwrap().bidder, b2);
     assert_eq!(bids.get(1).unwrap().amount, 300);
 }
+
+// ── Requirement 1 & 2 new tests ──────────────────────────────────────────────
+
+/// INV-DEP-003: after settlement every escrow balance is zero.
+#[test]
+fn test_settle_escrow_zero_after_settlement() {
+    let env = test_env();
+    let (client, _) = register_launch_auction(&env);
+    let creator = Address::generate(&env);
+    let supply = 2u32;
+    let auction_id = client.create_auction(&creator, &supply, &3600u64, &100i128);
+
+    let b1 = Address::generate(&env);
+    let b2 = Address::generate(&env);
+    let b3 = Address::generate(&env);
+
+    // b1 places two bids (cumulative escrow = 300 + 400 = 700).
+    client.place_bid(&b1, &auction_id, &300i128);
+    client.place_bid(&b1, &auction_id, &400i128);
+    client.place_bid(&b2, &auction_id, &600i128);
+    client.place_bid(&b3, &auction_id, &150i128); // loser
+
+    // Verify escrow before settlement.
+    assert_eq!(client.get_escrow_balance(&auction_id, &b1), 700);
+    assert_eq!(client.get_escrow_balance(&auction_id, &b2), 600);
+    assert_eq!(client.get_escrow_balance(&auction_id, &b3), 150);
+
+    env.ledger().set_timestamp(3601);
+    client.settle_auction(&auction_id);
+
+    // After settlement all escrow must reach zero (INV-DEP-003 / INV-ESC-003).
+    assert_eq!(client.get_escrow_balance(&auction_id, &b1), 0);
+    assert_eq!(client.get_escrow_balance(&auction_id, &b2), 0);
+    assert_eq!(client.get_escrow_balance(&auction_id, &b3), 0);
+}
+
+/// INV-CAP-001: equal bids that straddle the supply boundary are broken
+/// deterministically by Address byte-order, not insertion order.
+#[test]
+fn test_equal_bid_tie_break_is_deterministic_by_address() {
+    // We run settlement twice on independent auctions with the two tie-candidates
+    // inserted in opposite orders.  The same winner must be selected each time.
+
+    // Helper: settle an auction with two equal bids (supply=1) and return the winner.
+    fn winner_for_pair(
+        env: &Env,
+        client: &LaunchAuctionContractClient<'_>,
+        low_addr: &Address,
+        high_addr: &Address,
+        insert_low_first: bool,
+    ) -> Address {
+        let creator = Address::generate(env);
+        // Create the auction starting at the current timestamp.
+        let start = env.ledger().timestamp();
+        let auction_id = client.create_auction(&creator, &1u32, &3600u64, &100i128);
+        if insert_low_first {
+            client.place_bid(low_addr, &auction_id, &500i128);
+            client.place_bid(high_addr, &auction_id, &500i128);
+        } else {
+            client.place_bid(high_addr, &auction_id, &500i128);
+            client.place_bid(low_addr, &auction_id, &500i128);
+        }
+        // Advance past this auction's end_time.
+        env.ledger().set_timestamp(start + 3601);
+        client.settle_auction(&auction_id);
+
+        if client.get_allocation(&auction_id, low_addr) == 1 {
+            low_addr.clone()
+        } else {
+            high_addr.clone()
+        }
+    }
+
+    let env = test_env();
+    let (client, _) = register_launch_auction(&env);
+
+    // Generate two addresses and find the lexicographically smaller one.
+    let addr_a = Address::generate(&env);
+    let addr_b = Address::generate(&env);
+    let (low, high) = if addr_a < addr_b {
+        (addr_a, addr_b)
+    } else {
+        (addr_b, addr_a)
+    };
+
+    // Insert low first, then high.
+    let winner1 = winner_for_pair(&env, &client, &low, &high, true);
+    // Insert high first, then low.
+    let winner2 = winner_for_pair(&env, &client, &low, &high, false);
+
+    // The same address wins regardless of insertion order (deterministic tie-break).
+    assert_eq!(winner1, winner2);
+    // The lexicographically smaller address wins (Address < ordering).
+    assert_eq!(winner1, low);
+}
