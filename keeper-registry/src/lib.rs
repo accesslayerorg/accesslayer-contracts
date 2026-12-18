@@ -12,7 +12,7 @@
 #![allow(clippy::too_many_arguments)]
 
 use soroban_sdk::{
-    contract, contracterror, contractimpl, contracttype, token, Address, BytesN, Env, Symbol, Vec,
+    contract, contracterror, contractimpl, contracttype, Address, BytesN, Env, Symbol, Vec,
 };
 
 #[cfg(test)]
@@ -44,6 +44,7 @@ pub enum KeeperRegistryError {
     AlreadyRewarded = 13,
     ArithmeticOverflow = 14,
     InvalidConfiguration = 15,
+    UnsupportedToken = 16,
 }
 
 pub use common::keys::keeper_registry::DataKey;
@@ -162,11 +163,14 @@ impl KeeperRegistryContract {
         }
 
         let token_address: Address = env.storage().instance().get(&DataKey::BondToken).unwrap();
-        token::Client::new(&env, &token_address).transfer(
+        common::transfer_exact(
+            &env,
+            &token_address,
             &keeper,
             &env.current_contract_address(),
-            &bond,
-        );
+            bond,
+        )
+        .map_err(|_| KeeperRegistryError::UnsupportedToken)?;
 
         let now = env.ledger().sequence();
         let record = KeeperRecord {
@@ -237,11 +241,14 @@ impl KeeperRegistryContract {
         let remaining = record.bond - record.slashed;
         let token_address: Address = env.storage().instance().get(&DataKey::BondToken).unwrap();
         if remaining > 0 {
-            token::Client::new(&env, &token_address).transfer(
+            common::transfer_exact(
+                &env,
+                &token_address,
                 &env.current_contract_address(),
                 &keeper,
-                &remaining,
-            );
+                remaining,
+            )
+            .map_err(|_| KeeperRegistryError::UnsupportedToken)?;
         }
         env.storage().persistent().remove(&key);
         let mut keepers: Vec<Address> = env.storage().instance().get(&DataKey::KeeperList).unwrap();
@@ -375,11 +382,14 @@ impl KeeperRegistryContract {
 
         let token_address: Address = env.storage().instance().get(&DataKey::BondToken).unwrap();
         let treasury: Address = env.storage().instance().get(&DataKey::Treasury).unwrap();
-        token::Client::new(&env, &token_address).transfer(
+        common::transfer_exact(
+            &env,
+            &token_address,
             &env.current_contract_address(),
             &treasury,
-            &amount,
-        );
+            amount,
+        )
+        .map_err(|_| KeeperRegistryError::UnsupportedToken)?;
 
         env.events().publish(
             (Symbol::new(&env, KEEPER_SLASHED_EVENT), keeper),
@@ -404,11 +414,14 @@ impl KeeperRegistryContract {
             return Err(KeeperRegistryError::InvalidAmount);
         }
         let token_address: Address = env.storage().instance().get(&DataKey::BondToken).unwrap();
-        token::Client::new(&env, &token_address).transfer(
+        common::transfer_exact(
+            &env,
+            &token_address,
             &funder,
             &env.current_contract_address(),
-            &amount,
-        );
+            amount,
+        )
+        .map_err(|_| KeeperRegistryError::UnsupportedToken)?;
         let pool: i128 = env.storage().instance().get(&DataKey::RewardPool).unwrap();
         env.storage()
             .instance()
@@ -483,11 +496,14 @@ impl KeeperRegistryContract {
             if share <= 0 {
                 continue;
             }
-            token::Client::new(&env, &token_address).transfer(
+            common::transfer_exact(
+                &env,
+                &token_address,
                 &env.current_contract_address(),
                 &keeper,
-                &share,
-            );
+                share,
+            )
+            .map_err(|_| KeeperRegistryError::UnsupportedToken)?;
             env.storage()
                 .persistent()
                 .set(&DataKey::Rewarded(keeper.clone(), period), &true);

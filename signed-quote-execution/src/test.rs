@@ -5,6 +5,7 @@ use soroban_sdk::{
     testutils::{Address as _, Events, Ledger},
     token, Address, Env, IntoVal, Symbol,
 };
+use test_utils::ShortDeliveringToken;
 
 #[contract]
 struct MockCurve;
@@ -198,4 +199,52 @@ fn revoking_a_quoter_blocks_new_quotes() {
         .client
         .try_execute_quote(&s.taker, &q, &signature)
         .is_err());
+}
+
+#[test]
+fn short_delivering_token_reverts_inventory_deposit_and_leaves_state_unchanged() {
+    let env = Env::default();
+    env.mock_all_auths();
+    env.ledger().with_mut(|l| l.sequence_number = 10);
+
+    let contract = env.register(SignedQuoteExecutionContract, ());
+    let client = SignedQuoteExecutionContractClient::new(&env, &contract);
+    let admin = Address::generate(&env);
+    let quoter = Address::generate(&env);
+    let key_id = Address::generate(&env);
+    let treasury = Address::generate(&env);
+    let royalty_recipient = Address::generate(&env);
+    let key_token = env
+        .register_stellar_asset_contract_v2(Address::generate(&env))
+        .address();
+    let (short_token, short_token_id) = ShortDeliveringToken::register(&env);
+    short_token.set_shortfall(&10);
+    let curve = env.register(MockCurve, ());
+
+    client.initialize(
+        &admin,
+        &short_token_id,
+        &key_token,
+        &treasury,
+        &royalty_recipient,
+        &curve,
+        &100,
+        &200,
+        &1_000,
+        &100,
+    );
+    let signer = SigningKey::from_bytes(&[7; 32]);
+    let public_key = BytesN::from_array(&env, &signer.verifying_key().to_bytes());
+    client.approve_quoter_with_key(&admin, &quoter, &public_key, &50_000);
+    short_token.mint(&quoter, &1_000);
+
+    assert_eq!(
+        client.try_deposit_quote_inventory(&quoter, &key_id, &0, &500),
+        Err(Ok(QuoteError::UnsupportedToken))
+    );
+    assert_eq!(short_token.balance(&quoter), 1_000);
+    assert_eq!(short_token.balance(&contract), 0);
+    let inventory = client.quote_inventory(&quoter, &key_id);
+    assert_eq!(inventory.keys, 0);
+    assert_eq!(inventory.payment, 0);
 }

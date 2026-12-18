@@ -3,6 +3,7 @@ use soroban_sdk::{
     testutils::{Address as _, Ledger},
     token, Address, Env,
 };
+use test_utils::ShortDeliveringToken;
 
 struct Setup<'a> {
     env: Env,
@@ -156,4 +157,48 @@ fn unconverted_deposits_are_refunded_after_the_window() {
         1_000
     );
     assert_eq!(s.client.get_sale(&s.key_id).unwrap().total_reserved, 0);
+}
+
+#[test]
+fn short_delivering_token_reverts_reserve_and_leaves_state_unchanged() {
+    let env = Env::default();
+    env.mock_all_auths();
+    env.ledger().with_mut(|l| l.sequence_number = 1);
+
+    let contract = env.register(PresaleReservationsContract, ());
+    let client = PresaleReservationsContractClient::new(&env, &contract);
+    let admin = Address::generate(&env);
+    let creator = Address::generate(&env);
+    let key_id = Address::generate(&env);
+    let treasury = Address::generate(&env);
+    let royalty_recipient = Address::generate(&env);
+    let key_token = env
+        .register_stellar_asset_contract_v2(Address::generate(&env))
+        .address();
+    let (short_token, short_token_id) = ShortDeliveringToken::register(&env);
+    short_token.set_shortfall(&10);
+
+    client.initialize(
+        &admin,
+        &short_token_id,
+        &key_token,
+        &treasury,
+        &royalty_recipient,
+    );
+    client.open_reservations(&creator, &key_id, &10, &50, &10);
+    client.configure_launch(&creator, &key_id, &100, &3, &20, &100, &100, &200);
+    token::StellarAssetClient::new(&env, &key_token).mint(&creator, &100);
+    client.fund_keys(&creator, &key_id, &100);
+
+    let buyer = Address::generate(&env);
+    short_token.mint(&buyer, &1_000);
+
+    assert_eq!(
+        client.try_reserve(&buyer, &key_id, &2),
+        Err(Ok(ReservationError::UnsupportedToken))
+    );
+    assert_eq!(short_token.balance(&buyer), 1_000);
+    assert_eq!(short_token.balance(&contract), 0);
+    assert_eq!(client.get_sale(&key_id).unwrap().total_reserved, 0);
+    assert!(client.get_reservation(&buyer, &key_id).is_none());
 }

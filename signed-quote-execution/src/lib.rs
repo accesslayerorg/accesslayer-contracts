@@ -14,8 +14,8 @@
 extern crate std;
 
 use soroban_sdk::{
-    contract, contractclient, contracterror, contractimpl, contracttype, token, xdr::ToXdr,
-    Address, Bytes, BytesN, Env, Symbol,
+    contract, contractclient, contracterror, contractimpl, contracttype, xdr::ToXdr, Address,
+    Bytes, BytesN, Env, Symbol,
 };
 
 #[cfg(test)]
@@ -51,6 +51,7 @@ pub enum QuoteError {
     InsufficientInventory = 13,
     QuoteMismatch = 14,
     ArithmeticOverflow = 15,
+    UnsupportedToken = 16,
 }
 
 pub use common::keys::signed_quote_execution::DataKey;
@@ -233,18 +234,24 @@ impl SignedQuoteExecutionContract {
             .get(&DataKey::PaymentToken)
             .unwrap();
         if keys > 0 {
-            token::Client::new(&env, &key_token).transfer(
+            common::transfer_exact(
+                &env,
+                &key_token,
                 &quoter,
                 &env.current_contract_address(),
-                &keys,
-            );
+                keys,
+            )
+            .map_err(|_| QuoteError::UnsupportedToken)?;
         }
         if payment > 0 {
-            token::Client::new(&env, &payment_token).transfer(
+            common::transfer_exact(
+                &env,
+                &payment_token,
                 &quoter,
                 &env.current_contract_address(),
-                &payment,
-            );
+                payment,
+            )
+            .map_err(|_| QuoteError::UnsupportedToken)?;
         }
         let key = DataKey::Inventory(quoter, key_id);
         let inventory: QuoteInventory =
@@ -300,18 +307,24 @@ impl SignedQuoteExecutionContract {
             .get(&DataKey::PaymentToken)
             .unwrap();
         if keys > 0 {
-            token::Client::new(&env, &key_token).transfer(
+            common::transfer_exact(
+                &env,
+                &key_token,
                 &env.current_contract_address(),
                 &quoter,
-                &keys,
-            );
+                keys,
+            )
+            .map_err(|_| QuoteError::UnsupportedToken)?;
         }
         if payment > 0 {
-            token::Client::new(&env, &payment_token).transfer(
+            common::transfer_exact(
+                &env,
+                &payment_token,
                 &env.current_contract_address(),
                 &quoter,
-                &payment,
-            );
+                payment,
+            )
+            .map_err(|_| QuoteError::UnsupportedToken)?;
         }
         Ok(())
     }
@@ -437,15 +450,22 @@ impl SignedQuoteExecutionContract {
                 .checked_add(protocol_fee)
                 .and_then(|v| v.checked_add(royalty_fee))
                 .ok_or(QuoteError::ArithmeticOverflow)?;
-            token::Client::new(&env, &payment_token).transfer(&taker, &contract, &gross);
-            token::Client::new(&env, &payment_token).transfer(&contract, &quote.quoter, &notional);
-            token::Client::new(&env, &payment_token).transfer(&contract, &treasury, &protocol_fee);
-            token::Client::new(&env, &payment_token).transfer(
+            common::transfer_exact(&env, &payment_token, &taker, &contract, gross)
+                .map_err(|_| QuoteError::UnsupportedToken)?;
+            common::transfer_exact(&env, &payment_token, &contract, &quote.quoter, notional)
+                .map_err(|_| QuoteError::UnsupportedToken)?;
+            common::transfer_exact(&env, &payment_token, &contract, &treasury, protocol_fee)
+                .map_err(|_| QuoteError::UnsupportedToken)?;
+            common::transfer_exact(
+                &env,
+                &payment_token,
                 &contract,
                 &royalty_recipient,
-                &royalty_fee,
-            );
-            token::Client::new(&env, &key_token).transfer(&contract, &taker, &quote.quantity);
+                royalty_fee,
+            )
+            .map_err(|_| QuoteError::UnsupportedToken)?;
+            common::transfer_exact(&env, &key_token, &contract, &taker, quote.quantity)
+                .map_err(|_| QuoteError::UnsupportedToken)?;
             inventory.keys -= quote.quantity;
         } else {
             if inventory.payment < notional {
@@ -455,18 +475,24 @@ impl SignedQuoteExecutionContract {
                 .checked_sub(protocol_fee)
                 .and_then(|v| v.checked_sub(royalty_fee))
                 .ok_or(QuoteError::ArithmeticOverflow)?;
-            token::Client::new(&env, &key_token).transfer(&taker, &contract, &quote.quantity);
+            common::transfer_exact(&env, &key_token, &taker, &contract, quote.quantity)
+                .map_err(|_| QuoteError::UnsupportedToken)?;
             inventory.keys = inventory
                 .keys
                 .checked_add(quote.quantity)
                 .ok_or(QuoteError::ArithmeticOverflow)?;
-            token::Client::new(&env, &payment_token).transfer(&contract, &taker, &net);
-            token::Client::new(&env, &payment_token).transfer(&contract, &treasury, &protocol_fee);
-            token::Client::new(&env, &payment_token).transfer(
+            common::transfer_exact(&env, &payment_token, &contract, &taker, net)
+                .map_err(|_| QuoteError::UnsupportedToken)?;
+            common::transfer_exact(&env, &payment_token, &contract, &treasury, protocol_fee)
+                .map_err(|_| QuoteError::UnsupportedToken)?;
+            common::transfer_exact(
+                &env,
+                &payment_token,
                 &contract,
                 &royalty_recipient,
-                &royalty_fee,
-            );
+                royalty_fee,
+            )
+            .map_err(|_| QuoteError::UnsupportedToken)?;
             inventory.payment -= notional;
         }
         env.storage().persistent().set(&inventory_key, &inventory);

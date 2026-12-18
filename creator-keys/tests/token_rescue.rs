@@ -258,10 +258,28 @@ fn untracked_token_is_fully_rescuable() {
     token::StellarAssetClient::new(&s.env, &other).mint(&s.contract, &777);
     assert_eq!(s.client.tracked_balance(&other), 0);
     assert_eq!(s.client.rescuable(&other), 777);
-
     let to = Address::generate(&s.env);
     s.client.rescue(&s.admin, &other, &to, &777);
     assert_eq!(token::TokenClient::new(&s.env, &other).balance(&to), 777);
+}
+
+#[test]
+fn short_delivering_token_reverts_rescue_and_leaves_state_unchanged() {
+    let env = test_env_with_auths();
+    let (client, contract) = register_creator_keys(&env);
+    let admin = set_pricing_and_fees(&env, &client, 1_000, 9_000, 1_000);
+    let (short_token, short_token_id) = test_utils::ShortDeliveringToken::register(&env);
+    short_token.set_shortfall(&10);
+    short_token.mint(&contract, &STRAY);
+    let to = Address::generate(&env);
+
+    assert_eq!(
+        client.try_rescue(&admin, &short_token_id, &to, &STRAY),
+        Err(Ok(RescueError::UnsupportedToken))
+    );
+    assert_eq!(short_token.balance(&to), 0);
+    assert_eq!(short_token.balance(&contract), STRAY);
+    assert_eq!(client.rescuable(&short_token_id), STRAY);
 }
 
 #[test]
