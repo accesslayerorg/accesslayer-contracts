@@ -760,17 +760,33 @@ mod event_tests {
 
     #[test]
     fn test_initialize_emits_event() {
-        let f = setup();
-        assert_eq!(topic_count(&f.env, KEEPER_INITIALIZED_EVENT), 1);
-        let (_, _, data) = f
-            .env
+        let env = Env::default();
+        env.mock_all_auths();
+        let admin = Address::generate(&env);
+        let token = env
+            .register_stellar_asset_contract_v2(Address::generate(&env))
+            .address();
+        let contract_id = env.register(KeeperRegistryContract, ());
+        let client = KeeperRegistryContractClient::new(&env, &contract_id);
+        client.initialize(
+            &admin,
+            &Address::generate(&env),
+            &token,
+            &Address::generate(&env),
+            &100,
+            &10,
+            &5,
+            &true,
+        );
+        assert_eq!(topic_count(&env, KEEPER_INITIALIZED_EVENT), 1);
+        let (_, _, data) = env
             .events()
             .all()
-            .get(f.env.events().all().len() - 1)
+            .get(env.events().all().len() - 1)
             .unwrap();
-        let event = KeeperInitializedEvent::try_from_val(&f.env, &data).unwrap();
+        let event = KeeperInitializedEvent::try_from_val(&env, &data).unwrap();
         assert_eq!(event.min_bond, 100);
-        assert!(!event.keeper_only);
+        assert!(event.keeper_only);
     }
 
     #[test]
