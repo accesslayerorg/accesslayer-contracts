@@ -1,3 +1,4 @@
+#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 //! Execution of firm prices agreed off-chain between approved market makers
 //! and takers (#1288).
 //!
@@ -226,12 +227,12 @@ impl SignedQuoteExecutionContract {
         if keys < 0 || payment < 0 || (keys == 0 && payment == 0) {
             return Err(QuoteError::InvalidAmount);
         }
-        let key_token: Address = env.storage().instance().get(&DataKey::KeyToken).unwrap();
+        let key_token: Address = env.storage().instance().get(&DataKey::KeyToken).ok_or(QuoteError::NotInitialized)?;
         let payment_token: Address = env
             .storage()
             .instance()
             .get(&DataKey::PaymentToken)
-            .unwrap();
+            .ok_or(QuoteError::NotInitialized)?;
         if keys > 0 {
             token::Client::new(&env, &key_token).transfer(
                 &quoter,
@@ -293,12 +294,12 @@ impl SignedQuoteExecutionContract {
         inventory.payment -= payment;
         env.storage().persistent().set(&key, &inventory);
 
-        let key_token: Address = env.storage().instance().get(&DataKey::KeyToken).unwrap();
+        let key_token: Address = env.storage().instance().get(&DataKey::KeyToken).ok_or(QuoteError::NotInitialized)?;
         let payment_token: Address = env
             .storage()
             .instance()
             .get(&DataKey::PaymentToken)
-            .unwrap();
+            .ok_or(QuoteError::NotInitialized)?;
         if keys > 0 {
             token::Client::new(&env, &key_token).transfer(
                 &env.current_contract_address(),
@@ -378,7 +379,7 @@ impl SignedQuoteExecutionContract {
             .storage()
             .instance()
             .get(&DataKey::WindowLedgers)
-            .unwrap();
+            .ok_or(QuoteError::NotInitialized)?;
         if env.ledger().sequence().saturating_sub(profile.window_start) >= window_ledgers {
             profile.window_start = env.ledger().sequence();
             profile.window_notional = 0;
@@ -398,8 +399,8 @@ impl SignedQuoteExecutionContract {
             .storage()
             .instance()
             .get(&DataKey::ProtocolFeeBps)
-            .unwrap();
-        let royalty_bps: u32 = env.storage().instance().get(&DataKey::RoyaltyBps).unwrap();
+            .ok_or(QuoteError::NotInitialized)?;
+        let royalty_bps: u32 = env.storage().instance().get(&DataKey::RoyaltyBps).ok_or(QuoteError::NotInitialized)?;
         let protocol_fee = notional
             .checked_mul(protocol_fee_bps as i128)
             .and_then(|v| v.checked_div(BPS_DENOMINATOR))
@@ -409,18 +410,18 @@ impl SignedQuoteExecutionContract {
             .and_then(|v| v.checked_div(BPS_DENOMINATOR))
             .ok_or(QuoteError::ArithmeticOverflow)?;
 
-        let key_token: Address = env.storage().instance().get(&DataKey::KeyToken).unwrap();
+        let key_token: Address = env.storage().instance().get(&DataKey::KeyToken).ok_or(QuoteError::NotInitialized)?;
         let payment_token: Address = env
             .storage()
             .instance()
             .get(&DataKey::PaymentToken)
-            .unwrap();
-        let treasury: Address = env.storage().instance().get(&DataKey::Treasury).unwrap();
+            .ok_or(QuoteError::NotInitialized)?;
+        let treasury: Address = env.storage().instance().get(&DataKey::Treasury).ok_or(QuoteError::NotInitialized)?;
         let royalty_recipient: Address = env
             .storage()
             .instance()
             .get(&DataKey::RoyaltyRecipient)
-            .unwrap();
+            .ok_or(QuoteError::NotInitialized)?;
         let contract = env.current_contract_address();
         let inventory_key = DataKey::Inventory(quote.quoter.clone(), quote.key_id.clone());
         let mut inventory: QuoteInventory = env
@@ -534,7 +535,7 @@ impl SignedQuoteExecutionContract {
     fn require_admin(env: &Env, admin: &Address) -> Result<(), QuoteError> {
         Self::require_initialized(env)?;
         admin.require_auth();
-        let configured: Address = env.storage().instance().get(&DataKey::Admin).unwrap();
+        let configured: Address = env.storage().instance().get(&DataKey::Admin).ok_or(QuoteError::NotInitialized)?;
         if admin != &configured {
             return Err(QuoteError::Unauthorized);
         }
@@ -542,7 +543,7 @@ impl SignedQuoteExecutionContract {
     }
 
     fn enforce_deviation(env: &Env, key_id: &Address, price: i128) -> Result<(), QuoteError> {
-        let oracle: Address = env.storage().instance().get(&DataKey::CurveOracle).unwrap();
+        let oracle: Address = env.storage().instance().get(&DataKey::CurveOracle).ok_or(QuoteError::NotInitialized)?;
         let curve_price = CurveOracleClient::new(env, &oracle).curve_price(key_id);
         if curve_price <= 0 {
             return Err(QuoteError::PriceDeviationTooHigh);
@@ -556,7 +557,7 @@ impl SignedQuoteExecutionContract {
                 env.storage()
                     .instance()
                     .get::<_, u32>(&DataKey::MaxDeviationBps)
-                    .unwrap() as i128,
+                    .ok_or(QuoteError::NotInitialized)? as i128,
             )
             .and_then(|v| v.checked_div(BPS_DENOMINATOR))
             .ok_or(QuoteError::ArithmeticOverflow)?;

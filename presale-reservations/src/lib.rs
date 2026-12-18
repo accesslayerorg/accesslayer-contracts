@@ -1,3 +1,4 @@
+#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 //! Presale reservations with refundable deposits and priority launch
 //! allocation (#1290).
 //!
@@ -216,7 +217,7 @@ impl PresaleReservationsContract {
         if amount <= 0 {
             return Err(ReservationError::InvalidAmount);
         }
-        let key_token: Address = env.storage().instance().get(&DataKey::KeyToken).unwrap();
+        let key_token: Address = env.storage().instance().get(&DataKey::KeyToken).ok_or(ReservationError::NotInitialized)?;
         token::Client::new(&env, &key_token).transfer(
             &creator,
             &env.current_contract_address(),
@@ -273,7 +274,7 @@ impl PresaleReservationsContract {
             .storage()
             .instance()
             .get(&DataKey::PaymentToken)
-            .unwrap();
+            .ok_or(ReservationError::NotInitialized)?;
         token::Client::new(&env, &payment_token).transfer(
             &buyer,
             &env.current_contract_address(),
@@ -335,11 +336,11 @@ impl PresaleReservationsContract {
             .storage()
             .instance()
             .get(&DataKey::PaymentToken)
-            .unwrap();
+            .ok_or(ReservationError::NotInitialized)?;
         let contract = env.current_contract_address();
         token::Client::new(&env, &payment_token).transfer(&contract, &buyer, &refund);
         if fee > 0 {
-            let treasury: Address = env.storage().instance().get(&DataKey::Treasury).unwrap();
+            let treasury: Address = env.storage().instance().get(&DataKey::Treasury).ok_or(ReservationError::NotInitialized)?;
             token::Client::new(&env, &payment_token).transfer(&contract, &treasury, &fee);
         }
 
@@ -417,8 +418,8 @@ impl PresaleReservationsContract {
             .storage()
             .instance()
             .get(&DataKey::PaymentToken)
-            .unwrap();
-        let key_token: Address = env.storage().instance().get(&DataKey::KeyToken).unwrap();
+            .ok_or(ReservationError::NotInitialized)?;
+        let key_token: Address = env.storage().instance().get(&DataKey::KeyToken).ok_or(ReservationError::NotInitialized)?;
         let contract = env.current_contract_address();
         if due > 0 {
             token::Client::new(&env, &payment_token).transfer(&buyer, &contract, &due);
@@ -429,7 +430,7 @@ impl PresaleReservationsContract {
         let key_amount = reservation.quantity as i128;
         token::Client::new(&env, &key_token).transfer(&contract, &buyer, &key_amount);
         if protocol_fee > 0 {
-            let treasury: Address = env.storage().instance().get(&DataKey::Treasury).unwrap();
+            let treasury: Address = env.storage().instance().get(&DataKey::Treasury).ok_or(ReservationError::NotInitialized)?;
             token::Client::new(&env, &payment_token).transfer(&contract, &treasury, &protocol_fee);
         }
         if royalty_fee > 0 {
@@ -437,7 +438,7 @@ impl PresaleReservationsContract {
                 .storage()
                 .instance()
                 .get(&DataKey::RoyaltyRecipient)
-                .unwrap();
+                .ok_or(ReservationError::NotInitialized)?;
             token::Client::new(&env, &payment_token).transfer(&contract, &recipient, &royalty_fee);
         }
 
@@ -487,7 +488,7 @@ impl PresaleReservationsContract {
             .storage()
             .instance()
             .get(&DataKey::PaymentToken)
-            .unwrap();
+            .ok_or(ReservationError::NotInitialized)?;
         token::Client::new(&env, &payment_token).transfer(
             &env.current_contract_address(),
             &buyer,
@@ -549,14 +550,14 @@ impl PresaleReservationsContract {
             .storage()
             .instance()
             .get(&DataKey::PaymentToken)
-            .unwrap();
-        let key_token: Address = env.storage().instance().get(&DataKey::KeyToken).unwrap();
+            .ok_or(ReservationError::NotInitialized)?;
+        let key_token: Address = env.storage().instance().get(&DataKey::KeyToken).ok_or(ReservationError::NotInitialized)?;
         let contract = env.current_contract_address();
         let key_amount = quantity as i128;
         token::Client::new(&env, &payment_token).transfer(&buyer, &contract, &gross);
         token::Client::new(&env, &key_token).transfer(&contract, &buyer, &key_amount);
         if protocol_fee > 0 {
-            let treasury: Address = env.storage().instance().get(&DataKey::Treasury).unwrap();
+            let treasury: Address = env.storage().instance().get(&DataKey::Treasury).ok_or(ReservationError::NotInitialized)?;
             token::Client::new(&env, &payment_token).transfer(&contract, &treasury, &protocol_fee);
         }
         if royalty_fee > 0 {
@@ -564,7 +565,7 @@ impl PresaleReservationsContract {
                 .storage()
                 .instance()
                 .get(&DataKey::RoyaltyRecipient)
-                .unwrap();
+                .ok_or(ReservationError::NotInitialized)?;
             token::Client::new(&env, &payment_token).transfer(&contract, &recipient, &royalty_fee);
         }
         Ok(gross)
@@ -594,7 +595,7 @@ impl PresaleReservationsContract {
             .storage()
             .instance()
             .get(&DataKey::PaymentToken)
-            .unwrap();
+            .ok_or(ReservationError::NotInitialized)?;
         token::Client::new(&env, &payment_token).transfer(
             &env.current_contract_address(),
             &creator,

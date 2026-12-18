@@ -1,4 +1,5 @@
 #![no_std]
+#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Address, Bytes, Env, Vec};
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
@@ -133,7 +134,7 @@ impl SealedLaunchAuction {
             .get::<Key, Vec<Bid>>(&Key::Bids(auction_id))
             .ok_or(Error::NotFound)?;
         for i in 0..bids.len() {
-            let mut b = bids.get(i).unwrap();
+            let mut b = bids.get(i).ok_or(Error::NotFound)?;
             if b.bidder == bidder && !b.revealed {
                 let mut payload = Bytes::new(&e);
                 payload.append(&salt);
