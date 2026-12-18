@@ -60,6 +60,7 @@ and remove it only after the replacement invariant has test coverage.
 | INV-FEE-003 | Only the configured swap contract can collect fees, and withdrawal is allowed only for the configured treasury, LP, or staking destination. | `protocol-fee-contract` | `protocol-fee-contract/src/lib.rs` | `invariant_fee_003_withdraw_rejects_unconfigured_destination` |
 | INV-FEE-004 | When creator and protocol fee bps sum to 10,000, the creator fee plus protocol fee equals the fee base exactly, with integer-division remainder assigned to the creator. | `creator-keys` | `creator-keys/tests/fee_rounding_invariants.rs` | `fee_split_invariant_holds_across_typical_amounts` |
 | INV-FEE-005 | A treasury distribution whose total exceeds the current treasury balance is rejected, so the recorded balance can never go negative. | `treasury-contract` | `treasury-contract/src/test.rs` | `test_distribute_insufficient_balance` |
+| INV-FEE-006 | A distribution is bounded by `balance - total_liabilities`, so funds reserved for creators, holders, claimants, or refunds cannot be spent. | `treasury-contract` | `treasury-contract/src/test.rs` | `invariant_fee_006_liabilities_reduce_spendable_and_bound_distribution` |
 
 ## Authorization invariants
 

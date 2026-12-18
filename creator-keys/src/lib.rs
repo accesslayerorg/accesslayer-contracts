@@ -485,6 +485,8 @@ pub enum ContractError {
     /// Token transfer received less/more than expected, decimals are unsupported,
     /// or the token is not on the admin allowlist (Issue #1327).
     UnsupportedToken = 200,
+    /// A source switch was requested inside the cooldown/hysteresis window.
+    OracleTransitionBlocked = 201,
 }
 
 impl ContractError {
@@ -27748,3 +27750,5 @@ mod test_issue_1177;
 mod test_issue_1259;
 #[cfg(test)]
 mod test_issues_1072_1186_1250_1251;
+#[cfg(test)]
+mod test_issue_1394;
