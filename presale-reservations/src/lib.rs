@@ -816,7 +816,7 @@ mod event_tests {
             &Address::generate(&env),
         );
         assert_eq!(topic_count(&env, INITIALIZED_EVENT), 1);
-        let (_, _, data) = env.events().all().get(0).unwrap();
+        let (_, _, data) = env.events().all().get(env.events().all().len() - 1).unwrap();
         let event = InitializedEvent::try_from_val(&env, &data).unwrap();
         assert_eq!(event.payment_token, payment_token);
         assert_eq!(event.key_token, key_token);
@@ -829,7 +829,7 @@ mod event_tests {
         f.client
             .open_reservations(&f.creator, &f.key_id, &10, &50, &100);
         assert_eq!(topic_count(&f.env, RESERVATIONS_OPENED_EVENT), 1);
-        let (_, _, data) = f.env.events().all().get(0).unwrap();
+        let (_, _, data) = f.env.events().all().get(f.env.events().all().len() - 1).unwrap();
         let event = ReservationsOpenedEvent::try_from_val(&f.env, &data).unwrap();
         assert_eq!(event.deposit_per_key, 50);
 
@@ -837,13 +837,13 @@ mod event_tests {
             &f.creator, &f.key_id, &100, &5, &200, &0, &0, &0,
         );
         assert_eq!(topic_count(&f.env, LAUNCH_CONFIGURED_EVENT), 1);
-        let (_, _, data) = f.env.events().all().get(0).unwrap();
+        let (_, _, data) = f.env.events().all().get(f.env.events().all().len() - 1).unwrap();
         let event = LaunchConfiguredEvent::try_from_val(&f.env, &data).unwrap();
         assert_eq!(event.launch_price, 100);
 
         f.client.fund_keys(&f.creator, &f.key_id, &10);
         assert_eq!(topic_count(&f.env, KEYS_FUNDED_EVENT), 1);
-        let (_, _, data) = f.env.events().all().get(0).unwrap();
+        let (_, _, data) = f.env.events().all().get(f.env.events().all().len() - 1).unwrap();
         let event = KeysFundedEvent::try_from_val(&f.env, &data).unwrap();
         assert_eq!((event.amount, event.available_keys), (10, 10));
 
@@ -851,14 +851,14 @@ mod event_tests {
         let gross = f.client.public_buy(&f.buyer, &f.key_id, &2);
         assert_eq!(gross, 200);
         assert_eq!(topic_count(&f.env, PUBLIC_PURCHASE_EVENT), 1);
-        let (_, _, data) = f.env.events().all().get(0).unwrap();
+        let (_, _, data) = f.env.events().all().get(f.env.events().all().len() - 1).unwrap();
         let event = ReservationEvent::try_from_val(&f.env, &data).unwrap();
         assert_eq!((event.quantity, event.amount), (2, 200));
 
         let withdrawn = f.client.withdraw_proceeds(&f.creator, &f.key_id);
         assert_eq!(withdrawn, 200);
         assert_eq!(topic_count(&f.env, PROCEEDS_WITHDRAWN_EVENT), 1);
-        let (_, _, data) = f.env.events().all().get(0).unwrap();
+        let (_, _, data) = f.env.events().all().get(f.env.events().all().len() - 1).unwrap();
         let event = ProceedsWithdrawnEvent::try_from_val(&f.env, &data).unwrap();
         assert_eq!(event.amount, 200);
     }

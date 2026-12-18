@@ -254,7 +254,7 @@ mod test {
         let funder = Address::generate(&e);
         client.fund(&funder, &1_000);
         assert_eq!(topic_count(&e, symbol_short!("fund")), 1);
-        let (_, _, data) = e.events().all().get(0).unwrap();
+        let (_, _, data) = e.events().all().get(e.events().all().len() - 1).unwrap();
         // (amount, new pool balance)
         assert_eq!(
             <(i128, i128)>::try_from_val(&e, &data).unwrap(),
@@ -273,7 +273,7 @@ mod test {
         // amount 1_000, premium 5% = 50, cover cap 100% of pool
         let id = client.buy_cover(&holder, &key_id, &1_000, &100, &500, &10_000);
         assert_eq!(topic_count(&e, symbol_short!("cover")), 1);
-        let (_, _, data) = e.events().all().get(0).unwrap();
+        let (_, _, data) = e.events().all().get(e.events().all().len() - 1).unwrap();
         // (cover id, amount, premium, expiry ledger)
         let (event_id, amount, premium, _expiry) =
             <(u64, i128, i128, u32)>::try_from_val(&e, &data).unwrap();
@@ -281,7 +281,7 @@ mod test {
 
         client.withdraw_premium_surplus(&admin, &500);
         assert_eq!(topic_count(&e, symbol_short!("surplus")), 1);
-        let (_, _, data) = e.events().all().get(0).unwrap();
+        let (_, _, data) = e.events().all().get(e.events().all().len() - 1).unwrap();
         // (amount withdrawn, remaining pool balance)
         assert_eq!(
             <(i128, i128)>::try_from_val(&e, &data).unwrap(),

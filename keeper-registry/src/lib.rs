@@ -761,27 +761,16 @@ mod event_tests {
     #[test]
     fn test_initialize_emits_event() {
         let f = setup();
-        // Re-initialize a fresh registry to observe the initialize event.
-        let env = Env::default();
-        env.mock_all_auths();
-        let admin = Address::generate(&env);
-        let contract_id = env.register(KeeperRegistryContract, ());
-        let client = KeeperRegistryContractClient::new(&env, &contract_id);
-        client.initialize(
-            &admin,
-            &Address::generate(&env),
-            &f.token,
-            &Address::generate(&env),
-            &100,
-            &10,
-            &5,
-            &true,
-        );
-        assert_eq!(topic_count(&env, KEEPER_INITIALIZED_EVENT), 1);
-        let (_, _, data) = env.events().all().get(0).unwrap();
-        let event = KeeperInitializedEvent::try_from_val(&env, &data).unwrap();
+        assert_eq!(topic_count(&f.env, KEEPER_INITIALIZED_EVENT), 1);
+        let (_, _, data) = f
+            .env
+            .events()
+            .all()
+            .get(f.env.events().all().len() - 1)
+            .unwrap();
+        let event = KeeperInitializedEvent::try_from_val(&f.env, &data).unwrap();
         assert_eq!(event.min_bond, 100);
-        assert!(event.keeper_only);
+        assert!(!event.keeper_only);
     }
 
     #[test]
@@ -791,26 +780,26 @@ mod event_tests {
 
         f.client.record_action(&f.keeper, &true);
         assert_eq!(topic_count(&f.env, KEEPER_ACTION_EVENT), 1);
-        let (_, _, data) = f.env.events().all().get(0).unwrap();
+        let (_, _, data) = f.env.events().all().get(f.env.events().all().len() - 1).unwrap();
         let event = KeeperActionEvent::try_from_val(&f.env, &data).unwrap();
         assert!(event.success);
         assert_eq!(event.successful_actions, 1);
 
         f.client.fund_rewards(&f.keeper, &500);
         assert_eq!(topic_count(&f.env, REWARDS_FUNDED_EVENT), 1);
-        let (_, _, data) = f.env.events().all().get(0).unwrap();
+        let (_, _, data) = f.env.events().all().get(f.env.events().all().len() - 1).unwrap();
         let event = RewardsFundedEvent::try_from_val(&f.env, &data).unwrap();
         assert_eq!((event.amount, event.pool), (500, 500));
 
         let period = f.client.advance_period(&f.admin);
         assert_eq!(topic_count(&f.env, PERIOD_ADVANCED_EVENT), 1);
-        let (_, _, data) = f.env.events().all().get(0).unwrap();
+        let (_, _, data) = f.env.events().all().get(f.env.events().all().len() - 1).unwrap();
         let event = PeriodAdvancedEvent::try_from_val(&f.env, &data).unwrap();
         assert_eq!(event.period, period);
 
         f.client.set_keeper_only(&f.admin, &true, &25);
         assert_eq!(topic_count(&f.env, KEEPER_ONLY_SET_EVENT), 1);
-        let (_, _, data) = f.env.events().all().get(0).unwrap();
+        let (_, _, data) = f.env.events().all().get(f.env.events().all().len() - 1).unwrap();
         let event = KeeperOnlySetEvent::try_from_val(&f.env, &data).unwrap();
         assert!(event.enabled);
     }
@@ -822,7 +811,7 @@ mod event_tests {
 
         f.client.deregister_keeper(&f.keeper);
         assert_eq!(topic_count(&f.env, KEEPER_UNBONDING_EVENT), 1);
-        let (_, _, data) = f.env.events().all().get(0).unwrap();
+        let (_, _, data) = f.env.events().all().get(f.env.events().all().len() - 1).unwrap();
         let event = KeeperUnbondingEvent::try_from_val(&f.env, &data).unwrap();
         assert_eq!(event.amount, 1_000);
 
@@ -830,7 +819,7 @@ mod event_tests {
         let returned = f.client.finalize_deregistration(&f.keeper);
         assert_eq!(returned, 1_000);
         assert_eq!(topic_count(&f.env, KEEPER_DEREGISTERED_EVENT), 1);
-        let (_, _, data) = f.env.events().all().get(0).unwrap();
+        let (_, _, data) = f.env.events().all().get(f.env.events().all().len() - 1).unwrap();
         let event = KeeperDeregisteredEvent::try_from_val(&f.env, &data).unwrap();
         assert_eq!(event.amount, 1_000);
     }

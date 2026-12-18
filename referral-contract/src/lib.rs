@@ -1241,7 +1241,7 @@ mod test {
         let mut count = 0;
         for (_, topics, _) in env.events().all().iter() {
             if let Some(first) = topics.get(0) {
-                if Symbol::try_from_val(env, &first) == Ok(name) {
+                if Symbol::try_from_val(env, &first) == Ok(name.clone()) {
                     count += 1;
                 }
             }
@@ -1266,7 +1266,7 @@ mod test {
 
         client.set_admin(&new_admin);
         assert_eq!(event_topic_count(&env, REFERRAL_ADMIN_SET_EVENT_NAME), 1);
-        let (_, _, data) = env.events().all().get(0).unwrap();
+        let (_, _, data) = env.events().all().get(env.events().all().len() - 1).unwrap();
         use soroban_sdk::TryFromVal;
         let previous = Option::<Address>::try_from_val(&env, &data).unwrap();
         assert_eq!(previous, Some(admin));
@@ -1283,7 +1283,7 @@ mod test {
 
         client.register_referrer(&wallet, &referrer);
         assert_eq!(event_topic_count(&env, REFERRAL_REGISTERED_EVENT_NAME), 1);
-        let (_, _, data) = env.events().all().get(0).unwrap();
+        let (_, _, data) = env.events().all().get(env.events().all().len() - 1).unwrap();
         use soroban_sdk::TryFromVal;
         let event = ReferralRegistered::try_from_val(&env, &data).unwrap();
         assert_eq!(event.wallet, wallet);
@@ -1321,7 +1321,7 @@ mod test {
 
         client.set_tier_config(&admin, &ReferralTier::Silver, &50_000, &2_000);
         assert_eq!(event_topic_count(&env, REFERRAL_TIER_CONFIG_EVENT_NAME), 1);
-        let (_, _, data) = env.events().all().get(0).unwrap();
+        let (_, _, data) = env.events().all().get(env.events().all().len() - 1).unwrap();
         use soroban_sdk::TryFromVal;
         let event = ReferralTierConfigured::try_from_val(&env, &data).unwrap();
         assert_eq!(event.threshold, 50_000);
@@ -1334,7 +1334,7 @@ mod test {
             1
         );
         assert_eq!(event_topic_count(&env, REFERRAL_TIER_UPGRADED_EVENT_NAME), 0);
-        let (_, _, data) = env.events().all().get(0).unwrap();
+        let (_, _, data) = env.events().all().get(env.events().all().len() - 1).unwrap();
         let event = ReferralTradeRecorded::try_from_val(&env, &data).unwrap();
         assert_eq!((event.trade_volume, event.volume), (10_000, 10_000));
 
@@ -1343,14 +1343,14 @@ mod test {
             event_topic_count(&env, REFERRAL_VOLUME_ADJUSTED_EVENT_NAME),
             1
         );
-        let (_, _, data) = env.events().all().get(0).unwrap();
+        let (_, _, data) = env.events().all().get(env.events().all().len() - 1).unwrap();
         let event = ReferralVolumeAdjusted::try_from_val(&env, &data).unwrap();
         assert_eq!((event.delta, event.volume), (-4_000, 6_000));
 
         let swept = client.sweep_expired(&admin);
         assert_eq!(swept, 0);
         assert_eq!(event_topic_count(&env, REFERRAL_SWEPT_EVENT_NAME), 1);
-        let (_, _, data) = env.events().all().get(0).unwrap();
+        let (_, _, data) = env.events().all().get(env.events().all().len() - 1).unwrap();
         assert_eq!(i128::try_from_val(&env, &data).unwrap(), 0);
     }
 
