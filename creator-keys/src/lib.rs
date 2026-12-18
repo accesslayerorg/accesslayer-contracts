@@ -7,6 +7,7 @@ use soroban_sdk::{
 };
 
 pub mod events;
+pub mod test_accounting_conservation;
 pub mod test_new_features;
 
 // Contract error variants stability and ordering:
@@ -228,10 +229,7 @@ pub mod fee {
         let Some(sum) = creator_bps.checked_add(protocol_bps) else {
             return false;
         };
-        if sum == 0 || sum > BPS_MAX {
-            return false;
-        }
-        true
+        !(sum == 0 || sum > BPS_MAX)
     }
 
     /// Shared guard for fee config updates that need structured contract errors.
