@@ -58,6 +58,9 @@ pub const POLL_CREATED_EVENT_NAME: Symbol = symbol_short!("poll_new");
 /// Event name for governance poll votes.
 pub const POLL_VOTE_EVENT_NAME: Symbol = symbol_short!("poll_vote");
 
+/// Event name for creator optional-metadata updates.
+pub const CREATOR_METADATA_UPDATED_EVENT_NAME: Symbol = symbol_short!("metadata");
+
 /// Topic index for the event name in common event topic tuples.
 pub const TOPIC_EVENT_NAME_INDEX: u32 = 0;
 
@@ -87,6 +90,9 @@ pub const SELL_EVENT_DATA_FIELDS: [&str; 1] = ["supply"];
 /// Stable field order for buyback event payloads.
 pub const BUYBACK_EVENT_DATA_FIELDS: [&str; 5] =
     ["creator", "amount", "price_paid", "new_supply", "ledger"];
+
+/// Stable field order for creator metadata update event payloads.
+pub const CREATOR_METADATA_UPDATED_EVENT_DATA_FIELDS: [&str; 1] = ["schema_version"];
 
 const MIN_POLL_OPTIONS: u32 = 2;
 const MAX_POLL_OPTIONS: u32 = 4;
@@ -489,6 +495,7 @@ fn read_poll(env: &Env, creator_id: &Address, poll_id: u32) -> Result<Poll, Poll
 }
 
 fn is_poll_expired(env: &Env, poll: &Poll) -> bool {
+    // `expires_at` is exclusive; gaps in observed sequence numbers cannot extend it.
     env.ledger().sequence() >= poll.expires_at
 }
 

@@ -45,6 +45,10 @@ Defined in [`creator-keys/src/lib.rs`](../creator-keys/src/lib.rs#L50-L83) as `p
 | `31` | `WhitelistOnly` | Buyer address is not in creator whitelist during whitelist window | Triggered in [`check_whitelist`](../creator-keys/src/lib.rs#L683) when whitelist is active and buyer is not allowed. |
 | `32` | `WhitelistTooLarge` | Whitelist configuration address count exceeds maximum limit | Triggered in [`validate_whitelist_config`](../creator-keys/src/lib.rs#L637) when address count `> MAX_WHITELIST_SIZE`. |
 | `33` | `AirdropRecipientLimitExceeded` | Airdrop recipient list length exceeds max limit per transaction | Triggered in [`airdrop_keys`](../creator-keys/src/lib.rs#L1730) when `recipients.len() > MAX_AIRDROP_RECIPIENT_LIMIT`. |
+| `34` | `InvalidReferrer` | Referral address is invalid for the caller or creator | Triggered by referral validation before a referral fee is credited. |
+| `35` | `WalletCapExceeded` | Operation would exceed a creator's configured per-wallet key cap | Triggered before key balances and supply are updated. |
+| `36` | `DiscountTierLimitExceeded` | Discount configuration exceeds the maximum supported tier count | Triggered when configuring too many discount tiers. |
+| `37` | `InvalidCreatorMetadata` | Optional creator metadata exceeds a documented byte or list bound | Triggered in `validate_creator_metadata` when any bounded field is oversized. |
 
 ---
 
@@ -60,7 +64,7 @@ Defined in [`creator-keys/src/events.rs`](../creator-keys/src/events.rs#L366-L37
 | `23` | `QuestionTooLong` | Poll question string exceeds maximum character/byte length | Triggered in [`create_poll`](../creator-keys/src/events.rs#L467) when question string length is too long. |
 | `24` | `OptionTooLong` | Poll option text string exceeds maximum character/byte length | Triggered in [`validate_poll_options`](../creator-keys/src/events.rs#L442) when any option text string is too long. |
 | `25` | `PollNotFound` | Requested poll ID does not exist for the specified creator | Triggered in [`read_poll`](../creator-keys/src/events.rs#L425) when poll record is missing. |
-| `26` | `PollExpired` | Voting attempted on a poll after its expiration timestamp | Triggered in [`vote_poll`](../creator-keys/src/events.rs#L523) when `current_ledger_time > expires_at`. |
+| `26` | `PollExpired` | Voting attempted at or after the poll's exclusive expiry ledger | Triggered in [`cast_vote`](../creator-keys/src/events.rs#L523) when `current_ledger >= expires_at`. |
 | `27` | `NotAHolder` | Voter does not hold any keys for the poll creator (`balance == 0`) | Triggered in [`vote_poll`](../creator-keys/src/events.rs#L532) when voter key balance is zero. |
 | `28` | `InvalidOption` | Selected option index is out of bounds for the target poll | Triggered in [`vote_poll`](../creator-keys/src/events.rs#L526) when `option_index >= options.len()`. |
 

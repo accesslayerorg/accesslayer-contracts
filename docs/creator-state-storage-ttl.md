@@ -15,6 +15,7 @@ That matters because persistent entries can still expire if their TTL is not ext
 | Entry | Storage key | Storage class | Long-lived? | Notes |
 | --- | --- | --- | --- | --- |
 | Creator profile | `DataKey::Creator(Address)` | Persistent | Yes | Stores registration metadata, supply, holder count, and fee recipient for a creator. |
+| Creator metadata V1 | `DataKey::CreatorMetadataV1(Address)` | Persistent | Yes | Optional versioned metadata sidecar; set/update refreshes TTL using `CREATOR_TTL_LEDGERS`. |
 | Holder balance | `DataKey::KeyBalance(Address, Address)` | Persistent | Yes | Stores the number of keys a specific holder owns for a specific creator. |
 
 ## Non-Creator Entries
@@ -33,7 +34,7 @@ These entries are important for contract operation, but they are not the creator
 
 Creator state entries are currently classified as follows:
 
-- Persistent: `DataKey::Creator(Address)`, `DataKey::KeyBalance(Address, Address)`
+- Persistent: `DataKey::Creator(Address)`, `DataKey::CreatorMetadataV1(Address)`, `DataKey::KeyBalance(Address, Address)`
 - Temporary: none
 - Instance: none
 
@@ -67,6 +68,7 @@ These entries still represent valid on-chain state, so they should not be allowe
 - Treat non-zero holder balances as equally important long-lived state.
 - If a future contract version introduces `temporary()` storage for derived or cache-like data, document it separately and keep it clearly distinct from canonical creator state.
 - If a future contract version starts bumping TTL in-contract, update this document to describe which write paths extend which entries.
+- Expired application records are not deleted by read methods. Persistent storage TTL owns eventual cleanup unless a future explicit cleanup entrypoint is added and documented.
 
 ## Code References
 

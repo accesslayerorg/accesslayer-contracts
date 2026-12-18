@@ -69,6 +69,14 @@ Registers a new creator profile on-chain.
 - **Constraints**: Handle must be 3-32 characters, lowercase alphanumeric or underscores.
 - **Fails**: `AlreadyRegistered` if a profile already exists for `creator`.
 
+### `set_creator_metadata(creator: Address, metadata: CreatorMetadataV1) -> Result<(), ContractError>`
+
+Updates the optional, versioned creator metadata sidecar.
+
+- **Auth**: `creator.require_auth()`
+- **Constraints**: Creator must be registered; protocol must not be paused; field byte and link-count limits are enforced.
+- **Storage**: Writes only `DataKey::CreatorMetadataV1(creator)`; the legacy profile is unchanged.
+
 ### `buyback(creator: Address, caller: Address, amount: u32, payment: i128, max_total_cost: Option<i128>) -> Result<u32, ContractError>`
 
 Creator-authorized buyback that burns keys from the creator's own held balance.
@@ -139,6 +147,7 @@ These functions require no authorization. Anyone can call them. They do not muta
 | Method | Returns |
 |---|---|
 | `get_creator(creator: Address)` | `Result<CreatorProfile, ContractError>` |
+| `get_creator_metadata(creator: Address)` | `CreatorMetadataView` |
 | `get_creator_details(creator: Address)` | `CreatorDetailsView` |
 | `is_creator_registered(creator: Address)` | `bool` |
 | `get_creator_fee_recipient(creator: Address)` | `Result<Address, ContractError>` |

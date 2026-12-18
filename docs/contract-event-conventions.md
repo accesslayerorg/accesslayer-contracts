@@ -50,6 +50,9 @@ The following table summarizes the events currently implemented in the `creator-
 | `register` | `(Symbol("register"), creator)` | `creator`, `handle`, `supply`, `holder_count`, `creator_bps`, `protocol_bps` | `struct CreatorRegisteredEvent` |
 | `buy` | `(Symbol("buy"), creator, buyer)` | `supply`, `payment` | `tuple (u32, i128)` |
 | `sell` | `(Symbol("sell"), creator, seller)` | `supply` | `tuple (u32)` |
+| `metadata` | `(Symbol("metadata"), creator)` | `schema_version` | `u32` |
+
+`metadata` is emitted only after `set_creator_metadata` successfully stores the V1 sidecar. It is additive and does not alter the existing `register` event or creator profile payloads. Its stable payload field list is `CREATOR_METADATA_UPDATED_EVENT_DATA_FIELDS` in [events.rs](../creator-keys/src/events.rs).
 
 ## Data Type Inconsistency
 While the general preference is for `struct` payloads (like `register`), some high-frequency events like `buy` and `sell` use `tuples` for gas efficiency. Indexers should check the `contracttype` encoding to distinguish between map-based structs and array-based tuples.
