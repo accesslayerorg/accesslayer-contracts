@@ -375,6 +375,7 @@ export function decodeFeeDiscountContractEvent(
 
 /** Payload types for every documented `holder-insurance-pool` event. */
 export interface HolderInsurancePoolEventPayloads {
+  "buy_cov": readonly unknown[];
   "claim": unknown;
   "trigger": unknown;
 }
@@ -388,7 +389,7 @@ export interface HolderInsurancePoolDecodedEvent<N extends HolderInsurancePoolEv
   data: HolderInsurancePoolEventPayloads[N];
 }
 
-const holderInsurancePoolEventNames: ReadonlySet<string> = new Set(["claim", "trigger"]);
+const holderInsurancePoolEventNames: ReadonlySet<string> = new Set(["buy_cov", "claim", "trigger"]);
 
 /** Decodes a `holder-insurance-pool` contract event, or returns `null` for events it does not know. */
 export function decodeHolderInsurancePoolEvent(

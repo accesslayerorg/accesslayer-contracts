@@ -52,6 +52,8 @@ members = [
     "timelock",
     "treasury-contract",
     "twap-oracle-contract",
+    "holder-rewards",
+    "holder-milestones",
     "examples/consumer-contract",
 ]
 exclude = ["kani"]

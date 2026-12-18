@@ -8,6 +8,7 @@ use soroban_sdk::{
 
 #[test]
 fn transitions_and_mode_guards_work() {
+fn transitions_enforce_mode_and_normal_timelock() {
     let env = Env::default();
     env.mock_all_auths();
     let id = env.register(SafeModeContract, ());
@@ -16,6 +17,7 @@ fn transitions_and_mode_guards_work() {
 
     client.initialize(&admin);
     assert_eq!(client.mode(), Mode::Normal);
+    client.initialize(&admin);
     client.set_mode(&admin, &Mode::SafeMode, &String::from_str(&env, "incident"));
     assert_eq!(
         client.try_require_mode(&Action::Risk),
@@ -33,6 +35,7 @@ fn transitions_and_mode_guards_work() {
 
 #[test]
 fn paused_mode_only_allows_admin_actions() {
+fn paused_mode_allows_admin_only() {
     let env = Env::default();
     env.mock_all_auths();
     let id = env.register(SafeModeContract, ());

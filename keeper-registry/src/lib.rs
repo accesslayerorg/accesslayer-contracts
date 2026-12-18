@@ -98,6 +98,21 @@ pub struct KeeperRewardedEvent {
 #[contract]
 pub struct KeeperRegistryContract;
 
+fn refresh_instance(env: &Env) {
+    env.storage().instance().extend_ttl(
+        common::ttl::INSTANCE_TTL_THRESHOLD,
+        common::ttl::INSTANCE_TTL_EXTEND_TO,
+    );
+}
+
+fn refresh_persistent(env: &Env, key: &DataKey) {
+    env.storage().persistent().extend_ttl(
+        key,
+        common::ttl::PERSISTENT_TTL_THRESHOLD,
+        common::ttl::PERSISTENT_TTL_EXTEND_TO,
+    );
+}
+
 #[contractimpl]
 impl KeeperRegistryContract {
     /// Configures the registry. `exclusive_delay` is counted from the
@@ -138,6 +153,7 @@ impl KeeperRegistryContract {
         instance.set(&DataKey::PeriodSuccesses, &0u64);
         instance.set(&DataKey::RewardPeriod, &0u64);
         instance.set(&DataKey::KeeperList, &Vec::<Address>::new(&env));
+        refresh_instance(&env);
         Ok(())
     }
 
@@ -180,9 +196,11 @@ impl KeeperRegistryContract {
             deregister_at: None,
         };
         env.storage().persistent().set(&key, &record);
+        refresh_persistent(&env, &key);
         let mut keepers: Vec<Address> = env.storage().instance().get(&DataKey::KeeperList).unwrap();
         keepers.push_back(keeper.clone());
         env.storage().instance().set(&DataKey::KeeperList, &keepers);
+        refresh_instance(&env);
 
         env.events().publish(
             (Symbol::new(&env, KEEPER_REGISTERED_EVENT), keeper),
@@ -215,6 +233,7 @@ impl KeeperRegistryContract {
             .unwrap();
         record.deregister_at = Some(env.ledger().sequence().saturating_add(delay));
         env.storage().persistent().set(&key, &record);
+        refresh_persistent(&env, &key);
         Ok(())
     }
 
@@ -249,6 +268,7 @@ impl KeeperRegistryContract {
             keepers.remove(index as u32);
         }
         env.storage().instance().set(&DataKey::KeeperList, &keepers);
+        refresh_instance(&env);
         Ok(remaining)
     }
 
@@ -318,6 +338,7 @@ impl KeeperRegistryContract {
                         .checked_add(1)
                         .ok_or(KeeperRegistryError::ArithmeticOverflow)?,
                 );
+                refresh_instance(&env);
             } else {
                 record.failed_submissions = record
                     .failed_submissions
@@ -325,6 +346,7 @@ impl KeeperRegistryContract {
                     .ok_or(KeeperRegistryError::ArithmeticOverflow)?;
             }
             env.storage().persistent().set(&key, &record);
+            refresh_persistent(&env, &key);
         }
         Ok(())
     }
@@ -372,6 +394,7 @@ impl KeeperRegistryContract {
             record.deregister_at = Some(env.ledger().sequence());
         }
         env.storage().persistent().set(&key, &record);
+        refresh_persistent(&env, &key);
 
         let token_address: Address = env.storage().instance().get(&DataKey::BondToken).unwrap();
         let treasury: Address = env.storage().instance().get(&DataKey::Treasury).unwrap();
@@ -413,6 +436,7 @@ impl KeeperRegistryContract {
         env.storage()
             .instance()
             .set(&DataKey::RewardPool, &pool.checked_add(amount).unwrap());
+        refresh_instance(&env);
         Ok(())
     }
 
@@ -434,6 +458,7 @@ impl KeeperRegistryContract {
         env.storage()
             .instance()
             .set(&DataKey::PeriodSuccesses, &0u64);
+        refresh_instance(&env);
         Ok(period)
     }
 
@@ -467,6 +492,7 @@ impl KeeperRegistryContract {
                 record.period_successes = 0;
                 record.last_period = period;
                 env.storage().persistent().set(&key, &record);
+                refresh_persistent(&env, &key);
             }
             if record.period_successes == 0
                 || env
@@ -491,6 +517,7 @@ impl KeeperRegistryContract {
             env.storage()
                 .persistent()
                 .set(&DataKey::Rewarded(keeper.clone(), period), &true);
+            refresh_persistent(&env, &DataKey::Rewarded(keeper.clone(), period));
             distributed = distributed
                 .checked_add(share)
                 .ok_or(KeeperRegistryError::ArithmeticOverflow)?;
@@ -507,6 +534,7 @@ impl KeeperRegistryContract {
         env.storage()
             .instance()
             .set(&DataKey::RewardPool, &(pool - distributed));
+        refresh_instance(&env);
         Ok(distributed)
     }
 
@@ -531,6 +559,7 @@ impl KeeperRegistryContract {
         env.storage()
             .instance()
             .set(&DataKey::ExclusiveUntil, &until);
+        refresh_instance(&env);
         Ok(())
     }
 
