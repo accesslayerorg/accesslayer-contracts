@@ -237,7 +237,7 @@ mod test {
         let mut count = 0;
         for (_, topics, _) in e.events().all().iter() {
             if let Some(first) = topics.get(0) {
-                if Symbol::try_from_val(e, &first) == Ok(name) {
+                if Symbol::try_from_val(e, &first) == Ok(name.clone()) {
                     count += 1;
                 }
             }
