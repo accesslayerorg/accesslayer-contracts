@@ -1,3 +1,5 @@
+//! **DEPRECATED**: Consolidated into `holder-insurance-pool`.
+//! See `docs/insurance-consolidation.md` for migration and policy handling.
 #![no_std]
 
 use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Address, Env};
@@ -199,6 +201,7 @@ impl KeyInsuranceContract {
     /// holder's allowance. The policy expires after one 30-day period.
     ///
     /// Emits [`events::InsurancePurchasedEvent`].
+    #[deprecated(note = "Consolidated into holder-insurance-pool::buy_cover")]
     pub fn purchase_insurance(
         env: Env,
         wallet: Address,
@@ -274,6 +277,7 @@ impl KeyInsuranceContract {
     /// so it cannot be claimed twice.
     ///
     /// Emits [`events::InsurancePayoutTriggeredEvent`].
+    #[deprecated(note = "Consolidated into holder-insurance-pool::trigger_price_drop and claim")]
     pub fn trigger_payout(
         env: Env,
         key_id: Address,
