@@ -347,15 +347,23 @@ impl LaunchAuctionContract {
             return Ok(clearing_price);
         }
 
-        // Sort bids descending by amount (stable insertion sort for Soroban Vec)
+        // Sort bids descending by amount; ties broken deterministically by
+        // bidder Address byte-order (ascending) so the settlement outcome is
+        // identical regardless of the order bids were inserted into the list.
+        // INV-CAP-001: equal-amount tie-break is order-independent.
         let mut sorted_bids: Vec<Bid> = Vec::new(&env);
         for bid in bids.iter() {
             let mut inserted = false;
             let mut temp: Vec<Bid> = Vec::new(&env);
             for existing in sorted_bids.iter() {
-                if !inserted && bid.amount > existing.amount {
-                    temp.push_back(bid.clone());
-                    inserted = true;
+                if !inserted {
+                    let higher = bid.amount > existing.amount;
+                    let equal_and_prior =
+                        bid.amount == existing.amount && bid.bidder < existing.bidder;
+                    if higher || equal_and_prior {
+                        temp.push_back(bid.clone());
+                        inserted = true;
+                    }
                 }
                 temp.push_back(existing);
             }

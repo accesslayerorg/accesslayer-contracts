@@ -37,6 +37,7 @@ members = [
     "signed-quote-execution",
     "presale-reservations",
     "bounty-board",
+    "twap-oracle-contract",
     "examples/consumer-contract",
 ]
 resolver = "2"
