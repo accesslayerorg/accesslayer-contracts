@@ -4,6 +4,12 @@
     deny(clippy::arithmetic_side_effects, clippy::cast_possible_truncation)
 )]
 
+#[cfg(test)]
+extern crate std;
+
+#[cfg(test)]
+mod test;
+
 use common::math::{checked_add, checked_mul_div, MathError, RoundingDirection};
 use soroban_sdk::{
     contract, contracterror, contractimpl, contracttype, token, Address, Env, Symbol, Vec,
@@ -192,11 +198,14 @@ impl KeyDividendContract {
             &KeyDividendKey::Dividend(key_id.clone(), dividend_id),
             &dividend,
         );
-        token::Client::new(&env, &dividend.token).transfer(
+        common::transfer_exact(
+            &env,
+            &dividend.token,
             &env.current_contract_address(),
             &wallet,
-            &share,
-        );
+            share,
+        )
+        .map_err(|_| KeyDividendError::UnsupportedToken)?;
         emit(
             &env,
             "dividend_claimed",
@@ -229,11 +238,14 @@ impl KeyDividendContract {
             &dividend,
         );
         if amount > 0 {
-            token::Client::new(&env, &dividend.token).transfer(
+            common::transfer_exact(
+                &env,
+                &dividend.token,
                 &env.current_contract_address(),
                 &dividend.creator,
-                &amount,
-            );
+                amount,
+            )
+            .map_err(|_| KeyDividendError::UnsupportedToken)?;
         }
         emit(
             &env,

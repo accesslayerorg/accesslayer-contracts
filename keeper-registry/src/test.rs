@@ -3,6 +3,7 @@ use soroban_sdk::{
     testutils::{Address as _, Events, Ledger},
     token, Address, Env, IntoVal, Symbol, TryIntoVal,
 };
+use test_utils::ShortDeliveringToken;
 
 struct Setup<'a> {
     env: Env,
@@ -195,4 +196,42 @@ fn rewards_are_proportional_to_successful_actions() {
     let token = token::TokenClient::new(&s.env, &s.token);
     assert_eq!(token.balance(&first), 200);
     assert_eq!(token.balance(&second), 100);
+}
+
+#[test]
+fn short_delivering_token_reverts_registration_and_leaves_state_unchanged() {
+    let env = Env::default();
+    env.mock_all_auths();
+    env.ledger().with_mut(|l| l.sequence_number = 1);
+
+    let contract = env.register(KeeperRegistryContract, ());
+    let client = KeeperRegistryContractClient::new(&env, &contract);
+    let admin = Address::generate(&env);
+    let governor = Address::generate(&env);
+    let treasury = Address::generate(&env);
+    let (short_token, short_token_id) = ShortDeliveringToken::register(&env);
+    short_token.set_shortfall(&10);
+
+    client.initialize(
+        &admin,
+        &governor,
+        &short_token_id,
+        &treasury,
+        &1_000,
+        &5,
+        &10,
+        &true,
+    );
+    let keeper = Address::generate(&env);
+    short_token.mint(&keeper, &2_000);
+
+    assert_eq!(
+        client.try_register_keeper(&keeper, &1_000),
+        Err(Ok(KeeperRegistryError::UnsupportedToken))
+    );
+    assert_eq!(short_token.balance(&keeper), 2_000);
+    assert_eq!(short_token.balance(&contract), 0);
+    let stats = client.keeper_stats(&keeper);
+    assert_eq!(stats.active_bond, 0);
+    assert_eq!(stats.successful_actions, 0);
 }

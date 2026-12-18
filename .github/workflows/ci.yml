@@ -39,6 +39,9 @@ jobs:
       - name: Every invariant has a test
         run: node scripts/check-invariants.mjs
 
+      - name: No unreviewed direct token transfers
+        run: node scripts/check-direct-transfers.mjs
+
   clippy:
     name: Clippy
     runs-on: ubuntu-latest

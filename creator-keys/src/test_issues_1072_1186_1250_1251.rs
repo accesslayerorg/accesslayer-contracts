@@ -487,3 +487,59 @@ fn oracle_config_admin_only() {
         Err(Ok(ContractError::AlreadyInitialized))
     );
 }
+
+#[test]
+fn short_delivering_token_reverts_swap_and_stream_payouts_and_leaves_state_unchanged() {
+    let env = setup();
+    let swap = KeySwapContractClient::new(&env, &env.register(KeySwapContract, ()));
+    let (short_token, short_token_id) = test_utils::ShortDeliveringToken::register(&env);
+    let (_, b_admin, key_b) = new_token(&env);
+    let alice = Address::generate(&env);
+    let bob = Address::generate(&env);
+    short_token.mint(&alice, &100);
+    b_admin.mint(&bob, &50);
+
+    let id = swap.propose_swap(&alice, &short_token_id, &40, &key_b.address, &20, &bob);
+    assert_eq!(short_token.balance(&alice), 60);
+    assert_eq!(short_token.balance(&swap.address), 40);
+
+    short_token.set_shortfall(&10);
+    assert_eq!(
+        swap.try_accept_swap(&bob, &id),
+        Err(Ok(ContractError::UnsupportedToken))
+    );
+    assert_eq!(short_token.balance(&alice), 60);
+    assert_eq!(short_token.balance(&swap.address), 40);
+    assert_eq!(key_b.balance(&bob), 50);
+    assert_eq!(key_b.balance(&alice), 0);
+    assert!(swap.try_get_swap(&id).is_ok());
+
+    assert_eq!(
+        swap.try_cancel_swap(&alice, &id),
+        Err(Ok(ContractError::UnsupportedToken))
+    );
+    assert_eq!(short_token.balance(&alice), 60);
+    assert_eq!(short_token.balance(&swap.address), 40);
+    assert!(swap.try_get_swap(&id).is_ok());
+
+    let s = PayoutStreamContractClient::new(&env, &env.register(PayoutStreamContract, ()));
+    let admin = Address::generate(&env);
+    let creator = Address::generate(&env);
+    let payer = Address::generate(&env);
+    short_token.mint(&payer, &10_000);
+    s.init_stream(&admin, &short_token_id);
+    let stream_id = s.create_stream(&creator, &Address::generate(&env), &10, &100);
+    short_token.set_shortfall(&0);
+    s.fund_stream(&payer, &stream_id, &100);
+    env.ledger().with_mut(|l| l.sequence_number += 5);
+    assert_eq!(s.claimable(&stream_id), 50);
+
+    short_token.set_shortfall(&10);
+    assert_eq!(
+        s.try_withdraw(&creator, &stream_id, &50),
+        Err(Ok(ContractError::UnsupportedToken))
+    );
+    assert_eq!(short_token.balance(&creator), 0);
+    assert_eq!(s.stream_info(&stream_id).withdrawn, 0);
+    assert_eq!(s.claimable(&stream_id), 50);
+}

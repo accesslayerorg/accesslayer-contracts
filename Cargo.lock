@@ -211,6 +211,7 @@ version = "0.1.0"
 dependencies = [
  "common",
  "soroban-sdk",
+ "test-utils",
 ]
 
 [[package]]
@@ -865,6 +866,7 @@ version = "0.1.0"
 dependencies = [
  "common",
  "soroban-sdk",
+ "test-utils",
 ]
 
 [[package]]
@@ -881,6 +883,7 @@ version = "0.1.0"
 dependencies = [
  "common",
  "soroban-sdk",
+ "test-utils",
 ]
 
 [[package]]
@@ -1069,6 +1072,7 @@ version = "0.1.0"
 dependencies = [
  "common",
  "soroban-sdk",
+ "test-utils",
 ]
 
 [[package]]
@@ -1383,6 +1387,7 @@ dependencies = [
  "common",
  "ed25519-dalek",
  "soroban-sdk",
+ "test-utils",
 ]
 
 [[package]]
