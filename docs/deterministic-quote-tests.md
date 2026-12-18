@@ -341,7 +341,7 @@ client.buy_key(&creator, &buyer, &quote.total_amount); // Includes price + fees
 
 ## Test Snapshots
 
-Quote tests generate snapshot files in `creator-keys/test_snapshots/`:
+Quote tests generate disposable snapshot files in `creator-keys/test_snapshots/` (ignored by `.gitignore`). Curated regression snapshots are maintained under `golden_snapshots/`. See [`test-snapshot-policy.md`](./test-snapshot-policy.md) for the full retention and review policy.
 
 ### What Are Snapshots?
 
@@ -352,15 +352,14 @@ Snapshots capture the complete test execution state, including:
 - Events emitted
 - Return values
 
-### When to Update Snapshots
+### When to Update Golden Snapshots
 
-Update snapshots when:
+Update a retained snapshot in `golden_snapshots/` (and its checksum in `golden_snapshots/MANIFEST.sha256`) only when:
 
-- You intentionally change contract behavior
-- You add new tests
-- Fee calculations change
+- You intentionally change contract behavior covered by a golden snapshot
+- Fee or TTL calculations change deliberately
 
-**Do not** update snapshots to "fix" failing tests without understanding why they changed.
+**Do not** commit disposable `test_snapshots/` files or update golden snapshots to "fix" failing tests without understanding why they changed.
 
 ### Reviewing Snapshot Changes
 
