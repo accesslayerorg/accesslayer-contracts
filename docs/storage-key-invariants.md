@@ -194,18 +194,21 @@ Optional metadata at `DataKey::CreatorMetadataV1(address)` does not create a cre
 
 ### Holder registry invariants
 
-`HolderRegistry(creator)` is an append-only list of addresses that have received
-keys through purchases, transfers, airdrops, or claimed allocations. Every
-balance-credit path adds the recipient only if they are not already present.
-Selling or transferring all keys out never removes an address. The registry
-uses persistent storage and its TTL is extended to the full creator TTL window
-on every read of an existing entry and every write.
+The append-only holder registry is stored as fixed-size indexed persistent entries
+per creator (#1479):
 
-The storage key is additive, so no migration is required for existing state.
-Soroban storage cannot enumerate the full set of historical `KeyBalance`
-holders on upgrade; consequently, the registry tracks holders from their first
-successful balance credit after this version is deployed and does not backfill
-pre-upgrade history.
+- `HolderRegistryCount(creator) -> u32`: total unique wallets ever recorded.
+- `HolderRegistryEntry(creator, index) -> Address`: wallet at 0-based insertion `index`.
+- `HolderRegistrySeen(creator, holder) -> u32`: O(1) membership lookup (`holder -> index`).
+- `HolderRegistryMigrationCursor(creator) -> u32`: temporary cursor while migrating a
+  legacy `HolderRegistry(creator)` `Vec<Address>` in bounded batches.
+
+Every balance-credit path checks `HolderRegistrySeen` in O(1) and appends the recipient
+at `index = count` only if not already present, keeping insertion cost constant regardless
+of registry size. Selling or transferring all keys out never removes an address.
+Pre-upgrade `HolderRegistry(creator)` vectors are migrated in bounded batches via
+`migrate_holder_registry` (or transparently on first post-upgrade write) without losing
+entries or altering insertion order, and the legacy vector key is removed once complete.
 
 **Invariant**: For any registered creator, `profile.holder_count == count of non-zero KeyBalance(creator, *)`.
 

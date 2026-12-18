@@ -1029,6 +1029,22 @@ pub mod constants {
             DataKey::HolderRegistry(creator_id.clone())
         }
 
+        pub fn holder_registry_count(creator_id: &Address) -> DataKey {
+            DataKey::HolderRegistryCount(creator_id.clone())
+        }
+
+        pub fn holder_registry_entry(creator_id: &Address, index: u32) -> DataKey {
+            DataKey::HolderRegistryEntry(creator_id.clone(), index)
+        }
+
+        pub fn holder_registry_seen(creator_id: &Address, holder: &Address) -> DataKey {
+            DataKey::HolderRegistrySeen(creator_id.clone(), holder.clone())
+        }
+
+        pub fn holder_registry_migration_cursor(creator_id: &Address) -> DataKey {
+            DataKey::HolderRegistryMigrationCursor(creator_id.clone())
+        }
+
         pub fn dividend_accumulator(creator: &Address) -> DataKey {
             DataKey::DividendPerKeyAccumulated(creator.clone())
         }
@@ -2196,8 +2212,18 @@ pub enum DataKey {
     FeeConfig,
     KeyPrice,
     KeyBalance(Address, Address),
-    /// Append-only set of wallets that have held a creator's keys.
+    /// Legacy append-only vector of wallets that have held a creator's keys.
+    /// Kept only to migrate pre-upgrade registries into indexed entries (#1479).
     HolderRegistry(Address),
+    /// Total number of wallets recorded in a creator's indexed holder registry (#1479).
+    HolderRegistryCount(Address),
+    /// Indexed holder registry entry: `(creator, index) -> Address` (#1479).
+    HolderRegistryEntry(Address, u32),
+    /// O(1) membership index for the holder registry: `(creator, holder) -> index` (#1479).
+    HolderRegistrySeen(Address, Address),
+    /// Cursor tracking how many entries of a legacy `HolderRegistry` vector have
+    /// already been migrated into indexed storage (#1479).
+    HolderRegistryMigrationCursor(Address),
     TreasuryAddress,
     AdminAddress,
     CircuitBreakerAddress,
@@ -3131,6 +3157,12 @@ pub struct HolderSnapshotMeta {
 /// per `snapshot_id` (a second call with the same id fails with
 /// [`ContractError::SnapshotAlreadyExists`], per the acceptance criteria).
 pub const MAX_SNAPSHOT_HOLDERS: u32 = 100;
+
+/// Default batch size used for bounded iteration over indexed holder registries (#1479).
+pub const HOLDER_REGISTRY_BATCH_SIZE: u32 = 50;
+
+/// Maximum batch/page size accepted by holder registry range, TTL, and migration views (#1479).
+pub const MAX_HOLDER_REGISTRY_BATCH_SIZE: u32 = 100;
 
 /// Required creator identity fields for registration.
 ///
@@ -5674,25 +5706,295 @@ pub fn extend_key_ttl_to_full_window<K: soroban_sdk::IntoVal<Env, soroban_sdk::V
         .extend_ttl(key, CREATOR_TTL_LEDGERS, CREATOR_TTL_LEDGERS);
 }
 
-fn append_holder_to_registry(env: &Env, key_id: &Address, holder: &Address) {
-    let key = constants::storage::holder_registry(key_id);
-    let mut registry = if env.storage().persistent().has(&key) {
-        let registry: Vec<Address> = env
-            .storage()
-            .persistent()
-            .get(&key)
-            .unwrap_or(Vec::new(env));
-        extend_key_ttl_to_full_window(env, &key);
-        registry
+/// Migrates up to `max_entries` entries from a legacy `DataKey::HolderRegistry`
+/// vector into indexed per-holder entries (`HolderRegistryEntry`,
+/// `HolderRegistrySeen`, `HolderRegistryCount`) while preserving exact
+/// insertion order. Removes the legacy vector and cursor once complete.
+fn migrate_legacy_holder_registry_batch(env: &Env, key_id: &Address, max_entries: u32) -> u32 {
+    let legacy_key = constants::storage::holder_registry(key_id);
+    let cursor_key = constants::storage::holder_registry_migration_cursor(key_id);
+    if !env.storage().persistent().has(&legacy_key) {
+        if env.storage().persistent().has(&cursor_key) {
+            env.storage().persistent().remove(&cursor_key);
+        }
+        return 0;
+    }
+
+    let legacy: Vec<Address> = env
+        .storage()
+        .persistent()
+        .get(&legacy_key)
+        .unwrap_or_else(|| Vec::new(env));
+    let legacy_len = legacy.len();
+    let cursor: u32 = env.storage().persistent().get(&cursor_key).unwrap_or(0);
+    let count_key = constants::storage::holder_registry_count(key_id);
+    let mut count: u32 = env.storage().persistent().get(&count_key).unwrap_or(0);
+
+    let end = cursor.saturating_add(max_entries).min(legacy_len);
+    let mut processed: u32 = 0;
+
+    for i in cursor..end {
+        if let Some(holder) = legacy.get(i) {
+            let seen_key = constants::storage::holder_registry_seen(key_id, &holder);
+            if !env.storage().persistent().has(&seen_key) {
+                let entry_key = constants::storage::holder_registry_entry(key_id, count);
+                env.storage().persistent().set(&entry_key, &holder);
+                extend_key_ttl_to_full_window(env, &entry_key);
+                env.storage().persistent().set(&seen_key, &count);
+                extend_key_ttl_to_full_window(env, &seen_key);
+                count = count
+                    .checked_add(1)
+                    .expect("holder registry count overflow");
+            }
+            processed = processed.saturating_add(1);
+        }
+    }
+
+    if count > 0 || env.storage().persistent().has(&count_key) {
+        env.storage().persistent().set(&count_key, &count);
+        extend_key_ttl_to_full_window(env, &count_key);
+    }
+
+    if end >= legacy_len {
+        env.storage().persistent().remove(&legacy_key);
+        if env.storage().persistent().has(&cursor_key) {
+            env.storage().persistent().remove(&cursor_key);
+        }
     } else {
-        Vec::new(env)
+        env.storage().persistent().set(&cursor_key, &end);
+        extend_key_ttl_to_full_window(env, &cursor_key);
+        extend_key_ttl_to_full_window(env, &legacy_key);
+    }
+
+    processed
+}
+
+/// Ensures any pre-upgrade legacy `DataKey::HolderRegistry` vector for `key_id`
+/// has been migrated into indexed entries before appending a new holder.
+fn ensure_legacy_holder_registry_migrated(env: &Env, key_id: &Address) {
+    let legacy_key = constants::storage::holder_registry(key_id);
+    while env.storage().persistent().has(&legacy_key) {
+        let migrated =
+            migrate_legacy_holder_registry_batch(env, key_id, MAX_HOLDER_REGISTRY_BATCH_SIZE);
+        if migrated == 0 && env.storage().persistent().has(&legacy_key) {
+            env.storage().persistent().remove(&legacy_key);
+            break;
+        }
+    }
+}
+
+pub(crate) fn append_holder_to_registry(env: &Env, key_id: &Address, holder: &Address) {
+    let count_key = constants::storage::holder_registry_count(key_id);
+    let mut count_opt = env.storage().persistent().get::<DataKey, u32>(&count_key);
+
+    if env
+        .storage()
+        .persistent()
+        .has(&constants::storage::holder_registry(key_id))
+    {
+        ensure_legacy_holder_registry_migrated(env, key_id);
+        count_opt = env.storage().persistent().get::<DataKey, u32>(&count_key);
+    }
+
+    let seen_key = constants::storage::holder_registry_seen(key_id, holder);
+    let count = if let Some(existing_count) = count_opt {
+        let existing_index = env.storage().persistent().get::<DataKey, u32>(&seen_key);
+        if let Some(existing_index) = existing_index {
+            extend_key_ttl_to_full_window(env, &seen_key);
+            let entry_key = constants::storage::holder_registry_entry(key_id, existing_index);
+            if env.storage().persistent().has(&entry_key) {
+                extend_key_ttl_to_full_window(env, &entry_key);
+            }
+            extend_key_ttl_to_full_window(env, &count_key);
+            return;
+        }
+        existing_count
+    } else {
+        0
+    };
+    let entry_key = constants::storage::holder_registry_entry(key_id, count);
+    let next_count = count
+        .checked_add(1)
+        .expect("holder registry count overflow");
+
+    env.storage().persistent().set(&entry_key, holder);
+    extend_key_ttl_to_full_window(env, &entry_key);
+    env.storage().persistent().set(&seen_key, &count);
+    extend_key_ttl_to_full_window(env, &seen_key);
+    env.storage().persistent().set(&count_key, &next_count);
+    extend_key_ttl_to_full_window(env, &count_key);
+}
+
+/// Returns the total number of holders in `key_id`'s registry, transparently
+/// accounting for any unmigrated legacy `HolderRegistry` tail.
+pub(crate) fn holder_registry_count_internal(env: &Env, key_id: &Address, extend_ttl: bool) -> u32 {
+    let count_key = constants::storage::holder_registry_count(key_id);
+    let indexed_count: u32 = match env.storage().persistent().get::<DataKey, u32>(&count_key) {
+        Some(count) => {
+            if extend_ttl {
+                extend_key_ttl_to_full_window(env, &count_key);
+            }
+            count
+        }
+        None => 0,
     };
 
-    if !registry.contains(holder) {
-        registry.push_back(holder.clone());
-        env.storage().persistent().set(&key, &registry);
-        extend_key_ttl_to_full_window(env, &key);
+    let legacy_key = constants::storage::holder_registry(key_id);
+    if !env.storage().persistent().has(&legacy_key) {
+        return indexed_count;
     }
+
+    let legacy: Vec<Address> = env
+        .storage()
+        .persistent()
+        .get(&legacy_key)
+        .unwrap_or_else(|| Vec::new(env));
+    if extend_ttl {
+        extend_key_ttl_to_full_window(env, &legacy_key);
+    }
+    let cursor: u32 = env
+        .storage()
+        .persistent()
+        .get(&constants::storage::holder_registry_migration_cursor(
+            key_id,
+        ))
+        .unwrap_or(0);
+    indexed_count.saturating_add(legacy.len().saturating_sub(cursor))
+}
+
+/// Reads the single holder at 0-based insertion index `index` in O(1) for
+/// indexed registries, with transparent fallback to an unmigrated legacy tail.
+pub(crate) fn holder_registry_at_internal(
+    env: &Env,
+    key_id: &Address,
+    index: u32,
+    extend_ttl: bool,
+) -> Option<Address> {
+    let count_key = constants::storage::holder_registry_count(key_id);
+    let indexed_count: u32 = match env.storage().persistent().get::<DataKey, u32>(&count_key) {
+        Some(count) => {
+            if extend_ttl {
+                extend_key_ttl_to_full_window(env, &count_key);
+            }
+            count
+        }
+        None => 0,
+    };
+
+    if index < indexed_count {
+        let entry_key = constants::storage::holder_registry_entry(key_id, index);
+        let holder: Option<Address> = env.storage().persistent().get(&entry_key);
+        if let (true, Some(addr)) = (extend_ttl, holder.as_ref()) {
+            extend_key_ttl_to_full_window(env, &entry_key);
+            let seen_key = constants::storage::holder_registry_seen(key_id, addr);
+            if env.storage().persistent().has(&seen_key) {
+                extend_key_ttl_to_full_window(env, &seen_key);
+            }
+        }
+        return holder;
+    }
+
+    let legacy_key = constants::storage::holder_registry(key_id);
+    if !env.storage().persistent().has(&legacy_key) {
+        return None;
+    }
+
+    let legacy: Vec<Address> = env
+        .storage()
+        .persistent()
+        .get(&legacy_key)
+        .unwrap_or_else(|| Vec::new(env));
+    if extend_ttl {
+        extend_key_ttl_to_full_window(env, &legacy_key);
+    }
+    let cursor: u32 = env
+        .storage()
+        .persistent()
+        .get(&constants::storage::holder_registry_migration_cursor(
+            key_id,
+        ))
+        .unwrap_or(0);
+    let legacy_index = cursor.checked_add(index.saturating_sub(indexed_count))?;
+    legacy.get(legacy_index)
+}
+
+/// Reads up to `limit` holders starting at 0-based `start` in exact insertion
+/// order from indexed storage (falling back seamlessly to any unmigrated
+/// legacy tail).
+pub(crate) fn read_holder_registry_batch(
+    env: &Env,
+    key_id: &Address,
+    start: u32,
+    limit: u32,
+    extend_ttl: bool,
+) -> Vec<Address> {
+    let mut page = Vec::new(env);
+    if limit == 0 {
+        return page;
+    }
+
+    let count_key = constants::storage::holder_registry_count(key_id);
+    let indexed_count: u32 = match env.storage().persistent().get::<DataKey, u32>(&count_key) {
+        Some(count) => {
+            if extend_ttl {
+                extend_key_ttl_to_full_window(env, &count_key);
+            }
+            count
+        }
+        None => 0,
+    };
+
+    let requested_end = start.saturating_add(limit);
+    let indexed_end = requested_end.min(indexed_count);
+    for i in start..indexed_end {
+        let entry_key = constants::storage::holder_registry_entry(key_id, i);
+        if let Some(holder) = env
+            .storage()
+            .persistent()
+            .get::<DataKey, Address>(&entry_key)
+        {
+            if extend_ttl {
+                extend_key_ttl_to_full_window(env, &entry_key);
+                let seen_key = constants::storage::holder_registry_seen(key_id, &holder);
+                if env.storage().persistent().has(&seen_key) {
+                    extend_key_ttl_to_full_window(env, &seen_key);
+                }
+            }
+            page.push_back(holder);
+        }
+    }
+
+    if requested_end > indexed_count {
+        let legacy_key = constants::storage::holder_registry(key_id);
+        if env.storage().persistent().has(&legacy_key) {
+            let legacy: Vec<Address> = env
+                .storage()
+                .persistent()
+                .get(&legacy_key)
+                .unwrap_or_else(|| Vec::new(env));
+            if extend_ttl {
+                extend_key_ttl_to_full_window(env, &legacy_key);
+            }
+            let cursor: u32 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::holder_registry_migration_cursor(
+                    key_id,
+                ))
+                .unwrap_or(0);
+            let tail_start = start.saturating_sub(indexed_count);
+            let remaining = limit.saturating_sub(page.len());
+            let legacy_start = cursor.saturating_add(tail_start);
+            let legacy_end = legacy_start.saturating_add(remaining).min(legacy.len());
+            for i in legacy_start..legacy_end {
+                if let Some(holder) = legacy.get(i) {
+                    page.push_back(holder);
+                }
+            }
+        }
+    }
+
+    page
 }
 
 /// Extends the TTL of a persistent storage entry to at least
@@ -6388,16 +6690,27 @@ fn current_spot_price(env: &Env, creator: &Address) -> i128 {
     }
 }
 
-/// Reads every wallet that has ever held keys for `creator`.
+/// Reads every wallet that has ever held keys for `creator` in bounded batches.
 ///
-/// Returns an empty vector when no registry entry exists, mirroring
+/// Returns an empty vector when no registry entries exist, mirroring
 /// [`CreatorKeysContract::get_holder_registry`] without bumping TTLs on the
 /// internal unwind path.
 fn read_holder_registry(env: &Env, creator: &Address) -> Vec<Address> {
-    env.storage()
-        .persistent()
-        .get::<DataKey, Vec<Address>>(&constants::storage::holder_registry(creator))
-        .unwrap_or_else(|| Vec::new(env))
+    let total = holder_registry_count_internal(env, creator, false);
+    let mut out = Vec::new(env);
+    let mut offset: u32 = 0;
+    while offset < total {
+        let batch =
+            read_holder_registry_batch(env, creator, offset, HOLDER_REGISTRY_BATCH_SIZE, false);
+        if batch.is_empty() {
+            break;
+        }
+        for holder in batch.iter() {
+            out.push_back(holder);
+        }
+        offset = offset.saturating_add(HOLDER_REGISTRY_BATCH_SIZE);
+    }
+    out
 }
 
 /// Credits `amount` to a holder's internal payable (pending dividend) balance.
@@ -10013,40 +10326,54 @@ impl CreatorKeysContract {
         let mut profile: CreatorProfile = read_registered_creator_profile(&env, &key_id)?;
         let unwind_price = last_traded_price(&env, &key_id);
 
-        // Snapshot the registry before mutating balances so the unwind is
-        // computed against a stable holder list.
-        let registry = read_holder_registry(&env, &key_id);
+        // Iterate the indexed registry in bounded batches so the unwind never
+        // materializes an unbounded holder vector in memory.
+        let total_holders = holder_registry_count_internal(&env, &key_id, false);
 
         let mut total_positions_unwound: u32 = 0;
         let mut amount_distributed: i128 = 0;
 
-        for holder in registry.iter() {
-            let balance_key = constants::storage::holder_balance_key(&key_id, &holder);
-            let balance: u32 = env.storage().persistent().get(&balance_key).unwrap_or(0);
-            if balance == 0 {
-                continue;
+        let mut offset: u32 = 0;
+        while offset < total_holders {
+            let batch = read_holder_registry_batch(
+                &env,
+                &key_id,
+                offset,
+                HOLDER_REGISTRY_BATCH_SIZE,
+                false,
+            );
+            if batch.is_empty() {
+                break;
             }
+            for holder in batch.iter() {
+                let balance_key = constants::storage::holder_balance_key(&key_id, &holder);
+                let balance: u32 = env.storage().persistent().get(&balance_key).unwrap_or(0);
+                if balance == 0 {
+                    continue;
+                }
 
-            let payout = (balance as i128)
-                .checked_mul(unwind_price)
-                .ok_or(ContractError::Overflow)?;
+                let payout = (balance as i128)
+                    .checked_mul(unwind_price)
+                    .ok_or(ContractError::Overflow)?;
 
-            // Settle pending dividends before the position is burned so earned
-            // dividends are not lost, then credit the unwind payout on top.
-            settle_holder_dividends(&env, &key_id, &holder, balance)?;
-            credit_holder_pending_dividend(&env, &key_id, &holder, payout)?;
+                // Settle pending dividends before the position is burned so earned
+                // dividends are not lost, then credit the unwind payout on top.
+                settle_holder_dividends(&env, &key_id, &holder, balance)?;
+                credit_holder_pending_dividend(&env, &key_id, &holder, payout)?;
 
-            env.storage().persistent().remove(&balance_key);
-            env.storage()
-                .persistent()
-                .remove(&constants::storage::staked_balance(&key_id, &holder));
+                env.storage().persistent().remove(&balance_key);
+                env.storage()
+                    .persistent()
+                    .remove(&constants::storage::staked_balance(&key_id, &holder));
 
-            total_positions_unwound = total_positions_unwound
-                .checked_add(balance)
-                .ok_or(ContractError::Overflow)?;
-            amount_distributed = amount_distributed
-                .checked_add(payout)
-                .ok_or(ContractError::Overflow)?;
+                total_positions_unwound = total_positions_unwound
+                    .checked_add(balance)
+                    .ok_or(ContractError::Overflow)?;
+                amount_distributed = amount_distributed
+                    .checked_add(payout)
+                    .ok_or(ContractError::Overflow)?;
+            }
+            offset = offset.saturating_add(HOLDER_REGISTRY_BATCH_SIZE);
         }
 
         // The key is fully retired: no circulating supply or holders remain.
@@ -10308,39 +10635,54 @@ impl CreatorKeysContract {
             return Err(ContractError::RetirementPoolInsufficient);
         }
 
-        // Snapshot registry before mutating so the iteration is stable.
-        let registry = read_holder_registry(&env, &key_id);
+        // Iterate the indexed registry in bounded batches so retirement never
+        // materializes an unbounded holder vector in memory.
+        let total_holders = holder_registry_count_internal(&env, &key_id, false);
 
         let mut total_supply_bought_back: u32 = 0;
         let mut total_amount_paid: i128 = 0;
 
-        for holder in registry.iter() {
-            let balance_key = constants::storage::holder_balance_key(&key_id, &holder);
-            let balance: u32 = env.storage().persistent().get(&balance_key).unwrap_or(0);
-            if balance == 0 {
-                continue;
+        let mut offset: u32 = 0;
+        while offset < total_holders {
+            let batch = read_holder_registry_batch(
+                &env,
+                &key_id,
+                offset,
+                HOLDER_REGISTRY_BATCH_SIZE,
+                false,
+            );
+            if batch.is_empty() {
+                break;
             }
+            for holder in batch.iter() {
+                let balance_key = constants::storage::holder_balance_key(&key_id, &holder);
+                let balance: u32 = env.storage().persistent().get(&balance_key).unwrap_or(0);
+                if balance == 0 {
+                    continue;
+                }
 
-            let payout = (balance as i128)
-                .checked_mul(buyback_price)
-                .ok_or(ContractError::Overflow)?;
+                let payout = (balance as i128)
+                    .checked_mul(buyback_price)
+                    .ok_or(ContractError::Overflow)?;
 
-            // Settle any pending dividends before burning the position.
-            settle_holder_dividends(&env, &key_id, &holder, balance)?;
-            // Credit buyback payout into holder's internal payable balance.
-            credit_holder_pending_dividend(&env, &key_id, &holder, payout)?;
+                // Settle any pending dividends before burning the position.
+                settle_holder_dividends(&env, &key_id, &holder, balance)?;
+                // Credit buyback payout into holder's internal payable balance.
+                credit_holder_pending_dividend(&env, &key_id, &holder, payout)?;
 
-            env.storage().persistent().remove(&balance_key);
-            env.storage()
-                .persistent()
-                .remove(&constants::storage::staked_balance(&key_id, &holder));
+                env.storage().persistent().remove(&balance_key);
+                env.storage()
+                    .persistent()
+                    .remove(&constants::storage::staked_balance(&key_id, &holder));
 
-            total_supply_bought_back = total_supply_bought_back
-                .checked_add(balance)
-                .ok_or(ContractError::Overflow)?;
-            total_amount_paid = total_amount_paid
-                .checked_add(payout)
-                .ok_or(ContractError::Overflow)?;
+                total_supply_bought_back = total_supply_bought_back
+                    .checked_add(balance)
+                    .ok_or(ContractError::Overflow)?;
+                total_amount_paid = total_amount_paid
+                    .checked_add(payout)
+                    .ok_or(ContractError::Overflow)?;
+            }
+            offset = offset.saturating_add(HOLDER_REGISTRY_BATCH_SIZE);
         }
 
         // Retire the key: zero out supply and holder count.
@@ -11233,24 +11575,119 @@ impl CreatorKeysContract {
         env.storage().persistent().get(&key).unwrap_or(0)
     }
 
-    /// Read-only view: returns every wallet that has ever held keys for `key_id`.
+    /// Read-only view: returns every wallet that has ever held keys for `key_id`
+    /// in exact insertion order.
     ///
     /// The append-only registry keeps wallets after their balance reaches zero.
-    /// A key with no recorded holders returns an empty vector. Reading an
-    /// existing registry entry extends its persistent-storage TTL.
+    /// A key with no recorded holders returns an empty vector. Reading existing
+    /// registry entries extends their persistent-storage TTL.
+    ///
+    /// For large registries, prefer [`get_holder_registry_count`](Self::get_holder_registry_count),
+    /// [`get_holder_registry_at`](Self::get_holder_registry_at), or
+    /// [`get_holder_registry_range`](Self::get_holder_registry_range) to read in bounded batches.
     pub fn get_holder_registry(env: Env, key_id: Address) -> Vec<Address> {
-        let key = constants::storage::holder_registry(&key_id);
-        if !env.storage().persistent().has(&key) {
-            return Vec::new(&env);
+        let total = holder_registry_count_internal(&env, &key_id, true);
+        let mut out = Vec::new(&env);
+        let mut offset: u32 = 0;
+        while offset < total {
+            let batch =
+                read_holder_registry_batch(&env, &key_id, offset, HOLDER_REGISTRY_BATCH_SIZE, true);
+            if batch.is_empty() {
+                break;
+            }
+            for holder in batch.iter() {
+                out.push_back(holder);
+            }
+            offset = offset.saturating_add(HOLDER_REGISTRY_BATCH_SIZE);
         }
+        out
+    }
 
-        let registry: Vec<Address> = env
-            .storage()
-            .persistent()
-            .get(&key)
-            .unwrap_or(Vec::new(&env));
-        extend_key_ttl_to_full_window(&env, &key);
-        registry
+    /// Read-only view: returns the total number of wallets recorded in `key_id`'s
+    /// append-only holder registry (#1479).
+    pub fn get_holder_registry_count(env: Env, key_id: Address) -> u32 {
+        holder_registry_count_internal(&env, &key_id, true)
+    }
+
+    /// Read-only view: returns the wallet at 0-based insertion `index` in `key_id`'s
+    /// holder registry, or `None` if out of bounds (#1479).
+    pub fn get_holder_registry_at(env: Env, key_id: Address, index: u32) -> Option<Address> {
+        holder_registry_at_internal(&env, &key_id, index, true)
+    }
+
+    /// Read-only view: returns up to `limit` wallets starting at 0-based `start`
+    /// in exact insertion order (#1479).
+    ///
+    /// # Errors
+    /// - [`ContractError::BatchSizeExceeded`] if `limit == 0` or
+    ///   `limit > MAX_HOLDER_REGISTRY_BATCH_SIZE`.
+    pub fn get_holder_registry_range(
+        env: Env,
+        key_id: Address,
+        start: u32,
+        limit: u32,
+    ) -> Result<Vec<Address>, ContractError> {
+        if limit == 0 || limit > MAX_HOLDER_REGISTRY_BATCH_SIZE {
+            return Err(ContractError::BatchSizeExceeded);
+        }
+        Ok(read_holder_registry_batch(
+            &env, &key_id, start, limit, true,
+        ))
+    }
+
+    /// Admin-only bounded-batch migration of a pre-upgrade `DataKey::HolderRegistry`
+    /// vector for `key_id` into indexed per-holder entries (#1479).
+    ///
+    /// Returns the number of legacy entries migrated in this call (`0` once the
+    /// legacy vector has been fully migrated and removed).
+    ///
+    /// # Errors
+    /// - [`ContractError::Unauthorized`] if `admin` is not the protocol admin.
+    /// - [`ContractError::BatchSizeExceeded`] if `max_entries == 0` or
+    ///   `max_entries > MAX_HOLDER_REGISTRY_BATCH_SIZE`.
+    pub fn migrate_holder_registry(
+        env: Env,
+        admin: Address,
+        key_id: Address,
+        max_entries: u32,
+    ) -> Result<u32, ContractError> {
+        admin.require_auth();
+        assert_is_admin(&env, &admin)?;
+        if max_entries == 0 || max_entries > MAX_HOLDER_REGISTRY_BATCH_SIZE {
+            return Err(ContractError::BatchSizeExceeded);
+        }
+        Ok(migrate_legacy_holder_registry_batch(
+            &env,
+            &key_id,
+            max_entries,
+        ))
+    }
+
+    /// Extends TTL on a bounded slice of `key_id`'s indexed holder registry
+    /// entries (`start..start + limit`), returning how many entries were extended (#1479).
+    ///
+    /// # Errors
+    /// - [`ContractError::BatchSizeExceeded`] if `limit == 0` or
+    ///   `limit > MAX_HOLDER_REGISTRY_BATCH_SIZE`.
+    pub fn bump_holder_registry_ttl(
+        env: Env,
+        key_id: Address,
+        start: u32,
+        limit: u32,
+    ) -> Result<u32, ContractError> {
+        if limit == 0 || limit > MAX_HOLDER_REGISTRY_BATCH_SIZE {
+            return Err(ContractError::BatchSizeExceeded);
+        }
+        let batch = read_holder_registry_batch(&env, &key_id, start, limit, true);
+        let mut bumped: u32 = 0;
+        for holder in batch.iter() {
+            let seen_key = constants::storage::holder_registry_seen(&key_id, &holder);
+            if env.storage().persistent().has(&seen_key) {
+                extend_key_ttl_to_full_window(&env, &seen_key);
+            }
+            bumped = bumped.saturating_add(1);
+        }
+        Ok(bumped)
     }
 
     /// Read-only view: returns the key balance for a wallet and creator.
@@ -12171,24 +12608,40 @@ impl CreatorKeysContract {
             return Err(ContractError::InsufficientBalance);
         }
 
-        let registry = Self::get_holder_registry(env.clone(), key_id.clone());
+        let total_holders = holder_registry_count_internal(&env, &key_id, true);
 
         let mut eligible_holders = soroban_sdk::Vec::new(&env);
         let mut eligible_balances = soroban_sdk::Vec::new(&env);
         let mut total_eligible_keys: u32 = 0;
 
         let snapshot_ledger = env.ledger().sequence();
-        for holder in registry.iter() {
-            let balance =
-                balance_checkpoints::balance_at_or_live(&env, &key_id, &holder, snapshot_ledger);
-
-            if balance > 0 {
-                total_eligible_keys = total_eligible_keys
-                    .checked_add(balance)
-                    .ok_or(ContractError::Overflow)?;
-                eligible_holders.push_back(holder);
-                eligible_balances.push_back(balance);
+        let mut offset: u32 = 0;
+        while offset < total_holders {
+            let batch =
+                read_holder_registry_batch(&env, &key_id, offset, HOLDER_REGISTRY_BATCH_SIZE, true);
+            if batch.is_empty() {
+                break;
             }
+            for holder in batch.iter() {
+                let balance = balance_checkpoints::balance_at_or_live(
+                    &env,
+                    &key_id,
+                    &holder,
+                    snapshot_ledger,
+                );
+
+                if balance > 0 {
+                    if eligible_holders.len() >= MAX_SNAPSHOT_HOLDERS {
+                        return Err(ContractError::SnapshotHolderLimitExceeded);
+                    }
+                    total_eligible_keys = total_eligible_keys
+                        .checked_add(balance)
+                        .ok_or(ContractError::Overflow)?;
+                    eligible_holders.push_back(holder);
+                    eligible_balances.push_back(balance);
+                }
+            }
+            offset = offset.saturating_add(HOLDER_REGISTRY_BATCH_SIZE);
         }
 
         if total_eligible_keys != profile.supply {
@@ -20143,73 +20596,90 @@ impl CreatorKeysContract {
             .supply
             .checked_mul(proposal.ratio)
             .ok_or(ContractError::Overflow)?;
-        let holders: Vec<Address> = env
-            .storage()
-            .persistent()
-            .get(&constants::storage::holder_registry(&proposal.key_id))
-            .unwrap_or(Vec::new(&env));
-        if holders.is_empty() {
+        let total_holders = holder_registry_count_internal(&env, &proposal.key_id, false);
+        if total_holders == 0 {
             return Err(ContractError::NoKeyHolders);
         }
-        for holder in holders.iter() {
-            let balance_key = constants::storage::holder_balance_key(&proposal.key_id, &holder);
-            let balance: u32 = env.storage().persistent().get(&balance_key).unwrap_or(0);
-            settle_holder_dividends(&env, &proposal.key_id, &holder, balance)?;
-            let scaled_balance = balance
-                .checked_mul(proposal.ratio)
-                .ok_or(ContractError::Overflow)?;
-            env.storage()
-                .persistent()
-                .set(&balance_key, &scaled_balance);
-            extend_key_ttl_to_full_window(&env, &balance_key);
-
-            let staked_key = constants::storage::staked_balance(&proposal.key_id, &holder);
-            let staked: u32 = env.storage().persistent().get(&staked_key).unwrap_or(0);
-            if staked > 0 {
-                env.storage().persistent().set(
-                    &staked_key,
-                    &staked
-                        .checked_mul(proposal.ratio)
-                        .ok_or(ContractError::Overflow)?,
-                );
-                let next_stake_id: u32 = env
-                    .storage()
+        let mut offset: u32 = 0;
+        while offset < total_holders {
+            let batch = read_holder_registry_batch(
+                &env,
+                &proposal.key_id,
+                offset,
+                HOLDER_REGISTRY_BATCH_SIZE,
+                false,
+            );
+            if batch.is_empty() {
+                break;
+            }
+            for holder in batch.iter() {
+                let balance_key = constants::storage::holder_balance_key(&proposal.key_id, &holder);
+                let balance: u32 = env.storage().persistent().get(&balance_key).unwrap_or(0);
+                settle_holder_dividends(&env, &proposal.key_id, &holder, balance)?;
+                let scaled_balance = balance
+                    .checked_mul(proposal.ratio)
+                    .ok_or(ContractError::Overflow)?;
+                env.storage()
                     .persistent()
-                    .get(&constants::storage::next_stake_id(
-                        &proposal.key_id,
-                        &holder,
-                    ))
-                    .unwrap_or(0);
-                for stake_id in 0..next_stake_id {
-                    let position_key =
-                        constants::storage::staking_position(&proposal.key_id, &holder, stake_id);
-                    if let Some(mut position) = env
+                    .set(&balance_key, &scaled_balance);
+                extend_key_ttl_to_full_window(&env, &balance_key);
+
+                let staked_key = constants::storage::staked_balance(&proposal.key_id, &holder);
+                let staked: u32 = env.storage().persistent().get(&staked_key).unwrap_or(0);
+                if staked > 0 {
+                    env.storage().persistent().set(
+                        &staked_key,
+                        &staked
+                            .checked_mul(proposal.ratio)
+                            .ok_or(ContractError::Overflow)?,
+                    );
+                    let next_stake_id: u32 = env
                         .storage()
                         .persistent()
-                        .get::<_, StakePosition>(&position_key)
-                    {
-                        position.amount = position
-                            .amount
-                            .checked_mul(proposal.ratio)
-                            .ok_or(ContractError::Overflow)?;
-                        env.storage().persistent().set(&position_key, &position);
-                        if let Some(token_id) = env.storage().persistent().get::<_, u64>(
-                            &constants::storage::stake_nft_id(&proposal.key_id, stake_id, &holder),
-                        ) {
-                            let nft_key = constants::storage::stake_nft(token_id);
-                            if let Some(mut record) = env
-                                .storage()
-                                .persistent()
-                                .get::<_, StakeNftRecord>(&nft_key)
-                            {
-                                record.amount = position.amount;
-                                env.storage().persistent().set(&nft_key, &record);
+                        .get(&constants::storage::next_stake_id(
+                            &proposal.key_id,
+                            &holder,
+                        ))
+                        .unwrap_or(0);
+                    for stake_id in 0..next_stake_id {
+                        let position_key = constants::storage::staking_position(
+                            &proposal.key_id,
+                            &holder,
+                            stake_id,
+                        );
+                        if let Some(mut position) = env
+                            .storage()
+                            .persistent()
+                            .get::<_, StakePosition>(&position_key)
+                        {
+                            position.amount = position
+                                .amount
+                                .checked_mul(proposal.ratio)
+                                .ok_or(ContractError::Overflow)?;
+                            env.storage().persistent().set(&position_key, &position);
+                            if let Some(token_id) = env.storage().persistent().get::<_, u64>(
+                                &constants::storage::stake_nft_id(
+                                    &proposal.key_id,
+                                    stake_id,
+                                    &holder,
+                                ),
+                            ) {
+                                let nft_key = constants::storage::stake_nft(token_id);
+                                if let Some(mut record) = env
+                                    .storage()
+                                    .persistent()
+                                    .get::<_, StakeNftRecord>(&nft_key)
+                                {
+                                    record.amount = position.amount;
+                                    env.storage().persistent().set(&nft_key, &record);
+                                }
                             }
                         }
                     }
                 }
+                append_holder_to_registry(&env, &proposal.key_id, &holder);
             }
-            append_holder_to_registry(&env, &proposal.key_id, &holder);
+            offset = offset.saturating_add(HOLDER_REGISTRY_BATCH_SIZE);
         }
 
         let split_divisor_key = FeatureKey::SplitPriceDivisor(proposal.key_id.clone());
@@ -20455,21 +20925,26 @@ impl CreatorKeysContract {
             .get(&FeatureKey::NextMergeProposalId)
             .unwrap_or(0);
         let next_id = proposal_id.checked_add(1).ok_or(ContractError::Overflow)?;
-        let mut holders: Vec<Address> = env
-            .storage()
-            .persistent()
-            .get(&constants::storage::holder_registry(&key_a))
-            .unwrap_or(Vec::new(&env));
-        for holder in env
-            .storage()
-            .persistent()
-            .get::<_, Vec<Address>>(&constants::storage::holder_registry(&key_b))
-            .unwrap_or(Vec::new(&env))
-            .iter()
-        {
-            if !holders.contains(&holder) {
-                holders.push_back(holder);
+        let mut holders: Vec<Address> = read_holder_registry(&env, &key_a);
+        let b_total = holder_registry_count_internal(&env, &key_b, false);
+        let mut b_offset: u32 = 0;
+        while b_offset < b_total {
+            let batch = read_holder_registry_batch(
+                &env,
+                &key_b,
+                b_offset,
+                HOLDER_REGISTRY_BATCH_SIZE,
+                false,
+            );
+            if batch.is_empty() {
+                break;
             }
+            for holder in batch.iter() {
+                if !holders.contains(&holder) {
+                    holders.push_back(holder);
+                }
+            }
+            b_offset = b_offset.saturating_add(HOLDER_REGISTRY_BATCH_SIZE);
         }
         if vote_delegation::key_has_active_delegations(&env, &key_a)
             || vote_delegation::key_has_active_delegations(&env, &key_b)
@@ -20762,21 +21237,26 @@ impl CreatorKeysContract {
         if current_supply != proposal.total_supply {
             return Err(ContractError::ActionNotPending);
         }
-        let mut current_holders = env
-            .storage()
-            .persistent()
-            .get::<_, Vec<Address>>(&constants::storage::holder_registry(&proposal.key_a))
-            .unwrap_or(Vec::new(&env));
-        for holder in env
-            .storage()
-            .persistent()
-            .get::<_, Vec<Address>>(&constants::storage::holder_registry(&proposal.key_b))
-            .unwrap_or(Vec::new(&env))
-            .iter()
-        {
-            if !current_holders.contains(&holder) {
-                current_holders.push_back(holder);
+        let mut current_holders = read_holder_registry(&env, &proposal.key_a);
+        let b_total = holder_registry_count_internal(&env, &proposal.key_b, false);
+        let mut b_offset: u32 = 0;
+        while b_offset < b_total {
+            let batch = read_holder_registry_batch(
+                &env,
+                &proposal.key_b,
+                b_offset,
+                HOLDER_REGISTRY_BATCH_SIZE,
+                false,
+            );
+            if batch.is_empty() {
+                break;
             }
+            for holder in batch.iter() {
+                if !current_holders.contains(&holder) {
+                    current_holders.push_back(holder);
+                }
+            }
+            b_offset = b_offset.saturating_add(HOLDER_REGISTRY_BATCH_SIZE);
         }
         if current_holders.len() != holders.len() {
             return Err(ContractError::ActionNotPending);
