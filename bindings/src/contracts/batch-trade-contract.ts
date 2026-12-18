@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: batch-trade-contract
-// Interface SHA-256: ad4c537f4567493fcbd6986fa6935569dce20a0b5242beb1deb944bfe5bbdc78
+// Interface SHA-256: ae5c42223c2de7120d557fb31c8054c7a5743449f39db4a6da6ba328d31d74ed
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -41,7 +41,8 @@ export const Errors = {
   1: {message:"TooManyItems"},
   2: {message:"InvalidAmount"},
   3: {message:"SlippageExceeded"},
-  4: {message:"Overflow"}
+  4: {message:"Overflow"},
+  5: {message:"InvalidMarket"}
 }
 
 
@@ -108,7 +109,7 @@ export class Client extends ContractClient {
   }
   constructor(public readonly options: ContractClientOptions) {
     super(
-      new ContractSpec([ "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAABAAAAAAAAAAMVG9vTWFueUl0ZW1zAAAAAQAAAAAAAAANSW52YWxpZEFtb3VudAAAAAAAAAIAAAAAAAAAEFNsaXBwYWdlRXhjZWVkZWQAAAADAAAAAAAAAAhPdmVyZmxvdwAAAAQ=",
+      new ContractSpec([ "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAABQAAAAAAAAAMVG9vTWFueUl0ZW1zAAAAAQAAAAAAAAANSW52YWxpZEFtb3VudAAAAAAAAAIAAAAAAAAAEFNsaXBwYWdlRXhjZWVkZWQAAAADAAAAAAAAAAhPdmVyZmxvdwAAAAQAAAAAAAAADUludmFsaWRNYXJrZXQAAAAAAAAF",
         "AAAAAAAAAAAAAAAKYmF0Y2hfc3dhcAAAAAAAAgAAAAAAAAAGY2FsbGVyAAAAAAATAAAAAAAAAAVpdGVtcwAAAAAAA+oAAAfQAAAACFN3YXBJdGVtAAAAAQAAA+kAAAPqAAAH0AAAAApTd2FwUmVzdWx0AAAAAAAD",
         "AAAAAAAAAAAAAAAKc2V0X21hcmtldAAAAAAAAgAAAAAAAAADa2V5AAAAABMAAAAAAAAABm1hcmtldAAAAAAH0AAAAAlLZXlNYXJrZXQAAAAAAAAA",
         "AAAAAQAAAAAAAAAAAAAACFN3YXBJdGVtAAAABAAAAAAAAAAGYW1vdW50AAAAAAALAAAAAAAAAAlkaXJlY3Rpb24AAAAAAAfQAAAACURpcmVjdGlvbgAAAAAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAAAAABBtYXhfc2xpcHBhZ2VfYnBzAAAABA==",

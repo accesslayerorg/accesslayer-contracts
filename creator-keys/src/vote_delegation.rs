@@ -44,6 +44,37 @@ pub fn has_active_delegation(env: &Env, key_id: &Address, wallet: &Address) -> b
     env.storage().persistent().has(&key)
 }
 
+/// Returns whether a registered key has any delegation state reachable from
+/// its holder registry. Merges fail closed while delegation is active because
+/// two key-specific delegations can conflict when their voting weights merge.
+pub fn key_has_active_delegations(env: &Env, key_id: &Address) -> bool {
+    let holders: Vec<Address> = env
+        .storage()
+        .persistent()
+        .get(&constants::storage::holder_registry(key_id))
+        .unwrap_or_else(|| Vec::new(env));
+
+    for holder in holders.iter() {
+        let delegation = VoteDelegationKey::Delegate(key_id.clone(), holder.clone());
+        if env.storage().persistent().has(&delegation) {
+            return true;
+        }
+
+        let delegators = VoteDelegationKey::Delegators(key_id.clone(), holder);
+        if env
+            .storage()
+            .persistent()
+            .get::<_, Vec<Address>>(&delegators)
+            .map(|entries| !entries.is_empty())
+            .unwrap_or(false)
+        {
+            return true;
+        }
+    }
+
+    false
+}
+
 /// Returns the delegate for `holder` on `key_id`, if one exists.
 pub fn get_vote_delegate(env: &Env, holder: &Address, key_id: &Address) -> Option<Address> {
     let (key_id, holder) = resolve_key_and_wallet(env, holder, key_id);
