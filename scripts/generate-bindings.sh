@@ -16,8 +16,9 @@
 #   ./scripts/generate-bindings.sh --no-build      # reuse an existing WASM build
 #   ./scripts/generate-bindings.sh --strict        # fail if a contract cannot be built
 #
-# Requirements: stellar-cli (>= 22), Rust with the wasm32v1-none target installed,
-# and Node.js (>= 18) for the post-processing step.
+# Requirements: stellar-cli (pinned at 30.0.1), Rust 1.95.0 with the wasm32v1-none
+# target installed (see rust-toolchain.toml), and Node.js (>= 18) for the
+# post-processing step.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
