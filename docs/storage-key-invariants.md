@@ -37,6 +37,7 @@ pub enum DataKey {
 | Key                            | Type               | Value Type       | Purpose                                                    |
 | ------------------------------ | ------------------ | ---------------- | ---------------------------------------------------------- |
 | `Creator(Address)`             | Per-creator        | `CreatorProfile` | Stores creator registration metadata, supply, holder_count, and fee recipient |
+| `CreatorMetadataV1(Address)`    | Per-creator        | `CreatorMetadataV1` | Optional versioned metadata sidecar; absence means deterministic empty defaults |
 | `FeeConfig`                    | Global             | `FeeConfig`      | Stores protocol-wide fee split configuration               |
 | `KeyPrice`                     | Global             | `i128`           | Stores the fixed price for all keys across all creators    |
 | `KeyBalance(Address, Address)` | Per-creator-holder | `u32`            | Stores how many keys a holder owns for a specific creator  |
@@ -161,6 +162,8 @@ These invariants must hold true after every contract operation:
 ### 1. Creator Profile Invariants
 
 **Invariant**: A creator exists if and only if `DataKey::Creator(address)` is present in storage.
+
+Optional metadata at `DataKey::CreatorMetadataV1(address)` does not create a creator and is not required for registration. Reads without a sidecar return schema version `0` and empty fields. The sidecar may only be written by the creator and never changes the legacy `CreatorProfile` record. Future incompatible metadata belongs under a new versioned key rather than changing V1 or the legacy profile.
 
 ### Creator registration metadata ownership
 

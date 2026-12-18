@@ -329,6 +329,9 @@ pub const SELL_EVENT_DATA_FIELDS: [&str; 5] =
 pub const BUYBACK_EVENT_DATA_FIELDS: [&str; 5] =
     ["creator", "amount", "price_paid", "new_supply", "ledger"];
 
+/// Stable field order for creator metadata update event payloads.
+pub const CREATOR_METADATA_UPDATED_EVENT_DATA_FIELDS: [&str; 1] = ["schema_version"];
+
 const MIN_POLL_OPTIONS: u32 = 2;
 const MAX_POLL_OPTIONS: u32 = 4;
 const MAX_QUESTION_CHARS: u32 = 280;
