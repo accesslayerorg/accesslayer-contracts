@@ -48,6 +48,9 @@ jobs:
       - name: Every invariant has a test
         run: node scripts/check-invariants.mjs
 
+      - name: Check test snapshot policy
+        run: python3 scripts/check-golden-snapshots.py
+
   clippy:
     name: Clippy
     runs-on: ubuntu-latest
