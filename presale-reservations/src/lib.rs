@@ -89,6 +89,16 @@ pub struct PresaleReservationsContract;
 
 #[contractimpl]
 impl PresaleReservationsContract {
+    /// Initializes the contract with its admin, the payment and key tokens, and the treasury and
+    /// royalty recipients.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ReservationError::AlreadyInitialized`
     pub fn initialize(
         env: Env,
         admin: Address,
@@ -112,6 +122,16 @@ impl PresaleReservationsContract {
 
     /// Opens the reservation book for `key_id`. The launch parameters are
     /// configured separately with [`Self::configure_launch`].
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ReservationError::InvalidConfiguration`
+    /// - `ReservationError::AlreadyOpen`
+    /// - `ReservationError::NotInitialized`
     pub fn open_reservations(
         env: Env,
         creator: Address,
@@ -153,6 +173,17 @@ impl PresaleReservationsContract {
     }
 
     /// Sets launch pricing, the priority window and fee configuration.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ReservationError::SaleNotFound`
+    /// - `ReservationError::Unauthorized`
+    /// - `ReservationError::InvalidConfiguration`
+    /// - `ReservationError::NotInitialized`
     pub fn configure_launch(
         env: Env,
         creator: Address,
@@ -196,6 +227,18 @@ impl PresaleReservationsContract {
     }
 
     /// Escrows keys that will be delivered on conversion or public purchase.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ReservationError::SaleNotFound`
+    /// - `ReservationError::Unauthorized`
+    /// - `ReservationError::InvalidAmount`
+    /// - `ReservationError::ArithmeticOverflow`
+    /// - `ReservationError::NotInitialized`
     pub fn fund_keys(
         env: Env,
         creator: Address,
@@ -231,6 +274,21 @@ impl PresaleReservationsContract {
     }
 
     /// Locks `quantity * deposit_per_key` for `buyer`.
+    ///
+    /// # Authorization
+    ///
+    /// `buyer` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ReservationError::InvalidAmount`
+    /// - `ReservationError::SaleNotFound`
+    /// - `ReservationError::ReservationClosed`
+    /// - `ReservationError::ReservationExists`
+    /// - `ReservationError::WalletCapExceeded`
+    /// - `ReservationError::ArithmeticOverflow`
+    /// - `ReservationError::CapacityExceeded`
+    /// - `ReservationError::NotInitialized`
     pub fn reserve(
         env: Env,
         buyer: Address,
@@ -295,6 +353,18 @@ impl PresaleReservationsContract {
     }
 
     /// Refunds the deposit minus the configured fee before the deadline.
+    ///
+    /// # Authorization
+    ///
+    /// `buyer` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ReservationError::SaleNotFound`
+    /// - `ReservationError::ReservationClosed`
+    /// - `ReservationError::NoReservation`
+    /// - `ReservationError::ArithmeticOverflow`
+    /// - `ReservationError::NotInitialized`
     pub fn cancel_reservation(
         env: Env,
         buyer: Address,
@@ -359,6 +429,21 @@ impl PresaleReservationsContract {
 
     /// Converts a reservation during the priority window, crediting the
     /// deposit against the launch cost and fees.
+    ///
+    /// # Authorization
+    ///
+    /// `buyer` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ReservationError::SaleNotFound`
+    /// - `ReservationError::LaunchNotConfigured`
+    /// - `ReservationError::ConversionNotOpen`
+    /// - `ReservationError::ConversionWindowClosed`
+    /// - `ReservationError::NoReservation`
+    /// - `ReservationError::InsufficientKeys`
+    /// - `ReservationError::ArithmeticOverflow`
+    /// - `ReservationError::NotInitialized`
     pub fn convert(env: Env, buyer: Address, key_id: Address) -> Result<i128, ReservationError> {
         Self::require_initialized(&env)?;
         buyer.require_auth();
@@ -456,6 +541,17 @@ impl PresaleReservationsContract {
     }
 
     /// Refunds unconverted deposits after the priority window closes.
+    ///
+    /// # Authorization
+    ///
+    /// `buyer` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ReservationError::SaleNotFound`
+    /// - `ReservationError::ConversionWindowClosed`
+    /// - `ReservationError::NoReservation`
+    /// - `ReservationError::NotInitialized`
     pub fn refund_unconverted(
         env: Env,
         buyer: Address,
@@ -505,6 +601,19 @@ impl PresaleReservationsContract {
     }
 
     /// Public purchases only become available after the priority window.
+    ///
+    /// # Authorization
+    ///
+    /// `buyer` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ReservationError::InvalidAmount`
+    /// - `ReservationError::SaleNotFound`
+    /// - `ReservationError::ConversionNotOpen`
+    /// - `ReservationError::InsufficientKeys`
+    /// - `ReservationError::ArithmeticOverflow`
+    /// - `ReservationError::NotInitialized`
     pub fn public_buy(
         env: Env,
         buyer: Address,
@@ -571,6 +680,16 @@ impl PresaleReservationsContract {
     }
 
     /// Creator withdraws sale proceeds held after fees are paid out.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ReservationError::SaleNotFound`
+    /// - `ReservationError::Unauthorized`
+    /// - `ReservationError::NotInitialized`
     pub fn withdraw_proceeds(
         env: Env,
         creator: Address,
@@ -603,12 +722,14 @@ impl PresaleReservationsContract {
         Ok(amount)
     }
 
+    /// Returns the reservation of `buyer` for `key_id`, if any.
     pub fn get_reservation(env: Env, buyer: Address, key_id: Address) -> Option<Reservation> {
         env.storage()
             .persistent()
             .get(&DataKey::Reservation(buyer, key_id))
     }
 
+    /// Returns the presale configuration of `key_id`, if any.
     pub fn get_sale(env: Env, key_id: Address) -> Option<SaleConfig> {
         env.storage().persistent().get(&DataKey::Sale(key_id))
     }

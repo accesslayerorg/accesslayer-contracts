@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: bounty-board
-// Interface SHA-256: b0dd828a122396f7a80b82243372b1ceb2e6c0e4a70ad86cde7f6fc4909cf496
+// Interface SHA-256: 89e192421247bd4b3073e8289431e19f6eeee32285c35ed5bb21ddff0034cb13
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -135,6 +135,10 @@ export interface Client {
    * Sets the reward token, creator-keys address and holder threshold.
    * Requires a positive `max_winners` and a future `deadline_ledger` at
    * posting time. A zero holder threshold disables gating.
+   * 
+   * # Errors
+   * 
+   * - `ContractError::AlreadyInitialized`
    */
   init: ({reward_token, creator_keys, min_holder_balance}: {reward_token: string, creator_keys: string, min_holder_balance: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
@@ -142,6 +146,21 @@ export interface Client {
    * Construct and simulate a award transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Awards `reward / max_winners` to an active submission. Only the bounty
    * creator may award, and no more than `max_winners` workers can be paid.
+   * 
+   * # Authorization
+   * 
+   * `creator` must authorize the call.
+   * 
+   * # Errors
+   * 
+   * - `ContractError::Unauthorized`
+   * - `ContractError::AlreadyReclaimed`
+   * - `ContractError::DeadlinePassed`
+   * - `ContractError::MaxWinnersReached`
+   * - `ContractError::NoActiveSubmission`
+   * - `ContractError::Overflow`
+   * - `ContractError::BountyNotFound`
+   * - `ContractError::SubmissionNotFound`
    */
   award: ({creator, bounty_id, worker}: {creator: string, bounty_id: u64, worker: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<i128>>>
 
@@ -150,22 +169,56 @@ export interface Client {
    * Registers an active submission for `worker`. Each worker may hold only
    * one active submission per bounty, and re-submission after rejection is
    * allowed. Holder-gated bounties require the configured key balance.
+   * 
+   * # Authorization
+   * 
+   * `worker` must authorize the call.
+   * 
+   * # Errors
+   * 
+   * - `ContractError::DeadlinePassed`
+   * - `ContractError::AlreadyActiveSubmission`
+   * - `ContractError::NotAHolder`
+   * - `ContractError::BountyNotFound`
+   * - `ContractError::NotInitialized`
    */
   submit: ({worker, bounty_id, proof_hash}: {worker: string, bounty_id: u64, proof_hash: Buffer}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a get_bounty transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Returns the bounty stored under `bounty_id`.
+   * 
+   * # Errors
+   * 
+   * - `ContractError::BountyNotFound`
    */
   get_bounty: ({bounty_id}: {bounty_id: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Result<Bounty>>>
 
   /**
    * Construct and simulate a post_bounty transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Creates a bounty and escrows the entire `reward` from `creator`.
+   * 
+   * # Authorization
+   * 
+   * `creator` must authorize the call.
+   * 
+   * # Errors
+   * 
+   * - `ContractError::InvalidReward`
+   * - `ContractError::InvalidMaxWinners`
+   * - `ContractError::InvalidDeadline`
+   * - `ContractError::Overflow`
+   * - `ContractError::NotInitialized`
    */
   post_bounty: ({creator, key_id, reward, deadline_ledger, max_winners}: {creator: string, key_id: string, reward: i128, deadline_ledger: u32, max_winners: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<u64>>>
 
   /**
    * Construct and simulate a get_submission transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Returns the submission `worker` made to `bounty_id`.
+   * 
+   * # Errors
+   * 
+   * - `ContractError::SubmissionNotFound`
    */
   get_submission: ({bounty_id, worker}: {bounty_id: u64, worker: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<Submission>>>
 
@@ -173,6 +226,18 @@ export interface Client {
    * Construct and simulate a reclaim_unawarded transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Returns the still-unpaid portion of the escrow to the creator once the
    * deadline has been reached. Already-awarded rewards are never reclaimed.
+   * 
+   * # Authorization
+   * 
+   * `creator` must authorize the call.
+   * 
+   * # Errors
+   * 
+   * - `ContractError::Unauthorized`
+   * - `ContractError::DeadlineNotReached`
+   * - `ContractError::AlreadyReclaimed`
+   * - `ContractError::BountyNotFound`
+   * - `ContractError::Overflow`
    */
   reclaim_unawarded: ({creator, bounty_id}: {creator: string, bounty_id: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Result<i128>>>
 
@@ -180,6 +245,17 @@ export interface Client {
    * Construct and simulate a reject_submission transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Deactivates a submission without paying it, freeing the worker to
    * submit again. Only the bounty creator may reject.
+   * 
+   * # Authorization
+   * 
+   * `creator` must authorize the call.
+   * 
+   * # Errors
+   * 
+   * - `ContractError::Unauthorized`
+   * - `ContractError::NoActiveSubmission`
+   * - `ContractError::BountyNotFound`
+   * - `ContractError::SubmissionNotFound`
    */
   reject_submission: ({creator, bounty_id, worker}: {creator: string, bounty_id: u64, worker: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
@@ -201,18 +277,18 @@ export class Client extends ContractClient {
   }
   constructor(public readonly options: ContractClientOptions) {
     super(
-      new ContractSpec([ "AAAAAAAAALxTZXRzIHRoZSByZXdhcmQgdG9rZW4sIGNyZWF0b3Ita2V5cyBhZGRyZXNzIGFuZCBob2xkZXIgdGhyZXNob2xkLgpSZXF1aXJlcyBhIHBvc2l0aXZlIGBtYXhfd2lubmVyc2AgYW5kIGEgZnV0dXJlIGBkZWFkbGluZV9sZWRnZXJgIGF0CnBvc3RpbmcgdGltZS4gQSB6ZXJvIGhvbGRlciB0aHJlc2hvbGQgZGlzYWJsZXMgZ2F0aW5nLgAAAARpbml0AAAAAwAAAAAAAAAMcmV3YXJkX3Rva2VuAAAAEwAAAAAAAAAMY3JlYXRvcl9rZXlzAAAAEwAAAAAAAAASbWluX2hvbGRlcl9iYWxhbmNlAAAAAAAEAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAANQ29udHJhY3RFcnJvcgAAAA==",
-        "AAAAAAAAAI1Bd2FyZHMgYHJld2FyZCAvIG1heF93aW5uZXJzYCB0byBhbiBhY3RpdmUgc3VibWlzc2lvbi4gT25seSB0aGUgYm91bnR5CmNyZWF0b3IgbWF5IGF3YXJkLCBhbmQgbm8gbW9yZSB0aGFuIGBtYXhfd2lubmVyc2Agd29ya2VycyBjYW4gYmUgcGFpZC4AAAAAAAAFYXdhcmQAAAAAAAADAAAAAAAAAAdjcmVhdG9yAAAAABMAAAAAAAAACWJvdW50eV9pZAAAAAAAAAYAAAAAAAAABndvcmtlcgAAAAAAEwAAAAEAAAPpAAAACwAAB9AAAAANQ29udHJhY3RFcnJvcgAAAA==",
-        "AAAAAAAAANBSZWdpc3RlcnMgYW4gYWN0aXZlIHN1Ym1pc3Npb24gZm9yIGB3b3JrZXJgLiBFYWNoIHdvcmtlciBtYXkgaG9sZCBvbmx5Cm9uZSBhY3RpdmUgc3VibWlzc2lvbiBwZXIgYm91bnR5LCBhbmQgcmUtc3VibWlzc2lvbiBhZnRlciByZWplY3Rpb24gaXMKYWxsb3dlZC4gSG9sZGVyLWdhdGVkIGJvdW50aWVzIHJlcXVpcmUgdGhlIGNvbmZpZ3VyZWQga2V5IGJhbGFuY2UuAAAABnN1Ym1pdAAAAAAAAwAAAAAAAAAGd29ya2VyAAAAAAATAAAAAAAAAAlib3VudHlfaWQAAAAAAAAGAAAAAAAAAApwcm9vZl9oYXNoAAAAAAPuAAAAIAAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADUNvbnRyYWN0RXJyb3IAAAA=",
+      new ContractSpec([ "AAAAAAAAAO1TZXRzIHRoZSByZXdhcmQgdG9rZW4sIGNyZWF0b3Ita2V5cyBhZGRyZXNzIGFuZCBob2xkZXIgdGhyZXNob2xkLgpSZXF1aXJlcyBhIHBvc2l0aXZlIGBtYXhfd2lubmVyc2AgYW5kIGEgZnV0dXJlIGBkZWFkbGluZV9sZWRnZXJgIGF0CnBvc3RpbmcgdGltZS4gQSB6ZXJvIGhvbGRlciB0aHJlc2hvbGQgZGlzYWJsZXMgZ2F0aW5nLgoKIyBFcnJvcnMKCi0gYENvbnRyYWN0RXJyb3I6OkFscmVhZHlJbml0aWFsaXplZGAAAAAAAAAEaW5pdAAAAAMAAAAAAAAADHJld2FyZF90b2tlbgAAABMAAAAAAAAADGNyZWF0b3Jfa2V5cwAAABMAAAAAAAAAEm1pbl9ob2xkZXJfYmFsYW5jZQAAAAAABAAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADUNvbnRyYWN0RXJyb3IAAAA=",
+        "AAAAAAAAAeJBd2FyZHMgYHJld2FyZCAvIG1heF93aW5uZXJzYCB0byBhbiBhY3RpdmUgc3VibWlzc2lvbi4gT25seSB0aGUgYm91bnR5CmNyZWF0b3IgbWF5IGF3YXJkLCBhbmQgbm8gbW9yZSB0aGFuIGBtYXhfd2lubmVyc2Agd29ya2VycyBjYW4gYmUgcGFpZC4KCiMgQXV0aG9yaXphdGlvbgoKYGNyZWF0b3JgIG11c3QgYXV0aG9yaXplIHRoZSBjYWxsLgoKIyBFcnJvcnMKCi0gYENvbnRyYWN0RXJyb3I6OlVuYXV0aG9yaXplZGAKLSBgQ29udHJhY3RFcnJvcjo6QWxyZWFkeVJlY2xhaW1lZGAKLSBgQ29udHJhY3RFcnJvcjo6RGVhZGxpbmVQYXNzZWRgCi0gYENvbnRyYWN0RXJyb3I6Ok1heFdpbm5lcnNSZWFjaGVkYAotIGBDb250cmFjdEVycm9yOjpOb0FjdGl2ZVN1Ym1pc3Npb25gCi0gYENvbnRyYWN0RXJyb3I6Ok92ZXJmbG93YAotIGBDb250cmFjdEVycm9yOjpCb3VudHlOb3RGb3VuZGAKLSBgQ29udHJhY3RFcnJvcjo6U3VibWlzc2lvbk5vdEZvdW5kYAAAAAAABWF3YXJkAAAAAAAAAwAAAAAAAAAHY3JlYXRvcgAAAAATAAAAAAAAAAlib3VudHlfaWQAAAAAAAAGAAAAAAAAAAZ3b3JrZXIAAAAAABMAAAABAAAD6QAAAAsAAAfQAAAADUNvbnRyYWN0RXJyb3IAAAA=",
+        "AAAAAAAAAb5SZWdpc3RlcnMgYW4gYWN0aXZlIHN1Ym1pc3Npb24gZm9yIGB3b3JrZXJgLiBFYWNoIHdvcmtlciBtYXkgaG9sZCBvbmx5Cm9uZSBhY3RpdmUgc3VibWlzc2lvbiBwZXIgYm91bnR5LCBhbmQgcmUtc3VibWlzc2lvbiBhZnRlciByZWplY3Rpb24gaXMKYWxsb3dlZC4gSG9sZGVyLWdhdGVkIGJvdW50aWVzIHJlcXVpcmUgdGhlIGNvbmZpZ3VyZWQga2V5IGJhbGFuY2UuCgojIEF1dGhvcml6YXRpb24KCmB3b3JrZXJgIG11c3QgYXV0aG9yaXplIHRoZSBjYWxsLgoKIyBFcnJvcnMKCi0gYENvbnRyYWN0RXJyb3I6OkRlYWRsaW5lUGFzc2VkYAotIGBDb250cmFjdEVycm9yOjpBbHJlYWR5QWN0aXZlU3VibWlzc2lvbmAKLSBgQ29udHJhY3RFcnJvcjo6Tm90QUhvbGRlcmAKLSBgQ29udHJhY3RFcnJvcjo6Qm91bnR5Tm90Rm91bmRgCi0gYENvbnRyYWN0RXJyb3I6Ok5vdEluaXRpYWxpemVkYAAAAAAABnN1Ym1pdAAAAAAAAwAAAAAAAAAGd29ya2VyAAAAAAATAAAAAAAAAAlib3VudHlfaWQAAAAAAAAGAAAAAAAAAApwcm9vZl9oYXNoAAAAAAPuAAAAIAAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADUNvbnRyYWN0RXJyb3IAAAA=",
         "AAAAAQAAAAAAAAAAAAAABkJvdW50eQAAAAAACgAAAAAAAAAJYm91bnR5X2lkAAAAAAAABgAAAAAAAAAHY3JlYXRvcgAAAAATAAAAAAAAAA9kZWFkbGluZV9sZWRnZXIAAAAABAAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAAAAAAttYXhfd2lubmVycwAAAAAEAAAAAAAAAARwYWlkAAAACwAAAAAAAAAJcmVjbGFpbWVkAAAAAAAAAQAAAAAAAAAGcmV3YXJkAAAAAAALAAAAAAAAAAxyZXdhcmRfdG9rZW4AAAATAAAAAAAAAAd3aW5uZXJzAAAAAAQ=",
         "AAAAAQAAALFDb250cmFjdC13aWRlIGNvbmZpZ3VyYXRpb24uIEEgemVybyBgbWluX2hvbGRlcl9iYWxhbmNlYCBkaXNhYmxlcyBob2xkZXIKZ2F0aW5nOyBhIHBvc2l0aXZlIHZhbHVlIHJlcXVpcmVzIGV2ZXJ5IHdvcmtlciB0byBob2xkIGF0IGxlYXN0IHRoYXQgbWFueQpga2V5X2lkYCBrZXlzIHdoZW4gc3VibWl0dGluZy4AAAAAAAAAAAAABkNvbmZpZwAAAAAAAwAAAAAAAAAMY3JlYXRvcl9rZXlzAAAAEwAAAAAAAAASbWluX2hvbGRlcl9iYWxhbmNlAAAAAAAEAAAAAAAAAAxyZXdhcmRfdG9rZW4AAAAT",
-        "AAAAAAAAAAAAAAAKZ2V0X2JvdW50eQAAAAAAAQAAAAAAAAAJYm91bnR5X2lkAAAAAAAABgAAAAEAAAPpAAAH0AAAAAZCb3VudHkAAAAAB9AAAAANQ29udHJhY3RFcnJvcgAAAA==",
-        "AAAAAAAAAEBDcmVhdGVzIGEgYm91bnR5IGFuZCBlc2Nyb3dzIHRoZSBlbnRpcmUgYHJld2FyZGAgZnJvbSBgY3JlYXRvcmAuAAAAC3Bvc3RfYm91bnR5AAAAAAUAAAAAAAAAB2NyZWF0b3IAAAAAEwAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAAAAAAZyZXdhcmQAAAAAAAsAAAAAAAAAD2RlYWRsaW5lX2xlZGdlcgAAAAAEAAAAAAAAAAttYXhfd2lubmVycwAAAAAEAAAAAQAAA+kAAAAGAAAH0AAAAA1Db250cmFjdEVycm9yAAAA",
+        "AAAAAAAAAFlSZXR1cm5zIHRoZSBib3VudHkgc3RvcmVkIHVuZGVyIGBib3VudHlfaWRgLgoKIyBFcnJvcnMKCi0gYENvbnRyYWN0RXJyb3I6OkJvdW50eU5vdEZvdW5kYAAAAAAAAApnZXRfYm91bnR5AAAAAAABAAAAAAAAAAlib3VudHlfaWQAAAAAAAAGAAAAAQAAA+kAAAfQAAAABkJvdW50eQAAAAAH0AAAAA1Db250cmFjdEVycm9yAAAA",
+        "AAAAAAAAASdDcmVhdGVzIGEgYm91bnR5IGFuZCBlc2Nyb3dzIHRoZSBlbnRpcmUgYHJld2FyZGAgZnJvbSBgY3JlYXRvcmAuCgojIEF1dGhvcml6YXRpb24KCmBjcmVhdG9yYCBtdXN0IGF1dGhvcml6ZSB0aGUgY2FsbC4KCiMgRXJyb3JzCgotIGBDb250cmFjdEVycm9yOjpJbnZhbGlkUmV3YXJkYAotIGBDb250cmFjdEVycm9yOjpJbnZhbGlkTWF4V2lubmVyc2AKLSBgQ29udHJhY3RFcnJvcjo6SW52YWxpZERlYWRsaW5lYAotIGBDb250cmFjdEVycm9yOjpPdmVyZmxvd2AKLSBgQ29udHJhY3RFcnJvcjo6Tm90SW5pdGlhbGl6ZWRgAAAAAAtwb3N0X2JvdW50eQAAAAAFAAAAAAAAAAdjcmVhdG9yAAAAABMAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAAGcmV3YXJkAAAAAAALAAAAAAAAAA9kZWFkbGluZV9sZWRnZXIAAAAABAAAAAAAAAALbWF4X3dpbm5lcnMAAAAABAAAAAEAAAPpAAAABgAAB9AAAAANQ29udHJhY3RFcnJvcgAAAA==",
         "AAAAAQAAAAAAAAAAAAAAClN1Ym1pc3Npb24AAAAAAAQAAAAAAAAABmFjdGl2ZQAAAAAAAQAAAAAAAAAHYXdhcmRlZAAAAAABAAAAAAAAAApwcm9vZl9oYXNoAAAAAAPuAAAAIAAAAAAAAAAGd29ya2VyAAAAAAAT",
-        "AAAAAAAAAAAAAAAOZ2V0X3N1Ym1pc3Npb24AAAAAAAIAAAAAAAAACWJvdW50eV9pZAAAAAAAAAYAAAAAAAAABndvcmtlcgAAAAAAEwAAAAEAAAPpAAAH0AAAAApTdWJtaXNzaW9uAAAAAAfQAAAADUNvbnRyYWN0RXJyb3IAAAA=",
+        "AAAAAAAAAGVSZXR1cm5zIHRoZSBzdWJtaXNzaW9uIGB3b3JrZXJgIG1hZGUgdG8gYGJvdW50eV9pZGAuCgojIEVycm9ycwoKLSBgQ29udHJhY3RFcnJvcjo6U3VibWlzc2lvbk5vdEZvdW5kYAAAAAAAAA5nZXRfc3VibWlzc2lvbgAAAAAAAgAAAAAAAAAJYm91bnR5X2lkAAAAAAAABgAAAAAAAAAGd29ya2VyAAAAAAATAAAAAQAAA+kAAAfQAAAAClN1Ym1pc3Npb24AAAAAB9AAAAANQ29udHJhY3RFcnJvcgAAAA==",
         "AAAABAAAAD9Db250cmFjdCBlcnJvciB2YXJpYW50cy4gQXBwZW5kIG9ubHkg4oCUIGRpc2NyaW1pbmFudHMgYXJlIEFCSS4AAAAAAAAAAA1Db250cmFjdEVycm9yAAAAAAAAEAAAAAAAAAASQWxyZWFkeUluaXRpYWxpemVkAAAAAAABAAAAAAAAAA5Ob3RJbml0aWFsaXplZAAAAAAAAgAAAAAAAAAMVW5hdXRob3JpemVkAAAAAwAAAAAAAAANSW52YWxpZFJld2FyZAAAAAAAAAQAAAAAAAAAEUludmFsaWRNYXhXaW5uZXJzAAAAAAAABQAAAAAAAAAPSW52YWxpZERlYWRsaW5lAAAAAAYAAAAAAAAADkJvdW50eU5vdEZvdW5kAAAAAAAHAAAAAAAAAA5EZWFkbGluZVBhc3NlZAAAAAAACAAAAAAAAAASRGVhZGxpbmVOb3RSZWFjaGVkAAAAAAAJAAAAAAAAAApOb3RBSG9sZGVyAAAAAAAKAAAAAAAAABdBbHJlYWR5QWN0aXZlU3VibWlzc2lvbgAAAAALAAAAAAAAABJTdWJtaXNzaW9uTm90Rm91bmQAAAAAAAwAAAAAAAAAEk5vQWN0aXZlU3VibWlzc2lvbgAAAAAADQAAAAAAAAARTWF4V2lubmVyc1JlYWNoZWQAAAAAAAAOAAAAAAAAABBBbHJlYWR5UmVjbGFpbWVkAAAADwAAAAAAAAAIT3ZlcmZsb3cAAAAQ",
-        "AAAAAAAAAI5SZXR1cm5zIHRoZSBzdGlsbC11bnBhaWQgcG9ydGlvbiBvZiB0aGUgZXNjcm93IHRvIHRoZSBjcmVhdG9yIG9uY2UgdGhlCmRlYWRsaW5lIGhhcyBiZWVuIHJlYWNoZWQuIEFscmVhZHktYXdhcmRlZCByZXdhcmRzIGFyZSBuZXZlciByZWNsYWltZWQuAAAAAAARcmVjbGFpbV91bmF3YXJkZWQAAAAAAAACAAAAAAAAAAdjcmVhdG9yAAAAABMAAAAAAAAACWJvdW50eV9pZAAAAAAAAAYAAAABAAAD6QAAAAsAAAfQAAAADUNvbnRyYWN0RXJyb3IAAAA=",
-        "AAAAAAAAAHNEZWFjdGl2YXRlcyBhIHN1Ym1pc3Npb24gd2l0aG91dCBwYXlpbmcgaXQsIGZyZWVpbmcgdGhlIHdvcmtlciB0bwpzdWJtaXQgYWdhaW4uIE9ubHkgdGhlIGJvdW50eSBjcmVhdG9yIG1heSByZWplY3QuAAAAABFyZWplY3Rfc3VibWlzc2lvbgAAAAAAAAMAAAAAAAAAB2NyZWF0b3IAAAAAEwAAAAAAAAAJYm91bnR5X2lkAAAAAAAABgAAAAAAAAAGd29ya2VyAAAAAAATAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAANQ29udHJhY3RFcnJvcgAAAA==",
+        "AAAAAAAAAXZSZXR1cm5zIHRoZSBzdGlsbC11bnBhaWQgcG9ydGlvbiBvZiB0aGUgZXNjcm93IHRvIHRoZSBjcmVhdG9yIG9uY2UgdGhlCmRlYWRsaW5lIGhhcyBiZWVuIHJlYWNoZWQuIEFscmVhZHktYXdhcmRlZCByZXdhcmRzIGFyZSBuZXZlciByZWNsYWltZWQuCgojIEF1dGhvcml6YXRpb24KCmBjcmVhdG9yYCBtdXN0IGF1dGhvcml6ZSB0aGUgY2FsbC4KCiMgRXJyb3JzCgotIGBDb250cmFjdEVycm9yOjpVbmF1dGhvcml6ZWRgCi0gYENvbnRyYWN0RXJyb3I6OkRlYWRsaW5lTm90UmVhY2hlZGAKLSBgQ29udHJhY3RFcnJvcjo6QWxyZWFkeVJlY2xhaW1lZGAKLSBgQ29udHJhY3RFcnJvcjo6Qm91bnR5Tm90Rm91bmRgCi0gYENvbnRyYWN0RXJyb3I6Ok92ZXJmbG93YAAAAAAAEXJlY2xhaW1fdW5hd2FyZGVkAAAAAAAAAgAAAAAAAAAHY3JlYXRvcgAAAAATAAAAAAAAAAlib3VudHlfaWQAAAAAAAAGAAAAAQAAA+kAAAALAAAH0AAAAA1Db250cmFjdEVycm9yAAAA",
+        "AAAAAAAAAUFEZWFjdGl2YXRlcyBhIHN1Ym1pc3Npb24gd2l0aG91dCBwYXlpbmcgaXQsIGZyZWVpbmcgdGhlIHdvcmtlciB0bwpzdWJtaXQgYWdhaW4uIE9ubHkgdGhlIGJvdW50eSBjcmVhdG9yIG1heSByZWplY3QuCgojIEF1dGhvcml6YXRpb24KCmBjcmVhdG9yYCBtdXN0IGF1dGhvcml6ZSB0aGUgY2FsbC4KCiMgRXJyb3JzCgotIGBDb250cmFjdEVycm9yOjpVbmF1dGhvcml6ZWRgCi0gYENvbnRyYWN0RXJyb3I6Ok5vQWN0aXZlU3VibWlzc2lvbmAKLSBgQ29udHJhY3RFcnJvcjo6Qm91bnR5Tm90Rm91bmRgCi0gYENvbnRyYWN0RXJyb3I6OlN1Ym1pc3Npb25Ob3RGb3VuZGAAAAAAAAARcmVqZWN0X3N1Ym1pc3Npb24AAAAAAAADAAAAAAAAAAdjcmVhdG9yAAAAABMAAAAAAAAACWJvdW50eV9pZAAAAAAAAAYAAAAAAAAABndvcmtlcgAAAAAAEwAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADUNvbnRyYWN0RXJyb3IAAAA=",
         "AAAAAQAAAAAAAAAAAAAAEUJvdW50eVBvc3RlZEV2ZW50AAAAAAAABgAAAAAAAAAJYm91bnR5X2lkAAAAAAAABgAAAAAAAAAHY3JlYXRvcgAAAAATAAAAAAAAAA9kZWFkbGluZV9sZWRnZXIAAAAABAAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAAAAAAttYXhfd2lubmVycwAAAAAEAAAAAAAAAAZyZXdhcmQAAAAAAAs=",
         "AAAAAQAAAAAAAAAAAAAAEkJvdW50eUF3YXJkZWRFdmVudAAAAAAABAAAAAAAAAAGYW1vdW50AAAAAAALAAAAAAAAAAlib3VudHlfaWQAAAAAAAAGAAAAAAAAAAd3aW5uZXJzAAAAAAQAAAAAAAAABndvcmtlcgAAAAAAEw==",
         "AAAAAQAAAAAAAAAAAAAAE1N1Ym1pc3Npb25NYWRlRXZlbnQAAAAAAwAAAAAAAAAJYm91bnR5X2lkAAAAAAAABgAAAAAAAAAKcHJvb2ZfaGFzaAAAAAAD7gAAACAAAAAAAAAABndvcmtlcgAAAAAAEw==",

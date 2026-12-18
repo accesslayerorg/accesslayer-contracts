@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: subscription-contract
-// Interface SHA-256: bb3f7ee60e2a6904a7da0576fdf2849f3884c55e44e17c5de45bf9a4d5ed4d23
+// Interface SHA-256: 34ba8a458ab24c63facbd8d08ae8108fa8da1a6f425ccbb07ab50ef9cbead420
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -98,6 +98,11 @@ export interface Client {
    * Creates a new subscription for a wallet to access a creator key's gated content.
    * Locks subscription fee (in a real implementation, this would handle payment).
    * Sets expiry timestamp based on current ledger time + duration_days.
+   * 
+   * # Errors
+   * 
+   * - `ContractError::NotPositiveDuration`
+   * - `ContractError::ArithmeticOverflow`
    */
   subscribe: ({wallet, key_id, duration_days}: {wallet: string, key_id: u64, duration_days: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Result<u64>>>
 
@@ -119,6 +124,12 @@ export interface Client {
    * Construct and simulate a renew_subscription transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Renews an existing subscription, extending the expiry by the same duration
    * from the current expiry (not from current time).
+   * 
+   * # Errors
+   * 
+   * - `ContractError::NotPositiveDuration`
+   * - `ContractError::SubscriptionNotFound`
+   * - `ContractError::ArithmeticOverflow`
    */
   renew_subscription: ({wallet, key_id, duration_days}: {wallet: string, key_id: u64, duration_days: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Result<u64>>>
 
@@ -140,12 +151,12 @@ export class Client extends ContractClient {
   }
   constructor(public readonly options: ContractClientOptions) {
     super(
-      new ContractSpec([ "AAAAAAAAAOJDcmVhdGVzIGEgbmV3IHN1YnNjcmlwdGlvbiBmb3IgYSB3YWxsZXQgdG8gYWNjZXNzIGEgY3JlYXRvciBrZXkncyBnYXRlZCBjb250ZW50LgpMb2NrcyBzdWJzY3JpcHRpb24gZmVlIChpbiBhIHJlYWwgaW1wbGVtZW50YXRpb24sIHRoaXMgd291bGQgaGFuZGxlIHBheW1lbnQpLgpTZXRzIGV4cGlyeSB0aW1lc3RhbXAgYmFzZWQgb24gY3VycmVudCBsZWRnZXIgdGltZSArIGR1cmF0aW9uX2RheXMuAAAAAAAJc3Vic2NyaWJlAAAAAAAAAwAAAAAAAAAGd2FsbGV0AAAAAAATAAAAAAAAAAZrZXlfaWQAAAAAAAYAAAAAAAAADWR1cmF0aW9uX2RheXMAAAAAAAAGAAAAAQAAA+kAAAAGAAAH0AAAAA1Db250cmFjdEVycm9yAAAA",
+      new ContractSpec([ "AAAAAAAAATpDcmVhdGVzIGEgbmV3IHN1YnNjcmlwdGlvbiBmb3IgYSB3YWxsZXQgdG8gYWNjZXNzIGEgY3JlYXRvciBrZXkncyBnYXRlZCBjb250ZW50LgpMb2NrcyBzdWJzY3JpcHRpb24gZmVlIChpbiBhIHJlYWwgaW1wbGVtZW50YXRpb24sIHRoaXMgd291bGQgaGFuZGxlIHBheW1lbnQpLgpTZXRzIGV4cGlyeSB0aW1lc3RhbXAgYmFzZWQgb24gY3VycmVudCBsZWRnZXIgdGltZSArIGR1cmF0aW9uX2RheXMuCgojIEVycm9ycwoKLSBgQ29udHJhY3RFcnJvcjo6Tm90UG9zaXRpdmVEdXJhdGlvbmAKLSBgQ29udHJhY3RFcnJvcjo6QXJpdGhtZXRpY092ZXJmbG93YAAAAAAACXN1YnNjcmliZQAAAAAAAAMAAAAAAAAABndhbGxldAAAAAAAEwAAAAAAAAAGa2V5X2lkAAAAAAAGAAAAAAAAAA1kdXJhdGlvbl9kYXlzAAAAAAAABgAAAAEAAAPpAAAABgAAB9AAAAANQ29udHJhY3RFcnJvcgAAAA==",
         "AAAAAQAAACtTdWJzY3JpcHRpb24gZGF0YSBzdG9yaW5nIGV4cGlyeSB0aW1lc3RhbXAuAAAAAAAAAAAMU3Vic2NyaXB0aW9uAAAAAQAAAAAAAAAGZXhwaXJ5AAAAAAAG",
         "AAAABAAAAAAAAAAAAAAADUNvbnRyYWN0RXJyb3IAAAAAAAADAAAAAAAAABNOb3RQb3NpdGl2ZUR1cmF0aW9uAAAAAAEAAAAAAAAAFFN1YnNjcmlwdGlvbk5vdEZvdW5kAAAAAgAAAAAAAAASQXJpdGhtZXRpY092ZXJmbG93AAAAAAAD",
         "AAAAAAAAAFVSZXR1cm5zIHN1YnNjcmlwdGlvbiBpbmZvcm1hdGlvbiBpbmNsdWRpbmcgYWN0aXZlIHN0YXR1cywgZXhwaXJ5LCBhbmQgZGF5cyByZW1haW5pbmcuAAAAAAAAEGdldF9zdWJzY3JpcHRpb24AAAACAAAAAAAAAAZ3YWxsZXQAAAAAABMAAAAAAAAABmtleV9pZAAAAAAABgAAAAEAAAfQAAAAEFN1YnNjcmlwdGlvbkluZm8=",
         "AAAAAAAAAMBDaGVja3MgaWYgYSB3YWxsZXQgaGFzIGFuIGFjdGl2ZSBzdWJzY3JpcHRpb24gdG8gYSBjcmVhdG9yIGtleS4KUmV0dXJucyBmYWxzZSBpZiBzdWJzY3JpcHRpb24gZG9lc24ndCBleGlzdCBvciBoYXMgZXhwaXJlZC4KSW50ZW5kZWQgdG8gYmUgY2FsbGVkIGJ5IGdhdGVkIGNvbnRlbnQgY29udHJhY3RzIGZvciBhY2Nlc3MgY29udHJvbC4AAAASY2hlY2tfc3Vic2NyaXB0aW9uAAAAAAACAAAAAAAAAAZ3YWxsZXQAAAAAABMAAAAAAAAABmtleV9pZAAAAAAABgAAAAEAAAAB",
-        "AAAAAAAAAHtSZW5ld3MgYW4gZXhpc3Rpbmcgc3Vic2NyaXB0aW9uLCBleHRlbmRpbmcgdGhlIGV4cGlyeSBieSB0aGUgc2FtZSBkdXJhdGlvbgpmcm9tIHRoZSBjdXJyZW50IGV4cGlyeSAobm90IGZyb20gY3VycmVudCB0aW1lKS4AAAAAEnJlbmV3X3N1YnNjcmlwdGlvbgAAAAAAAwAAAAAAAAAGd2FsbGV0AAAAAAATAAAAAAAAAAZrZXlfaWQAAAAAAAYAAAAAAAAADWR1cmF0aW9uX2RheXMAAAAAAAAGAAAAAQAAA+kAAAAGAAAH0AAAAA1Db250cmFjdEVycm9yAAAA",
+        "AAAAAAAAAPtSZW5ld3MgYW4gZXhpc3Rpbmcgc3Vic2NyaXB0aW9uLCBleHRlbmRpbmcgdGhlIGV4cGlyeSBieSB0aGUgc2FtZSBkdXJhdGlvbgpmcm9tIHRoZSBjdXJyZW50IGV4cGlyeSAobm90IGZyb20gY3VycmVudCB0aW1lKS4KCiMgRXJyb3JzCgotIGBDb250cmFjdEVycm9yOjpOb3RQb3NpdGl2ZUR1cmF0aW9uYAotIGBDb250cmFjdEVycm9yOjpTdWJzY3JpcHRpb25Ob3RGb3VuZGAKLSBgQ29udHJhY3RFcnJvcjo6QXJpdGhtZXRpY092ZXJmbG93YAAAAAAScmVuZXdfc3Vic2NyaXB0aW9uAAAAAAADAAAAAAAAAAZ3YWxsZXQAAAAAABMAAAAAAAAABmtleV9pZAAAAAAABgAAAAAAAAANZHVyYXRpb25fZGF5cwAAAAAAAAYAAAABAAAD6QAAAAYAAAfQAAAADUNvbnRyYWN0RXJyb3IAAAA=",
         "AAAAAQAAAExJbmZvcm1hdGlvbiBhYm91dCBhIHN1YnNjcmlwdGlvbiBpbmNsdWRpbmcgYWN0aXZlIHN0YXR1cyBhbmQgZGF5cyByZW1haW5pbmcuAAAAAAAAABBTdWJzY3JpcHRpb25JbmZvAAAAAwAAAAAAAAAGYWN0aXZlAAAAAAABAAAAAAAAAA5kYXlzX3JlbWFpbmluZwAAAAAABgAAAAAAAAAGZXhwaXJ5AAAAAAAG",
         "AAAAAQAAADpFdmVudCBkYXRhIHBheWxvYWQgZW1pdHRlZCB3aGVuIGEgc3Vic2NyaXB0aW9uIGlzIGNyZWF0ZWQuAAAAAAAAAAAAE1N1YnNjcmlwdGlvbkNyZWF0ZWQAAAAAAwAAAAAAAAAGZXhwaXJ5AAAAAAAGAAAAAAAAAAZrZXlfaWQAAAAAAAYAAAAAAAAABndhbGxldAAAAAAAEw==",
         "AAAAAQAAADdFdmVudCBkYXRhIHBheWxvYWQgZW1pdHRlZCB3aGVuIGEgc3Vic2NyaXB0aW9uIGV4cGlyZXMuAAAAAAAAAAATU3Vic2NyaXB0aW9uRXhwaXJlZAAAAAADAAAAAAAAAAZleHBpcnkAAAAAAAYAAAAAAAAABmtleV9pZAAAAAAABgAAAAAAAAAGd2FsbGV0AAAAAAAT",

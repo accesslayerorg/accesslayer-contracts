@@ -130,6 +130,12 @@ impl LaunchAuctionContract {
     /// Creates a sealed-bid launch auction for a creator key's initial allocation.
     ///
     /// Creator-only at launch: requires authentication from `key_id`.
+    ///
+    /// # Errors
+    ///
+    /// - `AuctionError::InvalidSupply`
+    /// - `AuctionError::InvalidDuration`
+    /// - `AuctionError::InvalidMinBid`
     pub fn create_auction(
         env: Env,
         key_id: Address,
@@ -205,6 +211,17 @@ impl LaunchAuctionContract {
     /// Places a sealed bid in an open launch auction, locking funds in contract escrow.
     ///
     /// Rejects bids below `min_bid` with [`AuctionError::BelowMinimum`].
+    ///
+    /// # Authorization
+    ///
+    /// `bidder` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `AuctionError::AuctionNotFound`
+    /// - `AuctionError::AlreadySettled`
+    /// - `AuctionError::AuctionExpired`
+    /// - `AuctionError::BelowMinimum`
     pub fn place_bid(
         env: Env,
         bidder: Address,
@@ -284,6 +301,12 @@ impl LaunchAuctionContract {
     /// 3. Establishes the initial clearing price for price discovery.
     /// 4. Opens the bonding curve at the discovered clearing price.
     /// 5. Emits `AuctionSettled` with complete auction outcome data.
+    ///
+    /// # Errors
+    ///
+    /// - `AuctionError::AuctionNotFound`
+    /// - `AuctionError::AlreadySettled`
+    /// - `AuctionError::AuctionNotClosed`
     pub fn settle_auction(env: Env, auction_id: u32) -> Result<i128, AuctionError> {
         let auction_key = DataKey::Auction(auction_id);
         let mut auction: Auction = env

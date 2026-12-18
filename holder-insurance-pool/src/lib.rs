@@ -30,6 +30,15 @@ const RESERVE_BPS: u32 = 2_000;
 pub struct HolderInsurancePool;
 #[contractimpl]
 impl HolderInsurancePool {
+    /// Initializes the pool with `admin`, an empty pool balance and cover ids starting at 1.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::Unauthorized`
     pub fn initialize(e: Env, admin: Address) -> Result<(), Error> {
         if e.storage().instance().has(&Key::Admin) {
             return Err(Error::Unauthorized);
@@ -40,6 +49,16 @@ impl HolderInsurancePool {
         e.storage().persistent().set(&Key::NextId, &0u64);
         Ok(())
     }
+    /// Adds `amount` to the recorded pool balance. This updates the contract's accounting only; it
+    /// does not transfer tokens.
+    ///
+    /// # Authorization
+    ///
+    /// `from` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::InvalidAmount`
     pub fn fund(e: Env, from: Address, amount: i128) -> Result<(), Error> {
         from.require_auth();
         if amount <= 0 {
@@ -55,6 +74,18 @@ impl HolderInsurancePool {
         e.storage().persistent().set(&Key::Pool, &p);
         Ok(())
     }
+    /// Opens a cover of `amount` on `key_id` for `holder` that expires `duration` ledgers from now,
+    /// and returns its id. The total cover on a key cannot exceed `max_cover_ratio_bps` of the
+    /// pool.
+    ///
+    /// # Authorization
+    ///
+    /// `holder` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::InvalidAmount`
+    /// - `Error::CapExceeded`
     pub fn buy_cover(
         e: Env,
         holder: Address,
@@ -111,6 +142,20 @@ impl HolderInsurancePool {
         );
         Ok(id)
     }
+    /// Records a payout trigger for `key_id` with its type and evidence hash, so holders with an
+    /// active cover on that key can claim.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::Unauthorized`
+    ///
+    /// # Events
+    ///
+    /// Emits `trigger`.
     pub fn declare_trigger(
         e: Env,
         admin: Address,
@@ -137,6 +182,23 @@ impl HolderInsurancePool {
         );
         Ok(())
     }
+    /// Pays out cover `cover_id` to `holder` after a trigger was declared on its key, and returns
+    /// the payout. The payout is capped at the pool balance.
+    ///
+    /// # Authorization
+    ///
+    /// `holder` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::NoTrigger`
+    /// - `Error::Unauthorized`
+    /// - `Error::AlreadyClaimed`
+    /// - `Error::Expired`
+    ///
+    /// # Events
+    ///
+    /// Emits `claim`.
     pub fn claim(e: Env, holder: Address, cover_id: u64) -> Result<i128, Error> {
         holder.require_auth();
         let mut c: Cover = e
@@ -174,6 +236,16 @@ impl HolderInsurancePool {
             .publish((soroban_sdk::symbol_short!("claim"), holder), payout);
         Ok(payout)
     }
+    /// Withdraws `amount` from the recorded pool balance as long as the reserve stays covered.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::Unauthorized`
+    /// - `Error::ReserveViolation`
     pub fn withdraw_premium_surplus(e: Env, admin: Address, amount: i128) -> Result<(), Error> {
         let owner: Address = e
             .storage()

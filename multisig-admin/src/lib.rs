@@ -151,6 +151,16 @@ fn emit_action_event(env: &Env, name: Symbol, proposal_id: u32, actor: &Address)
 #[contractimpl]
 impl MultisigAdminContract {
     /// One-time initialization of the signer set and approval threshold.
+    ///
+    /// # Authorization
+    ///
+    /// `initializer` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `MultisigError::AlreadyInitialized`
+    /// - `MultisigError::InvalidSignerSet`
+    /// - `MultisigError::Unauthorized`
     pub fn initialize(
         env: Env,
         initializer: Address,
@@ -178,6 +188,17 @@ impl MultisigAdminContract {
     }
 
     /// Any configured signer may propose a privileged call or a signer-set update.
+    ///
+    /// # Authorization
+    ///
+    /// `proposer` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `MultisigError::InvalidAction`
+    /// - `MultisigError::NotInitialized`
+    /// - `MultisigError::Unauthorized`
+    /// - `MultisigError::InvalidSignerSet`
     pub fn propose_action(
         env: Env,
         proposer: Address,
@@ -222,6 +243,15 @@ impl MultisigAdminContract {
     }
 
     /// Records one approval per authorized signer.
+    ///
+    /// # Errors
+    ///
+    /// - `MultisigError::ProposalRejected`
+    /// - `MultisigError::AlreadyExecuted`
+    /// - `MultisigError::AlreadyVoted`
+    /// - `MultisigError::InvalidAction`
+    /// - `MultisigError::ProposalNotFound`
+    /// - `MultisigError::Unauthorized`
     pub fn sign_action(env: Env, signer: Address, proposal_id: u32) -> Result<(), MultisigError> {
         signer.require_auth();
         let mut proposal = load_proposal(&env, proposal_id)?;
@@ -259,6 +289,18 @@ impl MultisigAdminContract {
     }
 
     /// A single authorized rejection is a permanent veto for the proposal.
+    ///
+    /// # Authorization
+    ///
+    /// `signer` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `MultisigError::AlreadyExecuted`
+    /// - `MultisigError::ProposalRejected`
+    /// - `MultisigError::AlreadyVoted`
+    /// - `MultisigError::ProposalNotFound`
+    /// - `MultisigError::Unauthorized`
     pub fn reject_proposal(
         env: Env,
         signer: Address,
@@ -294,6 +336,14 @@ impl MultisigAdminContract {
     /// Executes an approved proposal. Call proposals invoke the target as this
     /// contract, allowing targets to require authorization from the multisig.
     /// Execution is permissionless; `executor` is authenticated for auditability.
+    ///
+    /// # Errors
+    ///
+    /// - `MultisigError::ProposalRejected`
+    /// - `MultisigError::AlreadyExecuted`
+    /// - `MultisigError::ThresholdNotReached`
+    /// - `MultisigError::ProposalNotFound`
+    /// - `MultisigError::InvalidSignerSet`
     pub fn execute_action(
         env: Env,
         executor: Address,
@@ -350,14 +400,40 @@ impl MultisigAdminContract {
         Ok(())
     }
 
+    /// Returns proposal `proposal_id`.
+    ///
+    /// # Errors
+    ///
+    /// - `MultisigError::ProposalNotFound`
     pub fn get_proposal(env: Env, proposal_id: u32) -> Result<Proposal, MultisigError> {
         load_proposal(&env, proposal_id)
     }
 
+    /// Returns the current signer set.
+    ///
+    /// # Errors
+    ///
+    /// - `MultisigError::NotInitialized`
     pub fn get_signers(env: Env) -> Result<Vec<Address>, MultisigError> {
         read_signers(&env)
     }
 
+    /// Proposes changing the approval threshold to `new`. The change can be executed once the
+    /// timelock has passed. Any pending threshold change is replaced.
+    ///
+    /// # Authorization
+    ///
+    /// `who` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `MultisigError::NotInitialized`
+    /// - `MultisigError::Unauthorized`
+    /// - `MultisigError::InvalidSignerSet`
+    ///
+    /// # Events
+    ///
+    /// Emits `ThresholdUpdateProposed`.
     pub fn propose_threshold_update(env: Env, who: Address, new: u32) -> Result<(), MultisigError> {
         who.require_auth();
         let signers = read_signers(&env)?;
@@ -374,6 +450,22 @@ impl MultisigAdminContract {
         Ok(())
     }
 
+    /// Applies the pending threshold change once its timelock has passed.
+    ///
+    /// # Authorization
+    ///
+    /// `who` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `MultisigError::TimelockActive`
+    /// - `MultisigError::Unauthorized`
+    /// - `MultisigError::NotInitialized`
+    /// - `MultisigError::NoPendingUpdate`
+    ///
+    /// # Events
+    ///
+    /// Emits `ThresholdUpdateExecuted`.
     pub fn execute_threshold_update(env: Env, who: Address) -> Result<(), MultisigError> {
         who.require_auth();
         assert_signer(&read_signers(&env)?, &who)?;
@@ -389,6 +481,16 @@ impl MultisigAdminContract {
         Ok(())
     }
 
+    /// Cancels the pending threshold change. Only the signer who proposed it can cancel it.
+    ///
+    /// # Authorization
+    ///
+    /// `who` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `MultisigError::Unauthorized`
+    /// - `MultisigError::NoPendingUpdate`
     pub fn cancel_threshold_update(env: Env, who: Address) -> Result<(), MultisigError> {
         who.require_auth();
         if pending(&env)?.0 != who {
@@ -398,10 +500,16 @@ impl MultisigAdminContract {
         Ok(())
     }
 
+    /// Returns the pending threshold change as `(new_threshold, eta)`.
     pub fn get_pending_threshold_update(env: Env) -> Result<(u32, u64), MultisigError> {
         pending(&env).map(|(_, t, eta)| (t, eta))
     }
 
+    /// Returns the number of approvals a proposal needs.
+    ///
+    /// # Errors
+    ///
+    /// - `MultisigError::NotInitialized`
     pub fn get_threshold(env: Env) -> Result<u32, MultisigError> {
         read_threshold(&env)
     }

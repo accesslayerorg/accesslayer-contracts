@@ -39,6 +39,22 @@ fn lock_key(id: u64) -> Key {
 
 #[contractimpl]
 impl VoteEscrowContract {
+    /// Locks `amount` of `key_id` for `holder` until `unlock_ledger` and returns the lock id. The
+    /// lock length must be within the minimum and maximum lock periods.
+    ///
+    /// # Authorization
+    ///
+    /// `holder` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::InvalidAmount`
+    /// - `Error::InvalidUnlock`
+    /// - `Error::Overflow`
+    ///
+    /// # Events
+    ///
+    /// Emits `locked`.
     pub fn lock(
         e: Env,
         holder: Address,
@@ -80,6 +96,20 @@ impl VoteEscrowContract {
         Ok(id)
     }
 
+    /// Moves the unlock ledger of lock `id` later, within the maximum lock period.
+    ///
+    /// # Authorization
+    ///
+    /// `holder` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::LockNotFound`
+    /// - `Error::CannotShorten`
+    ///
+    /// # Events
+    ///
+    /// Emits `extended`.
     pub fn extend_lock(
         e: Env,
         holder: Address,
@@ -108,6 +138,17 @@ impl VoteEscrowContract {
         Ok(())
     }
 
+    /// Adds `amount` to lock `id`.
+    ///
+    /// # Authorization
+    ///
+    /// `holder` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::InvalidAmount`
+    /// - `Error::LockNotFound`
+    /// - `Error::Overflow`
     pub fn increase_lock(e: Env, holder: Address, id: u64, amount: i128) -> Result<(), Error> {
         holder.require_auth();
         if amount <= 0 {
@@ -126,6 +167,13 @@ impl VoteEscrowContract {
         Ok(())
     }
 
+    /// Returns the voting power of lock `id` at `at_ledger`. Power decays linearly to 0 at the
+    /// unlock ledger.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::LockNotFound`
+    /// - `Error::Overflow`
     pub fn voting_power(e: Env, id: u64, at_ledger: u64) -> Result<i128, Error> {
         let lock: Lock = e
             .storage()
@@ -143,6 +191,20 @@ impl VoteEscrowContract {
             .map(|v| v / duration as i128)
     }
 
+    /// Withdraws lock `id` after its unlock ledger and returns the locked amount.
+    ///
+    /// # Authorization
+    ///
+    /// `holder` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::LockNotFound`
+    /// - `Error::LockActive`
+    ///
+    /// # Events
+    ///
+    /// Emits `withdraw`.
     pub fn withdraw(e: Env, holder: Address, id: u64) -> Result<i128, Error> {
         holder.require_auth();
         let lock: Lock = e
@@ -165,6 +227,7 @@ impl VoteEscrowContract {
         Ok(lock.amount)
     }
 
+    /// Returns lock `id`, if it exists.
     pub fn get_lock(e: Env, id: u64) -> Option<Lock> {
         e.storage().persistent().get(&lock_key(id))
     }

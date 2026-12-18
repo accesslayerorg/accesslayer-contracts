@@ -46,6 +46,16 @@ pub struct TimelockContract;
 
 #[contractimpl]
 impl TimelockContract {
+    /// Initializes the timelock with `admin` and the minimum delay, in seconds, between queuing
+    /// and executing an action. A `min_delay` of 0 uses `DEFAULT_MIN_DELAY` (48 hours).
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `TimelockError::AlreadyInitialized`
     pub fn initialize(env: Env, admin: Address, min_delay: u64) -> Result<(), TimelockError> {
         if env.storage().instance().has(&DataKey::Admin) {
             return Err(TimelockError::AlreadyInitialized);
@@ -68,6 +78,16 @@ impl TimelockContract {
         Ok(())
     }
 
+    /// Changes the minimum delay, in seconds, for actions queued from now on.
+    ///
+    /// # Authorization
+    ///
+    /// The stored admin must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `TimelockError::NotInitialized`
+    /// - `TimelockError::InvalidDelay` if `new_delay` is 0.
     pub fn set_min_delay(env: Env, new_delay: u64) -> Result<(), TimelockError> {
         Self::require_admin_auth(&env)?;
         if new_delay == 0 {
@@ -77,6 +97,11 @@ impl TimelockContract {
         Ok(())
     }
 
+    /// Returns the timelock admin.
+    ///
+    /// # Errors
+    ///
+    /// - `TimelockError::NotInitialized`
     pub fn admin(env: Env) -> Result<Address, TimelockError> {
         env.storage()
             .instance()
@@ -84,6 +109,7 @@ impl TimelockContract {
             .ok_or(TimelockError::NotInitialized)
     }
 
+    /// Returns the minimum delay in seconds, or `DEFAULT_MIN_DELAY` before initialization.
     pub fn min_delay(env: Env) -> u64 {
         env.storage()
             .instance()
@@ -91,6 +117,7 @@ impl TimelockContract {
             .unwrap_or(DEFAULT_MIN_DELAY)
     }
 
+    /// Returns every action that is queued and not yet executed or cancelled.
     pub fn get_queued_actions(env: Env) -> Vec<QueuedAction> {
         let ids: Vec<u64> = env
             .storage()
@@ -111,6 +138,11 @@ impl TimelockContract {
         out
     }
 
+    /// Returns queued action `action_id`.
+    ///
+    /// # Errors
+    ///
+    /// - `TimelockError::ActionNotFound`
     pub fn get_action(env: Env, action_id: u64) -> Result<QueuedAction, TimelockError> {
         env.storage()
             .persistent()
@@ -118,11 +150,31 @@ impl TimelockContract {
             .ok_or(TimelockError::ActionNotFound)
     }
 
+    /// Returns the seconds left before action `action_id` can be executed, or 0 once it can.
+    ///
+    /// # Errors
+    ///
+    /// - `TimelockError::ActionNotFound`
     pub fn time_remaining(env: Env, action_id: u64) -> Result<u64, TimelockError> {
         let action = Self::get_action(env.clone(), action_id)?;
         Ok(action.eta.saturating_sub(env.ledger().timestamp()))
     }
 
+    /// Queues an action of `action_type` with `params` to run at `eta`, and returns its id.
+    /// `eta` must be at least the minimum delay from now.
+    ///
+    /// # Authorization
+    ///
+    /// The stored admin must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `TimelockError::NotInitialized`
+    /// - `TimelockError::MinDelayNotMet`
+    ///
+    /// # Events
+    ///
+    /// Emits `ActionQueued`.
     pub fn queue_action(
         env: Env,
         action_type: Symbol,
@@ -176,6 +228,22 @@ impl TimelockContract {
         Ok(id)
     }
 
+    /// Marks action `action_id` as executed once its `eta` has passed and removes it from the
+    /// queue. The timelock records the execution; it does not call another contract.
+    ///
+    /// # Authorization
+    ///
+    /// The stored admin must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `TimelockError::NotInitialized`
+    /// - `TimelockError::ActionNotFound`
+    /// - `TimelockError::TimeRemaining`
+    ///
+    /// # Events
+    ///
+    /// Emits `ActionExecuted`.
     pub fn execute_action(env: Env, action_id: u64) -> Result<(), TimelockError> {
         Self::require_admin_auth(&env)?;
 
@@ -203,6 +271,20 @@ impl TimelockContract {
         Ok(())
     }
 
+    /// Cancels queued action `action_id` and removes it from the queue.
+    ///
+    /// # Authorization
+    ///
+    /// The stored admin must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `TimelockError::NotInitialized`
+    /// - `TimelockError::ActionNotFound`
+    ///
+    /// # Events
+    ///
+    /// Emits `ActionCancelled`.
     pub fn cancel_action(env: Env, action_id: u64) -> Result<(), TimelockError> {
         Self::require_admin_auth(&env)?;
 

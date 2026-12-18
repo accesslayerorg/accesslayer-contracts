@@ -1,4 +1,4 @@
-.PHONY: fmt fmt-check clippy test check ci wasm bindings bindings-check
+.PHONY: fmt fmt-check clippy test check contract-docs ci wasm bindings bindings-check
 
 ## Code formatting targets
 fmt:
@@ -18,6 +18,10 @@ test:
 ## Basic compilation check
 check:
 	cargo check --workspace
+
+## Every contract entrypoint has a doc comment naming its signers and errors
+contract-docs:
+	node scripts/check-contract-docs.mjs
 
 ## Refresh the committed WASM test fixture used by the upgrade tests.
 ##
@@ -53,9 +57,9 @@ bindings-check:
 	@git diff --exit-code -- bindings || (echo "Generated bindings are out of date. Commit the result of 'make bindings'."; exit 1)
 	@test -z "$$(git status --porcelain -- bindings)" || (git status --porcelain -- bindings; echo "Untracked generated binding files - commit them."; exit 1)
 
-## Full CI workflow: runs format check, lint, tests, and compilation
+## Full CI workflow: runs format check, entrypoint docs check, lint, tests, and compilation
 ## This is the standard check sequence to run before pushing to a branch
-ci: fmt-check clippy test check
+ci: fmt-check contract-docs clippy test check
 	@echo "✓ All CI checks passed"
 
 ## Convenience alias for running format checks and fixes

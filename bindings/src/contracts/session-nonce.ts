@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: session-nonce
-// Interface SHA-256: 25de543bc9800efbd8de420765c323855134d4cfda2d3cf9a547b1c724500caf
+// Interface SHA-256: cab963c28c52a23cbe52f7ae8aa137af3b71dfefc7f03cda65fc8f88fddfffd0
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -85,6 +85,11 @@ export interface Client {
    * is rejected with [`SessionNonceError::NonceAlreadyUsed`] and leaves
    * state untouched. Requires the wallet's authorization so a third party
    * cannot advance (and thereby invalidate) another wallet's nonce.
+   * 
+   * # Errors
+   * 
+   * - `SessionNonceError::NonceAlreadyUsed`
+   * - `SessionNonceError::NonceOverflow`
    */
   consume_nonce: ({wallet, nonce}: {wallet: string, nonce: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Result<u64>>>
 
@@ -107,7 +112,7 @@ export class Client extends ContractClient {
   constructor(public readonly options: ContractClientOptions) {
     super(
       new ContractSpec([ "AAAAAAAAAERSZXR1cm5zIHRoZSBjdXJyZW50IChuZXh0IHVudXNlZCkgbm9uY2UgZm9yIGB3YWxsZXRgLiBTdGFydHMgYXQgYDBgLgAAAAlnZXRfbm9uY2UAAAAAAAABAAAAAAAAAAZ3YWxsZXQAAAAAABMAAAABAAAABg==",
-        "AAAAAAAAAcJWYWxpZGF0ZXMgYW5kIGNvbnN1bWVzIGBub25jZWAgZm9yIGB3YWxsZXRgLgoKYG5vbmNlYCBtdXN0IGVxdWFsIFtgZ2V0X25vbmNlYF0oU2VsZjo6Z2V0X25vbmNlKTsgb24gc3VjY2VzcyB0aGUKc3RvcmVkIG5vbmNlIGlzIGluY3JlbWVudGVkLCBgQWN0aW9uRXhlY3V0ZWRgIGlzIGVtaXR0ZWQgd2l0aCB0aGUKY29uc3VtZWQgbm9uY2UsIGFuZCB0aGUgbmV3IGN1cnJlbnQgbm9uY2UgaXMgcmV0dXJuZWQuIEFueSBvdGhlciB2YWx1ZQppcyByZWplY3RlZCB3aXRoIFtgU2Vzc2lvbk5vbmNlRXJyb3I6Ok5vbmNlQWxyZWFkeVVzZWRgXSBhbmQgbGVhdmVzCnN0YXRlIHVudG91Y2hlZC4gUmVxdWlyZXMgdGhlIHdhbGxldCdzIGF1dGhvcml6YXRpb24gc28gYSB0aGlyZCBwYXJ0eQpjYW5ub3QgYWR2YW5jZSAoYW5kIHRoZXJlYnkgaW52YWxpZGF0ZSkgYW5vdGhlciB3YWxsZXQncyBub25jZS4AAAAAAA1jb25zdW1lX25vbmNlAAAAAAAAAgAAAAAAAAAGd2FsbGV0AAAAAAATAAAAAAAAAAVub25jZQAAAAAAAAYAAAABAAAD6QAAAAYAAAfQAAAAEVNlc3Npb25Ob25jZUVycm9yAAAA",
+        "AAAAAAAAAhpWYWxpZGF0ZXMgYW5kIGNvbnN1bWVzIGBub25jZWAgZm9yIGB3YWxsZXRgLgoKYG5vbmNlYCBtdXN0IGVxdWFsIFtgZ2V0X25vbmNlYF0oU2VsZjo6Z2V0X25vbmNlKTsgb24gc3VjY2VzcyB0aGUKc3RvcmVkIG5vbmNlIGlzIGluY3JlbWVudGVkLCBgQWN0aW9uRXhlY3V0ZWRgIGlzIGVtaXR0ZWQgd2l0aCB0aGUKY29uc3VtZWQgbm9uY2UsIGFuZCB0aGUgbmV3IGN1cnJlbnQgbm9uY2UgaXMgcmV0dXJuZWQuIEFueSBvdGhlciB2YWx1ZQppcyByZWplY3RlZCB3aXRoIFtgU2Vzc2lvbk5vbmNlRXJyb3I6Ok5vbmNlQWxyZWFkeVVzZWRgXSBhbmQgbGVhdmVzCnN0YXRlIHVudG91Y2hlZC4gUmVxdWlyZXMgdGhlIHdhbGxldCdzIGF1dGhvcml6YXRpb24gc28gYSB0aGlyZCBwYXJ0eQpjYW5ub3QgYWR2YW5jZSAoYW5kIHRoZXJlYnkgaW52YWxpZGF0ZSkgYW5vdGhlciB3YWxsZXQncyBub25jZS4KCiMgRXJyb3JzCgotIGBTZXNzaW9uTm9uY2VFcnJvcjo6Tm9uY2VBbHJlYWR5VXNlZGAKLSBgU2Vzc2lvbk5vbmNlRXJyb3I6Ok5vbmNlT3ZlcmZsb3dgAAAAAAANY29uc3VtZV9ub25jZQAAAAAAAAIAAAAAAAAABndhbGxldAAAAAAAEwAAAAAAAAAFbm9uY2UAAAAAAAAGAAAAAQAAA+kAAAAGAAAH0AAAABFTZXNzaW9uTm9uY2VFcnJvcgAAAA==",
         "AAAAAQAAAHxQYXlsb2FkIG9mIHRoZSBgQWN0aW9uRXhlY3V0ZWRgIGV2ZW50LgoKRXZlbnQgc2hhcGU6Ci0gdG9waWNzOiBgKFN5bWJvbCgiQWN0aW9uRXhlY3V0ZWQiKSwgd2FsbGV0KWAKLSBkYXRhOiBgQWN0aW9uRXhlY3V0ZWRgAAAAAAAAAA5BY3Rpb25FeGVjdXRlZAAAAAAAAgAAACtUaGUgbm9uY2UgdGhhdCB3YXMgY29uc3VtZWQgYnkgdGhpcyBhY3Rpb24uAAAAAAVub25jZQAAAAAAAAYAAAAgV2FsbGV0IHdob3NlIG5vbmNlIHdhcyBjb25zdW1lZC4AAAAGd2FsbGV0AAAAAAAT",
         "AAAABAAAAAAAAAAAAAAAEVNlc3Npb25Ob25jZUVycm9yAAAAAAAAAgAAAIFUaGUgc3VwcGxpZWQgbm9uY2UgaXMgbm90IHRoZSB3YWxsZXQncyBjdXJyZW50IG5vbmNlOiBpdCB3YXMgYWxyZWFkeQpjb25zdW1lZCAocmVwbGF5KSBvciBpcyBhaGVhZCBvZiB0aGUgY291bnRlciAob3V0IG9mIG9yZGVyKS4AAAAAAAAQTm9uY2VBbHJlYWR5VXNlZAAAAAEAAAA5VGhlIHdhbGxldCdzIG5vbmNlIGNvdW50ZXIgY2Fubm90IGJlIGluY3JlbWVudGVkIGZ1cnRoZXIuAAAAAAAADU5vbmNlT3ZlcmZsb3cAAAAAAAAC" ]),
       options
