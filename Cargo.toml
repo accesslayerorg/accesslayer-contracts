@@ -46,6 +46,7 @@ members = [
     "key-reputation",
     "key-spotlight",
     "leaderboard-contract",
+    "protocol-config-snapshot",
     "protocol-fee-contract",
     "rating-contract",
     "reserve-contract",
