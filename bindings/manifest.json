@@ -33,11 +33,7 @@
       "name": "creator-keys",
       "crate": "creator-keys",
       "crateDir": "creator-keys",
- fix/issue-1478-route-transfers-exact
-      "interfaceSha256": "46836b30a3f1b289579f6ef6918bde1cd48664288700feabb71f626863655524",
-
-      "interfaceSha256": "807e3db3037451c431d1cefb4190c4e4c466257ee2415be1d51653c66953e499",
- main
+      "interfaceSha256": "b12be45726c7c85e34f1d82f6efc8710797741b6e27786483896ffc3cf96e5a0",
       "entrypoints": 544,
       "errorEnums": [
         "AllowanceError",
@@ -292,11 +288,7 @@
       "name": "creator-keys-factory",
       "crate": "creator-keys-factory",
       "crateDir": "creator-keys-factory",
- fix/issue-1478-route-transfers-exact
-      "interfaceSha256": "45b561c48a95c854910ebe2d5bac7bd36b646c3018d40cde4301473ab5eb319e",
-
-      "interfaceSha256": "e9bf705ad76568590b1575aaec59913d8fb5fa339648b2c1bc7487abe468ba23",
- main
+      "interfaceSha256": "2ce07ab411531b4b4a724b25567fe412921880e416e8399625914c3afcd41255",
       "entrypoints": 553,
       "errorEnums": [
         "AllowanceError",
@@ -702,7 +694,7 @@
   "skipped": [
     {
       "crate": "dividend-contract",
-      "reason": "wasm not found (run without --no-build, or pass --wasm-dir)"
+      "reason": "wasm build failed"
     }
   ]
 }

@@ -1,10 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: creator-keys
- fix/issue-1478-route-transfers-exact
-// Interface SHA-256: 46836b30a3f1b289579f6ef6918bde1cd48664288700feabb71f626863655524
-
-// Interface SHA-256: 807e3db3037451c431d1cefb4190c4e4c466257ee2415be1d51653c66953e499
- main
+// Interface SHA-256: b12be45726c7c85e34f1d82f6efc8710797741b6e27786483896ffc3cf96e5a0
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
