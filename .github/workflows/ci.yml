@@ -1,5 +1,8 @@
 name: Contracts CI
 
+# Three separate jobs so a failure shows exactly what broke, and
+# "Re-run failed jobs" repeats only that job instead of the whole pipeline.
+
 on:
   push:
     branches:
@@ -9,10 +12,15 @@ on:
 permissions:
   contents: read
 
-jobs:
-  verify:
-    runs-on: ubuntu-latest
+# A new push to a PR cancels the run for the old commit.
+concurrency:
+  group: contracts-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+jobs:
+  format:
+    name: Format and generated files
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -20,16 +28,10 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
-          toolchain: stable
-          components: rustfmt, clippy
+          components: rustfmt
 
-      - name: Rust versions
-        run: |
-          rustc --version
-          cargo fmt --version
-
-      - name: Check reference vectors are current
-        run: python3 tools/reference/generate_vectors.py --check
+      - name: Check workspace coverage
+        run: python3 scripts/check-workspace-members.py
 
       - name: Check generated error-code references
         run: python3 scripts/generate-error-codes.py --check
@@ -40,11 +42,46 @@ jobs:
       - name: Format check
         run: cargo fmt --all -- --check
 
+      - name: Reference vectors are current
+        run: python3 tools/reference/generate_vectors.py --check
+
+      - name: Every invariant has a test
+        run: node scripts/check-invariants.mjs
+
+  clippy:
+    name: Clippy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: clippy
+
       - name: Clippy
         run: cargo clippy --workspace --all-targets --keep-going -- -D warnings
 
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: test
+
       - name: Test
         run: cargo test --workspace --no-fail-fast
-
-      - name: Invariant coverage check
-        run: node scripts/check-invariants.mjs

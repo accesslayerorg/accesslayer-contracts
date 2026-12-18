@@ -184,6 +184,14 @@
     "value": 4
   },
   {
+    "contract": "batch-trade-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "InvalidMarket",
+    "source": "batch-trade-contract/src/lib.rs",
+    "value": 5
+  },
+  {
     "contract": "bounty-board",
     "description": "",
     "enum": "ContractError",
@@ -2528,6 +2536,38 @@
     "value": 7
   },
   {
+    "contract": "holder-insurance-pool",
+    "description": "",
+    "enum": "Error",
+    "name": "InvalidPrice",
+    "source": "holder-insurance-pool/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "holder-insurance-pool",
+    "description": "",
+    "enum": "Error",
+    "name": "KeyPriceNotSet",
+    "source": "holder-insurance-pool/src/lib.rs",
+    "value": 9
+  },
+  {
+    "contract": "holder-insurance-pool",
+    "description": "",
+    "enum": "Error",
+    "name": "InvalidThresholdBps",
+    "source": "holder-insurance-pool/src/lib.rs",
+    "value": 10
+  },
+  {
+    "contract": "holder-insurance-pool",
+    "description": "",
+    "enum": "Error",
+    "name": "PriceAboveThreshold",
+    "source": "holder-insurance-pool/src/lib.rs",
+    "value": 11
+  },
+  {
     "contract": "holder-milestones",
     "description": "Admin address has not been set.",
     "enum": "ContractError",
@@ -3464,6 +3504,14 @@
     "value": 9
   },
   {
+    "contract": "launch-auction",
+    "description": "A bid, escrow, auction counter, or settlement total overflowed.",
+    "enum": "AuctionError",
+    "name": "ArithmeticOverflow",
+    "source": "launch-auction/src/lib.rs",
+    "value": 10
+  },
+  {
     "contract": "leaderboard-contract",
     "description": "",
     "enum": "Error",
@@ -3912,6 +3960,14 @@
     "value": 5
   },
   {
+    "contract": "protocol-fee-contract",
+    "description": "",
+    "enum": "FeeError",
+    "name": "Deprecated",
+    "source": "protocol-fee-contract/src/lib.rs",
+    "value": 6
+  },
+  {
     "contract": "rating-contract",
     "description": "",
     "enum": "RatingError",
@@ -4190,6 +4246,30 @@
     "name": "AlreadySettled",
     "source": "sealed-launch-auction/src/lib.rs",
     "value": 5
+  },
+  {
+    "contract": "sealed-launch-auction",
+    "description": "",
+    "enum": "Error",
+    "name": "InvalidBid",
+    "source": "sealed-launch-auction/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "sealed-launch-auction",
+    "description": "",
+    "enum": "Error",
+    "name": "BidNotFound",
+    "source": "sealed-launch-auction/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "sealed-launch-auction",
+    "description": "",
+    "enum": "Error",
+    "name": "ArithmeticOverflow",
+    "source": "sealed-launch-auction/src/lib.rs",
+    "value": 8
   },
   {
     "contract": "seasonal-rewards",
@@ -4622,6 +4702,70 @@
     "name": "InvalidDelay",
     "source": "timelock/src/lib.rs",
     "value": 7
+  },
+  {
+    "contract": "treasury-contract",
+    "description": "",
+    "enum": "TreasuryError",
+    "name": "AlreadyInitialized",
+    "source": "treasury-contract/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "treasury-contract",
+    "description": "",
+    "enum": "TreasuryError",
+    "name": "NotInitialized",
+    "source": "treasury-contract/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "treasury-contract",
+    "description": "",
+    "enum": "TreasuryError",
+    "name": "Unauthorized",
+    "source": "treasury-contract/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "treasury-contract",
+    "description": "",
+    "enum": "TreasuryError",
+    "name": "InvalidAmount",
+    "source": "treasury-contract/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "treasury-contract",
+    "description": "",
+    "enum": "TreasuryError",
+    "name": "InvalidSplit",
+    "source": "treasury-contract/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "treasury-contract",
+    "description": "",
+    "enum": "TreasuryError",
+    "name": "ArithmeticOverflow",
+    "source": "treasury-contract/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "treasury-contract",
+    "description": "",
+    "enum": "TreasuryError",
+    "name": "InsufficientBalance",
+    "source": "treasury-contract/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "treasury-contract",
+    "description": "",
+    "enum": "TreasuryError",
+    "name": "LengthMismatch",
+    "source": "treasury-contract/src/lib.rs",
+    "value": 8
   },
   {
     "contract": "treasury-diversification",

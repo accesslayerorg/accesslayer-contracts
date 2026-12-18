@@ -1,7 +1,7 @@
 # Pull Request Documentation: Issue #680
 
 ## Executive Summary
-This PR addresses Issue #680 by implementing an integration test suite and supporting core contract logic for buy transactions that split fees between the protocol treasury and the creator's fee recipient according to configured basis points.
+This PR addresses Issue #680 by introducing an integration test suite and the underlying contract logic for buy transactions, ensuring fees are correctly split between the protocol treasury and the creator's fee recipient based on the configured basis points.
 
 ## Issue #680 Requirements & Fulfillment
 
