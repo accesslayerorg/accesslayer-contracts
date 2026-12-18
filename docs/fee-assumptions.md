@@ -112,3 +112,12 @@ crossing event caused by that trade reports volume after it is added. A
 contract cannot execute solely because time passed, so expiry events occur
 only when a later successful trade observes the change. No event is emitted
 when the fee remains unchanged.
+
+This per-key rolling-volume measure is specifically a **fee-bracket input**;
+it must not be conflated with wallet incentive volume. `key-analytics` currently
+reads creator-keys cumulative gross volume, while LP rewards accrue fees and
+seasonal/discount contracts accept caller-submitted wallet statistics. Those
+surfaces are not currently a common, authenticated eligible-volume pipeline.
+The intended incentive-volume policy, reference cases, and required migration
+work are recorded in
+[contract-lifecycle-economics-hardening.md](contract-lifecycle-economics-hardening.md#eligible-volume-policy-and-consumer-boundary).

@@ -110,6 +110,8 @@ pub fn all_entries(env: &Env) -> std::vec::Vec<Entry> {
             keys::holder_insurance_pool::Key::Cover(1u64),
             keys::holder_insurance_pool::Key::KeyTotal(addr(env, 1)),
             keys::holder_insurance_pool::Key::Trigger(addr(env, 1)),
+            keys::holder_insurance_pool::Key::KeyPrice(addr(env, 1)),
+            keys::holder_insurance_pool::Key::TotalCover,
         ],
         &mut out,
     );
@@ -220,6 +222,7 @@ pub fn all_entries(env: &Env) -> std::vec::Vec<Entry> {
             keys::sealed_launch_auction::Key::Next,
             keys::sealed_launch_auction::Key::Auction(1u32),
             keys::sealed_launch_auction::Key::Bids(1u32),
+            keys::sealed_launch_auction::Key::Allocation(1u32, addr(env, 2)),
         ],
         &mut out,
     );
@@ -403,7 +406,13 @@ pub fn all_entries(env: &Env) -> std::vec::Vec<Entry> {
         encode(
             env,
             "DataKey",
-            std::vec![K::Admin, K::PendingAdmin, K::NextVestId, K::Vest(1u64),],
+            std::vec![
+                K::Admin,
+                K::PendingAdmin,
+                K::NextVestId,
+                K::Vest(1u64),
+                K::VestBumpedAt(1u64),
+            ],
             &mut out,
         );
     }

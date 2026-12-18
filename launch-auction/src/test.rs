@@ -309,6 +309,44 @@ fn test_cannot_bid_after_expiration() {
     );
 }
 
+#[test]
+fn bid_cutoff_is_exclusive_at_end_time() {
+    let env = test_env();
+    let (client, _) = register_launch_auction(&env);
+    let creator = Address::generate(&env);
+    let bidder = Address::generate(&env);
+    let auction_id = client.create_auction(&creator, &1u32, &100u64, &100i128);
+
+    env.ledger().set_timestamp(100);
+    assert_eq!(
+        client.try_place_bid(&bidder, &auction_id, &100i128),
+        Err(Ok(AuctionError::AuctionExpired))
+    );
+    assert_eq!(client.get_escrow_balance(&auction_id, &bidder), 0);
+}
+
+#[test]
+fn equal_bids_at_supply_cutoff_use_earliest_bid_id() {
+    let env = test_env();
+    let (client, _) = register_launch_auction(&env);
+    let creator = Address::generate(&env);
+    let first = Address::generate(&env);
+    let second = Address::generate(&env);
+    let auction_id = client.create_auction(&creator, &1u32, &100u64, &100i128);
+
+    // Both bids share one ledger timestamp; the stable tie key is bid ID.
+    client.place_bid(&first, &auction_id, &500i128);
+    client.place_bid(&second, &auction_id, &500i128);
+    env.ledger().set_timestamp(100);
+    assert_eq!(client.settle_auction(&auction_id), 500);
+    assert_eq!(client.get_allocation(&auction_id, &first), 1);
+    assert_eq!(client.get_allocation(&auction_id, &second), 0);
+    assert_eq!(
+        client.try_settle_auction(&auction_id),
+        Err(Ok(AuctionError::AlreadySettled))
+    );
+}
+
 // Invariant: INV-ESC-002 (allocation never exceeds auction supply).
 #[test]
 fn test_undersubscribed_auction_allocates_to_all_bidders() {

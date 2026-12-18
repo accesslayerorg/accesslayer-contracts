@@ -9,6 +9,7 @@ pub enum Error {
     InvalidAmount = 2,
     SlippageExceeded = 3,
     Overflow = 4,
+    InvalidMarket = 5,
 }
 #[contracttype]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -44,6 +45,9 @@ pub struct KeyMarket {
 use common::keys::batch_trade_contract::Key;
 #[contract]
 pub struct BatchTradeContract;
+
+#[cfg(test)]
+mod test;
 fn quote(m: &KeyMarket, i: &SwapItem) -> Result<SwapResult, Error> {
     if i.amount <= 0 {
         return Err(Error::InvalidAmount);
@@ -55,19 +59,24 @@ fn quote(m: &KeyMarket, i: &SwapItem) -> Result<SwapResult, Error> {
     if p <= 0 {
         return Err(Error::InvalidAmount);
     }
+    if m.fee_bps > 10_000 {
+        return Err(Error::InvalidMarket);
+    }
     let fee = i
         .amount
         .checked_mul(m.fee_bps as i128)
         .ok_or(Error::Overflow)?
         / 10_000;
     let out = i.amount.checked_mul(p).ok_or(Error::Overflow)? / 1_000_000;
-    // INV-SLP-001: impact is computed identically in quote and batch_swap.
-    // Use checked multiplication to avoid silent overflow on large amounts.
-    let impact: u32 = if m.liquidity == 0 {
+    let impact = if m.liquidity <= 0 {
         10_000
     } else {
-        let numer = i.amount.checked_mul(10_000).ok_or(Error::Overflow)?;
-        ((numer / m.liquidity).min(10_000)) as u32
+        i.amount
+            .checked_mul(10_000)
+            .ok_or(Error::Overflow)?
+            .checked_div(m.liquidity)
+            .ok_or(Error::InvalidMarket)?
+            .min(10_000) as u32
     };
     Ok(SwapResult {
         key_id: i.key_id.clone(),
