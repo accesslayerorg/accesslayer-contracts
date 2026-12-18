@@ -43,6 +43,7 @@ pub const AUCTION_RULE_VERSION: u32 = 2;
 
 #[contract]
 pub struct SealedLaunchAuction;
+
 #[cfg(test)]
 mod test;
 #[contractimpl]
