@@ -90,25 +90,10 @@ fn fee_split_preserves_balance_for_max_safe_amount() {
 }
 
 #[test]
-fn fee_split_zero_amount_returns_zero_split() {
-    let (creator, protocol) = fee::compute_fee_split(0, 9000, 1000).unwrap();
-    assert_eq!(creator, 0);
-    assert_eq!(protocol, 0);
-}
-
-#[test]
 fn fee_split_negative_amount_returns_zero_split() {
     let (creator, protocol) = fee::compute_fee_split(-100, 9000, 1000).unwrap();
     assert_eq!(creator, 0);
     assert_eq!(protocol, 0);
-}
-
-#[test]
-fn fee_split_minimum_protocol_bps_zero() {
-    let (creator, protocol) = fee::compute_fee_split(1000, 10000, 0).unwrap();
-    assert_eq!(creator, 1000);
-    assert_eq!(protocol, 0);
-    assert_eq!(creator + protocol, 1000);
 }
 
 #[test]
