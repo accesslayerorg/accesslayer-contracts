@@ -8,7 +8,7 @@
       "name": "batch-trade-contract",
       "crate": "batch-trade-contract",
       "crateDir": "batch-trade-contract",
-      "interfaceSha256": "ad4c537f4567493fcbd6986fa6935569dce20a0b5242beb1deb944bfe5bbdc78",
+      "interfaceSha256": "ae5c42223c2de7120d557fb31c8054c7a5743449f39db4a6da6ba328d31d74ed",
       "entrypoints": 3,
       "errorEnums": [
         "Error"
@@ -33,7 +33,11 @@
       "name": "creator-keys",
       "crate": "creator-keys",
       "crateDir": "creator-keys",
+ fix/issue-1478-route-transfers-exact
       "interfaceSha256": "46836b30a3f1b289579f6ef6918bde1cd48664288700feabb71f626863655524",
+
+      "interfaceSha256": "807e3db3037451c431d1cefb4190c4e4c466257ee2415be1d51653c66953e499",
+ main
       "entrypoints": 544,
       "errorEnums": [
         "AllowanceError",
@@ -288,7 +292,11 @@
       "name": "creator-keys-factory",
       "crate": "creator-keys-factory",
       "crateDir": "creator-keys-factory",
+ fix/issue-1478-route-transfers-exact
       "interfaceSha256": "45b561c48a95c854910ebe2d5bac7bd36b646c3018d40cde4301473ab5eb319e",
+
+      "interfaceSha256": "e9bf705ad76568590b1575aaec59913d8fb5fa339648b2c1bc7487abe468ba23",
+ main
       "entrypoints": 553,
       "errorEnums": [
         "AllowanceError",
@@ -444,8 +452,8 @@
       "name": "launch-auction",
       "crate": "launch-auction",
       "crateDir": "launch-auction",
-      "interfaceSha256": "4e714ea65600a506053a2c3d4af4cc45e27e40d6cab05e877b0f83ce583a5e42",
-      "entrypoints": 9,
+      "interfaceSha256": "5f3c45fbf1d31c8ae33e124396f2a342c78b4255992fe67cbdb4d1aed57d57a7",
+      "entrypoints": 10,
       "errorEnums": [
         "AuctionError",
         "Error"
@@ -558,8 +566,8 @@
       "name": "sealed-launch-auction",
       "crate": "sealed-launch-auction",
       "crateDir": "sealed-launch-auction",
-      "interfaceSha256": "206ffd03ea120c7c48e7a3dd021b16fa271b69748ea0b0eaf35321f71b5161bc",
-      "entrypoints": 4,
+      "interfaceSha256": "b06d4f0e9204cd27acf200a57174f50239ab3a3f93f7886da13d4ea68fcee604",
+      "entrypoints": 7,
       "errorEnums": [
         "Error",
         "Error_2"
