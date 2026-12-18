@@ -2632,6 +2632,19 @@ pub enum FeatureKey {
     MergeProposal(u32),
     MergeVote(u32, Address),
     MergeSnapshotWeight(u32, Address),
+    /// Proposal-time liquid balance per source/target key and holder. Additive
+    /// migration key used to reject execution against stale merge snapshots.
+    MergeSnapshotBalance(u32, Address, Address),
+    /// Proposal-time staked balance per source/target key and holder.
+    MergeSnapshotStakedBalance(u32, Address, Address),
+    /// Proposal-time lock state for position-based staking per holder/key.
+    MergeSnapshotStakePositions(u32, Address, Address),
+    /// Proposal-time aggregate reward accounting per key.
+    MergeSnapshotRewardPool(u32, Address),
+    /// Proposal-time simple-staking aggregate per key.
+    MergeSnapshotTotalStaked(u32, Address),
+    /// Proposal-time simple-staking unlock ledger per holder/key.
+    MergeSnapshotStakeUnlock(u32, Address, Address),
     MergeHolders(u32),
     /// Configured XLM Stellar Asset Contract address.
     XlmTokenAddress,
@@ -20248,6 +20261,27 @@ impl CreatorKeysContract {
             .map(|scaled| scaled / 10_000)
     }
 
+    fn read_merge_stake_positions(
+        env: &Env,
+        key_id: &Address,
+        holder: &Address,
+    ) -> Vec<StakePosition> {
+        let next_stake_id: u32 = env
+            .storage()
+            .persistent()
+            .get(&constants::storage::next_stake_id(key_id, holder))
+            .unwrap_or(0);
+        let mut positions = Vec::new(env);
+        for stake_id in 0..next_stake_id {
+            if let Some(position) = env.storage().persistent().get::<_, StakePosition>(
+                &constants::storage::staking_position(key_id, holder, stake_id),
+            ) {
+                positions.push_back(position);
+            }
+        }
+        positions
+    }
+
     fn scale_merge_stakes(
         env: &Env,
         source: &Address,
@@ -20357,6 +20391,13 @@ impl CreatorKeysContract {
         {
             return Err(ContractError::InvalidFeeConfig);
         }
+        if env.storage().persistent().has(
+            &key_ownership_transfer::OwnershipDataKey::ActiveProposal(key_a.clone()),
+        ) || env.storage().persistent().has(
+            &key_ownership_transfer::OwnershipDataKey::ActiveProposal(key_b.clone()),
+        ) {
+            return Err(ContractError::ActionNotPending);
+        }
         let profile_a = read_registered_creator_profile(&env, &key_a)?;
         let profile_b = read_registered_creator_profile(&env, &key_b)?;
         let total_supply = u64::from(profile_a.supply)
@@ -20387,6 +20428,11 @@ impl CreatorKeysContract {
                 holders.push_back(holder);
             }
         }
+        if vote_delegation::key_has_active_delegations(&env, &key_a)
+            || vote_delegation::key_has_active_delegations(&env, &key_b)
+        {
+            return Err(ContractError::ActionNotPending);
+        }
         let proposal = MergeProposal {
             proposal_id,
             key_a: key_a.clone(),
@@ -20399,6 +20445,30 @@ impl CreatorKeysContract {
             total_supply,
             executed: false,
         };
+        for key_id in [&key_a, &key_b] {
+            let reward_pool: StakingRewardsState = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::staking_rewards_pool(key_id))
+                .unwrap_or(StakingRewardsState {
+                    pool: 0,
+                    total_staked: 0,
+                    total_weight: 0,
+                });
+            let total_staked: u32 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::total_staked(key_id))
+                .unwrap_or(0);
+            env.storage().persistent().set(
+                &FeatureKey::MergeSnapshotRewardPool(proposal_id, key_id.clone()),
+                &reward_pool,
+            );
+            env.storage().persistent().set(
+                &FeatureKey::MergeSnapshotTotalStaked(proposal_id, key_id.clone()),
+                &total_staked,
+            );
+        }
         for holder in holders.iter() {
             let balance_a: u32 = env
                 .storage()
@@ -20414,9 +20484,58 @@ impl CreatorKeysContract {
                 .checked_add(u64::from(balance_b))
                 .ok_or(ContractError::Overflow)?;
             env.storage().persistent().set(
-                &FeatureKey::MergeSnapshotWeight(proposal_id, holder),
+                &FeatureKey::MergeSnapshotWeight(proposal_id, holder.clone()),
                 &weight,
             );
+            env.storage().persistent().set(
+                &FeatureKey::MergeSnapshotBalance(proposal_id, key_a.clone(), holder.clone()),
+                &balance_a,
+            );
+            env.storage().persistent().set(
+                &FeatureKey::MergeSnapshotBalance(proposal_id, key_b.clone(), holder.clone()),
+                &balance_b,
+            );
+            let staked_a: u32 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::staked_balance(&key_a, &holder))
+                .unwrap_or(0);
+            let staked_b: u32 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::staked_balance(&key_b, &holder))
+                .unwrap_or(0);
+            env.storage().persistent().set(
+                &FeatureKey::MergeSnapshotStakedBalance(proposal_id, key_a.clone(), holder.clone()),
+                &staked_a,
+            );
+            env.storage().persistent().set(
+                &FeatureKey::MergeSnapshotStakedBalance(proposal_id, key_b.clone(), holder.clone()),
+                &staked_b,
+            );
+            for key_id in [&key_a, &key_b] {
+                env.storage().persistent().set(
+                    &FeatureKey::MergeSnapshotStakePositions(
+                        proposal_id,
+                        key_id.clone(),
+                        holder.clone(),
+                    ),
+                    &Self::read_merge_stake_positions(&env, key_id, &holder),
+                );
+                let unlock_ledger: u32 = env
+                    .storage()
+                    .persistent()
+                    .get(&constants::storage::stake_unlock_ledger(key_id, &holder))
+                    .unwrap_or(0);
+                env.storage().persistent().set(
+                    &FeatureKey::MergeSnapshotStakeUnlock(
+                        proposal_id,
+                        key_id.clone(),
+                        holder.clone(),
+                    ),
+                    &unlock_ledger,
+                );
+            }
         }
         env.storage()
             .persistent()
@@ -20453,6 +20572,13 @@ impl CreatorKeysContract {
             .get(&proposal_key)
             .ok_or(ContractError::ProposalNotFound)?;
         if proposal.executed {
+            return Err(ContractError::ActionNotPending);
+        }
+        if env.storage().persistent().has(
+            &key_ownership_transfer::OwnershipDataKey::ActiveProposal(proposal.key_a.clone()),
+        ) || env.storage().persistent().has(
+            &key_ownership_transfer::OwnershipDataKey::ActiveProposal(proposal.key_b.clone()),
+        ) {
             return Err(ContractError::ActionNotPending);
         }
         let weight: u64 = env
@@ -20526,6 +20652,13 @@ impl CreatorKeysContract {
         if proposal.executed {
             return Err(ContractError::ActionNotPending);
         }
+        if env.storage().persistent().has(
+            &key_ownership_transfer::OwnershipDataKey::ActiveProposal(proposal.key_a.clone()),
+        ) || env.storage().persistent().has(
+            &key_ownership_transfer::OwnershipDataKey::ActiveProposal(proposal.key_b.clone()),
+        ) {
+            return Err(ContractError::ActionNotPending);
+        }
         if u128::from(proposal.votes_for) * 10_000 < u128::from(proposal.total_supply) * 6_600 {
             return Err(ContractError::Unauthorized);
         }
@@ -20536,6 +20669,167 @@ impl CreatorKeysContract {
             .persistent()
             .get(&FeatureKey::MergeHolders(proposal_id))
             .ok_or(ContractError::NoKeyHolders)?;
+        if vote_delegation::key_has_active_delegations(&env, &proposal.key_a)
+            || vote_delegation::key_has_active_delegations(&env, &proposal.key_b)
+        {
+            return Err(ContractError::ActionNotPending);
+        }
+        for key_id in [&proposal.key_a, &proposal.key_b] {
+            let reward_pool: StakingRewardsState = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::staking_rewards_pool(key_id))
+                .unwrap_or(StakingRewardsState {
+                    pool: 0,
+                    total_staked: 0,
+                    total_weight: 0,
+                });
+            let total_staked: u32 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::total_staked(key_id))
+                .unwrap_or(0);
+            let snapshot_reward_pool: Option<StakingRewardsState> =
+                env.storage()
+                    .persistent()
+                    .get(&FeatureKey::MergeSnapshotRewardPool(
+                        proposal_id,
+                        key_id.clone(),
+                    ));
+            let snapshot_total_staked: Option<u32> =
+                env.storage()
+                    .persistent()
+                    .get(&FeatureKey::MergeSnapshotTotalStaked(
+                        proposal_id,
+                        key_id.clone(),
+                    ));
+            if snapshot_reward_pool != Some(reward_pool)
+                || snapshot_total_staked != Some(total_staked)
+            {
+                return Err(ContractError::ActionNotPending);
+            }
+        }
+        // A vote authorizes the exact holder set and per-key balances observed
+        // at proposal time. Trading/transfers after the vote invalidate the
+        // proposal; a fresh proposal is required rather than silently merging
+        // balances that were never represented in the vote snapshot.
+        let current_supply = u64::from(profile_a.supply)
+            .checked_add(u64::from(profile_b.supply))
+            .ok_or(ContractError::Overflow)?;
+        if current_supply != proposal.total_supply {
+            return Err(ContractError::ActionNotPending);
+        }
+        let mut current_holders = env
+            .storage()
+            .persistent()
+            .get::<_, Vec<Address>>(&constants::storage::holder_registry(&proposal.key_a))
+            .unwrap_or(Vec::new(&env));
+        for holder in env
+            .storage()
+            .persistent()
+            .get::<_, Vec<Address>>(&constants::storage::holder_registry(&proposal.key_b))
+            .unwrap_or(Vec::new(&env))
+            .iter()
+        {
+            if !current_holders.contains(&holder) {
+                current_holders.push_back(holder);
+            }
+        }
+        if current_holders.len() != holders.len() {
+            return Err(ContractError::ActionNotPending);
+        }
+        for holder in holders.iter() {
+            if !current_holders.contains(&holder) {
+                return Err(ContractError::ActionNotPending);
+            }
+            let balance_a_key = constants::storage::holder_balance_key(&proposal.key_a, &holder);
+            let balance_b_key = constants::storage::holder_balance_key(&proposal.key_b, &holder);
+            let balance_a: u32 = env.storage().persistent().get(&balance_a_key).unwrap_or(0);
+            let balance_b: u32 = env.storage().persistent().get(&balance_b_key).unwrap_or(0);
+            let snapshot_a: Option<u32> =
+                env.storage()
+                    .persistent()
+                    .get(&FeatureKey::MergeSnapshotBalance(
+                        proposal_id,
+                        proposal.key_a.clone(),
+                        holder.clone(),
+                    ));
+            let snapshot_b: Option<u32> =
+                env.storage()
+                    .persistent()
+                    .get(&FeatureKey::MergeSnapshotBalance(
+                        proposal_id,
+                        proposal.key_b.clone(),
+                        holder.clone(),
+                    ));
+            if snapshot_a != Some(balance_a) || snapshot_b != Some(balance_b) {
+                return Err(ContractError::ActionNotPending);
+            }
+            let staked_a: u32 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::staked_balance(
+                    &proposal.key_a,
+                    &holder,
+                ))
+                .unwrap_or(0);
+            let staked_b: u32 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::staked_balance(
+                    &proposal.key_b,
+                    &holder,
+                ))
+                .unwrap_or(0);
+            let snapshot_staked_a: Option<u32> =
+                env.storage()
+                    .persistent()
+                    .get(&FeatureKey::MergeSnapshotStakedBalance(
+                        proposal_id,
+                        proposal.key_a.clone(),
+                        holder.clone(),
+                    ));
+            let snapshot_staked_b: Option<u32> =
+                env.storage()
+                    .persistent()
+                    .get(&FeatureKey::MergeSnapshotStakedBalance(
+                        proposal_id,
+                        proposal.key_b.clone(),
+                        holder.clone(),
+                    ));
+            if snapshot_staked_a != Some(staked_a) || snapshot_staked_b != Some(staked_b) {
+                return Err(ContractError::ActionNotPending);
+            }
+            for key_id in [&proposal.key_a, &proposal.key_b] {
+                let positions = Self::read_merge_stake_positions(&env, key_id, &holder);
+                let snapshot_positions: Option<Vec<StakePosition>> = env
+                    .storage()
+                    .persistent()
+                    .get(&FeatureKey::MergeSnapshotStakePositions(
+                        proposal_id,
+                        key_id.clone(),
+                        holder.clone(),
+                    ));
+                let unlock_ledger: u32 = env
+                    .storage()
+                    .persistent()
+                    .get(&constants::storage::stake_unlock_ledger(key_id, &holder))
+                    .unwrap_or(0);
+                let snapshot_unlock_ledger: Option<u32> =
+                    env.storage()
+                        .persistent()
+                        .get(&FeatureKey::MergeSnapshotStakeUnlock(
+                            proposal_id,
+                            key_id.clone(),
+                            holder.clone(),
+                        ));
+                if snapshot_positions != Some(positions)
+                    || snapshot_unlock_ledger != Some(unlock_ledger)
+                {
+                    return Err(ContractError::ActionNotPending);
+                }
+            }
+        }
         let mut merged_supply = 0u32;
         for holder in holders.iter() {
             let balance_a_key = constants::storage::holder_balance_key(&proposal.key_a, &holder);
@@ -20597,6 +20891,19 @@ impl CreatorKeysContract {
                 env.storage().persistent().remove(&staked_a_key);
             }
             env.storage().persistent().remove(&staked_b_key);
+            let unlock_a_key = constants::storage::stake_unlock_ledger(&proposal.key_a, &holder);
+            let unlock_b_key = constants::storage::stake_unlock_ledger(&proposal.key_b, &holder);
+            let unlock_a: u32 = env.storage().persistent().get(&unlock_a_key).unwrap_or(0);
+            let unlock_b: u32 = env.storage().persistent().get(&unlock_b_key).unwrap_or(0);
+            let merged_unlock = unlock_a.max(unlock_b);
+            if new_staked_a > 0 && merged_unlock > 0 {
+                env.storage()
+                    .persistent()
+                    .set(&unlock_a_key, &merged_unlock);
+            } else {
+                env.storage().persistent().remove(&unlock_a_key);
+            }
+            env.storage().persistent().remove(&unlock_b_key);
             Self::scale_merge_stakes(
                 &env,
                 &proposal.key_a,
@@ -20612,6 +20919,33 @@ impl CreatorKeysContract {
                 proposal.ratio_b_bps,
             )?;
         }
+
+        let total_staked_a_key = constants::storage::total_staked(&proposal.key_a);
+        let total_staked_b_key = constants::storage::total_staked(&proposal.key_b);
+        let simple_staked_a: u32 = env
+            .storage()
+            .persistent()
+            .get(&total_staked_a_key)
+            .unwrap_or(0);
+        let simple_staked_b: u32 = env
+            .storage()
+            .persistent()
+            .get(&total_staked_b_key)
+            .unwrap_or(0);
+        let merged_simple_staked = Self::scale_merge_u32(simple_staked_a, proposal.ratio_a_bps)?
+            .checked_add(Self::scale_merge_u32(
+                simple_staked_b,
+                proposal.ratio_b_bps,
+            )?)
+            .ok_or(ContractError::Overflow)?;
+        if merged_simple_staked > 0 {
+            env.storage()
+                .persistent()
+                .set(&total_staked_a_key, &merged_simple_staked);
+        } else {
+            env.storage().persistent().remove(&total_staked_a_key);
+        }
+        env.storage().persistent().remove(&total_staked_b_key);
 
         profile_a.supply = merged_supply;
         profile_a.holder_count = holders
