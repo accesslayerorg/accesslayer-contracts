@@ -557,3 +557,99 @@ fn test_gap_in_observations_handled_correctly() {
     let twap = client.get_twap(&key_id, &WINDOW_1H);
     assert_eq!(twap, 500);
 }
+
+#[test]
+fn test_admin_and_config_events_and_no_events_on_failure() {
+    use soroban_sdk::symbol_short;
+
+    let env = Env::default();
+    env.mock_all_auths();
+    let contract_id = env.register(TwapOracleContract, ());
+    let client = TwapOracleContractClient::new(&env, &contract_id);
+    let admin = Address::generate(&env);
+    let new_admin = Address::generate(&env);
+    let rogue = Address::generate(&env);
+    let key_id = Address::generate(&env);
+
+    client.initialize(&admin);
+    let init_events = env.events().all();
+    assert_eq!(init_events.len(), 1);
+    let (_, ti, _) = init_events.get(0).unwrap();
+    assert_eq!(
+        Symbol::try_from_val(&env, &ti.get(0).unwrap()),
+        Ok(symbol_short!("init"))
+    );
+
+    // Duplicate initialize emits no event.
+    assert_eq!(
+        client.try_initialize(&admin),
+        Err(Ok(TwapOracleError::AlreadyInitialized))
+    );
+    assert_eq!(env.events().all().len(), 0);
+
+    // Config change 1: default -> custom emits old & new TwapConfig.
+    client.set_config(&admin, &key_id, &5u32, &43_200u64);
+    let cfg_events1 = env.events().all();
+    assert_eq!(cfg_events1.len(), 1);
+    let (_, tc1, dc1) = cfg_events1.get(0).unwrap();
+    assert_eq!(
+        Symbol::try_from_val(&env, &tc1.get(0).unwrap()),
+        Ok(symbol_short!("cfg_upd"))
+    );
+    let cp1 = TwapConfigUpdatedEvent::try_from_val(&env, &dc1).unwrap();
+    assert_eq!(cp1.old_config.min_observations, DEFAULT_MIN_OBSERVATIONS);
+    assert_eq!(
+        cp1.old_config.max_window_seconds,
+        DEFAULT_MAX_WINDOW_SECONDS
+    );
+    assert_eq!(cp1.new_config.min_observations, 5);
+    assert_eq!(cp1.new_config.max_window_seconds, 43_200);
+
+    // Config change 2: custom -> custom2 via set_config_full captures prior custom config.
+    client.set_config_full(&admin, &key_id, &8u32, &1_800u64, &21_600u64);
+    let (_, _, dc2) = env.events().all().get(0).unwrap();
+    let cp2 = TwapConfigUpdatedEvent::try_from_val(&env, &dc2).unwrap();
+    assert_eq!(cp2.old_config.min_observations, 5);
+    assert_eq!(cp2.old_config.max_window_seconds, 43_200);
+    assert_eq!(cp2.new_config.min_observations, 8);
+    assert_eq!(cp2.new_config.min_window_seconds, 1_800);
+    assert_eq!(cp2.new_config.max_window_seconds, 21_600);
+
+    // Invalid config & unauthorized set_config emit no events.
+    assert_eq!(
+        client.try_set_config(&admin, &key_id, &0u32, &21_600u64),
+        Err(Ok(TwapOracleError::TWAPInvalid))
+    );
+    assert_eq!(env.events().all().len(), 0);
+    assert_eq!(
+        client.try_set_config(&rogue, &key_id, &3u32, &21_600u64),
+        Err(Ok(TwapOracleError::Unauthorized))
+    );
+    assert_eq!(env.events().all().len(), 0);
+
+    // Admin update emits admin_upd with old & new admin; unauthorized emits none.
+    assert_eq!(
+        client.try_set_admin(&rogue, &new_admin),
+        Err(Ok(TwapOracleError::Unauthorized))
+    );
+    assert_eq!(env.events().all().len(), 0);
+
+    client.set_admin(&admin, &new_admin);
+    let admin_events = env.events().all();
+    assert_eq!(admin_events.len(), 1);
+    let (_, ta, da) = admin_events.get(0).unwrap();
+    assert_eq!(
+        Symbol::try_from_val(&env, &ta.get(0).unwrap()),
+        Ok(symbol_short!("admin_upd"))
+    );
+    let ap = TwapAdminUpdatedEvent::try_from_val(&env, &da).unwrap();
+    assert_eq!(ap.old_admin, Some(admin));
+    assert_eq!(ap.new_admin, new_admin);
+
+    // Invalid swap price emits no event.
+    assert_eq!(
+        client.try_record_swap(&key_id, &0),
+        Err(Ok(TwapOracleError::NotPositiveAmount))
+    );
+    assert_eq!(env.events().all().len(), 0);
+}
