@@ -131,9 +131,17 @@ fn read_holding_record(env: &Env, wallet: &Address, key_id: &Address) -> Option<
 }
 
 fn write_holding_record(env: &Env, wallet: &Address, key_id: &Address, record: &HoldingRecord) {
-    env.storage()
-        .persistent()
-        .set(&DataKey::HoldingRecord(wallet.clone(), key_id.clone()), record);
+    let storage_key = DataKey::HoldingRecord(wallet.clone(), key_id.clone());
+    env.storage().persistent().set(&storage_key, record);
+    refresh_persistent(env, &storage_key);
+}
+
+fn refresh_persistent(env: &Env, key: &DataKey) {
+    env.storage().persistent().extend_ttl(
+        key,
+        common::ttl::PERSISTENT_TTL_THRESHOLD,
+        common::ttl::PERSISTENT_TTL_EXTEND_TO,
+    );
 }
 
 /// Build the default four-milestone schedule with the given reward amounts.
@@ -141,10 +149,22 @@ fn default_schedule(env: &Env, rewards: &[i128; 4]) -> MilestoneSchedule {
     MilestoneSchedule {
         milestones: vec![
             env,
-            Milestone { duration_secs: DEFAULT_DURATION_30D,  reward_amount: rewards[0] },
-            Milestone { duration_secs: DEFAULT_DURATION_90D,  reward_amount: rewards[1] },
-            Milestone { duration_secs: DEFAULT_DURATION_180D, reward_amount: rewards[2] },
-            Milestone { duration_secs: DEFAULT_DURATION_365D, reward_amount: rewards[3] },
+            Milestone {
+                duration_secs: DEFAULT_DURATION_30D,
+                reward_amount: rewards[0],
+            },
+            Milestone {
+                duration_secs: DEFAULT_DURATION_90D,
+                reward_amount: rewards[1],
+            },
+            Milestone {
+                duration_secs: DEFAULT_DURATION_180D,
+                reward_amount: rewards[2],
+            },
+            Milestone {
+                duration_secs: DEFAULT_DURATION_365D,
+                reward_amount: rewards[3],
+            },
         ],
     }
 }
@@ -181,6 +201,7 @@ impl HolderMilestonesContract {
             existing.require_auth();
         }
         env.storage().persistent().set(&DataKey::Admin, &admin);
+        refresh_persistent(&env, &DataKey::Admin);
     }
 
     // ── Schedule management (admin only) ──────────────────────────────────────
@@ -210,9 +231,9 @@ impl HolderMilestonesContract {
             return Err(ContractError::InvalidSchedule);
         }
 
-        env.storage()
-            .persistent()
-            .set(&DataKey::Schedule(key_id), &schedule);
+        let storage_key = DataKey::Schedule(key_id);
+        env.storage().persistent().set(&storage_key, &schedule);
+        refresh_persistent(&env, &storage_key);
         Ok(())
     }
 
@@ -236,9 +257,9 @@ impl HolderMilestonesContract {
             return Err(ContractError::InvalidSchedule);
         }
 
-        env.storage()
-            .persistent()
-            .set(&DataKey::Schedule(key_id), &schedule);
+        let storage_key = DataKey::Schedule(key_id);
+        env.storage().persistent().set(&storage_key, &schedule);
+        refresh_persistent(&env, &storage_key);
         Ok(())
     }
 
@@ -301,13 +322,9 @@ impl HolderMilestonesContract {
             return Err(ContractError::InvalidMilestoneIndex);
         }
 
-        let schedule =
-            read_schedule(&env, &key_id).ok_or(ContractError::ScheduleNotFound)?;
+        let schedule = read_schedule(&env, &key_id).ok_or(ContractError::ScheduleNotFound)?;
 
-        let milestone = schedule
-            .milestones
-            .get(milestone_index)
-            .unwrap(); // safe: schedule validated to have MILESTONE_COUNT entries
+        let milestone = schedule.milestones.get(milestone_index).unwrap(); // safe: schedule validated to have MILESTONE_COUNT entries
 
         let mut record =
             read_holding_record(&env, &wallet, &key_id).ok_or(ContractError::HoldingNotStarted)?;
@@ -362,19 +379,17 @@ impl HolderMilestonesContract {
         wallet: Address,
         key_id: Address,
     ) -> Result<MilestoneStatusView, ContractError> {
-        let schedule =
-            read_schedule(&env, &key_id).ok_or(ContractError::ScheduleNotFound)?;
+        let schedule = read_schedule(&env, &key_id).ok_or(ContractError::ScheduleNotFound)?;
 
-        let (held_secs, claimed_mask) =
-            match read_holding_record(&env, &wallet, &key_id) {
-                Some(r) if r.entry_timestamp > 0 => {
-                    let now = env.ledger().timestamp();
-                    let held = now.saturating_sub(r.entry_timestamp);
-                    (held, r.claimed_mask)
-                }
-                Some(r) => (0u64, r.claimed_mask), // exited wallet: no active hold
-                None => (0u64, 0u32),
-            };
+        let (held_secs, claimed_mask) = match read_holding_record(&env, &wallet, &key_id) {
+            Some(r) if r.entry_timestamp > 0 => {
+                let now = env.ledger().timestamp();
+                let held = now.saturating_sub(r.entry_timestamp);
+                (held, r.claimed_mask)
+            }
+            Some(r) => (0u64, r.claimed_mask), // exited wallet: no active hold
+            None => (0u64, 0u32),
+        };
 
         let mut statuses: Vec<MilestoneStatus> = Vec::new(&env);
         for i in 0..MILESTONE_COUNT {

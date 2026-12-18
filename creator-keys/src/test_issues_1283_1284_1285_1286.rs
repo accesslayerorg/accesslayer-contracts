@@ -295,6 +295,36 @@ mod tests {
     }
 
     #[test]
+    fn test_english_auction_zero_increment_cannot_replace_equal_bidder() {
+        let env = Env::default();
+        env.ledger().set_sequence_number(0);
+        let contract_id = env.register(crate::CreatorKeysContract, ());
+        let seller = Address::generate(&env);
+        let key_id = Address::generate(&env);
+        let first = Address::generate(&env);
+        let tie = Address::generate(&env);
+        let auction_id = with_contract_context(&env, &contract_id, || {
+            english_auction::start_english_auction(&env, seller, key_id, 1, 100, 10, 0)
+        })
+        .unwrap();
+
+        with_contract_context(&env, &contract_id, || {
+            english_auction::place_bid(&env, first.clone(), auction_id, 100)
+        })
+        .unwrap();
+        let result = with_contract_context(&env, &contract_id, || {
+            english_auction::place_bid(&env, tie, auction_id, 100)
+        });
+        assert_eq!(result, Err(ContractError::InsufficientPayment));
+        let auction = with_contract_context(&env, &contract_id, || {
+            english_auction::get_auction(&env, auction_id)
+        })
+        .unwrap();
+        assert_eq!(auction.highest_bidder, Some(first));
+        assert_eq!(auction.highest_bid, 100);
+    }
+
+    #[test]
     fn test_english_auction_extension() {
         let env = Env::default();
         env.ledger().set_sequence_number(0);
