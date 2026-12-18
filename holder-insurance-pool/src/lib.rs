@@ -28,6 +28,9 @@ use common::keys::holder_insurance_pool::Key;
 const RESERVE_BPS: u32 = 2_000;
 #[contract]
 pub struct HolderInsurancePool;
+
+#[cfg(test)]
+mod test;
 #[contractimpl]
 impl HolderInsurancePool {
     pub fn initialize(e: Env, admin: Address) -> Result<(), Error> {
