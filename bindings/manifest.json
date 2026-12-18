@@ -9,6 +9,7 @@
       "crate": "batch-trade-contract",
       "crateDir": "batch-trade-contract",
       "interfaceSha256": "b1a265d37ce6d7313f35e9476b9c69cc46113ff93c05f6fe3a0e4de34959e724",
+      "interfaceSha256": "ae5c42223c2de7120d557fb31c8054c7a5743449f39db4a6da6ba328d31d74ed",
       "entrypoints": 3,
       "errorEnums": [
         "Error",
@@ -35,6 +36,7 @@
       "crate": "creator-keys",
       "crateDir": "creator-keys",
       "interfaceSha256": "4b484aeb263b57aca78fbd7e20a771c12e7ab6c649cdab831baff4afdd006bb1",
+      "interfaceSha256": "807e3db3037451c431d1cefb4190c4e4c466257ee2415be1d51653c66953e499",
       "entrypoints": 544,
       "errorEnums": [
         "AllowanceError",
@@ -290,6 +292,7 @@
       "crate": "creator-keys-factory",
       "crateDir": "creator-keys-factory",
       "interfaceSha256": "703e6f6bb12624207db7b616aadb13af98d45722e8e86cf2a99160a846703cdf",
+      "interfaceSha256": "e9bf705ad76568590b1575aaec59913d8fb5fa339648b2c1bc7487abe468ba23",
       "entrypoints": 553,
       "errorEnums": [
         "AllowanceError",
@@ -448,6 +451,8 @@
       "crateDir": "launch-auction",
       "interfaceSha256": "93434b3a913a24e2ee34857b2ed1819c0ba595f41d81b036d2516c2bcc63865c",
       "entrypoints": 9,
+      "interfaceSha256": "5f3c45fbf1d31c8ae33e124396f2a342c78b4255992fe67cbdb4d1aed57d57a7",
+      "entrypoints": 10,
       "errorEnums": [
         "AuctionError",
         "Error"
@@ -563,6 +568,8 @@
       "crateDir": "sealed-launch-auction",
       "interfaceSha256": "e8154cfd136b2c6dcfbce63571f8fc560c428497656307e8531b5e855af7b874",
       "entrypoints": 4,
+      "interfaceSha256": "b06d4f0e9204cd27acf200a57174f50239ab3a3f93f7886da13d4ea68fcee604",
+      "entrypoints": 7,
       "errorEnums": [
         "Error",
         "Error_2"

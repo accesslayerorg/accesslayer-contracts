@@ -222,6 +222,7 @@ pub fn all_entries(env: &Env) -> std::vec::Vec<Entry> {
             keys::sealed_launch_auction::Key::Next,
             keys::sealed_launch_auction::Key::Auction(1u32),
             keys::sealed_launch_auction::Key::Bids(1u32),
+            keys::sealed_launch_auction::Key::Allocation(1u32, addr(env, 2)),
         ],
         &mut out,
     );

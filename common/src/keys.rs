@@ -334,6 +334,8 @@ pub mod safe_mode_contract {
 
 /// Storage keys of the `sealed-launch-auction` contract.
 pub mod sealed_launch_auction {
+    use soroban_sdk::Address;
+
     crate::storage_keys! {
         /// Moved from `sealed-launch-auction/src/lib.rs`; encodings are unchanged.
         #[derive(Clone)]
@@ -342,6 +344,8 @@ pub mod sealed_launch_auction {
             Next => Persistent,
             Auction(u32) => Persistent,
             Bids(u32) => Persistent,
+            /// Total allocated quantity per bidder after deterministic settlement.
+            Allocation(u32, Address) => Persistent,
         }
     }
 }
