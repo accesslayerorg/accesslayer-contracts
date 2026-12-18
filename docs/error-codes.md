@@ -198,6 +198,26 @@ Returned by [`get_reputation`](../creator-keys/src/lib.rs) and
 The zero floor never surfaces as an error: a negative delta that would push the
 score below zero saturates at zero instead of reverting.
 
+## Lifecycle/economics contract error additions
+
+The following ABI additions and reused errors apply to the cross-contract
+hardening work; numeric values are appended and existing values are unchanged.
+
+| Contract | Code | Variant | Trigger |
+| --- | ---: | --- | --- |
+| `creator-keys` | `75` | `ActionNotPending` | A merge proposal is already executed, a live ownership handover or active vote delegation blocks it, or execution detects changed proposal-time supply, holders, liquid/staked balances, stake positions, unlock ledgers, simple-staking aggregates, or reward-pool state. The safe recovery is to resolve the handover/delegation or create a fresh merge proposal. |
+| `launch-auction` | `10` | `ArithmeticOverflow` | Checked auction ID, end-time, bid ID, escrow, or raised-amount arithmetic overflows. |
+| `sealed-launch-auction` | `6` | `InvalidBid` | Reveal price is below reserve, quantity is zero, or deposit does not cover `price * quantity`. |
+| `sealed-launch-auction` | `7` | `BidNotFound` | The authenticated bidder has no unrevealed bid to reveal for the auction. |
+| `sealed-launch-auction` | `8` | `ArithmeticOverflow` | Auction phase arithmetic, bid funding multiplication, or settlement fill arithmetic overflows. |
+| `batch-trade-contract` | `5` | `InvalidMarket` | A quote uses a fee above 10,000 bps or encounters invalid market parameters. |
+
+The batch-trade contract remains quote-only and does not make token/external
+calls; the auction contracts maintain internal accounting rather than
+transferring refunds. See
+[the lifecycle/economics hardening note](contract-lifecycle-economics-hardening.md)
+for the applicable transaction boundaries and compatibility limits.
+
 ---
 
 ## `AllowanceError` Reference (Key Transfer Allowances)
