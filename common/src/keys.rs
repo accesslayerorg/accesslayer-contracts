@@ -179,6 +179,8 @@ pub mod holder_insurance_pool {
             Cover(u64) => Persistent,
             KeyTotal(Address) => Persistent,
             Trigger(Address) => Persistent,
+            KeyPrice(Address) => Persistent,
+            TotalCover => Persistent,
         }
     }
 }
@@ -577,6 +579,7 @@ pub mod vesting_contract {
             PendingAdmin => Instance,
             NextVestId => Instance,
             Vest(u64) => Persistent,
+            VestBumpedAt(u64) => Persistent,
         }
     }
 }
