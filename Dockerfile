@@ -17,6 +17,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     git \
     jq \
+    libdbus-1-3 \
+    libudev1 \
     && rm -rf /var/lib/apt/lists/*
 
 RUN rustup target add wasm32v1-none
