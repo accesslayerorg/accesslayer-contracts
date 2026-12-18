@@ -82,6 +82,10 @@ fn write_registry_count(env: &Env, count: u32) {
 #[contractimpl]
 impl CreatorKeysFactory {
     /// One-time setup: the admin and the uploaded `creator-keys` wasm hash to deploy.
+    ///
+    /// # Errors
+    ///
+    /// - `FactoryError::AlreadyInitialised`
     pub fn initialise(env: Env, admin: Address, wasm_hash: BytesN<32>) -> Result<(), FactoryError> {
         if env.storage().instance().has(&DataKey::Admin) {
             return Err(FactoryError::AlreadyInitialised);
@@ -93,6 +97,15 @@ impl CreatorKeysFactory {
     }
 
     /// Admin allows or disallows a creator wallet to call `deploy_key`.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `FactoryError::Unauthorized`
+    /// - `FactoryError::NotInitialised`
     pub fn set_creator_allowed(
         env: Env,
         admin: Address,
@@ -111,6 +124,15 @@ impl CreatorKeysFactory {
 
     /// Deploys a new key contract for `creator` and records its address.
     /// Only the admin or a whitelisted creator may call it.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `FactoryError::Unauthorized`
+    /// - `FactoryError::NotInitialised`
     pub fn deploy_key(
         env: Env,
         caller: Address,
@@ -161,6 +183,17 @@ impl CreatorKeysFactory {
     }
 
     /// Deploy and initialize a creator key in one transaction.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `FactoryError::Unauthorized`
+    /// - `FactoryError::InvalidConfig`
+    /// - `FactoryError::NotInitialised`
+    /// - `FactoryError::InitialisationFailed`
     pub fn deploy_key_with_config(
         env: Env,
         caller: Address,
@@ -242,6 +275,15 @@ impl CreatorKeysFactory {
 
     /// Removes a key from the factory registry when the deployed contract is deprecated.
     /// Only the creator of that key or the admin may do so.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `FactoryError::Unauthorized`
+    /// - `FactoryError::NotInitialised`
     pub fn remove_key(
         env: Env,
         caller: Address,

@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: keeper-registry
-// Interface SHA-256: 6ba57013016ce2a94a1c35b4fa4d637d222e3d875e2725823c1595c4c770baf8
+// Interface SHA-256: cddaa572303ab7797773df4e5c961f6cd7f8cd574e35c2b7827053974996439e
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -108,12 +108,30 @@ export interface Client {
    * Construct and simulate a initialize transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Configures the registry. `exclusive_delay` is counted from the
    * initialization ledger; after it, protected entrypoints accept anyone.
+   * 
+   * # Authorization
+   * 
+   * `admin` must authorize the call.
+   * 
+   * # Errors
+   * 
+   * - `KeeperRegistryError::AlreadyInitialized`
+   * - `KeeperRegistryError::InvalidConfiguration`
    */
   initialize: ({admin, governor, bond_token, treasury, min_bond, unbonding_delay, exclusive_delay, keeper_only}: {admin: string, governor: string, bond_token: string, treasury: string, min_bond: i128, unbonding_delay: u32, exclusive_delay: u32, keeper_only: boolean}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a fund_rewards transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Adds protocol fees to the reward pool for the current period.
+   * 
+   * # Authorization
+   * 
+   * `funder` must authorize the call.
+   * 
+   * # Errors
+   * 
+   * - `KeeperRegistryError::InvalidAmount`
+   * - `KeeperRegistryError::NotInitialized`
    */
   fund_rewards: ({funder, amount}: {funder: string, amount: i128}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
@@ -127,6 +145,19 @@ export interface Client {
    * Construct and simulate a slash_keeper transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Slashes up to a keeper's remaining bond for provable misbehaviour.
    * Keepers whose remaining bond falls below the minimum are removed.
+   * 
+   * # Authorization
+   * 
+   * `governor` must authorize the call.
+   * 
+   * # Errors
+   * 
+   * - `KeeperRegistryError::Unauthorized`
+   * - `KeeperRegistryError::InvalidAmount`
+   * - `KeeperRegistryError::NotRegistered`
+   * - `KeeperRegistryError::ArithmeticOverflow`
+   * - `KeeperRegistryError::InsufficientBond`
+   * - `KeeperRegistryError::NotInitialized`
    */
   slash_keeper: ({governor, keeper, amount, evidence_hash}: {governor: string, keeper: string, amount: i128, evidence_hash: Buffer}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
@@ -134,6 +165,12 @@ export interface Client {
    * Construct and simulate a record_action transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Representative keeper-only entrypoint. During the exclusive window only
    * active bonded keepers may call it; afterwards it is permissionless.
+   * 
+   * # Errors
+   * 
+   * - `KeeperRegistryError::ArithmeticOverflow`
+   * - `KeeperRegistryError::NotInitialized`
+   * - `KeeperRegistryError::NotRegistered`
    */
   record_action: ({caller, success}: {caller: string, success: boolean}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
@@ -141,18 +178,48 @@ export interface Client {
    * Construct and simulate a advance_period transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Advances the reward period; successful-action counters reset on the
    * next action or distribution.
+   * 
+   * # Authorization
+   * 
+   * `admin` must authorize the call.
+   * 
+   * # Errors
+   * 
+   * - `KeeperRegistryError::Unauthorized`
+   * - `KeeperRegistryError::ArithmeticOverflow`
+   * - `KeeperRegistryError::NotInitialized`
    */
   advance_period: ({admin}: {admin: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<u64>>>
 
   /**
    * Construct and simulate a register_keeper transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Locks `bond` tokens and adds `keeper` to the active registry.
+   * 
+   * # Authorization
+   * 
+   * `keeper` must authorize the call.
+   * 
+   * # Errors
+   * 
+   * - `KeeperRegistryError::InvalidAmount`
+   * - `KeeperRegistryError::BondTooLow`
+   * - `KeeperRegistryError::AlreadyRegistered`
+   * - `KeeperRegistryError::NotInitialized`
    */
   register_keeper: ({keeper, bond}: {keeper: string, bond: i128}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a set_keeper_only transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Enables or disables the keeper-only exclusive window.
+   * 
+   * # Authorization
+   * 
+   * `admin` must authorize the call.
+   * 
+   * # Errors
+   * 
+   * - `KeeperRegistryError::Unauthorized`
+   * - `KeeperRegistryError::NotInitialized`
    */
   set_keeper_only: ({admin, enabled, exclusive_delay}: {admin: string, enabled: boolean, exclusive_delay: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
@@ -160,6 +227,16 @@ export interface Client {
    * Construct and simulate a deregister_keeper transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Starts the unbonding delay. The keeper remains active until
    * `finalize_deregistration` is called after the delay elapses.
+   * 
+   * # Authorization
+   * 
+   * `keeper` must authorize the call.
+   * 
+   * # Errors
+   * 
+   * - `KeeperRegistryError::NotRegistered`
+   * - `KeeperRegistryError::UnbondingInProgress`
+   * - `KeeperRegistryError::NotInitialized`
    */
   deregister_keeper: ({keeper}: {keeper: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
@@ -167,12 +244,30 @@ export interface Client {
    * Construct and simulate a distribute_rewards transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Distributes the current reward pool pro-rata to successful actions.
    * Integer dust remains in the pool for the next period.
+   * 
+   * # Errors
+   * 
+   * - `KeeperRegistryError::NoRewardPool`
+   * - `KeeperRegistryError::NoSuccessfulActions`
+   * - `KeeperRegistryError::ArithmeticOverflow`
+   * - `KeeperRegistryError::NotInitialized`
    */
   distribute_rewards: (options?: MethodOptions) => Promise<AssembledTransaction<Result<i128>>>
 
   /**
    * Construct and simulate a finalize_deregistration transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Releases the remaining bond once the unbonding delay has elapsed.
+   * 
+   * # Authorization
+   * 
+   * `keeper` must authorize the call.
+   * 
+   * # Errors
+   * 
+   * - `KeeperRegistryError::NotRegistered`
+   * - `KeeperRegistryError::UnbondingInProgress`
+   * - `KeeperRegistryError::UnbondingNotReady`
+   * - `KeeperRegistryError::NotInitialized`
    */
   finalize_deregistration: ({keeper}: {keeper: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<i128>>>
 
@@ -194,22 +289,22 @@ export class Client extends ContractClient {
   }
   constructor(public readonly options: ContractClientOptions) {
     super(
-      new ContractSpec([ "AAAAAAAAAIRDb25maWd1cmVzIHRoZSByZWdpc3RyeS4gYGV4Y2x1c2l2ZV9kZWxheWAgaXMgY291bnRlZCBmcm9tIHRoZQppbml0aWFsaXphdGlvbiBsZWRnZXI7IGFmdGVyIGl0LCBwcm90ZWN0ZWQgZW50cnlwb2ludHMgYWNjZXB0IGFueW9uZS4AAAAKaW5pdGlhbGl6ZQAAAAAACAAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAAAAAAhnb3Zlcm5vcgAAABMAAAAAAAAACmJvbmRfdG9rZW4AAAAAABMAAAAAAAAACHRyZWFzdXJ5AAAAEwAAAAAAAAAIbWluX2JvbmQAAAALAAAAAAAAAA91bmJvbmRpbmdfZGVsYXkAAAAABAAAAAAAAAAPZXhjbHVzaXZlX2RlbGF5AAAAAAQAAAAAAAAAC2tlZXBlcl9vbmx5AAAAAAEAAAABAAAD6QAAA+0AAAAAAAAH0AAAABNLZWVwZXJSZWdpc3RyeUVycm9yAA==",
-        "AAAAAAAAAD1BZGRzIHByb3RvY29sIGZlZXMgdG8gdGhlIHJld2FyZCBwb29sIGZvciB0aGUgY3VycmVudCBwZXJpb2QuAAAAAAAADGZ1bmRfcmV3YXJkcwAAAAIAAAAAAAAABmZ1bmRlcgAAAAAAEwAAAAAAAAAGYW1vdW50AAAAAAALAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAATS2VlcGVyUmVnaXN0cnlFcnJvcgA=",
+      new ContractSpec([ "AAAAAAAAARxDb25maWd1cmVzIHRoZSByZWdpc3RyeS4gYGV4Y2x1c2l2ZV9kZWxheWAgaXMgY291bnRlZCBmcm9tIHRoZQppbml0aWFsaXphdGlvbiBsZWRnZXI7IGFmdGVyIGl0LCBwcm90ZWN0ZWQgZW50cnlwb2ludHMgYWNjZXB0IGFueW9uZS4KCiMgQXV0aG9yaXphdGlvbgoKYGFkbWluYCBtdXN0IGF1dGhvcml6ZSB0aGUgY2FsbC4KCiMgRXJyb3JzCgotIGBLZWVwZXJSZWdpc3RyeUVycm9yOjpBbHJlYWR5SW5pdGlhbGl6ZWRgCi0gYEtlZXBlclJlZ2lzdHJ5RXJyb3I6OkludmFsaWRDb25maWd1cmF0aW9uYAAAAAppbml0aWFsaXplAAAAAAAIAAAAAAAAAAVhZG1pbgAAAAAAABMAAAAAAAAACGdvdmVybm9yAAAAEwAAAAAAAAAKYm9uZF90b2tlbgAAAAAAEwAAAAAAAAAIdHJlYXN1cnkAAAATAAAAAAAAAAhtaW5fYm9uZAAAAAsAAAAAAAAAD3VuYm9uZGluZ19kZWxheQAAAAAEAAAAAAAAAA9leGNsdXNpdmVfZGVsYXkAAAAABAAAAAAAAAALa2VlcGVyX29ubHkAAAAAAQAAAAEAAAPpAAAD7QAAAAAAAAfQAAAAE0tlZXBlclJlZ2lzdHJ5RXJyb3IA",
+        "AAAAAAAAAMtBZGRzIHByb3RvY29sIGZlZXMgdG8gdGhlIHJld2FyZCBwb29sIGZvciB0aGUgY3VycmVudCBwZXJpb2QuCgojIEF1dGhvcml6YXRpb24KCmBmdW5kZXJgIG11c3QgYXV0aG9yaXplIHRoZSBjYWxsLgoKIyBFcnJvcnMKCi0gYEtlZXBlclJlZ2lzdHJ5RXJyb3I6OkludmFsaWRBbW91bnRgCi0gYEtlZXBlclJlZ2lzdHJ5RXJyb3I6Ok5vdEluaXRpYWxpemVkYAAAAAAMZnVuZF9yZXdhcmRzAAAAAgAAAAAAAAAGZnVuZGVyAAAAAAATAAAAAAAAAAZhbW91bnQAAAAAAAsAAAABAAAD6QAAA+0AAAAAAAAH0AAAABNLZWVwZXJSZWdpc3RyeUVycm9yAA==",
         "AAAAAAAAAEZWaWV3IG9mIGEga2VlcGVyJ3MgcmVjb3JkZWQgcGVyZm9ybWFuY2UuIFVua25vd24ga2VlcGVycyByZXR1cm4gemVyb3MuAAAAAAAMa2VlcGVyX3N0YXRzAAAAAQAAAAAAAAAGa2VlcGVyAAAAAAATAAAAAQAAB9AAAAALS2VlcGVyU3RhdHMA",
-        "AAAAAAAAAIRTbGFzaGVzIHVwIHRvIGEga2VlcGVyJ3MgcmVtYWluaW5nIGJvbmQgZm9yIHByb3ZhYmxlIG1pc2JlaGF2aW91ci4KS2VlcGVycyB3aG9zZSByZW1haW5pbmcgYm9uZCBmYWxscyBiZWxvdyB0aGUgbWluaW11bSBhcmUgcmVtb3ZlZC4AAAAMc2xhc2hfa2VlcGVyAAAABAAAAAAAAAAIZ292ZXJub3IAAAATAAAAAAAAAAZrZWVwZXIAAAAAABMAAAAAAAAABmFtb3VudAAAAAAACwAAAAAAAAANZXZpZGVuY2VfaGFzaAAAAAAAA+4AAAAgAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAATS2VlcGVyUmVnaXN0cnlFcnJvcgA=",
-        "AAAAAAAAAItSZXByZXNlbnRhdGl2ZSBrZWVwZXItb25seSBlbnRyeXBvaW50LiBEdXJpbmcgdGhlIGV4Y2x1c2l2ZSB3aW5kb3cgb25seQphY3RpdmUgYm9uZGVkIGtlZXBlcnMgbWF5IGNhbGwgaXQ7IGFmdGVyd2FyZHMgaXQgaXMgcGVybWlzc2lvbmxlc3MuAAAAAA1yZWNvcmRfYWN0aW9uAAAAAAAAAgAAAAAAAAAGY2FsbGVyAAAAAAATAAAAAAAAAAdzdWNjZXNzAAAAAAEAAAABAAAD6QAAA+0AAAAAAAAH0AAAABNLZWVwZXJSZWdpc3RyeUVycm9yAA==",
+        "AAAAAAAAAbdTbGFzaGVzIHVwIHRvIGEga2VlcGVyJ3MgcmVtYWluaW5nIGJvbmQgZm9yIHByb3ZhYmxlIG1pc2JlaGF2aW91ci4KS2VlcGVycyB3aG9zZSByZW1haW5pbmcgYm9uZCBmYWxscyBiZWxvdyB0aGUgbWluaW11bSBhcmUgcmVtb3ZlZC4KCiMgQXV0aG9yaXphdGlvbgoKYGdvdmVybm9yYCBtdXN0IGF1dGhvcml6ZSB0aGUgY2FsbC4KCiMgRXJyb3JzCgotIGBLZWVwZXJSZWdpc3RyeUVycm9yOjpVbmF1dGhvcml6ZWRgCi0gYEtlZXBlclJlZ2lzdHJ5RXJyb3I6OkludmFsaWRBbW91bnRgCi0gYEtlZXBlclJlZ2lzdHJ5RXJyb3I6Ok5vdFJlZ2lzdGVyZWRgCi0gYEtlZXBlclJlZ2lzdHJ5RXJyb3I6OkFyaXRobWV0aWNPdmVyZmxvd2AKLSBgS2VlcGVyUmVnaXN0cnlFcnJvcjo6SW5zdWZmaWNpZW50Qm9uZGAKLSBgS2VlcGVyUmVnaXN0cnlFcnJvcjo6Tm90SW5pdGlhbGl6ZWRgAAAAAAxzbGFzaF9rZWVwZXIAAAAEAAAAAAAAAAhnb3Zlcm5vcgAAABMAAAAAAAAABmtlZXBlcgAAAAAAEwAAAAAAAAAGYW1vdW50AAAAAAALAAAAAAAAAA1ldmlkZW5jZV9oYXNoAAAAAAAD7gAAACAAAAABAAAD6QAAA+0AAAAAAAAH0AAAABNLZWVwZXJSZWdpc3RyeUVycm9yAA==",
+        "AAAAAAAAARFSZXByZXNlbnRhdGl2ZSBrZWVwZXItb25seSBlbnRyeXBvaW50LiBEdXJpbmcgdGhlIGV4Y2x1c2l2ZSB3aW5kb3cgb25seQphY3RpdmUgYm9uZGVkIGtlZXBlcnMgbWF5IGNhbGwgaXQ7IGFmdGVyd2FyZHMgaXQgaXMgcGVybWlzc2lvbmxlc3MuCgojIEVycm9ycwoKLSBgS2VlcGVyUmVnaXN0cnlFcnJvcjo6QXJpdGhtZXRpY092ZXJmbG93YAotIGBLZWVwZXJSZWdpc3RyeUVycm9yOjpOb3RJbml0aWFsaXplZGAKLSBgS2VlcGVyUmVnaXN0cnlFcnJvcjo6Tm90UmVnaXN0ZXJlZGAAAAAAAAANcmVjb3JkX2FjdGlvbgAAAAAAAAIAAAAAAAAABmNhbGxlcgAAAAAAEwAAAAAAAAAHc3VjY2VzcwAAAAABAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAATS2VlcGVyUmVnaXN0cnlFcnJvcgA=",
         "AAAAAQAAAAAAAAAAAAAAC0tlZXBlclN0YXRzAAAAAAUAAAAAAAAAC2FjdGl2ZV9ib25kAAAAAAsAAAAAAAAADWRlcmVnaXN0ZXJfYXQAAAAAAAPoAAAABAAAAAAAAAASZmFpbGVkX3N1Ym1pc3Npb25zAAAAAAAGAAAAAAAAAA5zbGFzaGVkX2Ftb3VudAAAAAAACwAAAAAAAAASc3VjY2Vzc2Z1bF9hY3Rpb25zAAAAAAAG",
-        "AAAAAAAAAGBBZHZhbmNlcyB0aGUgcmV3YXJkIHBlcmlvZDsgc3VjY2Vzc2Z1bC1hY3Rpb24gY291bnRlcnMgcmVzZXQgb24gdGhlCm5leHQgYWN0aW9uIG9yIGRpc3RyaWJ1dGlvbi4AAAAOYWR2YW5jZV9wZXJpb2QAAAAAAAEAAAAAAAAABWFkbWluAAAAAAAAEwAAAAEAAAPpAAAABgAAB9AAAAATS2VlcGVyUmVnaXN0cnlFcnJvcgA=",
+        "AAAAAAAAARhBZHZhbmNlcyB0aGUgcmV3YXJkIHBlcmlvZDsgc3VjY2Vzc2Z1bC1hY3Rpb24gY291bnRlcnMgcmVzZXQgb24gdGhlCm5leHQgYWN0aW9uIG9yIGRpc3RyaWJ1dGlvbi4KCiMgQXV0aG9yaXphdGlvbgoKYGFkbWluYCBtdXN0IGF1dGhvcml6ZSB0aGUgY2FsbC4KCiMgRXJyb3JzCgotIGBLZWVwZXJSZWdpc3RyeUVycm9yOjpVbmF1dGhvcml6ZWRgCi0gYEtlZXBlclJlZ2lzdHJ5RXJyb3I6OkFyaXRobWV0aWNPdmVyZmxvd2AKLSBgS2VlcGVyUmVnaXN0cnlFcnJvcjo6Tm90SW5pdGlhbGl6ZWRgAAAADmFkdmFuY2VfcGVyaW9kAAAAAAABAAAAAAAAAAVhZG1pbgAAAAAAABMAAAABAAAD6QAAAAYAAAfQAAAAE0tlZXBlclJlZ2lzdHJ5RXJyb3IA",
         "AAAAAQAAAAAAAAAAAAAADEtlZXBlclJlY29yZAAAAAgAAAAAAAAABGJvbmQAAAALAAAAQ0xlZGdlciBhdCB3aGljaCB0aGUga2VlcGVyIHN0b3BzIGJlaW5nIGFjdGl2ZS4gYE5vbmVgIHdoaWxlIGFjdGl2ZS4AAAAADWRlcmVnaXN0ZXJfYXQAAAAAAAPoAAAABAAAAAAAAAASZmFpbGVkX3N1Ym1pc3Npb25zAAAAAAAGAAAAAAAAAAtsYXN0X3BlcmlvZAAAAAAGAAAAAAAAABBwZXJpb2Rfc3VjY2Vzc2VzAAAABgAAAAAAAAANcmVnaXN0ZXJlZF9hdAAAAAAAAAQAAAAAAAAAB3NsYXNoZWQAAAAACwAAAAAAAAASc3VjY2Vzc2Z1bF9hY3Rpb25zAAAAAAAG",
-        "AAAAAAAAAD1Mb2NrcyBgYm9uZGAgdG9rZW5zIGFuZCBhZGRzIGBrZWVwZXJgIHRvIHRoZSBhY3RpdmUgcmVnaXN0cnkuAAAAAAAAD3JlZ2lzdGVyX2tlZXBlcgAAAAACAAAAAAAAAAZrZWVwZXIAAAAAABMAAAAAAAAABGJvbmQAAAALAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAATS2VlcGVyUmVnaXN0cnlFcnJvcgA=",
-        "AAAAAAAAADVFbmFibGVzIG9yIGRpc2FibGVzIHRoZSBrZWVwZXItb25seSBleGNsdXNpdmUgd2luZG93LgAAAAAAAA9zZXRfa2VlcGVyX29ubHkAAAAAAwAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAAAAAAdlbmFibGVkAAAAAAEAAAAAAAAAD2V4Y2x1c2l2ZV9kZWxheQAAAAAEAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAATS2VlcGVyUmVnaXN0cnlFcnJvcgA=",
-        "AAAAAAAAAHhTdGFydHMgdGhlIHVuYm9uZGluZyBkZWxheS4gVGhlIGtlZXBlciByZW1haW5zIGFjdGl2ZSB1bnRpbApgZmluYWxpemVfZGVyZWdpc3RyYXRpb25gIGlzIGNhbGxlZCBhZnRlciB0aGUgZGVsYXkgZWxhcHNlcy4AAAARZGVyZWdpc3Rlcl9rZWVwZXIAAAAAAAABAAAAAAAAAAZrZWVwZXIAAAAAABMAAAABAAAD6QAAA+0AAAAAAAAH0AAAABNLZWVwZXJSZWdpc3RyeUVycm9yAA==",
-        "AAAAAAAAAHlEaXN0cmlidXRlcyB0aGUgY3VycmVudCByZXdhcmQgcG9vbCBwcm8tcmF0YSB0byBzdWNjZXNzZnVsIGFjdGlvbnMuCkludGVnZXIgZHVzdCByZW1haW5zIGluIHRoZSBwb29sIGZvciB0aGUgbmV4dCBwZXJpb2QuAAAAAAAAEmRpc3RyaWJ1dGVfcmV3YXJkcwAAAAAAAAAAAAEAAAPpAAAACwAAB9AAAAATS2VlcGVyUmVnaXN0cnlFcnJvcgA=",
+        "AAAAAAAAARpMb2NrcyBgYm9uZGAgdG9rZW5zIGFuZCBhZGRzIGBrZWVwZXJgIHRvIHRoZSBhY3RpdmUgcmVnaXN0cnkuCgojIEF1dGhvcml6YXRpb24KCmBrZWVwZXJgIG11c3QgYXV0aG9yaXplIHRoZSBjYWxsLgoKIyBFcnJvcnMKCi0gYEtlZXBlclJlZ2lzdHJ5RXJyb3I6OkludmFsaWRBbW91bnRgCi0gYEtlZXBlclJlZ2lzdHJ5RXJyb3I6OkJvbmRUb29Mb3dgCi0gYEtlZXBlclJlZ2lzdHJ5RXJyb3I6OkFscmVhZHlSZWdpc3RlcmVkYAotIGBLZWVwZXJSZWdpc3RyeUVycm9yOjpOb3RJbml0aWFsaXplZGAAAAAAAA9yZWdpc3Rlcl9rZWVwZXIAAAAAAgAAAAAAAAAGa2VlcGVyAAAAAAATAAAAAAAAAARib25kAAAACwAAAAEAAAPpAAAD7QAAAAAAAAfQAAAAE0tlZXBlclJlZ2lzdHJ5RXJyb3IA",
+        "AAAAAAAAAMFFbmFibGVzIG9yIGRpc2FibGVzIHRoZSBrZWVwZXItb25seSBleGNsdXNpdmUgd2luZG93LgoKIyBBdXRob3JpemF0aW9uCgpgYWRtaW5gIG11c3QgYXV0aG9yaXplIHRoZSBjYWxsLgoKIyBFcnJvcnMKCi0gYEtlZXBlclJlZ2lzdHJ5RXJyb3I6OlVuYXV0aG9yaXplZGAKLSBgS2VlcGVyUmVnaXN0cnlFcnJvcjo6Tm90SW5pdGlhbGl6ZWRgAAAAAAAAD3NldF9rZWVwZXJfb25seQAAAAADAAAAAAAAAAVhZG1pbgAAAAAAABMAAAAAAAAAB2VuYWJsZWQAAAAAAQAAAAAAAAAPZXhjbHVzaXZlX2RlbGF5AAAAAAQAAAABAAAD6QAAA+0AAAAAAAAH0AAAABNLZWVwZXJSZWdpc3RyeUVycm9yAA==",
+        "AAAAAAAAATNTdGFydHMgdGhlIHVuYm9uZGluZyBkZWxheS4gVGhlIGtlZXBlciByZW1haW5zIGFjdGl2ZSB1bnRpbApgZmluYWxpemVfZGVyZWdpc3RyYXRpb25gIGlzIGNhbGxlZCBhZnRlciB0aGUgZGVsYXkgZWxhcHNlcy4KCiMgQXV0aG9yaXphdGlvbgoKYGtlZXBlcmAgbXVzdCBhdXRob3JpemUgdGhlIGNhbGwuCgojIEVycm9ycwoKLSBgS2VlcGVyUmVnaXN0cnlFcnJvcjo6Tm90UmVnaXN0ZXJlZGAKLSBgS2VlcGVyUmVnaXN0cnlFcnJvcjo6VW5ib25kaW5nSW5Qcm9ncmVzc2AKLSBgS2VlcGVyUmVnaXN0cnlFcnJvcjo6Tm90SW5pdGlhbGl6ZWRgAAAAABFkZXJlZ2lzdGVyX2tlZXBlcgAAAAAAAAEAAAAAAAAABmtlZXBlcgAAAAAAEwAAAAEAAAPpAAAD7QAAAAAAAAfQAAAAE0tlZXBlclJlZ2lzdHJ5RXJyb3IA",
+        "AAAAAAAAAStEaXN0cmlidXRlcyB0aGUgY3VycmVudCByZXdhcmQgcG9vbCBwcm8tcmF0YSB0byBzdWNjZXNzZnVsIGFjdGlvbnMuCkludGVnZXIgZHVzdCByZW1haW5zIGluIHRoZSBwb29sIGZvciB0aGUgbmV4dCBwZXJpb2QuCgojIEVycm9ycwoKLSBgS2VlcGVyUmVnaXN0cnlFcnJvcjo6Tm9SZXdhcmRQb29sYAotIGBLZWVwZXJSZWdpc3RyeUVycm9yOjpOb1N1Y2Nlc3NmdWxBY3Rpb25zYAotIGBLZWVwZXJSZWdpc3RyeUVycm9yOjpBcml0aG1ldGljT3ZlcmZsb3dgCi0gYEtlZXBlclJlZ2lzdHJ5RXJyb3I6Ok5vdEluaXRpYWxpemVkYAAAAAASZGlzdHJpYnV0ZV9yZXdhcmRzAAAAAAAAAAAAAQAAA+kAAAALAAAH0AAAABNLZWVwZXJSZWdpc3RyeUVycm9yAA==",
         "AAAAAQAAAAAAAAAAAAAAEktlZXBlclNsYXNoZWRFdmVudAAAAAAAAwAAAAAAAAAGYW1vdW50AAAAAAALAAAAAAAAAA1ldmlkZW5jZV9oYXNoAAAAAAAD7gAAACAAAAAAAAAAB3JlbW92ZWQAAAAAAQ==",
         "AAAABAAAAAAAAAAAAAAAE0tlZXBlclJlZ2lzdHJ5RXJyb3IAAAAADwAAAAAAAAASQWxyZWFkeUluaXRpYWxpemVkAAAAAAABAAAAAAAAAA5Ob3RJbml0aWFsaXplZAAAAAAAAgAAAAAAAAAMVW5hdXRob3JpemVkAAAAAwAAAAAAAAANSW52YWxpZEFtb3VudAAAAAAAAAQAAAAAAAAACkJvbmRUb29Mb3cAAAAAAAUAAAAAAAAAEUFscmVhZHlSZWdpc3RlcmVkAAAAAAAABgAAAAAAAAANTm90UmVnaXN0ZXJlZAAAAAAAAAcAAAAAAAAAE1VuYm9uZGluZ0luUHJvZ3Jlc3MAAAAACAAAAAAAAAARVW5ib25kaW5nTm90UmVhZHkAAAAAAAAJAAAAAAAAABBJbnN1ZmZpY2llbnRCb25kAAAACgAAAAAAAAAMTm9SZXdhcmRQb29sAAAACwAAAAAAAAATTm9TdWNjZXNzZnVsQWN0aW9ucwAAAAAMAAAAAAAAAA9BbHJlYWR5UmV3YXJkZWQAAAAADQAAAAAAAAASQXJpdGhtZXRpY092ZXJmbG93AAAAAAAOAAAAAAAAABRJbnZhbGlkQ29uZmlndXJhdGlvbgAAAA8=",
         "AAAAAQAAAAAAAAAAAAAAE0tlZXBlclJld2FyZGVkRXZlbnQAAAAAAwAAAAAAAAAGYW1vdW50AAAAAAALAAAAAAAAAAZwZXJpb2QAAAAAAAYAAAAAAAAAEnN1Y2Nlc3NmdWxfYWN0aW9ucwAAAAAABg==",
-        "AAAAAAAAAEFSZWxlYXNlcyB0aGUgcmVtYWluaW5nIGJvbmQgb25jZSB0aGUgdW5ib25kaW5nIGRlbGF5IGhhcyBlbGFwc2VkLgAAAAAAABdmaW5hbGl6ZV9kZXJlZ2lzdHJhdGlvbgAAAAABAAAAAAAAAAZrZWVwZXIAAAAAABMAAAABAAAD6QAAAAsAAAfQAAAAE0tlZXBlclJlZ2lzdHJ5RXJyb3IA",
+        "AAAAAAAAASdSZWxlYXNlcyB0aGUgcmVtYWluaW5nIGJvbmQgb25jZSB0aGUgdW5ib25kaW5nIGRlbGF5IGhhcyBlbGFwc2VkLgoKIyBBdXRob3JpemF0aW9uCgpga2VlcGVyYCBtdXN0IGF1dGhvcml6ZSB0aGUgY2FsbC4KCiMgRXJyb3JzCgotIGBLZWVwZXJSZWdpc3RyeUVycm9yOjpOb3RSZWdpc3RlcmVkYAotIGBLZWVwZXJSZWdpc3RyeUVycm9yOjpVbmJvbmRpbmdJblByb2dyZXNzYAotIGBLZWVwZXJSZWdpc3RyeUVycm9yOjpVbmJvbmRpbmdOb3RSZWFkeWAKLSBgS2VlcGVyUmVnaXN0cnlFcnJvcjo6Tm90SW5pdGlhbGl6ZWRgAAAAABdmaW5hbGl6ZV9kZXJlZ2lzdHJhdGlvbgAAAAABAAAAAAAAAAZrZWVwZXIAAAAAABMAAAABAAAD6QAAAAsAAAfQAAAAE0tlZXBlclJlZ2lzdHJ5RXJyb3IA",
         "AAAAAQAAAAAAAAAAAAAAFUtlZXBlclJlZ2lzdGVyZWRFdmVudAAAAAAAAAIAAAAAAAAABGJvbmQAAAALAAAAAAAAAA1yZWdpc3RlcmVkX2F0AAAAAAAABA==",
         "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAAAQAAAAAAAAAJUmVlbnRyYW50AAAAAAAAAQ==" ]),
       options

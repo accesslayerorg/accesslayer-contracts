@@ -130,6 +130,10 @@ impl BountyBoard {
     /// Sets the reward token, creator-keys address and holder threshold.
     /// Requires a positive `max_winners` and a future `deadline_ledger` at
     /// posting time. A zero holder threshold disables gating.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::AlreadyInitialized`
     pub fn init(
         env: Env,
         reward_token: Address,
@@ -152,6 +156,18 @@ impl BountyBoard {
     }
 
     /// Creates a bounty and escrows the entire `reward` from `creator`.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::InvalidReward`
+    /// - `ContractError::InvalidMaxWinners`
+    /// - `ContractError::InvalidDeadline`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::NotInitialized`
     pub fn post_bounty(
         env: Env,
         creator: Address,
@@ -221,6 +237,18 @@ impl BountyBoard {
     /// Registers an active submission for `worker`. Each worker may hold only
     /// one active submission per bounty, and re-submission after rejection is
     /// allowed. Holder-gated bounties require the configured key balance.
+    ///
+    /// # Authorization
+    ///
+    /// `worker` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::DeadlinePassed`
+    /// - `ContractError::AlreadyActiveSubmission`
+    /// - `ContractError::NotAHolder`
+    /// - `ContractError::BountyNotFound`
+    /// - `ContractError::NotInitialized`
     pub fn submit(
         env: Env,
         worker: Address,
@@ -271,6 +299,21 @@ impl BountyBoard {
 
     /// Awards `reward / max_winners` to an active submission. Only the bounty
     /// creator may award, and no more than `max_winners` workers can be paid.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::AlreadyReclaimed`
+    /// - `ContractError::DeadlinePassed`
+    /// - `ContractError::MaxWinnersReached`
+    /// - `ContractError::NoActiveSubmission`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::BountyNotFound`
+    /// - `ContractError::SubmissionNotFound`
     pub fn award(
         env: Env,
         creator: Address,
@@ -335,6 +378,17 @@ impl BountyBoard {
 
     /// Deactivates a submission without paying it, freeing the worker to
     /// submit again. Only the bounty creator may reject.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::NoActiveSubmission`
+    /// - `ContractError::BountyNotFound`
+    /// - `ContractError::SubmissionNotFound`
     pub fn reject_submission(
         env: Env,
         creator: Address,
@@ -357,6 +411,18 @@ impl BountyBoard {
 
     /// Returns the still-unpaid portion of the escrow to the creator once the
     /// deadline has been reached. Already-awarded rewards are never reclaimed.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::DeadlineNotReached`
+    /// - `ContractError::AlreadyReclaimed`
+    /// - `ContractError::BountyNotFound`
+    /// - `ContractError::Overflow`
     pub fn reclaim_unawarded(
         env: Env,
         creator: Address,
@@ -397,10 +463,20 @@ impl BountyBoard {
         Ok(amount)
     }
 
+    /// Returns the bounty stored under `bounty_id`.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::BountyNotFound`
     pub fn get_bounty(env: Env, bounty_id: u64) -> Result<Bounty, ContractError> {
         read_bounty(&env, bounty_id)
     }
 
+    /// Returns the submission `worker` made to `bounty_id`.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::SubmissionNotFound`
     pub fn get_submission(
         env: Env,
         bounty_id: u64,

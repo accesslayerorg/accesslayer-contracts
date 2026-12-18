@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: storage-cleanup
-// Interface SHA-256: 099fce5dc83990f2842e1db041c940c796c53cd4de3e836217c1e607479d08e3
+// Interface SHA-256: b0fd0fb931531f74a24bc7ef4a64f29171707ebd4e9df171df65dbbbfda7d084
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -59,47 +59,158 @@ export interface CleanableStatus {
 export interface Client {
   /**
    * Construct and simulate a cleanable transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Reports whether the record of `kind` identified by `holder` and `id` can be removed, and why
+   * not. Balance rows need a key id, so use `cleanable_balance` for them.
    */
   cleanable: ({kind, holder, id}: {kind: RecordKind, holder: string, id: u64}, options?: MethodOptions) => Promise<AssembledTransaction<CleanableStatus>>
 
   /**
    * Construct and simulate a initialize transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Initializes the contract with `admin`, the reward paid per removed entry, and the retention
+   * window for checkpoints.
+   * 
+   * # Authorization
+   * 
+   * `admin` must authorize the call.
+   * 
+   * # Errors
+   * 
+   * - `CleanupError::AlreadyInitialized`
    */
   initialize: ({admin, reward_per_entry, retention_window}: {admin: string, reward_per_entry: i128, retention_window: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a fund_cleanup transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Adds `amount` to the recorded cleanup reward fund. This updates the contract's accounting
+   * only; it does not transfer tokens.
+   * 
+   * # Authorization
+   * 
+   * `funder` must authorize the call.
+   * 
+   * # Errors
+   * 
+   * - `CleanupError::ArithmeticOverflow`
    */
   fund_cleanup: ({funder, amount}: {funder: string, amount: i128}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a cleanup_order transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Removes filled or cancelled order `order_id` and pays `caller` the cleanup reward.
+   * 
+   * # Authorization
+   * 
+   * `caller` must authorize the call.
+   * 
+   * # Errors
+   * 
+   * - `CleanupError::RecordNotFound`
+   * - `CleanupError::RecordActive`
+   * - `CleanupError::InsufficientFund`
+   * - `CleanupError::ArithmeticOverflow`
+   * 
+   * # Events
+   * 
+   * Emits `cleaned` and `reward_paid`.
    */
   cleanup_order: ({caller, order_id}: {caller: string, order_id: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a cleanup_auction transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Removes finished auction `auction_id` when no snapshot references it, and pays `caller` the
+   * cleanup reward.
+   * 
+   * # Authorization
+   * 
+   * `caller` must authorize the call.
+   * 
+   * # Errors
+   * 
+   * - `CleanupError::RecordNotFound`
+   * - `CleanupError::RecordActive`
+   * - `CleanupError::ReferencedBySnapshot`
+   * - `CleanupError::InsufficientFund`
+   * - `CleanupError::ArithmeticOverflow`
+   * 
+   * # Events
+   * 
+   * Emits `cleaned` and `reward_paid`.
    */
   cleanup_auction: ({caller, auction_id}: {caller: string, auction_id: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a cleanup_balance transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Removes the zero balance row of `holder` for `key_id` and pays `caller` the cleanup reward.
+   * 
+   * # Authorization
+   * 
+   * `caller` must authorize the call.
+   * 
+   * # Errors
+   * 
+   * - `CleanupError::RecordActive`
+   * - `CleanupError::ReferencedByClaim`
+   * - `CleanupError::InsufficientFund`
+   * - `CleanupError::ArithmeticOverflow`
+   * 
+   * # Events
+   * 
+   * Emits `cleaned` and `reward_paid`.
    */
   cleanup_balance: ({caller, holder, key_id}: {caller: string, holder: string, key_id: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a cleanable_balance transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Check the balance row for a specific holder and key.
+   * 
+   * # Errors
+   * 
+   * - `CleanupError::RecordActive`
+   * - `CleanupError::ReferencedByClaim`
    */
   cleanable_balance: ({holder, key_id}: {holder: string, key_id: string}, options?: MethodOptions) => Promise<AssembledTransaction<CleanableStatus>>
 
   /**
    * Construct and simulate a cleanup_checkpoint transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Removes checkpoint `checkpoint_id` of `holder` once it is older than the retention window,
+   * and pays `caller` the cleanup reward.
+   * 
+   * # Authorization
+   * 
+   * `caller` must authorize the call.
+   * 
+   * # Errors
+   * 
+   * - `CleanupError::RecordNotFound`
+   * - `CleanupError::RecordActive`
+   * - `CleanupError::InsufficientFund`
+   * - `CleanupError::ArithmeticOverflow`
+   * 
+   * # Events
+   * 
+   * Emits `cleaned` and `reward_paid`.
    */
   cleanup_checkpoint: ({caller, holder, checkpoint_id}: {caller: string, holder: string, checkpoint_id: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a cleanup_reservation transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Removes the expired or fulfilled reservation of `buyer` for `key_id` and pays `caller` the
+   * cleanup reward.
+   * 
+   * # Authorization
+   * 
+   * `caller` must authorize the call.
+   * 
+   * # Errors
+   * 
+   * - `CleanupError::RecordNotFound`
+   * - `CleanupError::RecordActive`
+   * - `CleanupError::InsufficientFund`
+   * - `CleanupError::ArithmeticOverflow`
+   * 
+   * # Events
+   * 
+   * Emits `cleaned` and `reward_paid`.
    */
   cleanup_reservation: ({caller, key_id, buyer}: {caller: string, key_id: string, buyer: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
@@ -121,18 +232,18 @@ export class Client extends ContractClient {
   }
   constructor(public readonly options: ContractClientOptions) {
     super(
-      new ContractSpec([ "AAAAAAAAAAAAAAAJY2xlYW5hYmxlAAAAAAAAAwAAAAAAAAAEa2luZAAAB9AAAAAKUmVjb3JkS2luZAAAAAAAAAAAAAZob2xkZXIAAAAAABMAAAAAAAAAAmlkAAAAAAAGAAAAAQAAB9AAAAAPQ2xlYW5hYmxlU3RhdHVzAA==",
-        "AAAAAAAAAAAAAAAKaW5pdGlhbGl6ZQAAAAAAAwAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAAAAABByZXdhcmRfcGVyX2VudHJ5AAAACwAAAAAAAAAQcmV0ZW50aW9uX3dpbmRvdwAAAAYAAAABAAAD6QAAA+0AAAAAAAAH0AAAAAxDbGVhbnVwRXJyb3I=",
-        "AAAAAAAAAAAAAAAMZnVuZF9jbGVhbnVwAAAAAgAAAAAAAAAGZnVuZGVyAAAAAAATAAAAAAAAAAZhbW91bnQAAAAAAAsAAAABAAAD6QAAA+0AAAAAAAAH0AAAAAxDbGVhbnVwRXJyb3I=",
+      new ContractSpec([ "AAAAAAAAAKJSZXBvcnRzIHdoZXRoZXIgdGhlIHJlY29yZCBvZiBga2luZGAgaWRlbnRpZmllZCBieSBgaG9sZGVyYCBhbmQgYGlkYCBjYW4gYmUgcmVtb3ZlZCwgYW5kIHdoeQpub3QuIEJhbGFuY2Ugcm93cyBuZWVkIGEga2V5IGlkLCBzbyB1c2UgYGNsZWFuYWJsZV9iYWxhbmNlYCBmb3IgdGhlbS4AAAAAAAljbGVhbmFibGUAAAAAAAADAAAAAAAAAARraW5kAAAH0AAAAApSZWNvcmRLaW5kAAAAAAAAAAAABmhvbGRlcgAAAAAAEwAAAAAAAAACaWQAAAAAAAYAAAABAAAH0AAAAA9DbGVhbmFibGVTdGF0dXMA",
+        "AAAAAAAAANZJbml0aWFsaXplcyB0aGUgY29udHJhY3Qgd2l0aCBgYWRtaW5gLCB0aGUgcmV3YXJkIHBhaWQgcGVyIHJlbW92ZWQgZW50cnksIGFuZCB0aGUgcmV0ZW50aW9uCndpbmRvdyBmb3IgY2hlY2twb2ludHMuCgojIEF1dGhvcml6YXRpb24KCmBhZG1pbmAgbXVzdCBhdXRob3JpemUgdGhlIGNhbGwuCgojIEVycm9ycwoKLSBgQ2xlYW51cEVycm9yOjpBbHJlYWR5SW5pdGlhbGl6ZWRgAAAAAAAKaW5pdGlhbGl6ZQAAAAAAAwAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAAAAABByZXdhcmRfcGVyX2VudHJ5AAAACwAAAAAAAAAQcmV0ZW50aW9uX3dpbmRvdwAAAAYAAAABAAAD6QAAA+0AAAAAAAAH0AAAAAxDbGVhbnVwRXJyb3I=",
+        "AAAAAAAAAOBBZGRzIGBhbW91bnRgIHRvIHRoZSByZWNvcmRlZCBjbGVhbnVwIHJld2FyZCBmdW5kLiBUaGlzIHVwZGF0ZXMgdGhlIGNvbnRyYWN0J3MgYWNjb3VudGluZwpvbmx5OyBpdCBkb2VzIG5vdCB0cmFuc2ZlciB0b2tlbnMuCgojIEF1dGhvcml6YXRpb24KCmBmdW5kZXJgIG11c3QgYXV0aG9yaXplIHRoZSBjYWxsLgoKIyBFcnJvcnMKCi0gYENsZWFudXBFcnJvcjo6QXJpdGhtZXRpY092ZXJmbG93YAAAAAxmdW5kX2NsZWFudXAAAAACAAAAAAAAAAZmdW5kZXIAAAAAABMAAAAAAAAABmFtb3VudAAAAAAACwAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADENsZWFudXBFcnJvcg==",
         "AAAAAgAAAAAAAAAAAAAAClJlY29yZEtpbmQAAAAAAAUAAAAAAAAAAAAAAAdCYWxhbmNlAAAAAAAAAAAAAAAAB0F1Y3Rpb24AAAAAAAAAAAAAAAAFT3JkZXIAAAAAAAAAAAAAAAAAAAtSZXNlcnZhdGlvbgAAAAAAAAAAAAAAAApDaGVja3BvaW50AAA=",
-        "AAAAAAAAAAAAAAANY2xlYW51cF9vcmRlcgAAAAAAAAIAAAAAAAAABmNhbGxlcgAAAAAAEwAAAAAAAAAIb3JkZXJfaWQAAAAGAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAAMQ2xlYW51cEVycm9y",
+        "AAAAAAAAAUdSZW1vdmVzIGZpbGxlZCBvciBjYW5jZWxsZWQgb3JkZXIgYG9yZGVyX2lkYCBhbmQgcGF5cyBgY2FsbGVyYCB0aGUgY2xlYW51cCByZXdhcmQuCgojIEF1dGhvcml6YXRpb24KCmBjYWxsZXJgIG11c3QgYXV0aG9yaXplIHRoZSBjYWxsLgoKIyBFcnJvcnMKCi0gYENsZWFudXBFcnJvcjo6UmVjb3JkTm90Rm91bmRgCi0gYENsZWFudXBFcnJvcjo6UmVjb3JkQWN0aXZlYAotIGBDbGVhbnVwRXJyb3I6Okluc3VmZmljaWVudEZ1bmRgCi0gYENsZWFudXBFcnJvcjo6QXJpdGhtZXRpY092ZXJmbG93YAoKIyBFdmVudHMKCkVtaXRzIGBjbGVhbmVkYCBhbmQgYHJld2FyZF9wYWlkYC4AAAAADWNsZWFudXBfb3JkZXIAAAAAAAACAAAAAAAAAAZjYWxsZXIAAAAAABMAAAAAAAAACG9yZGVyX2lkAAAABgAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADENsZWFudXBFcnJvcg==",
         "AAAABAAAAAAAAAAAAAAADENsZWFudXBFcnJvcgAAAAgAAAAAAAAAEkFscmVhZHlJbml0aWFsaXplZAAAAAAAAQAAAAAAAAAMVW5hdXRob3JpemVkAAAAAgAAAAAAAAAMUmVjb3JkQWN0aXZlAAAAAwAAAAAAAAAOUmVjb3JkTm90Rm91bmQAAAAAAAQAAAAAAAAAEEluc3VmZmljaWVudEZ1bmQAAAAFAAAAAAAAABRSZWZlcmVuY2VkQnlTbmFwc2hvdAAAAAYAAAAAAAAAEVJlZmVyZW5jZWRCeUNsYWltAAAAAAAABwAAAAAAAAASQXJpdGhtZXRpY092ZXJmbG93AAAAAAAI",
-        "AAAAAAAAAAAAAAAPY2xlYW51cF9hdWN0aW9uAAAAAAIAAAAAAAAABmNhbGxlcgAAAAAAEwAAAAAAAAAKYXVjdGlvbl9pZAAAAAAABgAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADENsZWFudXBFcnJvcg==",
-        "AAAAAAAAAAAAAAAPY2xlYW51cF9iYWxhbmNlAAAAAAMAAAAAAAAABmNhbGxlcgAAAAAAEwAAAAAAAAAGaG9sZGVyAAAAAAATAAAAAAAAAAZrZXlfaWQAAAAAABMAAAABAAAD6QAAA+0AAAAAAAAH0AAAAAxDbGVhbnVwRXJyb3I=",
-        "AAAAAAAAADRDaGVjayB0aGUgYmFsYW5jZSByb3cgZm9yIGEgc3BlY2lmaWMgaG9sZGVyIGFuZCBrZXkuAAAAEWNsZWFuYWJsZV9iYWxhbmNlAAAAAAAAAgAAAAAAAAAGaG9sZGVyAAAAAAATAAAAAAAAAAZrZXlfaWQAAAAAABMAAAABAAAH0AAAAA9DbGVhbmFibGVTdGF0dXMA",
+        "AAAAAAAAAYdSZW1vdmVzIGZpbmlzaGVkIGF1Y3Rpb24gYGF1Y3Rpb25faWRgIHdoZW4gbm8gc25hcHNob3QgcmVmZXJlbmNlcyBpdCwgYW5kIHBheXMgYGNhbGxlcmAgdGhlCmNsZWFudXAgcmV3YXJkLgoKIyBBdXRob3JpemF0aW9uCgpgY2FsbGVyYCBtdXN0IGF1dGhvcml6ZSB0aGUgY2FsbC4KCiMgRXJyb3JzCgotIGBDbGVhbnVwRXJyb3I6OlJlY29yZE5vdEZvdW5kYAotIGBDbGVhbnVwRXJyb3I6OlJlY29yZEFjdGl2ZWAKLSBgQ2xlYW51cEVycm9yOjpSZWZlcmVuY2VkQnlTbmFwc2hvdGAKLSBgQ2xlYW51cEVycm9yOjpJbnN1ZmZpY2llbnRGdW5kYAotIGBDbGVhbnVwRXJyb3I6OkFyaXRobWV0aWNPdmVyZmxvd2AKCiMgRXZlbnRzCgpFbWl0cyBgY2xlYW5lZGAgYW5kIGByZXdhcmRfcGFpZGAuAAAAAA9jbGVhbnVwX2F1Y3Rpb24AAAAAAgAAAAAAAAAGY2FsbGVyAAAAAAATAAAAAAAAAAphdWN0aW9uX2lkAAAAAAAGAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAAMQ2xlYW51cEVycm9y",
+        "AAAAAAAAAVNSZW1vdmVzIHRoZSB6ZXJvIGJhbGFuY2Ugcm93IG9mIGBob2xkZXJgIGZvciBga2V5X2lkYCBhbmQgcGF5cyBgY2FsbGVyYCB0aGUgY2xlYW51cCByZXdhcmQuCgojIEF1dGhvcml6YXRpb24KCmBjYWxsZXJgIG11c3QgYXV0aG9yaXplIHRoZSBjYWxsLgoKIyBFcnJvcnMKCi0gYENsZWFudXBFcnJvcjo6UmVjb3JkQWN0aXZlYAotIGBDbGVhbnVwRXJyb3I6OlJlZmVyZW5jZWRCeUNsYWltYAotIGBDbGVhbnVwRXJyb3I6Okluc3VmZmljaWVudEZ1bmRgCi0gYENsZWFudXBFcnJvcjo6QXJpdGhtZXRpY092ZXJmbG93YAoKIyBFdmVudHMKCkVtaXRzIGBjbGVhbmVkYCBhbmQgYHJld2FyZF9wYWlkYC4AAAAAD2NsZWFudXBfYmFsYW5jZQAAAAADAAAAAAAAAAZjYWxsZXIAAAAAABMAAAAAAAAABmhvbGRlcgAAAAAAEwAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAAMQ2xlYW51cEVycm9y",
+        "AAAAAAAAAIJDaGVjayB0aGUgYmFsYW5jZSByb3cgZm9yIGEgc3BlY2lmaWMgaG9sZGVyIGFuZCBrZXkuCgojIEVycm9ycwoKLSBgQ2xlYW51cEVycm9yOjpSZWNvcmRBY3RpdmVgCi0gYENsZWFudXBFcnJvcjo6UmVmZXJlbmNlZEJ5Q2xhaW1gAAAAAAARY2xlYW5hYmxlX2JhbGFuY2UAAAAAAAACAAAAAAAAAAZob2xkZXIAAAAAABMAAAAAAAAABmtleV9pZAAAAAAAEwAAAAEAAAfQAAAAD0NsZWFuYWJsZVN0YXR1cwA=",
         "AAAAAQAAAAAAAAAAAAAAD0NsZWFuYWJsZVN0YXR1cwAAAAACAAAAAAAAAApjYW5fcmVtb3ZlAAAAAAABAAAAAAAAAAZyZWFzb24AAAAAABA=",
-        "AAAAAAAAAAAAAAASY2xlYW51cF9jaGVja3BvaW50AAAAAAADAAAAAAAAAAZjYWxsZXIAAAAAABMAAAAAAAAABmhvbGRlcgAAAAAAEwAAAAAAAAANY2hlY2twb2ludF9pZAAAAAAAAAYAAAABAAAD6QAAA+0AAAAAAAAH0AAAAAxDbGVhbnVwRXJyb3I=",
-        "AAAAAAAAAAAAAAATY2xlYW51cF9yZXNlcnZhdGlvbgAAAAADAAAAAAAAAAZjYWxsZXIAAAAAABMAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAAFYnV5ZXIAAAAAAAATAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAAMQ2xlYW51cEVycm9y" ]),
+        "AAAAAAAAAXVSZW1vdmVzIGNoZWNrcG9pbnQgYGNoZWNrcG9pbnRfaWRgIG9mIGBob2xkZXJgIG9uY2UgaXQgaXMgb2xkZXIgdGhhbiB0aGUgcmV0ZW50aW9uIHdpbmRvdywKYW5kIHBheXMgYGNhbGxlcmAgdGhlIGNsZWFudXAgcmV3YXJkLgoKIyBBdXRob3JpemF0aW9uCgpgY2FsbGVyYCBtdXN0IGF1dGhvcml6ZSB0aGUgY2FsbC4KCiMgRXJyb3JzCgotIGBDbGVhbnVwRXJyb3I6OlJlY29yZE5vdEZvdW5kYAotIGBDbGVhbnVwRXJyb3I6OlJlY29yZEFjdGl2ZWAKLSBgQ2xlYW51cEVycm9yOjpJbnN1ZmZpY2llbnRGdW5kYAotIGBDbGVhbnVwRXJyb3I6OkFyaXRobWV0aWNPdmVyZmxvd2AKCiMgRXZlbnRzCgpFbWl0cyBgY2xlYW5lZGAgYW5kIGByZXdhcmRfcGFpZGAuAAAAAAAAEmNsZWFudXBfY2hlY2twb2ludAAAAAAAAwAAAAAAAAAGY2FsbGVyAAAAAAATAAAAAAAAAAZob2xkZXIAAAAAABMAAAAAAAAADWNoZWNrcG9pbnRfaWQAAAAAAAAGAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAAMQ2xlYW51cEVycm9y",
+        "AAAAAAAAAV9SZW1vdmVzIHRoZSBleHBpcmVkIG9yIGZ1bGZpbGxlZCByZXNlcnZhdGlvbiBvZiBgYnV5ZXJgIGZvciBga2V5X2lkYCBhbmQgcGF5cyBgY2FsbGVyYCB0aGUKY2xlYW51cCByZXdhcmQuCgojIEF1dGhvcml6YXRpb24KCmBjYWxsZXJgIG11c3QgYXV0aG9yaXplIHRoZSBjYWxsLgoKIyBFcnJvcnMKCi0gYENsZWFudXBFcnJvcjo6UmVjb3JkTm90Rm91bmRgCi0gYENsZWFudXBFcnJvcjo6UmVjb3JkQWN0aXZlYAotIGBDbGVhbnVwRXJyb3I6Okluc3VmZmljaWVudEZ1bmRgCi0gYENsZWFudXBFcnJvcjo6QXJpdGhtZXRpY092ZXJmbG93YAoKIyBFdmVudHMKCkVtaXRzIGBjbGVhbmVkYCBhbmQgYHJld2FyZF9wYWlkYC4AAAAAE2NsZWFudXBfcmVzZXJ2YXRpb24AAAAAAwAAAAAAAAAGY2FsbGVyAAAAAAATAAAAAAAAAAZrZXlfaWQAAAAAABMAAAAAAAAABWJ1eWVyAAAAAAAAEwAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADENsZWFudXBFcnJvcg==" ]),
       options
     )
   }

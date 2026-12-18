@@ -7437,6 +7437,13 @@ impl CreatorKeysContract {
     /// - `max_keys_per_wallet`: optional maximum keys per wallet cap. If provided, must be greater than zero.
     /// - `co_creator`: optional immutable collaborator split. If provided, `share_bps`
     ///   must be in the inclusive range `1..=9999`.
+    ///
+    /// # Errors
+    ///
+    /// Returns one of these `ContractError` variants: `AlreadyRegistered`, `AllocationLocked`,
+    /// `NotPositiveAmount`, `Overflow`, `SupplyCapExceeded`, `ProtocolPaused`, `WalletBlacklisted`,
+    /// `HandleTooLong`, `DisplayNameEmpty`, `HandleTooShort`, `InvalidHandleCharacter`,
+    /// `InvalidCoCreatorShare`, `ZeroAddress`, `WhitelistTooLarge`.
     #[allow(clippy::too_many_arguments)]
     pub fn register_creator(
         env: Env,
@@ -7601,6 +7608,16 @@ impl CreatorKeysContract {
 
     /// Rates a creator key (score 1-5). Requires non-zero key holding balance.
     /// Emits `KeyRated` event and maintains incremental running average.
+    ///
+    /// # Authorization
+    ///
+    /// `rater` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `RatingError::InvalidScore`
+    /// - `RatingError::NotRegistered`
+    /// - `RatingError::NotAHolder`
     pub fn rate_key(
         env: Env,
         creator: Address,
@@ -7697,6 +7714,17 @@ impl CreatorKeysContract {
 
     /// Submits a 0–100 weighted creator rating. The current ledger is the
     /// settlement epoch; a holder may rate again after the next ledger close.
+    ///
+    /// # Authorization
+    ///
+    /// `holder` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `RatingError::InvalidScoreRange`
+    /// - `RatingError::NotRegistered`
+    /// - `RatingError::InsufficientBalance`
+    /// - `RatingError::AlreadyRated`
     pub fn submit_rating(
         env: Env,
         key_id: Address,
@@ -7783,6 +7811,10 @@ impl CreatorKeysContract {
 
     /// Purchases a key for `key_id`, checking the early-access whitelist gate if active.
     /// Alias to [`Self::buy_key`].
+    ///
+    /// # Authorization
+    ///
+    /// `buyer` must authorize the call.
     pub fn buy(
         env: Env,
         key_id: Address,
@@ -7793,6 +7825,22 @@ impl CreatorKeysContract {
         Self::buy_key(env, key_id, buyer, payment, max_price)
     }
 
+    /// Buys one key of `key_id` for `buyer` with a price cap and a slippage limit, and returns the
+    /// new supply. Same as `buy_key_with_slippage`.
+    ///
+    /// # Authorization
+    ///
+    /// `buyer` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// Returns one of these `ContractError` variants: `KeyDeprecated`, `NotPositiveAmount`,
+    /// `InvalidReferrer`, `KeyPriceNotSet`, `CooldownActive`, `Overflow`,
+    /// `CircuitBreakerTriggered`, `InsufficientPayment`, `SupplyCapExceeded`, `WalletCapExceeded`,
+    /// `MaxHoldingExceeded`, `GlobalTradingHalted`, `PlatformPaused`, `KeyFrozen`,
+    /// `ProtocolPaused`, `WalletBlacklisted`, `DeadlinePassed`, `FrozenPosition`, `StateRestoring`,
+    /// `PerformanceBondRequired`, `NotRegistered`, `NotWhitelisted`, `WhitelistOnly`,
+    /// `SlippageExceeded`, `FeeConfigNotSet`.
     pub fn buy_with_slippage(
         env: Env,
         key_id: Address,
@@ -7806,6 +7854,10 @@ impl CreatorKeysContract {
 
     /// Sells a key for `key_id`.
     /// Alias to [`Self::sell_key`].
+    ///
+    /// # Authorization
+    ///
+    /// `seller` must authorize the call.
     pub fn sell(
         env: Env,
         key_id: Address,
@@ -7817,6 +7869,10 @@ impl CreatorKeysContract {
 
     /// Sells a key for `key_id` with caller-specified slippage tolerance.
     /// Alias to [`Self::sell_key_with_slippage`].
+    ///
+    /// # Authorization
+    ///
+    /// `seller` must authorize the call.
     pub fn sell_with_slippage(
         env: Env,
         key_id: Address,
@@ -7827,6 +7883,22 @@ impl CreatorKeysContract {
         Self::sell_key_with_slippage(env, key_id, seller, min_proceeds, max_slippage_bps)
     }
 
+    /// Buys one key of `creator` for `buyer`, paying `payment`, and returns the new supply.
+    /// `max_price` caps the price the buyer accepts.
+    ///
+    /// # Authorization
+    ///
+    /// `buyer` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// Returns one of these `ContractError` variants: `KeyDeprecated`, `NotPositiveAmount`,
+    /// `InvalidReferrer`, `KeyPriceNotSet`, `CooldownActive`, `Overflow`,
+    /// `CircuitBreakerTriggered`, `InsufficientPayment`, `SupplyCapExceeded`, `WalletCapExceeded`,
+    /// `MaxHoldingExceeded`, `GlobalTradingHalted`, `PlatformPaused`, `KeyFrozen`,
+    /// `ProtocolPaused`, `WalletBlacklisted`, `DeadlinePassed`, `FrozenPosition`, `StateRestoring`,
+    /// `PerformanceBondRequired`, `NotRegistered`, `NotWhitelisted`, `WhitelistOnly`,
+    /// `SlippageExceeded`, `FeeConfigNotSet`.
     pub fn buy_key(
         env: Env,
         creator: Address,
@@ -7837,6 +7909,22 @@ impl CreatorKeysContract {
         Self::buy_key_with_referrer(env, creator, buyer, payment, max_price, None)
     }
 
+    /// Buys one key like `buy_key` and also fails when the price moved more than `max_slippage_bps`
+    /// from the quote.
+    ///
+    /// # Authorization
+    ///
+    /// `buyer` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// Returns one of these `ContractError` variants: `KeyDeprecated`, `NotPositiveAmount`,
+    /// `InvalidReferrer`, `KeyPriceNotSet`, `CooldownActive`, `Overflow`,
+    /// `CircuitBreakerTriggered`, `InsufficientPayment`, `SupplyCapExceeded`, `WalletCapExceeded`,
+    /// `MaxHoldingExceeded`, `GlobalTradingHalted`, `PlatformPaused`, `KeyFrozen`,
+    /// `ProtocolPaused`, `WalletBlacklisted`, `DeadlinePassed`, `FrozenPosition`, `StateRestoring`,
+    /// `PerformanceBondRequired`, `NotRegistered`, `NotWhitelisted`, `WhitelistOnly`,
+    /// `SlippageExceeded`, `FeeConfigNotSet`.
     pub fn buy_key_with_slippage(
         env: Env,
         creator: Address,
@@ -7862,6 +7950,10 @@ impl CreatorKeysContract {
     /// Each key is priced individually along the bonding curve (or at the auction
     /// price during an auction phase), so the total cost increases with quantity.
     /// The `max_price` parameter acts as a slippage guard on the total cost.
+    ///
+    /// # Authorization
+    ///
+    /// `buyer` must authorize the call.
     pub fn buy_keys(
         env: Env,
         creator: Address,
@@ -7873,6 +7965,12 @@ impl CreatorKeysContract {
         Self::buy_keys_with_referrer(env, creator, buyer, quantity, payment, max_price, None)
     }
 
+    /// Buys `quantity` keys of `creator` for `buyer` in one call with a price cap and a slippage
+    /// limit.
+    ///
+    /// # Authorization
+    ///
+    /// `buyer` must authorize the call.
     pub fn buy_keys_with_slippage(
         env: Env,
         creator: Address,
@@ -7894,6 +7992,12 @@ impl CreatorKeysContract {
         )
     }
 
+    /// Buys `quantity` keys of `creator` for `buyer` in one call and credits `referrer`, if any,
+    /// with the referral reward.
+    ///
+    /// # Authorization
+    ///
+    /// `buyer` must authorize the call.
     pub fn buy_keys_with_referrer(
         env: Env,
         creator: Address,
@@ -7908,6 +8012,12 @@ impl CreatorKeysContract {
         )
     }
 
+    /// Buys `quantity` keys of `creator` for `buyer` with an optional referrer, a price cap and a
+    /// slippage limit. The other multi-key buy entrypoints call this one.
+    ///
+    /// # Authorization
+    ///
+    /// `buyer` must authorize the call.
     #[allow(clippy::too_many_arguments)]
     pub fn buy_keys_with_ref_and_slip(
         env: Env,
@@ -8560,6 +8670,21 @@ impl CreatorKeysContract {
         })
     }
 
+    /// Buys one key like `buy_key` and credits `referrer`, if any, with the referral reward.
+    ///
+    /// # Authorization
+    ///
+    /// `buyer` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// Returns one of these `ContractError` variants: `KeyDeprecated`, `NotPositiveAmount`,
+    /// `InvalidReferrer`, `KeyPriceNotSet`, `CooldownActive`, `Overflow`,
+    /// `CircuitBreakerTriggered`, `InsufficientPayment`, `SupplyCapExceeded`, `WalletCapExceeded`,
+    /// `MaxHoldingExceeded`, `GlobalTradingHalted`, `PlatformPaused`, `KeyFrozen`,
+    /// `ProtocolPaused`, `WalletBlacklisted`, `DeadlinePassed`, `FrozenPosition`, `StateRestoring`,
+    /// `PerformanceBondRequired`, `NotRegistered`, `NotWhitelisted`, `WhitelistOnly`,
+    /// `SlippageExceeded`, `FeeConfigNotSet`.
     pub fn buy_key_with_referrer(
         env: Env,
         creator: Address,
@@ -8571,6 +8696,22 @@ impl CreatorKeysContract {
         Self::buy_key_with_ref_and_slip(env, creator, buyer, payment, max_price, referrer, None)
     }
 
+    /// Buys one key of `creator` for `buyer` with an optional referrer, a price cap and a slippage
+    /// limit, and returns the new supply. The other single-key buy entrypoints call this one.
+    ///
+    /// # Authorization
+    ///
+    /// `buyer` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// Returns one of these `ContractError` variants: `KeyDeprecated`, `NotPositiveAmount`,
+    /// `InvalidReferrer`, `KeyPriceNotSet`, `CooldownActive`, `Overflow`,
+    /// `CircuitBreakerTriggered`, `InsufficientPayment`, `SupplyCapExceeded`, `WalletCapExceeded`,
+    /// `MaxHoldingExceeded`, `GlobalTradingHalted`, `PlatformPaused`, `KeyFrozen`,
+    /// `ProtocolPaused`, `WalletBlacklisted`, `DeadlinePassed`, `FrozenPosition`, `StateRestoring`,
+    /// `PerformanceBondRequired`, `NotRegistered`, `NotWhitelisted`, `WhitelistOnly`,
+    /// `SlippageExceeded`, `FeeConfigNotSet`.
     #[allow(clippy::too_many_arguments)]
     pub fn buy_key_with_ref_and_slip(
         env: Env,
@@ -9109,6 +9250,34 @@ impl CreatorKeysContract {
         assert_schema_version(client_schema_version)
     }
 
+    /// Sells one key of `creator` held by `seller` and returns the new supply. `min_proceeds` sets
+    /// the lowest payout the seller accepts.
+    ///
+    /// # Authorization
+    ///
+    /// `seller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::KeyDeprecated`
+    /// - `ContractError::InsufficientBalance`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::AllocationLocked`
+    /// - `ContractError::CooldownActive`
+    /// - `ContractError::KeyPriceNotSet`
+    /// - `ContractError::SellUnderflow`
+    /// - `ContractError::GlobalTradingHalted`
+    /// - `ContractError::PlatformPaused`
+    /// - `ContractError::KeyFrozen`
+    /// - `ContractError::ProtocolPaused`
+    /// - `ContractError::WalletBlacklisted`
+    /// - `ContractError::FrozenPosition`
+    /// - `ContractError::NotRegistered`
+    /// - `ContractError::FlashLoanDetected`
+    /// - `ContractError::LockupActive`
+    /// - `ContractError::PriceFloorBreached`
+    /// - `ContractError::FeeConfigNotSet`
+    /// - `ContractError::SlippageExceeded`
     pub fn sell_key(
         env: Env,
         creator: Address,
@@ -9118,6 +9287,34 @@ impl CreatorKeysContract {
         Self::sell_key_with_slippage(env, creator, seller, min_proceeds, None)
     }
 
+    /// Sells one key like `sell_key` and also fails when the price moved more than
+    /// `max_slippage_bps` from the quote.
+    ///
+    /// # Authorization
+    ///
+    /// `seller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::KeyDeprecated`
+    /// - `ContractError::InsufficientBalance`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::AllocationLocked`
+    /// - `ContractError::CooldownActive`
+    /// - `ContractError::KeyPriceNotSet`
+    /// - `ContractError::SellUnderflow`
+    /// - `ContractError::GlobalTradingHalted`
+    /// - `ContractError::PlatformPaused`
+    /// - `ContractError::KeyFrozen`
+    /// - `ContractError::ProtocolPaused`
+    /// - `ContractError::WalletBlacklisted`
+    /// - `ContractError::FrozenPosition`
+    /// - `ContractError::NotRegistered`
+    /// - `ContractError::FlashLoanDetected`
+    /// - `ContractError::LockupActive`
+    /// - `ContractError::PriceFloorBreached`
+    /// - `ContractError::FeeConfigNotSet`
+    /// - `ContractError::SlippageExceeded`
     pub fn sell_key_with_slippage(
         env: Env,
         creator: Address,
@@ -9430,6 +9627,25 @@ impl CreatorKeysContract {
     /// creator fee is waived (creator cannot pay themselves a fee). The protocol fee
     /// still applies. To preserve the contract's supply/balance invariants,
     /// the burned amount is decremented from the creator wallet's existing key balance.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::KeyPriceNotSet`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::InsufficientPayment`
+    /// - `ContractError::InsufficientSupply`
+    /// - `ContractError::InsufficientBalance`
+    /// - `ContractError::SellUnderflow`
+    /// - `ContractError::ProtocolPaused`
+    /// - `ContractError::NotRegistered`
+    /// - `ContractError::FeeConfigNotSet`
+    /// - `ContractError::SlippageExceeded`
     pub fn buyback(
         env: Env,
         creator: Address,
@@ -9540,6 +9756,13 @@ impl CreatorKeysContract {
     /// - [`ContractError::InsufficientEscrow`] if `escrow_payment` is less than
     ///   `circulating_supply * buyback_price_per_key`.
     /// - [`ContractError::ProtocolPaused`] if the contract is paused.
+    /// - `ContractError::BioTooLong`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::BondExecutionFailed`
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
     pub fn deprecate_key(
         env: Env,
         creator: Address,
@@ -9718,6 +9941,20 @@ impl CreatorKeysContract {
     }
 
     /// Starts a creator initiated migration window at the current bonding-curve spot price.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::KeyDeprecated`
+    /// - `ContractError::KeyPriceNotSet`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::ProtocolPaused`
+    /// - `ContractError::NotRegistered`
     pub fn deprecate(
         env: Env,
         key_id: Address,
@@ -9782,6 +10019,20 @@ impl CreatorKeysContract {
     }
 
     /// Exits a position at the immutable deprecation floor price during the window.
+    ///
+    /// # Authorization
+    ///
+    /// `holder` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::KeyNotDeprecated`
+    /// - `ContractError::InsufficientBalance`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::InsufficientEscrow`
+    /// - `ContractError::SellUnderflow`
+    /// - `ContractError::ProtocolPaused`
+    /// - `ContractError::NotRegistered`
     pub fn exit_deprecating(
         env: Env,
         key_id: Address,
@@ -9804,6 +10055,11 @@ impl CreatorKeysContract {
     }
 
     /// Permanently closes a key after its migration window has elapsed.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::KeyNotDeprecated`
+    /// - `ContractError::TimelockNotElapsed`
     pub fn finalize_migration_deprecation(env: Env, key_id: Address) -> Result<(), ContractError> {
         let window: DeprecationWindow = env
             .storage()
@@ -9844,6 +10100,7 @@ impl CreatorKeysContract {
     /// - [`ContractError::DeprecationAlreadyProposed`] if a proposal already exists.
     /// - [`ContractError::DeprecationAlreadyExecuted`] if the key was already retired.
     /// - [`ContractError::ProtocolPaused`] if the contract is paused.
+    /// - `ContractError::Overflow`
     pub fn propose_deprecation(
         env: Env,
         admin: Address,
@@ -9928,6 +10185,9 @@ impl CreatorKeysContract {
     /// - [`ContractError::DeprecationNoticePeriodActive`] if called before the
     ///   notice period expires.
     /// - [`ContractError::ProtocolPaused`] if the contract is paused.
+    /// - `ContractError::Overflow`
+    /// - `ContractError::BondExecutionFailed`
+    /// - `ContractError::NotRegistered`
     pub fn execute_deprecation(
         env: Env,
         admin: Address,
@@ -10074,6 +10334,7 @@ impl CreatorKeysContract {
     /// - [`ContractError::NotPositiveAmount`] if `buyback_price` is not positive.
     /// - [`ContractError::BioTooLong`] if `reason` exceeds 256 bytes.
     /// - [`ContractError::ProtocolPaused`] if the contract is paused.
+    /// - `ContractError::Overflow`
     pub fn propose_retirement(
         env: Env,
         admin: Address,
@@ -10159,6 +10420,7 @@ impl CreatorKeysContract {
     /// - [`ContractError::RetirementAlreadyExecuted`] if already executed.
     /// - [`ContractError::InvalidFundAmount`] if `amount` is not positive.
     /// - [`ContractError::ProtocolPaused`] if the contract is paused.
+    /// - `ContractError::Overflow`
     pub fn fund_retirement_buyback(
         env: Env,
         admin: Address,
@@ -10209,6 +10471,9 @@ impl CreatorKeysContract {
     /// - [`ContractError::RetirementWindowActive`] if the notice window has not elapsed.
     /// - [`ContractError::RetirementPoolInsufficient`] if pool < supply * buyback_price.
     /// - [`ContractError::ProtocolPaused`] if the contract is paused.
+    /// - `ContractError::Overflow`
+    /// - `ContractError::BondExecutionFailed`
+    /// - `ContractError::NotRegistered`
     pub fn execute_retirement(
         env: Env,
         admin: Address,
@@ -10376,6 +10641,10 @@ impl CreatorKeysContract {
     /// Admin only. Fails with [`ContractError::AlreadyMigrated`] once the stored
     /// version has reached the current one. Existing balances, supply and
     /// pending records are not rewritten.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
     pub fn migrate(env: Env, admin: Address) -> Result<u32, ContractError> {
         admin.require_auth();
         assert_is_admin(&env, &admin)?;
@@ -10405,6 +10674,12 @@ impl CreatorKeysContract {
     /// - [`ContractError::InsufficientEscrow`] if the escrow pool is unexpectedly
     ///   short (should not happen under normal conditions).
     /// - [`ContractError::ProtocolPaused`] if the contract is paused.
+    /// - `ContractError::Overflow`
+    /// - `ContractError::SellUnderflow`
+    ///
+    /// # Authorization
+    ///
+    /// `holder` must authorize the call.
     pub fn redeem(env: Env, creator: Address, holder: Address) -> Result<i128, ContractError> {
         holder.require_auth();
         assert_not_paused(&env)?;
@@ -10521,6 +10796,12 @@ impl CreatorKeysContract {
     ///   over the creator's max supply cap.
     /// - [`ContractError::InsufficientPayment`] if `payment` does not cover
     ///   the total curve cost plus protocol fee.
+    /// - `ContractError::Overflow`
+    /// - `ContractError::ProtocolPaused`
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
     pub fn airdrop_keys(
         env: Env,
         creator: Address,
@@ -10716,6 +10997,11 @@ impl CreatorKeysContract {
     ///
     /// Only the protocol admin may call this. Thresholds must be positive and
     /// strictly ascending; the 1-based position of a threshold is its tier.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::Unauthorized`
     pub fn set_supply_milestones(
         env: Env,
         admin: Address,
@@ -10778,6 +11064,10 @@ impl CreatorKeysContract {
     }
 
     /// Configure the immutable bonding-curve slope schedule for a key.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
     pub fn set_curve_slope_milestones(
         env: Env,
         admin: Address,
@@ -10869,6 +11159,10 @@ impl CreatorKeysContract {
     ///   or cancelled.
     /// - [`ContractError::InvalidChangeType`] if the action is not an upgrade.
     /// - [`ContractError::AlreadyApproved`] if `caller` already approved.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
     pub fn approve_upgrade(env: Env, caller: Address, action_id: u32) -> Result<(), ContractError> {
         caller.require_auth();
 
@@ -11044,6 +11338,17 @@ impl CreatorKeysContract {
     }
 
     /// Voluntarily removes `quantity` keys from the caller's transferable balance.
+    ///
+    /// # Authorization
+    ///
+    /// `wallet` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::FreezeQuantityExceedsBalance`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::ProtocolPaused`
     pub fn self_freeze(
         env: Env,
         key_id: Address,
@@ -11084,6 +11389,15 @@ impl CreatorKeysContract {
     }
 
     /// Releases previously self-frozen keys for the caller.
+    ///
+    /// # Authorization
+    ///
+    /// `wallet` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::InsufficientBalance`
     pub fn self_unfreeze(
         env: Env,
         key_id: Address,
@@ -11121,6 +11435,7 @@ impl CreatorKeysContract {
         Ok(())
     }
 
+    /// Returns how many keys of `key_id` `wallet` has frozen itself.
     pub fn get_self_frozen_balance(env: Env, key_id: Address, wallet: Address) -> u32 {
         read_self_frozen_balance(&env, &key_id, &wallet)
     }
@@ -11154,6 +11469,10 @@ impl CreatorKeysContract {
 
     /// Clears the freeze flag set by [`Self::freeze_position`]. Only the
     /// position owner may call this; it is a no-op when not frozen.
+    ///
+    /// # Authorization
+    ///
+    /// `wallet` must authorize the call.
     pub fn unfreeze_position(
         env: Env,
         key_id: Address,
@@ -11171,6 +11490,7 @@ impl CreatorKeysContract {
         is_position_frozen(&env, &key_id, &wallet)
     }
 
+    /// Returns how many keys of `creator` `wallet` holds, or 0.
     pub fn get_key_balance(env: Env, creator: Address, wallet: Address) -> u32 {
         let key = constants::storage::holder_balance_key(&creator, &wallet);
         // Read-only callers get `0` for unseen balances to avoid sparse-map lookups failing.
@@ -11207,6 +11527,10 @@ impl CreatorKeysContract {
 
     // â”€â”€ Subscription access gating (Issue #953) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     /// Configure content access gating for a creator key.
+    ///
+    /// # Authorization
+    ///
+    /// `key_id` must authorize the call.
     pub fn set_gate(
         env: Env,
         key_id: Address,
@@ -11227,6 +11551,10 @@ impl CreatorKeysContract {
     }
 
     /// Send a direct tip to a key creator. The caller is the tipper.
+    ///
+    /// # Authorization
+    ///
+    /// `tipper` must authorize the call.
     pub fn send_tip(
         env: Env,
         key_id: Address,
@@ -11237,6 +11565,7 @@ impl CreatorKeysContract {
         tipping::send_tip(&env, &key_id, &tipper, amount, message_hash)
     }
 
+    /// Returns up to `limit` tips sent to `key_id`, starting at `offset`.
     pub fn get_tip_history(
         env: Env,
         key_id: Address,
@@ -11246,10 +11575,24 @@ impl CreatorKeysContract {
         tipping::get_tip_history(&env, &key_id, offset, limit)
     }
 
+    /// Returns the total amount tipped to `key_id`.
     pub fn get_total_tips(env: Env, key_id: Address) -> i128 {
         tipping::get_total_tips(&env, &key_id)
     }
 
+    /// Grants `role` on `key_id` to `wallet`. Granting a role the wallet already has does nothing.
+    ///
+    /// # Authorization
+    ///
+    /// `key_id` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotRegistered`
+    ///
+    /// # Events
+    ///
+    /// Emits `RoleGranted`.
     pub fn grant_role(
         env: Env,
         key_id: Address,
@@ -11259,6 +11602,19 @@ impl CreatorKeysContract {
         acl_roles::grant_role(&env, &key_id, &wallet, role)
     }
 
+    /// Revokes `role` on `key_id` from `wallet`.
+    ///
+    /// # Authorization
+    ///
+    /// `key_id` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotRegistered`
+    ///
+    /// # Events
+    ///
+    /// Emits `RoleRevoked`.
     pub fn revoke_role(
         env: Env,
         key_id: Address,
@@ -11268,11 +11624,16 @@ impl CreatorKeysContract {
         acl_roles::revoke_role(&env, &key_id, &wallet, role)
     }
 
+    /// Returns `true` when `wallet` holds `role` on `key_id`.
     pub fn has_role(env: Env, key_id: Address, wallet: Address, role: acl_roles::Role) -> bool {
         acl_roles::has_role(&env, &key_id, &wallet, &role)
     }
 
     /// Role-gated dividend declaration for distributor wallets.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call and must hold the `Distributor` role on `key_id`.
     pub fn declare_dividend(
         env: Env,
         key_id: Address,
@@ -11284,6 +11645,11 @@ impl CreatorKeysContract {
     }
 
     /// Role-gated royalty configuration for moderator wallets.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call and must hold the `Moderator` role on `key_id`. `key_id`
+    /// must authorize the call as well.
     pub fn set_royalty_by_role(
         env: Env,
         key_id: Address,
@@ -11295,6 +11661,24 @@ impl CreatorKeysContract {
         Self::set_royalty(env, key_id, buy_fee_bps, sell_fee_bps)
     }
 
+    /// Merges key `key_b` into `key_a`, scaling `key_a` balances by `merge_ratio_a_bps`, and
+    /// returns the merge status. `key_b` is deprecated once the migration window ends and
+    /// `finalize_merge` is called.
+    ///
+    /// # Authorization
+    ///
+    /// `key_a` and `key_b` must both authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::InvalidFeeConfig`
+    /// - `ContractError::AlreadyRegistered`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::NotRegistered`
+    ///
+    /// # Events
+    ///
+    /// Emits `KeysMerged`.
     pub fn merge(
         env: Env,
         key_a: Address,
@@ -11304,10 +11688,18 @@ impl CreatorKeysContract {
         key_merge::merge(&env, &key_a, &key_b, merge_ratio_a_bps)
     }
 
+    /// Deprecates `key_b` once the migration window of its merge into `key_a` has ended. Anyone can
+    /// call it, and calling it again does nothing.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotRegistered`
+    /// - `ContractError::TimelockNotElapsed`
     pub fn finalize_merge(env: Env, key_a: Address, key_b: Address) -> Result<(), ContractError> {
         key_merge::finalize_merge(&env, &key_a, &key_b)
     }
 
+    /// Returns the status of the merge of `key_b` into `key_a`, if one was started.
     pub fn get_merge_status(
         env: Env,
         key_a: Address,
@@ -11334,6 +11726,15 @@ impl CreatorKeysContract {
     /// threshold: it gates paid access, so a creator who could lower it at will
     /// could grant access to wallets holding nothing, which is the outcome the
     /// gate exists to prevent.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::Unauthorized`
     pub fn set_min_hold_for_access(
         env: Env,
         admin: Address,
@@ -11382,6 +11783,10 @@ impl CreatorKeysContract {
     ///   operator can tell "gating is off" from "you need more keys".
     /// - [`ContractError::InsufficientBalance`] if the wallet holds less than
     ///   the minimum.
+    ///
+    /// # Authorization
+    ///
+    /// `subscriber` must authorize the call.
     pub fn subscribe_access(
         env: Env,
         creator: Address,
@@ -11457,6 +11862,10 @@ impl CreatorKeysContract {
     /// period length in seconds, and a human-readable label. Tiers are written
     /// once: re-creating an existing `(key_id, tier_id)` fails with
     /// [`SubscriptionTierError::TierAlreadyExists`].
+    ///
+    /// # Authorization
+    ///
+    /// `key_id` must authorize the call.
     pub fn create_tier(
         env: Env,
         key_id: Address,
@@ -11487,6 +11896,10 @@ impl CreatorKeysContract {
     /// the creator's earnings ledger. Renewing an active subscription extends it
     /// from its current expiry (`max(now, current_expiry) + period_seconds`) so
     /// no paid-for time is lost. Returns the new expiry timestamp.
+    ///
+    /// # Authorization
+    ///
+    /// `subscriber` must authorize the call.
     pub fn subscribe(
         env: Env,
         key_id: Address,
@@ -11536,6 +11949,11 @@ impl CreatorKeysContract {
         }
     }
 
+    /// Returns the profile of registered creator `creator`.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotRegistered`
     pub fn get_creator(env: Env, creator: Address) -> Result<CreatorProfile, ContractError> {
         read_registered_creator_profile(&env, &creator)
     }
@@ -11697,6 +12115,7 @@ impl CreatorKeysContract {
         whitelist_status(&env, &profile)
     }
 
+    /// Returns `true` when `creator` has a profile.
     pub fn is_creator_registered(env: Env, creator: Address) -> bool {
         read_creator_profile(&env, &creator).is_some()
     }
@@ -11736,6 +12155,7 @@ impl CreatorKeysContract {
     ///   [`MAX_SNAPSHOT_HOLDERS`] entries.
     /// - [`ContractError::SnapshotAlreadyExists`] if `snapshot_id` was already
     ///   used for this creator.
+    /// - `ContractError::Overflow`
     pub fn take_snapshot(
         env: Env,
         admin: Address,
@@ -11809,6 +12229,17 @@ impl CreatorKeysContract {
     /// Distributes the treasury balance pro-rata to the staked balances captured
     /// by a holder snapshot. Payouts are added to each holder's claimable
     /// dividend balance; floor-division dust remains in the treasury.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::SnapshotNotFound`
+    /// - `ContractError::KeyPriceNotSet`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::Unauthorized`
     pub fn distribute_protocol_revenue(
         env: Env,
         admin: Address,
@@ -11903,6 +12334,16 @@ impl CreatorKeysContract {
     }
 
     /// Adds `amount` of trading fees to `creator`'s revenue distribution pool.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::ZeroDistributionAmount`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::Unauthorized`
     pub fn accumulate_fees(
         env: Env,
         admin: Address,
@@ -11923,6 +12364,15 @@ impl CreatorKeysContract {
     }
 
     /// Sets the minimum number of ledgers between revenue distribution cycles.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::Unauthorized`
     pub fn set_distribution_cycle_length(
         env: Env,
         admin: Address,
@@ -11950,6 +12400,18 @@ impl CreatorKeysContract {
     /// Snapshots `creator`'s revenue pool as a new cycle and allocates it to
     /// `holders` in proportion to their current staked balance. Floor-division
     /// dust stays in the pool for the next cycle. Returns the new cycle id.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::ZeroDistributionAmount`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::CooldownActive`
+    /// - `ContractError::NoKeyHolders`
+    /// - `ContractError::Unauthorized`
     pub fn distribute_cycle(
         env: Env,
         admin: Address,
@@ -12049,6 +12511,10 @@ impl CreatorKeysContract {
     /// Claims `holder`'s allocated share for a distribution `cycle` and returns
     /// the amount. Errors with `AlreadyClaimed` on a repeat claim and
     /// `NoDividendClaimable` when the holder has no share in that cycle.
+    ///
+    /// # Authorization
+    ///
+    /// `holder` must authorize the call.
     pub fn claim_cycle(
         env: Env,
         creator: Address,
@@ -12092,6 +12558,12 @@ impl CreatorKeysContract {
     ///
     /// # Returns
     /// - The newly generated unique `distribution_id`.
+    ///
+    /// # Errors
+    ///
+    /// Returns one of these `ContractError` variants: `NoKeyHolders`, `ZeroDistributionAmount`,
+    /// `InsufficientBalance`, `Overflow`, `SnapshotHolderLimitExceeded`, `ProtocolPaused`,
+    /// `NotRegistered`.
     pub fn distribute_revenue(
         env: Env,
         key_id: Address,
@@ -12357,6 +12829,10 @@ impl CreatorKeysContract {
     /// - [`ContractError::NotRegistered`] if `creator` has no profile.
     /// - [`ContractError::ZeroAddress`] if `co_creator` is the zero address.
     /// - [`ContractError::SplitTooHigh`] if `split_bps` is `0` or exceeds `9000` (90%).
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
     pub fn set_co_creator(
         env: Env,
         creator: Address,
@@ -12399,6 +12875,10 @@ impl CreatorKeysContract {
     /// # Errors
     /// - [`FeatureError::Unauthorized`] if `caller` is not `creator`.
     /// - [`FeatureError::NoCoCreatorSet`] if no co-creator is configured.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
     pub fn remove_co_creator(
         env: Env,
         creator: Address,
@@ -12450,6 +12930,10 @@ impl CreatorKeysContract {
     /// - [`FeatureError::AuctionAlreadyStarted`] if supply > 0.
     /// - [`FeatureError::NotPositiveAmount`] if `auction_price <= 0`.
     /// - [`FeatureError::InvalidAuctionConfig`] if `auction_supply` is 0 or > 10 000.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
     pub fn configure_auction(
         env: Env,
         creator: Address,
@@ -12501,6 +12985,10 @@ impl CreatorKeysContract {
     /// - [`FeatureError::Unauthorized`] if `caller != creator`.
     /// - [`FeatureError::NoAuctionConfigured`] if no auction exists.
     /// - [`FeatureError::AuctionAlreadyStarted`] if at least one key has been sold.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
     pub fn cancel_auction(env: Env, creator: Address, caller: Address) -> Result<(), FeatureError> {
         caller.require_auth();
         if caller != creator {
@@ -12548,6 +13036,10 @@ impl CreatorKeysContract {
     ///   256 bytes.
     /// - [`ContractError::KeyAlreadyInitialised`] if metadata already exists
     ///   for `creator`.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
     pub fn initialise_key(
         env: Env,
         creator: Address,
@@ -12600,6 +13092,10 @@ impl CreatorKeysContract {
     /// # Errors
     /// - [`ContractError::NotRegistered`] if `key_id` is not a registered creator.
     /// - [`ContractError::Overflow`] if the per-key announcement id is exhausted.
+    ///
+    /// # Authorization
+    ///
+    /// `key_id` must authorize the call.
     pub fn post_announcement(
         env: Env,
         key_id: Address,
@@ -12707,6 +13203,15 @@ impl CreatorKeysContract {
     ///   [`MAX_BUY_COOLDOWN_LEDGERS`].
     /// - Handle and metadata validation errors as in `register_creator` and
     ///   `initialise_key`.
+    /// - `ContractError::Overflow`
+    /// - `ContractError::ProtocolPaused`
+    /// - `ContractError::WalletBlacklisted`
+    /// - `ContractError::HandleTooLong`
+    /// - `ContractError::DisplayNameEmpty`
+    /// - `ContractError::HandleTooShort`
+    /// - `ContractError::InvalidHandleCharacter`
+    /// - `ContractError::NameTooLong`
+    /// - `ContractError::BioTooLong`
     #[allow(clippy::too_many_arguments)]
     pub fn register_key(
         env: Env,
@@ -12800,6 +13305,15 @@ impl CreatorKeysContract {
 
     /// Updates a creator's description and image CID. Name and symbol are
     /// immutable after key initialization. Only the creator may update them.
+    ///
+    /// # Authorization
+    ///
+    /// `key_id` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotRegistered`
+    /// - `ContractError::BioTooLong`
     pub fn update_metadata(
         env: Env,
         key_id: Address,
@@ -12881,6 +13395,7 @@ impl CreatorKeysContract {
     /// - [`ContractError::InvalidFeeConfig`] â€” fee bps are out of range.
     /// - [`ContractError::ProtocolFeeExceedsCap`] â€” `protocol_bps > PROTOCOL_BPS_MAX`.
     /// - [`ContractError::NotPositiveAmount`] â€” `curve_slope < 0`.
+    /// - `ContractError::Overflow`
     pub fn update_config(
         env: Env,
         admin: Address,
@@ -13021,6 +13536,7 @@ impl CreatorKeysContract {
     /// - [`ContractError::NotRegistered`] â€” `creator` has no profile.
     /// - [`ContractError::SnapshotHolderLimitExceeded`] â€” `holders` exceeds `MAX_SNAPSHOT_HOLDERS`.
     /// - [`ContractError::SnapshotAlreadyExists`] â€” `snapshot_id` already used for `creator`.
+    /// - `ContractError::Overflow`
     pub fn take_snapshot_governance(
         env: Env,
         caller: Address,
@@ -13139,6 +13655,10 @@ impl CreatorKeysContract {
     ///   [`leaderboard::MAX_CANDIDATES`] entries.
     /// - [`ContractError::SnapshotAlreadyExists`] â€” a snapshot was already
     ///   recorded for `creator` at the current ledger.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
     pub fn take_leaderboard_snapshot(
         env: Env,
         caller: Address,
@@ -13321,6 +13841,24 @@ impl CreatorKeysContract {
     /// - [`ContractError::NotPositiveAmount`] â€” an order has `quantity == 0`.
     /// - [`ContractError::SlippageExceeded`] â€” total order cost > `max_price`.
     /// - Any error that `buy_key` would return for an individual order.
+    /// - `ContractError::KeyPriceNotSet`
+    /// - `ContractError::KeyDeprecated`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::ProtocolPaused`
+    /// - `ContractError::WalletBlacklisted`
+    /// - `ContractError::DeadlinePassed`
+    /// - `ContractError::GlobalTradingHalted`
+    /// - `ContractError::PlatformPaused`
+    /// - `ContractError::KeyFrozen`
+    /// - `ContractError::FrozenPosition`
+    /// - `ContractError::NotRegistered`
+    /// - `ContractError::NotWhitelisted`
+    /// - `ContractError::WhitelistOnly`
+    /// - `ContractError::FeeConfigNotSet`
+    ///
+    /// # Authorization
+    ///
+    /// `buyer` must authorize the call.
     pub fn batch_buy_v2(
         env: Env,
         buyer: Address,
@@ -13587,6 +14125,13 @@ impl CreatorKeysContract {
     /// # Arguments
     /// * `admin` - Protocol admin address. Must authorize the call.
     /// * `fee_bps` - Protocol fee basis points (0..=PROTOCOL_BPS_MAX).
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::AlreadyInitialized`
+    /// - `ContractError::InvalidFeeConfig`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::ZeroAddress`
     pub fn initialize(env: Env, admin: Address, fee_bps: u32) -> Result<(), ContractError> {
         if env
             .storage()
@@ -13667,6 +14212,11 @@ impl CreatorKeysContract {
     ///   otherwise [`ContractError::InvalidFeeConfig`].
     /// - `protocol_bps`: must not exceed `PROTOCOL_BPS_MAX`, otherwise
     ///   [`ContractError::ProtocolFeeExceedsCap`].
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Overflow`
+    /// - `ContractError::Unauthorized`
     pub fn set_fee_config(
         env: Env,
         admin: Address,
@@ -13837,6 +14387,14 @@ impl CreatorKeysContract {
     /// The slope controls how much the key price increases per unit of supply.
     /// When slope is 0 (the default), the bonding curve is flat (fixed price).
     /// When slope > 0, `price(supply) = KEY_PRICE + slope * supply`.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotPositiveAmount`
     pub fn set_curve_slope(env: Env, admin: Address, slope: i128) -> Result<(), ContractError> {
         admin.require_auth();
         if slope < 0 {
@@ -13854,6 +14412,7 @@ impl CreatorKeysContract {
         read_curve_slope(&env)
     }
 
+    /// Returns the protocol fee split, if one is configured.
     pub fn get_fee_config(env: Env) -> Option<fee::FeeConfig> {
         read_protocol_fee_config(&env)
     }
@@ -13891,6 +14450,10 @@ impl CreatorKeysContract {
     }
 
     /// Configure the network-specific XLM Stellar Asset Contract used for bonds.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
     pub fn set_xlm_token_address(
         env: Env,
         admin: Address,
@@ -13900,6 +14463,10 @@ impl CreatorKeysContract {
     }
 
     /// Set the minimum XLM bond required from a key creator.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
     pub fn set_min_performance_bond(
         env: Env,
         admin: Address,
@@ -13910,6 +14477,10 @@ impl CreatorKeysContract {
 
     /// Deposit XLM collateral for a registered key. Call atomically with key
     /// registration so the key cannot trade before its bond is escrowed.
+    ///
+    /// # Authorization
+    ///
+    /// `key_id` must authorize the call.
     pub fn deposit_performance_bond(
         env: Env,
         key_id: Address,
@@ -13928,6 +14499,13 @@ impl CreatorKeysContract {
     }
 
     /// Release any remaining bond after a key has been deprecated.
+    ///
+    /// # Errors
+    ///
+    /// - `BondError::Unauthorized`
+    /// - `BondError::NotDeprecated`
+    /// - `BondError::Overflow`
+    /// - `BondError::TokenNotConfigured`
     pub fn finalize_deprecation(env: Env, key_id: Address) -> Result<i128, BondError> {
         let _guard = ReentrancyGuard::enter(&env);
         if let Some(window) = env
@@ -13962,6 +14540,10 @@ impl CreatorKeysContract {
     }
 
     /// Sets the amount of `token` above which a rescue requires the timelock delay.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call and must be the stored admin.
     pub fn set_rescue_threshold(
         env: Env,
         admin: Address,
@@ -13972,6 +14554,10 @@ impl CreatorKeysContract {
     }
 
     /// Queues a rescue above the threshold; returns when it becomes executable.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call and must be the stored admin.
     pub fn queue_rescue(
         env: Env,
         admin: Address,
@@ -13983,6 +14569,10 @@ impl CreatorKeysContract {
     }
 
     /// Cancels a queued rescue.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call and must be the stored admin.
     pub fn cancel_rescue(
         env: Env,
         admin: Address,
@@ -14013,6 +14603,10 @@ impl CreatorKeysContract {
     }
 
     /// Stores the ed25519 public key allowed to sign balance attestations (#1236).
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call and must be the stored admin.
     pub fn set_attester(
         env: Env,
         admin: Address,
@@ -14022,6 +14616,10 @@ impl CreatorKeysContract {
     }
 
     /// Replaces the attester key, invalidating attestations signed by the old key.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call and must be the stored admin.
     pub fn rotate_attester(
         env: Env,
         admin: Address,
@@ -14117,6 +14715,10 @@ impl CreatorKeysContract {
     }
 
     /// Configures or disables the external circuit breaker used by `swap`.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
     pub fn set_circuit_breaker(
         env: Env,
         admin: Address,
@@ -14138,6 +14740,7 @@ impl CreatorKeysContract {
         Ok(())
     }
 
+    /// Returns the address of the configured circuit breaker contract, if any.
     pub fn get_circuit_breaker(env: Env) -> Option<Address> {
         env.storage()
             .persistent()
@@ -14145,6 +14748,10 @@ impl CreatorKeysContract {
     }
 
     /// Replaces ordered rolling-volume fee brackets. Accumulated volume is preserved.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
     pub fn set_volume_brackets(
         env: Env,
         admin: Address,
@@ -14185,6 +14792,11 @@ impl CreatorKeysContract {
     ///
     /// Only callable by an authorized admin. Stores the admin address used
     /// for protocol administration.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::ZeroAddress`
     pub fn set_protocol_admin(
         env: Env,
         admin: Address,
@@ -14362,6 +14974,14 @@ impl CreatorKeysContract {
     ///
     /// While `Restoring`, reads are served normally but buys are rejected with
     /// [`ContractError::StateRestoring`].
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::InvalidLifecycleState`
     pub fn begin_restore(env: Env, creator: Address) -> Result<(), ContractError> {
         creator.require_auth();
 
@@ -14384,6 +15004,15 @@ impl CreatorKeysContract {
 
     /// Replays the archived snapshot into the live creator profile and returns
     /// the creator to `Active` (#709).
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::InvalidLifecycleState`
+    /// - `ContractError::NotRegistered`
     pub fn complete_restore(env: Env, creator: Address) -> Result<(), ContractError> {
         creator.require_auth();
 
@@ -14444,6 +15073,13 @@ impl CreatorKeysContract {
         }
     }
 
+    /// Splits `total` into the creator fee and the protocol fee under the current fee
+    /// configuration, and returns `(creator_fee, protocol_fee)`.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Overflow`
+    /// - `ContractError::FeeConfigNotSet`
     pub fn compute_fees_for_payment(env: Env, total: i128) -> Result<(i128, i128), ContractError> {
         let config = read_required_effective_fee_config(&env)?;
         fee::checked_compute_fee_split(total, config.creator_bps, config.protocol_bps)
@@ -14540,6 +15176,15 @@ impl CreatorKeysContract {
     ///
     /// The returned value is `base_price(amount) + protocol_fee(amount)` because the
     /// creator fee is explicitly waived on buybacks.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::InsufficientSupply`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::KeyPriceNotSet`
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::NotRegistered`
+    /// - `ContractError::FeeConfigNotSet`
     pub fn get_buyback_quote(
         env: Env,
         creator: Address,
@@ -14567,6 +15212,16 @@ impl CreatorKeysContract {
     /// Returns a [`QuoteResponse`] containing the current price and fee breakdown.
     /// Fees are calculated based on the fixed key price.
     /// Rejects with [`ContractError::InsufficientBalance`] if the holder has no keys.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::KeyPriceNotSet`
+    /// - `ContractError::InsufficientBalance`
+    /// - `ContractError::SellUnderflow`
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::NotRegistered`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::FeeConfigNotSet`
     pub fn get_sell_quote(
         env: Env,
         creator: Address,
@@ -14666,6 +15321,26 @@ impl CreatorKeysContract {
     ///   [`MAX_BATCH_SELL_SIZE`] keys.
     /// - Errors from the underlying buy/sell paths (pause, blacklist, balance,
     ///   cooldown, circuit breaker, â€¦) propagate unchanged.
+    /// - `ContractError::CircuitBreakerActive`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::LockupActive`
+    /// - `ContractError::PlatformPaused`
+    /// - `ContractError::ProtocolPaused`
+    /// - `ContractError::KeyFrozen`
+    /// - `ContractError::PriceFloorBreached`
+    /// - `ContractError::InsufficientBalance`
+    /// - `ContractError::AllocationLocked`
+    /// - `ContractError::SellUnderflow`
+    /// - `ContractError::GlobalTradingHalted`
+    /// - `ContractError::WalletBlacklisted`
+    /// - `ContractError::FrozenPosition`
+    /// - `ContractError::FlashLoanDetected`
+    /// - `ContractError::FeeConfigNotSet`
+    /// - `TradeLimitError::TradeLimitExceeded`
+    ///
+    /// # Authorization
+    ///
+    /// `trader` must authorize the call.
     pub fn swap(
         env: Env,
         creator: Address,
@@ -14814,6 +15489,18 @@ impl CreatorKeysContract {
     /// Both wallets must authorize the call: each leg requires its sending
     /// wallet's authorization. On success an [`events::AtomicSwapEvent`] is
     /// emitted carrying both keys, quantities and prices.
+    ///
+    /// # Authorization
+    ///
+    /// `wallet_a` and `wallet_b` must both authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// Returns one of these `ContractError` variants: `ZeroTransferAmount`, `SelfTransfer`,
+    /// `Overflow`, `ParityDeviationExceeded`, `KeyPriceNotSet`, `NotPositiveAmount`,
+    /// `NotRegistered`, `TransferAlreadyAccepted`, `KeyDeprecated`, `CooldownActive`,
+    /// `FrozenPosition`, `InsufficientBalance`, `ProtocolPaused`, `KeyFrozen`, `ZeroAddress`,
+    /// `WalletCapExceeded`.
     #[allow(clippy::too_many_arguments)]
     pub fn atomic_swap(
         env: Env,
@@ -14888,6 +15575,19 @@ impl CreatorKeysContract {
     /// The protocol fee is deducted first; the remainder is distributed proportionally
     /// by dividing net / total_supply (integer floor). Dust from the division is
     /// lost in v1. The per-key accumulator grows by net / supply with each call.
+    ///
+    /// # Authorization
+    ///
+    /// `distributor` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::ZeroDistributionAmount`
+    /// - `ContractError::NoKeyHolders`
+    /// - `ContractError::ProtocolPaused`
+    /// - `ContractError::NotRegistered`
+    /// - `ContractError::FeeConfigNotSet`
+    /// - `ContractError::Overflow`
     pub fn distribute_dividend(
         env: Env,
         creator: Address,
@@ -14939,6 +15639,10 @@ impl CreatorKeysContract {
     /// Reads the current claimable amount (pending + earned since last checkpoint),
     /// resets both pending and checkpoint, and returns the total claimed amount.
     /// Errors with `NoDividendClaimable` when nothing is due.
+    ///
+    /// # Authorization
+    ///
+    /// `holder` must authorize the call.
     pub fn claim_dividend(
         env: Env,
         creator: Address,
@@ -14988,6 +15692,15 @@ impl CreatorKeysContract {
     ///
     /// `holders` is caller-supplied (matching `take_snapshot`) because Soroban
     /// storage cannot be enumerated on-chain.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::ZeroDistributionAmount`
+    /// - `ContractError::NoKeyHolders`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::ProtocolPaused`
+    /// - `ContractError::NotRegistered`
+    /// - `ContractError::FeeConfigNotSet`
     pub fn distribute_dividend_claimable(
         env: Env,
         creator: Address,
@@ -15063,6 +15776,15 @@ impl CreatorKeysContract {
     /// equivalent of a wallet payout in this contract, which has no SEP-41
     /// transfer), zeros the `UnclaimedDividend` entry, and emits
     /// `DividendClaimedEvent`.
+    ///
+    /// # Authorization
+    ///
+    /// `holder` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NoDividendClaimable`
+    /// - `ContractError::ProtocolPaused`
     pub fn claim_dividend_claimable(
         env: Env,
         creator: Address,
@@ -15104,6 +15826,21 @@ impl CreatorKeysContract {
         let key = constants::storage::unclaimed_dividend(&creator, &holder);
         env.storage().persistent().get(&key).unwrap_or(0)
     }
+    /// Claims `holder`'s dividends from up to 20 creators in one call and returns the result for
+    /// each creator.
+    ///
+    /// # Authorization
+    ///
+    /// `holder` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::BatchClaimExceedsLimit`
+    /// - `ContractError::ProtocolPaused`
+    ///
+    /// # Events
+    ///
+    /// Emits `div_claim`.
     pub fn batch_claim_dividend(
         env: Env,
         creators: soroban_sdk::Vec<Address>,
@@ -15164,6 +15901,18 @@ impl CreatorKeysContract {
     ///
     /// Only callable by the creator after the unlock_ledger has been reached.
     /// Transfers the locked keys to the creator's wallet and can only be called once.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotRegistered`
+    /// - `ContractError::AlreadyClaimed`
+    /// - `ContractError::AllocationLocked`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::ProtocolPaused`
     pub fn claim_locked_allocation(env: Env, creator: Address) -> Result<(), ContractError> {
         creator.require_auth();
         assert_not_paused(&env)?;
@@ -15232,6 +15981,11 @@ impl CreatorKeysContract {
     /// Updates the protocol fee recipient address.
     ///
     /// Only callable by the current protocol admin. Emits an event with old and new addresses.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::ZeroAddress`
     pub fn update_protocol_fee_recipient(
         env: Env,
         admin: Address,
@@ -15323,6 +16077,11 @@ impl CreatorKeysContract {
     /// disables the guard. The attempted price and configured floor are
     /// published in a `PriceFloorTriggeredEvent` when a sell is blocked,
     /// because contract errors cannot carry data.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::Unauthorized`
     pub fn set_price_floor(
         env: Env,
         admin: Address,
@@ -15356,6 +16115,10 @@ impl CreatorKeysContract {
     /// Updates the creator fee recipient address.
     ///
     /// Only callable by the current fee recipient for that creator (self-rotation).
+    ///
+    /// # Authorization
+    ///
+    /// The current fee recipient of `creator` must authorize the call.
     pub fn update_creator_fee_recipient(
         env: Env,
         creator: Address,
@@ -15407,6 +16170,14 @@ impl CreatorKeysContract {
     /// `cap_bps` of the total supply with
     /// [`ContractError::WalletCapExceeded`]. The creator's own wallet is
     /// exempt from the cap.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::InvalidHolderCap`
     pub fn set_holder_cap(
         env: Env,
         creator: Address,
@@ -15446,6 +16217,17 @@ impl CreatorKeysContract {
     /// On success `holderCapBps` is updated in persistent storage with a TTL
     /// bump and a [`events::HOLDER_CAP_UPDATED_EVENT_NAME`] event is emitted
     /// carrying `key_id`, `old_cap_bps`, and `new_cap_bps`.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::InvalidHolderCap`
+    /// - `ContractError::CapTooLow`
+    /// - `ContractError::CapCannotIncrease`
     pub fn update_holder_cap(
         env: Env,
         key_id: Address,
@@ -15496,6 +16278,15 @@ impl CreatorKeysContract {
     /// Once configured, `buy_key` rejects consecutive purchases by the same
     /// wallet within the cooldown window with [`ContractError::CooldownActive`]
     /// and emits a [`events::COOLDOWN_BLOCKED_EVENT_NAME`] event.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `CooldownError::NotRegistered`
+    /// - `CooldownError::CooldownTooLong`
     pub fn set_buy_cooldown(
         env: Env,
         creator: Address,
@@ -15539,6 +16330,15 @@ impl CreatorKeysContract {
     /// `0..=MAX_TRADE_COOLDOWN_SECS` (86 400 s = 24 h); values above that
     /// return [`CooldownError::DurationTooLong`]. A value of `0` disables
     /// the cooldown (the default when none has been configured).
+    ///
+    /// # Authorization
+    ///
+    /// `key_id` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `CooldownError::NotRegistered`
+    /// - `CooldownError::DurationTooLong`
     pub fn set_cooldown(
         env: Env,
         key_id: Address,
@@ -15618,6 +16418,14 @@ impl CreatorKeysContract {
     ///
     /// Only callable by the key creator. `max_qty` must be in 1..=10 000.
     /// A value of 0 disables the limit (no per-tx cap).
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::LimitTooHigh`
     pub fn set_max_buy_quantity(
         env: Env,
         creator: Address,
@@ -15664,6 +16472,10 @@ impl CreatorKeysContract {
     /// The cap increases monotonically (linearly) from start_cap to end_cap.
     ///
     /// After the window ends, no per-wallet cap applies unless reconfigured.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
     pub fn set_launch_window(
         env: Env,
         creator: Address,
@@ -15692,6 +16504,10 @@ impl CreatorKeysContract {
     ///
     /// Only callable by the key creator. When enabled, the creator and whitelisted
     /// addresses can bypass the launch window purchase cap.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
     pub fn set_launch_window_bypass_enabled(
         env: Env,
         creator: Address,
@@ -15705,6 +16521,10 @@ impl CreatorKeysContract {
     ///
     /// Only callable by the key creator. Whitelisted addresses bypass launch window caps.
     /// Bypass must be enabled first via `set_launch_window_bypass_enabled`.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
     pub fn add_launch_window_whitelist(
         env: Env,
         creator: Address,
@@ -15717,6 +16537,10 @@ impl CreatorKeysContract {
     /// Removes an address from the launch window whitelist bypass.
     ///
     /// Only callable by the key creator.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
     pub fn remove_launch_window_whitelist(
         env: Env,
         creator: Address,
@@ -15730,6 +16554,10 @@ impl CreatorKeysContract {
     ///
     /// Only callable by the key creator. `penalty_bps` must be in 0..=2000.
     /// A value of 0 disables the penalty (default behaviour).
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
     pub fn set_launch_penalty(env: Env, creator: Address, penalty_bps: u32) {
         creator.require_auth();
         if penalty_bps > crate::MAX_LAUNCH_PENALTY_BPS {
@@ -15764,6 +16592,10 @@ impl CreatorKeysContract {
     ///
     /// Only the creator may call this. After launch, the ceiling can only be raised or kept,
     /// never lowered. Returns `Err(ContractError::Unauthorized)` if caller is not the creator.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
     pub fn set_price_ceiling(
         env: Env,
         creator: Address,
@@ -15909,6 +16741,11 @@ impl CreatorKeysContract {
     }
 
     /// Immediately removes an investor lock-up as an admin emergency override.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::LockupNotFound`
+    /// - `ContractError::Unauthorized`
     pub fn emergency_unlock(
         env: Env,
         admin: Address,
@@ -15936,6 +16773,19 @@ impl CreatorKeysContract {
         Ok(())
     }
 
+    /// Sets how many ledgers must pass after a wallet buys a key before it can sell that key, which
+    /// blocks flash-loan round trips. The value must be between 1 and
+    /// `MAX_FLASH_LOAN_GUARD_LEDGERS`.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::LimitTooHigh`
+    /// - `ContractError::Unauthorized`
     pub fn set_flash_loan_guard_ledgers(
         env: Env,
         admin: Address,
@@ -15956,6 +16806,7 @@ impl CreatorKeysContract {
         Ok(())
     }
 
+    /// Returns the flash-loan guard window in ledgers.
     pub fn get_flash_loan_guard_ledgers(env: Env) -> u32 {
         read_flash_loan_guard_ledgers(&env)
     }
@@ -15997,6 +16848,15 @@ impl CreatorKeysContract {
     /// - [`ContractError::FrozenPosition`] if the sender's frozen keys block the transfer.
     /// - [`ContractError::InsufficientBalance`] if the sender holds fewer keys than `amount`.
     /// - [`ContractError::TransferAlreadyAccepted`] if called during a receiver callback.
+    /// - `ContractError::KeyDeprecated`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::ProtocolPaused`
+    /// - `ContractError::KeyFrozen`
+    /// - `ContractError::WalletCapExceeded`
+    ///
+    /// # Authorization
+    ///
+    /// `from` must authorize the call.
     pub fn transfer_keys(
         env: Env,
         creator: Address,
@@ -16130,6 +16990,17 @@ impl CreatorKeysContract {
     }
 
     /// Funds a key's reserve used for emergency pro-rata redemption.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::NotRegistered`
     pub fn fund_escape_reserve(
         env: Env,
         admin: Address,
@@ -16168,6 +17039,20 @@ impl CreatorKeysContract {
     /// Available only after [`ESCAPE_DELAY_LEDGERS`] ledgers of a continuous
     /// protocol pause. The call is exact-once: the holder balance and creator
     /// supply are reduced atomically before the pending payout is credited.
+    ///
+    /// # Authorization
+    ///
+    /// `holder` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::EscapeNotEnabled`
+    /// - `ContractError::ZeroTransferAmount`
+    /// - `ContractError::InsufficientBalance`
+    /// - `ContractError::InsufficientSupply`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::InsufficientEscrow`
+    /// - `ContractError::NotRegistered`
     pub fn escape_redeem(
         env: Env,
         holder: Address,
@@ -16287,6 +17172,10 @@ impl CreatorKeysContract {
     /// [`ContractError::TransferNotAccepted`] when the receiver does not return
     /// [`KEY_RECEIVED_ACK`], and [`ContractError::TransferAlreadyAccepted`] for
     /// reentrant transfers during the callback.
+    ///
+    /// # Authorization
+    ///
+    /// `from` must authorize the call.
     pub fn transfer_and_call(
         env: Env,
         creator: Address,
@@ -16373,6 +17262,15 @@ impl CreatorKeysContract {
     /// - [`ContractError::InsufficientBalance`] if the sender's available
     ///   balance is less than the sum of all requested quantities.
     /// - [`ContractError::TransferAlreadyAccepted`] if called during a receiver callback.
+    /// - `ContractError::Overflow`
+    /// - `ContractError::ProtocolPaused`
+    /// - `ContractError::KeyFrozen`
+    /// - `ContractError::FrozenPosition`
+    /// - `ContractError::WalletCapExceeded`
+    ///
+    /// # Authorization
+    ///
+    /// `from` must authorize the call.
     pub fn batch_transfer_keys(
         env: Env,
         creator: Address,
@@ -16503,6 +17401,10 @@ impl CreatorKeysContract {
     /// - [`ContractError::TransferAlreadyPending`] if the key already has a
     ///   live proposal (an expired, unaccepted one is replaced silently).
     /// - [`ContractError::Overflow`] on timestamp arithmetic overflow.
+    ///
+    /// # Authorization
+    ///
+    /// The current owner of `key_id` must authorize the call.
     pub fn propose_transfer(
         env: Env,
         key_id: Address,
@@ -16598,6 +17500,13 @@ impl CreatorKeysContract {
     /// On success, decrements the treasury balance and emits a
     /// [`events::TreasuryWithdrawalEvent`].
     /// Partial withdrawals are supported; full withdrawal leaves the balance at zero.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::InsufficientTreasuryBalance`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::Unauthorized`
     pub fn withdraw_treasury(
         env: Env,
         admin: Address,
@@ -16645,6 +17554,8 @@ impl CreatorKeysContract {
     /// - [`ContractError::NotPositiveAmount`] if `amount` is zero
     /// - [`ContractError::InsufficientBalance`] if the holder's liquid balance is less than `amount`
     /// - [`ContractError::ProtocolPaused`] if the contract is paused
+    /// - `ContractError::Overflow`
+    /// - `ContractError::NotRegistered`
     pub fn stake_keys(
         env: Env,
         creator: Address,
@@ -16717,6 +17628,8 @@ impl CreatorKeysContract {
     /// - [`ContractError::NotPositiveAmount`] if `amount` is zero
     /// - [`ContractError::InsufficientBalance`] if the holder's staked balance is less than `amount`
     /// - [`ContractError::ProtocolPaused`] if the contract is paused
+    /// - `ContractError::Overflow`
+    /// - `ContractError::NotRegistered`
     pub fn unstake_keys(
         env: Env,
         creator: Address,
@@ -16823,6 +17736,15 @@ impl CreatorKeysContract {
 
     /// Sets ordered minimum lock lengths and their reward multipliers in bps.
     /// Existing positions retain their multiplier.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::InvalidLockPeriod`
+    /// - `ContractError::Unauthorized`
     pub fn set_staking_multiplier_tiers(
         env: Env,
         admin: Address,
@@ -16853,6 +17775,7 @@ impl CreatorKeysContract {
         Ok(())
     }
 
+    /// Returns the staking reward multiplier tiers.
     pub fn get_staking_multiplier_tiers(env: Env) -> Vec<StakingMultiplierTier> {
         read_staking_multiplier_tiers(&env)
     }
@@ -16871,6 +17794,7 @@ impl CreatorKeysContract {
     /// - [`StakingError::NotPositiveAmount`] if `amount` or `lock_ledgers` is zero
     /// - [`StakingError::InsufficientBalance`] if the holder's liquid balance is
     ///   smaller than `amount`
+    /// - `StakingError::Overflow`
     pub fn stake_keys_locked(
         env: Env,
         creator: Address,
@@ -16966,6 +17890,16 @@ impl CreatorKeysContract {
     /// The holding period is extended from the current maturity ledger, pushing
     /// `unlock_ledger` forward. The staker continues to accrue a pro-rata share
     /// of the reward pool for the extended period.
+    ///
+    /// # Authorization
+    ///
+    /// `holder` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `StakingError::NotPositiveAmount`
+    /// - `StakingError::PositionNotFound`
+    /// - `StakingError::Overflow`
     pub fn stake_extend(
         env: Env,
         creator: Address,
@@ -17031,6 +17965,10 @@ impl CreatorKeysContract {
     ///
     /// Callable by the key creator. Default is 2000 bps (20%).
     /// Panics with `PenaltyTooHigh` if `penalty_bps > 5000`.
+    ///
+    /// # Authorization
+    ///
+    /// `key_id` must authorize the call.
     pub fn set_early_exit_penalty(env: Env, key_id: Address, penalty_bps: u32) {
         key_id.require_auth();
         if penalty_bps > 5000 {
@@ -17052,6 +17990,11 @@ impl CreatorKeysContract {
     ///
     /// Callable by any wallet with an active stake for `key_id`.
     /// Panics with `NoStakeFound` if the wallet has no active stake for `key_id`.
+    ///
+    /// # Authorization
+    ///
+    /// The staking wallet must authorize the call: `wallet`, or `key_id` when the two arguments are
+    /// passed in swapped order.
     pub fn early_unstake(env: Env, key_id: Address, wallet: Address) {
         let (actual_key_id, actual_wallet) =
             if Self::get_staked_balance(env.clone(), key_id.clone(), wallet.clone()) > 0 {
@@ -17135,6 +18078,16 @@ impl CreatorKeysContract {
     }
 
     /// Unstakes `stake_id` before its lock period elapses for a specific positional stake.
+    ///
+    /// # Authorization
+    ///
+    /// `holder` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `StakingError::PositionNotFound`
+    /// - `StakingError::PositionNotLocked`
+    /// - `StakingError::Overflow`
     pub fn early_unstake_position(
         env: Env,
         creator: Address,
@@ -17234,6 +18187,16 @@ impl CreatorKeysContract {
     ///
     /// Pays out the position's pro-rata share of the pool, releases the keys to
     /// the holder's liquid balance and removes the position.
+    ///
+    /// # Authorization
+    ///
+    /// `holder` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `StakingError::PositionNotFound`
+    /// - `StakingError::PositionLocked`
+    /// - `StakingError::Overflow`
     pub fn claim_stake_reward(
         env: Env,
         creator: Address,
@@ -17334,6 +18297,10 @@ impl CreatorKeysContract {
     }
 
     /// Returns exact position weight in 1/10,000 key units.
+    ///
+    /// # Errors
+    ///
+    /// - `StakingError::PositionNotFound`
     pub fn get_staking_weight(
         env: Env,
         creator: Address,
@@ -17393,6 +18360,17 @@ impl CreatorKeysContract {
     ///
     /// Only callable by the creator. Panics with `CapAlreadySet` if a cap is
     /// already set and the new cap is lower than the current supply.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::CapAlreadySet`
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::NotRegistered`
     pub fn set_supply_cap(env: Env, creator: Address, cap: u32) -> Result<(), ContractError> {
         creator.require_auth();
 
@@ -17436,6 +18414,11 @@ impl CreatorKeysContract {
     /// Sets the multisig admin list for a creator (up to 3 addresses).
     ///
     /// Only callable by the creator. Replaces any existing admin list.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::MultisigAdminLimitExceeded`
+    /// - `ContractError::NotRegistered`
     pub fn set_multisig_admins(
         env: Env,
         creator: Address,
@@ -17475,6 +18458,15 @@ impl CreatorKeysContract {
     ///
     /// `duration_ledgers` must be in the inclusive range `1..=17_280` or the call
     /// panics with [`ContractError::PauseTooLong`]. Only a configured admin may call.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::PauseTooLong`
     pub fn pause_with_expiry(
         env: Env,
         creator: Address,
@@ -17521,6 +18513,15 @@ impl CreatorKeysContract {
     ///
     /// Callable by any admin in the multisig list. If this is the first
     /// proposal, it records the proposer and awaits a second approval.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::AlreadyApproved`
     pub fn propose_pause(env: Env, creator: Address, caller: Address) -> Result<(), ContractError> {
         caller.require_auth();
 
@@ -17568,6 +18569,16 @@ impl CreatorKeysContract {
     ///
     /// Callable by a second admin. When the approval threshold (2 of 3) is
     /// reached, the pause executes automatically and all proposals are reset.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::AlreadyApproved`
+    /// - `ContractError::ProposalNotFound`
     pub fn approve_pause(env: Env, creator: Address, caller: Address) -> Result<(), ContractError> {
         caller.require_auth();
 
@@ -17640,6 +18651,11 @@ impl CreatorKeysContract {
     /// addresses; any two of them together can toggle the global halt. Replaces
     /// any existing set. Existing pending votes are cleared so a membership
     /// change never leaves a stale approval behind.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::MultisigAdminLimitExceeded`
+    /// - `ContractError::Unauthorized`
     pub fn set_global_pause_admins(
         env: Env,
         admin: Address,
@@ -17731,6 +18747,15 @@ impl CreatorKeysContract {
     ///
     /// The global halt takes precedence over per-key pause state: while it is
     /// active every `buy_key` / `sell_key` panics with `GlobalTradingHalted`.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::AlreadyApproved`
+    /// - `ContractError::Unauthorized`
     pub fn global_pause(env: Env, caller: Address) -> Result<(), ContractError> {
         caller.require_auth();
 
@@ -17768,6 +18793,15 @@ impl CreatorKeysContract {
     /// admin set, and the halt is lifted only once a second distinct admin
     /// approves. On the second approval a `global_pause_lifted` event is emitted
     /// and all pending votes are cleared.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::ProposalNotFound`
+    /// - `ContractError::Unauthorized`
     pub fn global_resume(env: Env, caller: Address) -> Result<(), ContractError> {
         caller.require_auth();
 
@@ -17817,6 +18851,11 @@ impl CreatorKeysContract {
     /// Queues a platform resume, executable after the 24h timelock. Same
     /// multisig requirement as [`Self::pause_platform`]. Returns the timestamp
     /// at which [`Self::resume_platform`] may be called.
+    ///
+    /// # Authorization
+    ///
+    /// Every address in `signers` must authorize the call, and together they must meet the multisig
+    /// threshold.
     pub fn queue_platform_resume(
         env: Env,
         signers: Vec<Address>,
@@ -17827,6 +18866,11 @@ impl CreatorKeysContract {
     /// Lifts the platform halt once a queued resume's 24h timelock has elapsed.
     /// Same multisig requirement as [`Self::pause_platform`]. Emits
     /// `PlatformResumed`. Per-key overrides are left untouched.
+    ///
+    /// # Authorization
+    ///
+    /// Every address in `signers` must authorize the call, and together they must meet the multisig
+    /// threshold.
     pub fn resume_platform(
         env: Env,
         signers: Vec<Address>,
@@ -17847,6 +18891,11 @@ impl CreatorKeysContract {
     /// Sets or clears the emergency pause override for a single key. Same
     /// multisig requirement as [`Self::pause_platform`]; independent of the
     /// platform halt.
+    ///
+    /// # Authorization
+    ///
+    /// Every address in `signers` must authorize the call, and together they must meet the multisig
+    /// threshold.
     pub fn set_key_pause_override(
         env: Env,
         signers: Vec<Address>,
@@ -17922,6 +18971,17 @@ impl CreatorKeysContract {
     ///
     /// Only callable by the creator. Keys vest linearly over
     /// `vesting_period_ledgers` starting from the current ledger.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::AlreadyRegistered`
+    /// - `ContractError::NotRegistered`
     pub fn create_vesting(
         env: Env,
         creator: Address,
@@ -17975,6 +19035,19 @@ impl CreatorKeysContract {
     /// Computes vested amount as `total_keys * elapsed / period` (floored),
     /// subtracting already-claimed keys. Returns `AlreadyClaimed` if no
     /// new keys have vested.
+    ///
+    /// # Authorization
+    ///
+    /// `beneficiary` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::VestingNotFound`
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::AllocationLocked`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::AlreadyClaimed`
+    /// - `ContractError::NotRegistered`
     pub fn claim_scheduled_vesting(
         env: Env,
         creator: Address,
@@ -18057,6 +19130,18 @@ impl CreatorKeysContract {
         Ok(claimable)
     }
 
+    /// Creates a cliff vesting schedule of `total_allocation` keys of `creator` for `beneficiary`.
+    /// Each creator and beneficiary pair can have one schedule.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::AlreadyRegistered`
     #[allow(clippy::too_many_arguments)]
     pub fn create_vesting_cliff(
         env: Env,
@@ -18091,6 +19176,22 @@ impl CreatorKeysContract {
         Ok(())
     }
 
+    /// Credits `beneficiary` with the keys of `creator` that have vested since the last claim, and
+    /// returns the amount.
+    ///
+    /// # Authorization
+    ///
+    /// `beneficiary` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotRegistered`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::NoDividendClaimable`
+    ///
+    /// # Events
+    ///
+    /// Emits `vc_claim`.
     pub fn claim_vested_cliff(
         env: Env,
         creator: Address,
@@ -18147,6 +19248,13 @@ impl CreatorKeysContract {
         Ok(claimable)
     }
 
+    /// Returns the cliff vesting schedule of `beneficiary` on `creator` with its vested and
+    /// claimable amounts.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotRegistered`
+    /// - `ContractError::Overflow`
     pub fn get_vesting_info(
         env: Env,
         creator: Address,
@@ -18162,6 +19270,15 @@ impl CreatorKeysContract {
         vesting::get_vesting_info(&env, &config, now).map_err(|_| ContractError::Overflow)
     }
 
+    /// Sets the threshold the circuit breaker uses to halt trading.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
     pub fn set_circuit_breaker_threshold(
         env: Env,
         admin: Address,
@@ -18176,11 +19293,28 @@ impl CreatorKeysContract {
         Ok(())
     }
 
+    /// Returns the total referral earnings credited to `address`.
     pub fn get_referral_earnings(env: Env, address: Address) -> i128 {
         let ref_key = constants::storage::referral_earnings(&address);
         env.storage().persistent().get(&ref_key).unwrap_or(0)
     }
 
+    /// Turns on whitelist-only buying for `creator`'s key. Fails once the whitelist was permanently
+    /// disabled.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::WhitelistPermanentlyDisabled`
+    /// - `ContractError::NotRegistered`
+    ///
+    /// # Events
+    ///
+    /// Emits `wl_en`.
     pub fn enable_whitelist(env: Env, creator: Address) -> Result<(), ContractError> {
         creator.require_auth();
         let profile = read_registered_creator_profile(&env, &creator)?;
@@ -18203,6 +19337,20 @@ impl CreatorKeysContract {
         Ok(())
     }
 
+    /// Turns off whitelist-only buying for `key_id`.
+    ///
+    /// # Authorization
+    ///
+    /// `key_id` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::NotRegistered`
+    ///
+    /// # Events
+    ///
+    /// Emits `wl_dis`.
     pub fn disable_whitelist(env: Env, key_id: Address) -> Result<(), ContractError> {
         key_id.require_auth();
         let profile = read_registered_creator_profile(&env, &key_id)?;
@@ -18226,6 +19374,21 @@ impl CreatorKeysContract {
         Ok(())
     }
 
+    /// Adds `address` to the whitelist of `creator`'s key.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::WhitelistPermanentlyDisabled`
+    /// - `ContractError::NotRegistered`
+    ///
+    /// # Events
+    ///
+    /// Emits `wl_upd` and `wl_add`.
     pub fn add_to_whitelist(
         env: Env,
         creator: Address,
@@ -18261,6 +19424,21 @@ impl CreatorKeysContract {
         Ok(())
     }
 
+    /// Removes `wallet` from the whitelist of `key_id`.
+    ///
+    /// # Authorization
+    ///
+    /// `key_id` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::WhitelistPermanentlyDisabled`
+    /// - `ContractError::NotRegistered`
+    ///
+    /// # Events
+    ///
+    /// Emits `wl_upd` and `wl_rem`.
     pub fn remove_from_whitelist(
         env: Env,
         key_id: Address,
@@ -18302,6 +19480,17 @@ impl CreatorKeysContract {
     /// Sets the early-access whitelist for `key_id` in a batch (up to 100 wallets),
     /// activates the whitelist gate, and emits `WhitelistUpdatedEvent` for each wallet.
     /// Creator-only.
+    ///
+    /// # Authorization
+    ///
+    /// `key_id` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::WhitelistPermanentlyDisabled`
+    /// - `ContractError::WhitelistTooLarge`
+    /// - `ContractError::NotRegistered`
     pub fn set_whitelist(
         env: Env,
         key_id: Address,
@@ -18348,6 +19537,15 @@ impl CreatorKeysContract {
 
     /// Admin sets the upper bound a creator may choose for their per-wallet
     /// holding cap via [`Self::set_holding_cap`].
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::InvalidHolderCap`
+    /// - `ContractError::Unauthorized`
     pub fn set_holding_cap_bound(
         env: Env,
         admin: Address,
@@ -18369,6 +19567,15 @@ impl CreatorKeysContract {
     /// Reuses the per-wallet cap already enforced by `buy_key`, and now also
     /// by `transfer_keys` and `batch_transfer_keys`. `new_cap` must be greater
     /// than zero and, when the admin has set a bound, not exceed it.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::InvalidHolderCap`
+    /// - `ContractError::NotRegistered`
     pub fn set_holding_cap(env: Env, creator: Address, new_cap: u32) -> Result<(), ContractError> {
         creator.require_auth();
         read_registered_creator_profile(&env, &creator)?;
@@ -18410,6 +19617,16 @@ impl CreatorKeysContract {
     /// Creator toggles early-access mode. While on, only whitelisted
     /// wallets may buy; turning it off opens trading to everyone. Shares the
     /// flag used by `enable_whitelist` / `disable_whitelist`.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::WhitelistPermanentlyDisabled`
+    /// - `ContractError::NotRegistered`
     pub fn set_early_access_mode(
         env: Env,
         caller: Address,
@@ -18436,6 +19653,16 @@ impl CreatorKeysContract {
 
     /// Creator or admin adds (`allowed = true`) or removes a wallet from the
     /// early-access whitelist and emits `WhitelistUpdatedEvent`.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::WhitelistPermanentlyDisabled`
+    /// - `ContractError::NotRegistered`
+    /// - `ContractError::Unauthorized`
     pub fn update_whitelist(
         env: Env,
         caller: Address,
@@ -18470,6 +19697,15 @@ impl CreatorKeysContract {
 
     /// Admin sets the share of the protocol fee (in bps) paid to a referrer on
     /// a referee's first registered trade. Defaults to 5000 (50%) when unset.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::InvalidFeeConfig`
+    /// - `ContractError::Unauthorized`
     pub fn set_referral_fee_bps(env: Env, admin: Address, bps: u32) -> Result<(), ContractError> {
         admin.require_auth();
         assert_is_admin(&env, &admin)?;
@@ -18485,6 +19721,15 @@ impl CreatorKeysContract {
     /// Links `referee` to `referrer`. Allowed once per referee and only before
     /// the referee's referral reward has been paid. The next buy by the referee
     /// without an explicit referrer pays the reward; later buys pay nothing.
+    ///
+    /// # Authorization
+    ///
+    /// `referee` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::InvalidReferrer`
+    /// - `ContractError::AlreadyRegistered`
     pub fn register_referral(
         env: Env,
         referee: Address,
@@ -18517,6 +19762,14 @@ impl CreatorKeysContract {
 
     /// Referrer withdraws all accumulated referral rewards. Returns the amount
     /// claimed and resets the balance to zero.
+    ///
+    /// # Authorization
+    ///
+    /// `referrer` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotPositiveAmount`
     pub fn claim_referral_rewards(env: Env, referrer: Address) -> Result<i128, ContractError> {
         referrer.require_auth();
         let key = constants::storage::referral_earnings(&referrer);
@@ -18534,6 +19787,25 @@ impl CreatorKeysContract {
         Ok(amount)
     }
 
+    /// Burns `quantity` keys of `key_id` held by `caller`, settling their dividends first, and
+    /// returns the new supply. Frozen or locked keys cannot be burned.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::InsufficientBalance`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::KeyPriceNotSet`
+    /// - `ContractError::ProtocolPaused`
+    /// - `ContractError::NotRegistered`
+    ///
+    /// # Events
+    ///
+    /// Emits `burned` and `ttl_ext`.
     pub fn burn(
         env: Env,
         caller: Address,
@@ -18622,6 +19894,11 @@ impl CreatorKeysContract {
     /// Only callable by the protocol admin. Records the proposal with an
     /// `execution_not_before` ledger computed from the current ledger plus
     /// the 48-hour equivalent in ledgers (~34,560 at 5s/ledger).
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Overflow`
+    /// - `ContractError::Unauthorized`
     pub fn propose_config_change(
         env: Env,
         admin: Address,
@@ -18676,6 +19953,16 @@ impl CreatorKeysContract {
     /// Executes a timelocked config change after the delay has elapsed.
     ///
     /// Panics with `AllocationLocked` if called before `execution_not_before`.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotRegistered`
+    /// - `ContractError::AllocationLocked`
+    /// - `ContractError::Unauthorized`
     pub fn execute_config_change(
         env: Env,
         admin: Address,
@@ -18718,6 +20005,11 @@ impl CreatorKeysContract {
     /// Cancels a pending timelock proposal before execution.
     ///
     /// Only callable by the protocol admin.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotRegistered`
+    /// - `ContractError::Unauthorized`
     pub fn cancel_config_change(
         env: Env,
         admin: Address,
@@ -18771,6 +20063,19 @@ impl CreatorKeysContract {
     /// at the proposal's `expires_at` (used as snapshot ledger) is read
     /// from the live balance at vote time and stored. Subsequent votes
     /// reuse the stored snapshot.
+    ///
+    /// # Authorization
+    ///
+    /// `voter` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `PollError::PollExpired`
+    /// - `PollError::InvalidOption`
+    /// - `PollError::Unauthorized`
+    /// - `PollError::NotAHolder`
+    /// - `PollError::Overflow`
+    /// - `PollError::PollNotFound`
     pub fn cast_vote_with_snapshot(
         env: Env,
         creator_id: Address,
@@ -18890,6 +20195,10 @@ impl CreatorKeysContract {
     // =========================================================================
 
     /// Assigns voting power to a delegate wallet.
+    ///
+    /// # Authorization
+    ///
+    /// `delegator` must authorize the call.
     pub fn delegate(env: Env, creator_id: Address, delegator: Address, delegate: Address) {
         delegator.require_auth();
         let delegate_key = constants::storage::delegate(&creator_id, &delegator);
@@ -18907,6 +20216,10 @@ impl CreatorKeysContract {
     }
 
     /// Revokes a previous delegation.
+    ///
+    /// # Authorization
+    ///
+    /// `delegator` must authorize the call.
     pub fn revoke_delegate(env: Env, creator_id: Address, delegator: Address) {
         delegator.require_auth();
         let delegate_key = constants::storage::delegate(&creator_id, &delegator);
@@ -18973,6 +20286,18 @@ impl CreatorKeysContract {
     }
 
     /// Casts a vote on behalf of delegators using their delegated weight.
+    ///
+    /// # Authorization
+    ///
+    /// `delegate` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `PollError::PollExpired`
+    /// - `PollError::InvalidOption`
+    /// - `PollError::Unauthorized`
+    /// - `PollError::Overflow`
+    /// - `PollError::PollNotFound`
     pub fn cast_delegated_vote(
         env: Env,
         creator_id: Address,
@@ -19092,6 +20417,17 @@ impl CreatorKeysContract {
     /// to pass and be closed.
     ///
     /// Callable only by the registered creator.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `PollError::NotRegistered`
+    /// - `PollError::Unauthorized`
+    /// - `PollError::QuorumTooHigh`
+    /// - `PollError::QuorumTooLow`
     pub fn set_quorum_bps(
         env: Env,
         creator: Address,
@@ -19138,6 +20474,10 @@ impl CreatorKeysContract {
 
     /// Re-extends all known global persistent storage keys plus the scoped
     /// entries of the specified creators to the maximum TTL window.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
     pub fn refresh_ttl(
         env: Env,
         admin: Address,
@@ -19182,6 +20522,27 @@ impl CreatorKeysContract {
     }
 
     /// Executes multiple key purchases across different creators in a single transaction.
+    ///
+    /// # Authorization
+    ///
+    /// `buyer` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::BatchClaimExceedsLimit`
+    /// - `ContractError::KeyPriceNotSet`
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::ProtocolPaused`
+    /// - `ContractError::WalletBlacklisted`
+    /// - `ContractError::DeadlinePassed`
+    /// - `ContractError::GlobalTradingHalted`
+    /// - `ContractError::PlatformPaused`
+    /// - `ContractError::KeyFrozen`
+    /// - `ContractError::FrozenPosition`
+    /// - `ContractError::NotRegistered`
+    /// - `ContractError::NotWhitelisted`
+    /// - `ContractError::WhitelistOnly`
     pub fn batch_buy(
         env: Env,
         buyer: Address,
@@ -19328,6 +20689,30 @@ impl CreatorKeysContract {
     /// has sufficient liquid balance (excluding frozen and staked keys) for all orders.
     /// Each sell is processed sequentially using the bonding curve logic.
     /// If any single order fails, the entire batch reverts atomically.
+    ///
+    /// # Authorization
+    ///
+    /// `seller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::BatchSizeExceeded`
+    /// - `ContractError::KeyPriceNotSet`
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::KeyDeprecated`
+    /// - `ContractError::InsufficientBalance`
+    /// - `ContractError::SellUnderflow`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::AllocationLocked`
+    /// - `ContractError::GlobalTradingHalted`
+    /// - `ContractError::ProtocolPaused`
+    /// - `ContractError::WalletBlacklisted`
+    /// - `ContractError::KeyFrozen`
+    /// - `ContractError::FrozenPosition`
+    /// - `ContractError::NotRegistered`
+    /// - `ContractError::FlashLoanDetected`
+    /// - `ContractError::FeeConfigNotSet`
+    /// - `ContractError::SlippageExceeded`
     pub fn batch_sell_v2(
         env: Env,
         seller: Address,
@@ -19574,6 +20959,33 @@ impl CreatorKeysContract {
         Ok(results)
     }
 
+    /// Sells keys of several creators for `seller` in one call. Each order is `(creator,
+    /// quantity)`, a batch holds 1 to `MAX_BATCH_SELL_SIZE` orders, and the whole batch fails if
+    /// any order fails.
+    ///
+    /// # Authorization
+    ///
+    /// `seller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::BatchSizeExceeded`
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::InsufficientBalance`
+    /// - `ContractError::AllocationLocked`
+    /// - `ContractError::KeyPriceNotSet`
+    /// - `ContractError::SellUnderflow`
+    /// - `ContractError::GlobalTradingHalted`
+    /// - `ContractError::ProtocolPaused`
+    /// - `ContractError::WalletBlacklisted`
+    /// - `ContractError::PlatformPaused`
+    /// - `ContractError::KeyFrozen`
+    /// - `ContractError::NotRegistered`
+    /// - `ContractError::FrozenPosition`
+    /// - `ContractError::LockupActive`
+    /// - `ContractError::FlashLoanDetected`
+    /// - `ContractError::FeeConfigNotSet`
     pub fn batch_sell(
         env: Env,
         seller: Address,
@@ -19798,6 +21210,18 @@ impl CreatorKeysContract {
         Ok(results)
     }
 
+    /// Sets the royalty, in bps, the creator of `key_id` earns on secondary sales. `creator` must
+    /// be `key_id`.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::RoyaltyTooHigh`
+    /// - `ContractError::NotRegistered`
     pub fn set_royalty_rate(
         env: Env,
         key_id: Address,
@@ -19819,6 +21243,16 @@ impl CreatorKeysContract {
         Ok(())
     }
 
+    /// Replaces the volume-based fee discount tiers.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::InvalidTargetWeights`
     pub fn set_discount_tiers(
         env: Env,
         admin: Address,
@@ -19834,14 +21268,34 @@ impl CreatorKeysContract {
         Ok(())
     }
 
+    /// Returns the fee discount, in bps, `wallet` gets from its rolling trade volume.
     pub fn get_fee_discount(env: Env, wallet: Address) -> u32 {
         get_fee_discount_for_wallet(&env, &wallet)
     }
 
+    /// Returns the rolling trade volume of `wallet` used for fee discounts.
     pub fn get_wallet_rolling_volume(env: Env, wallet: Address) -> i128 {
         wallet_rolling_volume(&env, &wallet)
     }
 
+    /// Runs up to 20 orders for `trader` in one call and returns how many ran. Each order is
+    /// `(creator, is_buy, amount)`: a buy pays `amount` for one key, a sell sells one key. The
+    /// whole batch fails if any order fails.
+    ///
+    /// # Authorization
+    ///
+    /// `trader` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// Returns one of these `ContractError` variants: `BatchTooLarge`, `KeyDeprecated`,
+    /// `NotPositiveAmount`, `InvalidReferrer`, `KeyPriceNotSet`, `CooldownActive`, `Overflow`,
+    /// `CircuitBreakerTriggered`, `InsufficientPayment`, `SupplyCapExceeded`, `WalletCapExceeded`,
+    /// `MaxHoldingExceeded`, `GlobalTradingHalted`, `PlatformPaused`, `KeyFrozen`,
+    /// `ProtocolPaused`, `WalletBlacklisted`, `DeadlinePassed`, `FrozenPosition`, `StateRestoring`,
+    /// `PerformanceBondRequired`, `NotRegistered`, `NotWhitelisted`, `WhitelistOnly`,
+    /// `SlippageExceeded`, `FeeConfigNotSet`, `InsufficientBalance`, `AllocationLocked`,
+    /// `SellUnderflow`, `FlashLoanDetected`, `LockupActive`, `PriceFloorBreached`.
     pub fn batch_trade(
         env: Env,
         trader: Address,
@@ -19866,6 +21320,7 @@ impl CreatorKeysContract {
         Ok(orders.len())
     }
 
+    /// Returns the secondary sale royalty of `key_id` in bps, or 0.
     pub fn get_royalty_rate(env: Env, key_id: Address) -> u32 {
         env.storage()
             .persistent()
@@ -19874,6 +21329,20 @@ impl CreatorKeysContract {
     }
 
     /// Settles a key resale in the contract's internal proceeds ledger.
+    ///
+    /// # Authorization
+    ///
+    /// `buyer` and `seller` must both authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::SelfTransfer`
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::InsufficientBalance`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::ProtocolPaused`
+    /// - `ContractError::NotRegistered`
+    /// - `ContractError::WalletCapExceeded`
     pub fn secondary_market_buy(
         env: Env,
         key_id: Address,
@@ -19979,6 +21448,18 @@ impl CreatorKeysContract {
         })
     }
 
+    /// Clears the recorded royalty balance of `key_id` and returns it. `creator` must be `key_id`.
+    /// This call does not transfer tokens.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::NoDividendClaimable`
+    /// - `ContractError::NotRegistered`
     pub fn claim_royalties(
         env: Env,
         key_id: Address,
@@ -19999,6 +21480,16 @@ impl CreatorKeysContract {
         Ok(amount)
     }
 
+    /// Clears the recorded secondary sale proceeds of `seller` on `key_id` and returns them. This
+    /// call does not transfer tokens.
+    ///
+    /// # Authorization
+    ///
+    /// `seller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NoDividendClaimable`
     pub fn claim_secondary_proceeds(
         env: Env,
         key_id: Address,
@@ -20015,6 +21506,23 @@ impl CreatorKeysContract {
         Ok(amount)
     }
 
+    /// Proposes splitting every key of `key_id` into `ratio` keys and returns the proposal id. The
+    /// split can be executed 24 hours later. A key can have one pending split.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::InvalidFeeConfig`
+    /// - `ContractError::AlreadyRegistered`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::NotRegistered`
+    ///
+    /// # Events
+    ///
+    /// Emits `SplitProposed`.
     pub fn propose_split(
         env: Env,
         key_id: Address,
@@ -20062,12 +21570,28 @@ impl CreatorKeysContract {
         Ok(proposal_id)
     }
 
+    /// Returns split proposal `proposal_id`, if it exists.
     pub fn get_split_proposal(env: Env, proposal_id: u32) -> Option<SplitProposal> {
         env.storage()
             .persistent()
             .get(&FeatureKey::SplitProposal(proposal_id))
     }
 
+    /// Executes split proposal `proposal_id` once its 24-hour delay has passed, multiplying supply,
+    /// balances and stakes by the ratio, and returns the new supply. Anyone can execute it.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::ProposalNotFound`
+    /// - `ContractError::ActionNotPending`
+    /// - `ContractError::TimelockNotElapsed`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::NoKeyHolders`
+    /// - `ContractError::NotRegistered`
+    ///
+    /// # Events
+    ///
+    /// Emits `SplitExecuted`.
     pub fn execute_split(env: Env, proposal_id: u32) -> Result<u32, ContractError> {
         let proposal_key = FeatureKey::SplitProposal(proposal_id);
         let mut proposal: SplitProposal = env
@@ -20336,6 +21860,23 @@ impl CreatorKeysContract {
         Ok(())
     }
 
+    /// Proposes merging `key_b` into `key_a` with the given ratios and returns the proposal id.
+    /// Both creators must sign, and holders vote with `vote_merge`.
+    ///
+    /// # Authorization
+    ///
+    /// `creator_a` and `creator_b` must both authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::InvalidFeeConfig`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::NoKeyHolders`
+    /// - `ContractError::NotRegistered`
+    ///
+    /// # Events
+    ///
+    /// Emits `MergeProposed`.
     pub fn propose_merge(
         env: Env,
         key_a: Address,
@@ -20439,6 +21980,23 @@ impl CreatorKeysContract {
         Ok(proposal_id)
     }
 
+    /// Records `holder`'s vote on merge proposal `proposal_id`, weighted by their snapshot balance.
+    /// Voting again replaces the earlier vote.
+    ///
+    /// # Authorization
+    ///
+    /// `holder` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::ProposalNotFound`
+    /// - `ContractError::ActionNotPending`
+    /// - `ContractError::InsufficientBalance`
+    /// - `ContractError::Overflow`
+    ///
+    /// # Events
+    ///
+    /// Emits `MergeVoteCast`.
     pub fn vote_merge(
         env: Env,
         proposal_id: u32,
@@ -20510,12 +22068,28 @@ impl CreatorKeysContract {
         Ok(())
     }
 
+    /// Returns merge proposal `proposal_id`, if it exists.
     pub fn get_merge_proposal(env: Env, proposal_id: u32) -> Option<MergeProposal> {
         env.storage()
             .persistent()
             .get(&FeatureKey::MergeProposal(proposal_id))
     }
 
+    /// Executes merge proposal `proposal_id` once at least 66% of the snapshot supply voted for it,
+    /// and returns the merged supply. Anyone can execute it.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::ProposalNotFound`
+    /// - `ContractError::ActionNotPending`
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::NoKeyHolders`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::NotRegistered`
+    ///
+    /// # Events
+    ///
+    /// Emits `MergeExecuted`.
     pub fn execute_merge(env: Env, proposal_id: u32) -> Result<u32, ContractError> {
         let proposal_key = FeatureKey::MergeProposal(proposal_id);
         let mut proposal: MergeProposal = env
@@ -20698,6 +22272,16 @@ impl CreatorKeysContract {
     }
 
     /// Set royalty configuration for a creator's primary-market buys and sells.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::ProtocolFeeExceedsCap`
+    /// - `ContractError::ProtocolPaused`
+    /// - `ContractError::NotRegistered`
     pub fn set_royalty(
         env: Env,
         creator: Address,
@@ -20741,6 +22325,17 @@ impl CreatorKeysContract {
     }
 
     /// Migrate the bonding curve exponent for a set of creators.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::InvalidFeeConfig`
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::NotRegistered`
     pub fn migrate_curve(
         env: Env,
         admin: Address,
@@ -20811,6 +22406,10 @@ impl CreatorKeysContract {
     /// Panics with [`CurveConfigError::CurveAlreadyActive`] once any key has
     /// been sold. Repricing a curve that holders already bought into would let
     /// a creator change what those buyers paid.
+    ///
+    /// # Authorization
+    ///
+    /// `key_id` must authorize the call.
     pub fn configure_graduated_curve(
         env: Env,
         key_id: Address,
@@ -20841,12 +22440,33 @@ impl CreatorKeysContract {
         Some(graduated_exponent_for_supply(&milestones, supply))
     }
 
+    /// Returns the ledger at which `holder`'s staked keys of `creator` unlock, if they are staked.
     pub fn get_stake_unlock_ledger(env: Env, creator: Address, holder: Address) -> Option<u32> {
         env.storage()
             .persistent()
             .get(&constants::storage::stake_unlock_ledger(&creator, &holder))
     }
 
+    /// Uses `caller`'s claimable dividend on `key_id` to buy keys of the same creator, and returns
+    /// what was bought and the leftover.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NoDividendClaimable`
+    /// - `ContractError::KeyPriceNotSet`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::ProtocolPaused`
+    /// - `ContractError::WalletBlacklisted`
+    /// - `ContractError::DeadlinePassed`
+    /// - `ContractError::KeyFrozen`
+    /// - `ContractError::NotRegistered`
+    /// - `ContractError::NotWhitelisted`
+    /// - `ContractError::WhitelistOnly`
+    /// - `ContractError::FeeConfigNotSet`
     pub fn reinvest_dividend(
         env: Env,
         key_id: Address,
@@ -21054,6 +22674,10 @@ impl CreatorKeysContract {
     /// # Panics
     /// - If `quantity` is 0.
     /// - If the creator is not registered (simulates a 404 / `KeyNotFound`).
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Overflow`
     pub fn simulate_buy(env: Env, creator: Address, quantity: u32) -> SimulateResponse {
         if quantity == 0 {
             panic!("quantity must be > 0");
@@ -21142,6 +22766,10 @@ impl CreatorKeysContract {
     /// # Panics
     /// - If `quantity` is 0.
     /// - If the creator is not registered (simulates a 404 / `KeyNotFound`).
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Overflow`
     pub fn simulate_sell(env: Env, creator: Address, quantity: u32) -> SimulateResponse {
         if quantity == 0 {
             panic!("quantity must be > 0");
@@ -21611,6 +23239,15 @@ impl CreatorKeysContract {
     }
 
     /// Configures the bounded set of oracle feeds used for median aggregation.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::InvalidOracleSet`
+    /// - `ContractError::Unauthorized`
     pub fn set_oracle_set(
         env: Env,
         admin: Address,
@@ -21641,6 +23278,12 @@ impl CreatorKeysContract {
 
     /// Publishes a feed price for an asset. Feed authorization requires the feed to
     /// belong to the configured oracle set.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::InvalidOracleSet`
+    /// - `ContractError::Unauthorized`
     pub fn set_feed_price(
         env: Env,
         feed: Address,
@@ -21671,6 +23314,11 @@ impl CreatorKeysContract {
     }
 
     /// Returns the median of fresh, non-outlier feed reports for an asset.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::InvalidOracleSet`
+    /// - `ContractError::QuorumNotMet`
     pub fn aggregate_price(env: Env, asset: Address) -> Result<i128, ContractError> {
         let cfg: OracleSetConfig = env
             .storage()
@@ -22147,6 +23795,12 @@ impl CreatorKeysContract {
     /// - [`ContractError::NotPositiveAmount`] if an amount is zero.
     /// - [`ContractError::NotRegistered`] if a creator is not registered.
     /// - [`ContractError::InsufficientBalance`] if liquid keys are below the amount.
+    /// - `ContractError::Overflow`
+    /// - `ContractError::ProtocolPaused`
+    ///
+    /// # Authorization
+    ///
+    /// `holder` must authorize the call.
     pub fn vault_deposit(
         env: Env,
         holder: Address,
@@ -22229,6 +23883,10 @@ impl CreatorKeysContract {
     /// - [`ContractError::BatchSizeExceeded`] if empty or more than 10 entries.
     /// - [`ContractError::NotPositiveAmount`] if an amount is zero.
     /// - [`ContractError::InsufficientBalance`] if the amount exceeds the holder's vault shares.
+    ///
+    /// # Authorization
+    ///
+    /// `holder` must authorize the call.
     pub fn vault_withdraw(
         env: Env,
         holder: Address,
@@ -22293,6 +23951,12 @@ impl CreatorKeysContract {
     ///
     /// - [`ContractError::ZeroDistributionAmount`] if `amount` is not positive.
     /// - [`ContractError::NoKeyHolders`] if the vault holds no keys for `creator`.
+    /// - `ContractError::Overflow`
+    /// - `ContractError::ProtocolPaused`
+    ///
+    /// # Authorization
+    ///
+    /// `distributor` must authorize the call.
     pub fn distribute_vault_rewards(
         env: Env,
         distributor: Address,
@@ -22351,6 +24015,10 @@ impl CreatorKeysContract {
     /// # Errors
     ///
     /// - [`ContractError::NoDividendClaimable`] if nothing is claimable.
+    ///
+    /// # Authorization
+    ///
+    /// `holder` must authorize the call.
     pub fn claim_vault_rewards(
         env: Env,
         creator: Address,
@@ -22604,6 +24272,10 @@ impl CreatorKeysContract {
     /// - [`ContractError::Unauthorized`] if `sender` is not the configured fee router.
     /// - [`ContractError::NotPositiveAmount`] if `amount` is zero or negative.
     /// - [`ContractError::Overflow`] if adding `amount` would overflow the pool balance.
+    ///
+    /// # Authorization
+    ///
+    /// `sender` must authorize the call.
     pub fn topup_reward_pool(
         env: Env,
         sender: Address,
@@ -23078,6 +24750,8 @@ impl CreatorKeysContract {
     ///   below `amount`.
     /// - [`AllowanceError::HoldingCapExceeded`] if `to` would exceed the cap.
     /// - [`AllowanceError::CallbackInProgress`] if called during a receiver callback.
+    /// - `AllowanceError::KeyFrozen`
+    /// - `AllowanceError::Overflow`
     pub fn transfer_from(
         env: Env,
         spender: Address,
@@ -23256,6 +24930,10 @@ impl CreatorKeysContract {
     /// - [`SellTaxError::Unauthorized`] if `caller` is not the creator.
     /// - [`SellTaxError::NotRegistered`] if the creator is not registered.
     /// - [`SellTaxError::TaxExceedsMax`] if `tax_bps` exceeds the ceiling.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
     pub fn set_sell_tax_bps(
         env: Env,
         caller: Address,
@@ -23314,10 +24992,14 @@ impl CreatorKeysContract {
 
     /// Sets the address credited with the buyback pool balance (admin only).
     ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call and must be the contract admin.
+    ///
     /// # Errors
-    /// - [`SellTaxError::ZeroAddress`] is not used here; the zero address is
-    ///   rejected by the shared address validator surfaced as
-    ///   [`ContractError::ZeroAddress`].
+    /// - [`ContractError::Unauthorized`] if `admin` is not the contract admin.
+    /// - [`ContractError::ZeroAddress`] if `pool` is the zero address. The
+    ///   shared address validator rejects it before any sell-tax check runs.
     pub fn set_buyback_pool_address(
         env: Env,
         admin: Address,
@@ -23452,6 +25134,10 @@ impl CreatorKeysContract {
     /// Reports the deadline, how many extensions have been consumed, current
     /// participation against the proposal's quorum requirement, and whether the
     /// proposal is eligible for or has exhausted further extension.
+    ///
+    /// # Errors
+    ///
+    /// - `EscalationError::PollNotFound`
     pub fn get_escalation_status(
         env: Env,
         creator_id: Address,
@@ -23535,6 +25221,7 @@ impl CreatorKeysContract {
     /// - [`EscalationError::TooEarlyToEscalate`] if the deadline is too far away.
     /// - [`EscalationError::BelowEscalationThreshold`] if participation is too low.
     /// - [`EscalationError::MaxExtensionsReached`] if extensions are exhausted.
+    /// - `EscalationError::Overflow`
     pub fn evaluate_poll_escalation(
         env: Env,
         creator_id: Address,
@@ -23614,6 +25301,10 @@ impl CreatorKeysContract {
     // =========================================================================
 
     /// Locks tokens as liquidity and records LP share.
+    ///
+    /// # Authorization
+    ///
+    /// `provider` must authorize the call.
     pub fn add_liquidity(
         env: Env,
         key_id: Address,
@@ -23624,6 +25315,10 @@ impl CreatorKeysContract {
     }
 
     /// Convenience alias with (provider, key_id, amount) parameter order.
+    ///
+    /// # Authorization
+    ///
+    /// `provider` must authorize the call.
     pub fn add_liquidity_for(
         env: Env,
         provider: Address,
@@ -23634,11 +25329,19 @@ impl CreatorKeysContract {
     }
 
     /// Returns tokens plus accrued fee rewards, closing the position.
+    ///
+    /// # Authorization
+    ///
+    /// The provider of position `lp_id` must authorize the call.
     pub fn remove_liquidity(env: Env, lp_id: u64) -> Result<i128, lp_reward::LpRewardError> {
         lp_reward::remove_liquidity(&env, lp_id)
     }
 
     /// Claims rewards without removing liquidity.
+    ///
+    /// # Authorization
+    ///
+    /// The provider of position `lp_id` must authorize the call.
     pub fn claim_lp_rewards(env: Env, lp_id: u64) -> Result<i128, lp_reward::LpRewardError> {
         lp_reward::claim_lp_rewards(&env, lp_id)
     }
@@ -23681,6 +25384,15 @@ impl CreatorKeysContract {
     /// future fee accruals â€” existing positions are not retroactively adjusted.
     /// `new_rate_bps` must be between [`lp_reward::MIN_REWARD_RATE_BPS`] and
     /// [`lp_reward::MAX_REWARD_RATE_BPS`] inclusive.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `LpRewardError::Unauthorized`
+    /// - `LpRewardError::RateOutOfBounds`
     pub fn set_reward_rate(
         env: Env,
         key_id: Address,
@@ -23733,6 +25445,19 @@ impl CreatorKeysContract {
     }
 
     /// Proposes creator-owned curve parameters that become active after 48 hours.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::AllocationLocked`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::ProtocolPaused`
+    /// - `ContractError::NotRegistered`
     pub fn propose_curve_update(
         env: Env,
         key_id: Address,
@@ -23808,6 +25533,12 @@ impl CreatorKeysContract {
     }
 
     /// Applies a curve update after its 48-hour notice period.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotRegistered`
+    /// - `ContractError::ActionNotPending`
+    /// - `ContractError::TimelockNotElapsed`
     pub fn execute_curve_update(env: Env, proposal_id: u32) -> Result<(), ContractError> {
         let key = FeatureKey::CurveUpdateProposal(proposal_id);
         let mut proposal: CurveUpdateProposal = env
@@ -23853,6 +25584,16 @@ impl CreatorKeysContract {
     }
 
     /// Cancels a pending curve update. Only the key creator may cancel it.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotRegistered`
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::ActionNotPending`
     pub fn cancel_curve_update(
         env: Env,
         proposal_id: u32,
@@ -23923,6 +25664,16 @@ impl CreatorKeysContract {
     /// With `@stellar/stellar-sdk` this is
     /// `xdr.ScVal.scvVec([contract, creator, buyer].map(a => new Address(a).toScVal())
     /// .concat([xdr.ScVal.scvU32(quantity), xdr.ScVal.scvU64(new xdr.Uint64(nonce))])).toXDR()`.
+    ///
+    /// # Errors
+    ///
+    /// Returns one of these `ContractError` variants: `Unauthorized`, `InvalidSignature`,
+    /// `NonceAlreadyUsed`, `KeyPriceNotSet`, `Overflow`, `NotPositiveAmount`, `NotRegistered`,
+    /// `KeyDeprecated`, `InvalidReferrer`, `CooldownActive`, `CircuitBreakerTriggered`,
+    /// `InsufficientPayment`, `SupplyCapExceeded`, `WalletCapExceeded`, `MaxHoldingExceeded`,
+    /// `GlobalTradingHalted`, `PlatformPaused`, `KeyFrozen`, `ProtocolPaused`, `WalletBlacklisted`,
+    /// `DeadlinePassed`, `FrozenPosition`, `StateRestoring`, `PerformanceBondRequired`,
+    /// `NotWhitelisted`, `WhitelistOnly`, `SlippageExceeded`, `FeeConfigNotSet`.
     pub fn forward_buy(
         env: Env,
         creator: Address,
@@ -24069,6 +25820,17 @@ impl CreatorKeysContract {
         Ok(())
     }
 
+    /// Replaces the volume-based protocol fee tiers. An empty list removes them.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::InvalidTargetWeights`
+    /// - `ContractError::DiscountTierLimitExceeded`
     pub fn set_fee_tiers(
         env: Env,
         admin: Address,
@@ -24077,23 +25839,53 @@ impl CreatorKeysContract {
         set_fee_tiers(env, admin, tiers)
     }
 
+    /// Returns the protocol fee in bps for the current fee tier.
     pub fn get_current_fee(env: Env) -> u32 {
         get_current_fee(env)
     }
 
+    /// Records `vol` of protocol trade volume and returns the protocol fee in bps for the resulting
+    /// tier. The contract does not check authorization.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Overflow`
+    ///
+    /// # Events
+    ///
+    /// Emits `fee_tier`.
     pub fn apply_trade_volume(env: Env, vol: i128) -> Result<u32, ContractError> {
         apply_trade_volume(&env, vol)
     }
 
+    /// Returns the current protocol and creator fee, the rolling volume and the active fee tier.
     pub fn get_dynamic_fee_view(env: Env) -> DynamicFeeView {
         get_dynamic_fee_view(env)
     }
 
     // --- Multi-asset payment support (Issue #1259) ---
+    /// Adds `token` to the allowlist of tokens that can be configured as payment assets.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
     pub fn allowlist_token(env: Env, admin: Address, token: Address) -> Result<(), ContractError> {
         multi_asset_payment::allowlist_token(&env, &admin, &token)
     }
 
+    /// Removes `token` from the payment token allowlist.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
     pub fn remove_allowlisted_token(
         env: Env,
         admin: Address,
@@ -24102,10 +25894,22 @@ impl CreatorKeysContract {
         multi_asset_payment::remove_allowlisted_token(&env, &admin, &token)
     }
 
+    /// Returns `true` when `token` is on the payment token allowlist.
     pub fn is_token_allowlisted(env: Env, token: Address) -> bool {
         multi_asset_payment::is_token_allowlisted(&env, &token)
     }
 
+    /// Registers allowlisted `token` as a payment asset with its decimals and the oracle that sets
+    /// its rate.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::UnsupportedToken`
     pub fn add_payment_asset(
         env: Env,
         admin: Address,
@@ -24116,6 +25920,16 @@ impl CreatorKeysContract {
         multi_asset_payment::add_payment_asset(&env, &admin, &token, decimals, &rate_oracle)
     }
 
+    /// Removes `token` as a payment asset. Its recorded reserve can still be redeemed.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::NotRegistered`
     pub fn remove_payment_asset(
         env: Env,
         admin: Address,
@@ -24124,14 +25938,43 @@ impl CreatorKeysContract {
         multi_asset_payment::remove_payment_asset(&env, &admin, &token)
     }
 
+    /// Converts `amount` with `decimals` decimals to the contract's 7-decimal accounting.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::Overflow`
     pub fn to_internal(_env: Env, amount: i128, decimals: u32) -> Result<i128, ContractError> {
         multi_asset_payment::to_internal(amount, decimals)
     }
 
+    /// Converts `amount` from the contract's 7-decimal accounting to a token with `decimals`
+    /// decimals.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::Overflow`
     pub fn from_internal(_env: Env, amount: i128, decimals: u32) -> Result<i128, ContractError> {
         multi_asset_payment::from_internal(amount, decimals)
     }
 
+    /// Buys `amount` keys of `key_id` for `buyer`, paying in payment asset `token` at its oracle
+    /// rate, and returns the new supply. `max_pay` caps the token amount paid.
+    ///
+    /// # Authorization
+    ///
+    /// `buyer` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// Returns one of these `ContractError` variants: `NotPositiveAmount`, `Unauthorized`,
+    /// `OraclePriceNotSet`, `Overflow`, `SlippageExceeded`, `UnsupportedToken`, `KeyDeprecated`,
+    /// `InvalidReferrer`, `KeyPriceNotSet`, `CooldownActive`, `QuantityExceedsLimit`,
+    /// `CircuitBreakerTriggered`, `CeilingReached`, `InsufficientPayment`, `GlobalTradingHalted`,
+    /// `PlatformPaused`, `KeyFrozen`, `ProtocolPaused`, `WalletBlacklisted`, `DeadlinePassed`,
+    /// `FrozenPosition`, `StateRestoring`, `PerformanceBondRequired`, `NotRegistered`,
+    /// `NotWhitelisted`, `WhitelistOnly`, `FeeConfigNotSet`.
     pub fn buy_with(
         env: Env,
         buyer: Address,
@@ -24143,6 +25986,38 @@ impl CreatorKeysContract {
         multi_asset_payment::buy_with(&env, &buyer, &key_id, amount, &token, max_pay)
     }
 
+    /// Sells `amount` keys of `key_id` for `seller` and pays out in payment asset `token` at its
+    /// oracle rate. `min_receive` sets the lowest payout accepted.
+    ///
+    /// # Authorization
+    ///
+    /// `seller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::OraclePriceNotSet`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::SlippageExceeded`
+    /// - `ContractError::InsufficientBalance`
+    /// - `ContractError::UnsupportedToken`
+    /// - `ContractError::KeyDeprecated`
+    /// - `ContractError::AllocationLocked`
+    /// - `ContractError::CooldownActive`
+    /// - `ContractError::KeyPriceNotSet`
+    /// - `ContractError::SellUnderflow`
+    /// - `ContractError::GlobalTradingHalted`
+    /// - `ContractError::PlatformPaused`
+    /// - `ContractError::KeyFrozen`
+    /// - `ContractError::ProtocolPaused`
+    /// - `ContractError::WalletBlacklisted`
+    /// - `ContractError::FrozenPosition`
+    /// - `ContractError::NotRegistered`
+    /// - `ContractError::FlashLoanDetected`
+    /// - `ContractError::LockupActive`
+    /// - `ContractError::PriceFloorBreached`
+    /// - `ContractError::FeeConfigNotSet`
     pub fn sell_with(
         env: Env,
         seller: Address,
@@ -24154,10 +26029,21 @@ impl CreatorKeysContract {
         multi_asset_payment::sell_with(&env, &seller, &key_id, amount, &token, min_receive)
     }
 
+    /// Returns every registered payment asset.
     pub fn payment_assets(env: Env) -> Vec<multi_asset_payment::PaymentAssetInfo> {
         multi_asset_payment::payment_assets(&env)
     }
 
+    /// Sets the rate of payment asset `token`. Only the oracle registered for the asset can set it.
+    ///
+    /// # Authorization
+    ///
+    /// `oracle` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::NotPositiveAmount`
     pub fn set_payment_asset_rate(
         env: Env,
         oracle: Address,
@@ -24167,6 +26053,15 @@ impl CreatorKeysContract {
         multi_asset_payment::set_asset_rate(&env, &oracle, &token, rate)
     }
 
+    /// Sets how many seconds the rate of `token` stays valid.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
     pub fn set_payment_asset_staleness(
         env: Env,
         admin: Address,
@@ -24176,6 +26071,13 @@ impl CreatorKeysContract {
         multi_asset_payment::set_asset_staleness(&env, &admin, &token, threshold_secs)
     }
 
+    /// Returns the rate of payment asset `token`, failing when it is stale.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::OraclePriceNotSet`
+    /// - `ContractError::NotPositiveAmount`
     pub fn get_payment_asset_rate(
         env: Env,
         token: Address,
@@ -24183,6 +26085,19 @@ impl CreatorKeysContract {
         multi_asset_payment::get_asset_rate(&env, &token)
     }
 
+    /// Redeems `amount` from the recorded reserve of payment asset `token`, even after the asset
+    /// was removed, and returns the amount redeemed.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::InsufficientBalance`
+    /// - `ContractError::UnsupportedToken`
     pub fn redeem_payment_asset(
         env: Env,
         admin: Address,
@@ -24192,10 +26107,12 @@ impl CreatorKeysContract {
         multi_asset_payment::redeem_payment_asset(&env, &admin, &token, amount)
     }
 
+    /// Returns the recorded reserve of payment asset `token`.
     pub fn get_payment_asset_reserve(env: Env, token: Address) -> i128 {
         multi_asset_payment::get_asset_reserve(&env, &token)
     }
 
+    /// Returns the recorded total reserve across payment assets, in internal units.
     pub fn get_payment_base_reserve(env: Env) -> i128 {
         multi_asset_payment::get_base_reserve(&env)
     }
@@ -24216,6 +26133,7 @@ impl CreatorKeysContract {
     ///   `min_balance`.
     /// - [`EventError::CapacityExceeded`] if the event is at capacity.
     /// - [`EventError::AlreadyRedeemed`] if the holder already redeemed.
+    /// - `EventError::Overflow`
     pub fn redeem_event(
         env: Env,
         holder: Address,
@@ -24298,6 +26216,10 @@ impl CreatorKeysContract {
     /// - [`EventError::EventNotFound`] if the event does not exist.
     /// - [`EventError::EventClosed`] if the event is already closed.
     /// - [`EventError::Unauthorized`] if `creator` does not own `key_id`.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
     pub fn close_event(
         env: Env,
         creator: Address,
@@ -24340,6 +26262,10 @@ impl CreatorKeysContract {
 
     /// Creates a non-revocable vested airdrop. Use
     /// [`Self::create_revocable_vested_airdrop`] to enable revocation.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
     pub fn create_vested_airdrop(
         env: Env,
         creator: Address,
@@ -24361,6 +26287,10 @@ impl CreatorKeysContract {
     }
 
     /// Creates a vested airdrop with an explicit revocability flag.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
     #[allow(clippy::too_many_arguments)]
     pub fn create_revocable_vested_airdrop(
         env: Env,
@@ -24388,6 +26318,10 @@ impl CreatorKeysContract {
     ///
     /// The legacy scheduled-vesting claim remains available as
     /// [`Self::claim_scheduled_vesting`].
+    ///
+    /// # Authorization
+    ///
+    /// `claimer` must authorize the call.
     pub fn claim_vested(
         env: Env,
         claimer: Address,
@@ -24399,6 +26333,10 @@ impl CreatorKeysContract {
     }
 
     /// Releases the vested portion of `position_id` for sale and transfer.
+    ///
+    /// # Authorization
+    ///
+    /// `holder` must authorize the call.
     pub fn release(env: Env, holder: Address, position_id: u32) -> Result<u32, ContractError> {
         vested_airdrop::release(&env, &holder, position_id)
     }
@@ -24409,6 +26347,10 @@ impl CreatorKeysContract {
     }
 
     /// Revokes only unvested keys, if the creator enabled revocability.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
     pub fn revoke_unvested(
         env: Env,
         creator: Address,
@@ -24417,6 +26359,7 @@ impl CreatorKeysContract {
         vested_airdrop::revoke_unvested(&env, &creator, position_id)
     }
 
+    /// Returns vested airdrop position `position_id`, if it exists.
     pub fn get_vested_position(
         env: Env,
         position_id: u32,
@@ -24424,10 +26367,13 @@ impl CreatorKeysContract {
         vested_airdrop::get_position(&env, position_id)
     }
 
+    /// Returns vested airdrop `airdrop_id`, if it exists.
     pub fn get_vested_airdrop(env: Env, airdrop_id: u32) -> Option<vested_airdrop::VestedAirdrop> {
         vested_airdrop::get_airdrop(&env, airdrop_id)
     }
 
+    /// Returns how many keys of `key_id` credited to `holder` are still locked by vesting
+    /// positions.
     pub fn get_locked_key_balance(env: Env, key_id: Address, holder: Address) -> u32 {
         vested_airdrop::locked_balance(&env, &key_id, &holder)
     }

@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: creator-penalty
-// Interface SHA-256: 81ab89d5db65075b4a1ace6286c1dd842646c47af3381a0426ae2aee535ff5f4
+// Interface SHA-256: b5791d6eb24fb15efcbba2ab460d70437258368255cf03a78a37f65c83479113
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -71,21 +71,61 @@ export interface Violation {
 export interface Client {
   /**
    * Construct and simulate a slash transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Records a slash of `amount` against `creator` with a `reason`, adding to any open violation.
+   * Only the stored admin can slash.
+   * 
+   * # Authorization
+   * 
+   * The stored admin must authorize the call.
+   * 
+   * # Errors
+   * 
+   * - `Error::Unauthorized`
+   * - `Error::InvalidAmount`
+   * - `Error::AlreadySlashed`
+   * 
+   * # Events
+   * 
+   * Emits `slash`.
    */
   slash: ({creator, amount, reason}: {creator: string, amount: i128, reason: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a resolve transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Marks the open violation of `creator` as resolved. Only the stored admin can resolve.
+   * 
+   * # Authorization
+   * 
+   * The stored admin must authorize the call.
+   * 
+   * # Errors
+   * 
+   * - `Error::Unauthorized`
+   * - `Error::NotFound`
    */
   resolve: ({creator}: {creator: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a initialize transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Initializes the contract and stores `admin`, who can slash and resolve creator violations.
+   * 
+   * # Authorization
+   * 
+   * `admin` must authorize the call.
+   * 
+   * # Errors
+   * 
+   * - `Error::AlreadyInitialized`
    */
   initialize: ({admin}: {admin: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a get_violation transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Returns the violation record of `creator`.
+   * 
+   * # Errors
+   * 
+   * - `Error::NotFound`
    */
   get_violation: ({creator}: {creator: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<Violation>>>
 
@@ -107,12 +147,12 @@ export class Client extends ContractClient {
   }
   constructor(public readonly options: ContractClientOptions) {
     super(
-      new ContractSpec([ "AAAAAAAAAAAAAAAFc2xhc2gAAAAAAAADAAAAAAAAAAdjcmVhdG9yAAAAABMAAAAAAAAABmFtb3VudAAAAAAACwAAAAAAAAAGcmVhc29uAAAAAAAQAAAAAQAAA+kAAAPtAAAAAAAAAAM=",
-        "AAAAAAAAAAAAAAAHcmVzb2x2ZQAAAAABAAAAAAAAAAdjcmVhdG9yAAAAABMAAAABAAAD6QAAA+0AAAAAAAAAAw==",
+      new ContractSpec([ "AAAAAAAAASlSZWNvcmRzIGEgc2xhc2ggb2YgYGFtb3VudGAgYWdhaW5zdCBgY3JlYXRvcmAgd2l0aCBhIGByZWFzb25gLCBhZGRpbmcgdG8gYW55IG9wZW4gdmlvbGF0aW9uLgpPbmx5IHRoZSBzdG9yZWQgYWRtaW4gY2FuIHNsYXNoLgoKIyBBdXRob3JpemF0aW9uCgpUaGUgc3RvcmVkIGFkbWluIG11c3QgYXV0aG9yaXplIHRoZSBjYWxsLgoKIyBFcnJvcnMKCi0gYEVycm9yOjpVbmF1dGhvcml6ZWRgCi0gYEVycm9yOjpJbnZhbGlkQW1vdW50YAotIGBFcnJvcjo6QWxyZWFkeVNsYXNoZWRgCgojIEV2ZW50cwoKRW1pdHMgYHNsYXNoYC4AAAAAAAAFc2xhc2gAAAAAAAADAAAAAAAAAAdjcmVhdG9yAAAAABMAAAAAAAAABmFtb3VudAAAAAAACwAAAAAAAAAGcmVhc29uAAAAAAAQAAAAAQAAA+kAAAPtAAAAAAAAAAM=",
+        "AAAAAAAAAMhNYXJrcyB0aGUgb3BlbiB2aW9sYXRpb24gb2YgYGNyZWF0b3JgIGFzIHJlc29sdmVkLiBPbmx5IHRoZSBzdG9yZWQgYWRtaW4gY2FuIHJlc29sdmUuCgojIEF1dGhvcml6YXRpb24KClRoZSBzdG9yZWQgYWRtaW4gbXVzdCBhdXRob3JpemUgdGhlIGNhbGwuCgojIEVycm9ycwoKLSBgRXJyb3I6OlVuYXV0aG9yaXplZGAKLSBgRXJyb3I6Ok5vdEZvdW5kYAAAAAdyZXNvbHZlAAAAAAEAAAAAAAAAB2NyZWF0b3IAAAAAEwAAAAEAAAPpAAAD7QAAAAAAAAAD",
         "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAABQAAACZDb250cmFjdCBoYXMgYWxyZWFkeSBiZWVuIGluaXRpYWxpemVkLgAAAAAAEkFscmVhZHlJbml0aWFsaXplZAAAAAAAAQAAADBDYWxsZXIgaXMgbm90IGF1dGhvcml6ZWQgdG8gcGVyZm9ybSB0aGlzIGFjdGlvbi4AAAAMVW5hdXRob3JpemVkAAAAAgAAAClQZW5hbHR5IGFtb3VudCBtdXN0IGJlIGdyZWF0ZXIgdGhhbiB6ZXJvLgAAAAAAAA1JbnZhbGlkQW1vdW50AAAAAAAAAwAAACJDcmVhdG9yIG9yIHNsYXNoIHJlY29yZCBub3QgZm91bmQuAAAAAAAITm90Rm91bmQAAAAEAAAANENyZWF0b3IgaGFzIGFscmVhZHkgYmVlbiBzbGFzaGVkIGZvciB0aGlzIHZpb2xhdGlvbi4AAAAOQWxyZWFkeVNsYXNoZWQAAAAAAAU=",
-        "AAAAAAAAAAAAAAAKaW5pdGlhbGl6ZQAAAAAAAQAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAQAAA+kAAAPtAAAAAAAAAAM=",
+        "AAAAAAAAALZJbml0aWFsaXplcyB0aGUgY29udHJhY3QgYW5kIHN0b3JlcyBgYWRtaW5gLCB3aG8gY2FuIHNsYXNoIGFuZCByZXNvbHZlIGNyZWF0b3IgdmlvbGF0aW9ucy4KCiMgQXV0aG9yaXphdGlvbgoKYGFkbWluYCBtdXN0IGF1dGhvcml6ZSB0aGUgY2FsbC4KCiMgRXJyb3JzCgotIGBFcnJvcjo6QWxyZWFkeUluaXRpYWxpemVkYAAAAAAACmluaXRpYWxpemUAAAAAAAEAAAAAAAAABWFkbWluAAAAAAAAEwAAAAEAAAPpAAAD7QAAAAAAAAAD",
         "AAAAAQAAAAAAAAAAAAAACVZpb2xhdGlvbgAAAAAAAAQAAAAAAAAABmFtb3VudAAAAAAACwAAAAAAAAAHY3JlYXRvcgAAAAATAAAAAAAAAAZyZWFzb24AAAAAABAAAAAAAAAACHJlc29sdmVkAAAAAQ==",
-        "AAAAAAAAAAAAAAANZ2V0X3Zpb2xhdGlvbgAAAAAAAAEAAAAAAAAAB2NyZWF0b3IAAAAAEwAAAAEAAAPpAAAH0AAAAAlWaW9sYXRpb24AAAAAAAAD" ]),
+        "AAAAAAAAAElSZXR1cm5zIHRoZSB2aW9sYXRpb24gcmVjb3JkIG9mIGBjcmVhdG9yYC4KCiMgRXJyb3JzCgotIGBFcnJvcjo6Tm90Rm91bmRgAAAAAAAADWdldF92aW9sYXRpb24AAAAAAAABAAAAAAAAAAdjcmVhdG9yAAAAABMAAAABAAAD6QAAB9AAAAAJVmlvbGF0aW9uAAAAAAAAAw==" ]),
       options
     )
   }

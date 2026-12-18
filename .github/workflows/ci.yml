@@ -39,6 +39,9 @@ jobs:
       - name: Every invariant has a test
         run: node scripts/check-invariants.mjs
 
+      - name: Every contract entrypoint is documented
+        run: node scripts/check-contract-docs.mjs --report "$GITHUB_STEP_SUMMARY"
+
   clippy:
     name: Clippy
     runs-on: ubuntu-latest

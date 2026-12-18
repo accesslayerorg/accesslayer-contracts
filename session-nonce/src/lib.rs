@@ -83,6 +83,11 @@ impl SessionNonceContract {
     /// is rejected with [`SessionNonceError::NonceAlreadyUsed`] and leaves
     /// state untouched. Requires the wallet's authorization so a third party
     /// cannot advance (and thereby invalidate) another wallet's nonce.
+    ///
+    /// # Errors
+    ///
+    /// - `SessionNonceError::NonceAlreadyUsed`
+    /// - `SessionNonceError::NonceOverflow`
     pub fn consume_nonce(env: Env, wallet: Address, nonce: u64) -> Result<u64, SessionNonceError> {
         wallet.require_auth();
 

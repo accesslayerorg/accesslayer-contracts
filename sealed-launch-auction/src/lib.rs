@@ -38,6 +38,17 @@ use common::keys::sealed_launch_auction::Key;
 pub struct SealedLaunchAuction;
 #[contractimpl]
 impl SealedLaunchAuction {
+    /// Creates a sealed-bid auction of `supply` keys of `key_id` with a minimum price, and returns
+    /// its id. Bids are accepted for `bid_ledgers` ledgers, then revealed for `reveal_ledgers`
+    /// ledgers.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::Phase`
     pub fn create_sealed_auction(
         e: Env,
         creator: Address,
@@ -78,6 +89,16 @@ impl SealedLaunchAuction {
             .set(&Key::Bids(id), &Vec::<Bid>::new(&e));
         Ok(id)
     }
+    /// Places a sealed bid on `auction_id` with a commitment and a deposit during the bid phase.
+    ///
+    /// # Authorization
+    ///
+    /// `bidder` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::NotFound`
+    /// - `Error::Phase`
     pub fn bid(
         e: Env,
         bidder: Address,
@@ -110,6 +131,18 @@ impl SealedLaunchAuction {
         e.storage().persistent().set(&Key::Bids(auction_id), &bids);
         Ok(())
     }
+    /// Reveals `bidder`'s sealed bid on `auction_id` during the reveal phase. The commitment must
+    /// equal `salt` followed by the big-endian `price` and `quantity`.
+    ///
+    /// # Authorization
+    ///
+    /// `bidder` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::NotFound`
+    /// - `Error::Phase`
+    /// - `Error::InvalidCommitment`
     pub fn reveal(
         e: Env,
         bidder: Address,
@@ -152,6 +185,18 @@ impl SealedLaunchAuction {
         e.storage().persistent().set(&Key::Bids(auction_id), &bids);
         Ok(())
     }
+    /// Settles `auction_id` after the reveal phase and returns the clearing price. Anyone can
+    /// settle.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::NotFound`
+    /// - `Error::AlreadySettled`
+    /// - `Error::Phase`
+    ///
+    /// # Events
+    ///
+    /// Emits `settled`.
     pub fn settle(e: Env, auction_id: u32) -> Result<i128, Error> {
         let mut a: Auction = e
             .storage()

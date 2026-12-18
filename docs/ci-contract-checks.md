@@ -111,6 +111,24 @@ make test
 - **Integration tests**: Test contract behavior end-to-end with mocked Soroban environment
 - **Snapshot tests**: Verify deterministic output by comparing against stored snapshots
 
+### 4. Contract Entrypoint Docs
+
+**Command**: `node scripts/check-contract-docs.mjs`
+
+**Purpose**: Makes sure every public contract entrypoint is documented, so integrators can learn who must sign, which errors come back, and which events fire without reading the implementation. It runs in the "Format and generated files" job and writes a per-crate coverage table to the job summary.
+
+**What it checks**: every `pub fn` in a `#[contractimpl]` block of a contract crate has a doc comment, names its signers, lists the error variants its body returns, and names only error variants that exist. The rules and the doc layout are described in [Contract Function Contribution Guide](./contract-function-contribution-guide.md#4-document-the-entrypoint).
+
+**How to fix failures**: add or extend the doc comment the failure points at, then run the check again. Changing a doc comment changes the contract spec, so regenerate the bindings with `make bindings` too.
+
+```bash
+# Check, and write the coverage table
+node scripts/check-contract-docs.mjs --report coverage.md
+
+# Or use the Makefile helper
+make contract-docs
+```
+
 ## Running All Checks Locally
 
 Before pushing code, run all CI checks locally:
@@ -118,6 +136,7 @@ Before pushing code, run all CI checks locally:
 ```bash
 # Run all checks individually
 cargo fmt --all -- --check
+node scripts/check-contract-docs.mjs
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 
