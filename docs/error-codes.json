@@ -3920,6 +3920,46 @@
     "value": 17
   },
   {
+    "contract": "protocol-config-snapshot",
+    "description": "",
+    "enum": "SnapshotError",
+    "name": "AlreadyInitialized",
+    "source": "protocol-config-snapshot/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "protocol-config-snapshot",
+    "description": "",
+    "enum": "SnapshotError",
+    "name": "NotInitialized",
+    "source": "protocol-config-snapshot/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "protocol-config-snapshot",
+    "description": "",
+    "enum": "SnapshotError",
+    "name": "Unauthorized",
+    "source": "protocol-config-snapshot/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "protocol-config-snapshot",
+    "description": "",
+    "enum": "SnapshotError",
+    "name": "StaleLedger",
+    "source": "protocol-config-snapshot/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "protocol-config-snapshot",
+    "description": "",
+    "enum": "SnapshotError",
+    "name": "InvalidSourceConfig",
+    "source": "protocol-config-snapshot/src/lib.rs",
+    "value": 5
+  },
+  {
     "contract": "protocol-fee-contract",
     "description": "",
     "enum": "FeeError",
