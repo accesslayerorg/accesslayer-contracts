@@ -47,6 +47,8 @@ pub fn price_below_threshold(
 #[contract]
 pub struct HolderInsurancePool;
 
+#[cfg(test)]
+mod test;
 #[contractimpl]
 impl HolderInsurancePool {
     pub fn initialize(e: Env, admin: Address) -> Result<(), Error> {

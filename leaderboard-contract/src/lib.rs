@@ -43,6 +43,9 @@ enum Key {
 #[contract]
 pub struct LeaderboardContract;
 
+#[cfg(test)]
+mod test;
+
 #[contractimpl]
 impl LeaderboardContract {
     pub fn initialize(env: Env, admin: Address) -> Result<(), Error> {
