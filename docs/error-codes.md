@@ -46,6 +46,115 @@ Defined in [`creator-keys/src/lib.rs`](../creator-keys/src/lib.rs#L50-L83) as `p
 | `32` | `WhitelistTooLarge` | Whitelist configuration address count exceeds maximum limit | Triggered in [`validate_whitelist_config`](../creator-keys/src/lib.rs#L637) when address count `> MAX_WHITELIST_SIZE`. |
 | `33` | `AirdropRecipientLimitExceeded` | Airdrop recipient list length exceeds max limit per transaction | Triggered in [`airdrop_keys`](../creator-keys/src/lib.rs#L1730) when `recipients.len() > MAX_AIRDROP_RECIPIENT_LIMIT`. |
 | `40` | `DisplayNameEmpty` | Creator display handle is blank (empty string or ASCII whitespace only) | Triggered in [`validate_creator_handle`](../creator-keys/src/lib.rs) before the length and character checks when the handle contains no non-whitespace bytes. |
+| `97` | `UpgradeApprovalThresholdNotMet` | A timelocked upgrade was executed without enough distinct admin approvals | Triggered in [`apply_timelocked_upgrade`](../creator-keys/src/lib.rs) when the approval count is below `GLOBAL_PAUSE_THRESHOLD` (2). |
+| `98` | `InvalidUpgradePayload` | A `TimelockChangeType::Upgrade` payload is not a 32-byte WASM hash | Triggered in [`decode_upgrade_payload`](../creator-keys/src/lib.rs) when the payload does not convert to `BytesN<32>`. |
+| `99` | `ContractFrozen` | A timelocked upgrade was attempted while the protocol is frozen | Triggered in [`assert_upgrade_not_frozen`](../creator-keys/src/lib.rs) during a normal pause, or during a global pause with fewer than the required approvals. |
+| `100` | `InvalidChangeType` | The supplied timelocked action is not of the change type the caller requires | Triggered in [`approve_upgrade`](../creator-keys/src/lib.rs) when the action is not a `TimelockChangeType::Upgrade`. |
+
+**Backward compatibility for 97-100**: these four codes are appended after the
+previously highest code (`96`, `TargetWeightsNotNormalized`). No existing variant
+was renumbered, reordered, or reused, so previously deployed clients that decode
+`ContractError` numerically keep working unchanged. Codes 47 and 48 remain
+intentionally unassigned.
+
+| Code | Variant | Description | Trigger Condition |
+| :--- | :--- | :--- | :--- |
+| `107` | `WalletAlertLimitReached` | The wallet already holds the maximum number of active price alerts | Triggered in [`price_alerts::register_alert`](../creator-keys/src/price_alerts.rs) when the wallet has `MAX_ACTIVE_ALERTS_PER_WALLET` (10) active alerts across all keys. Alerts that have fired or been cancelled do not count. |
+| `108` | `KeyAlertLimitReached` | The key already has the maximum number of active price alerts | Triggered in [`price_alerts::register_alert`](../creator-keys/src/price_alerts.rs) when the key has `MAX_ACTIVE_ALERTS_PER_KEY` (16) active alerts from any wallets. |
+| `109` | `AlertNotFound` | No active price alert with that id belongs to the wallet | Triggered in [`price_alerts::cancel_alert`](../creator-keys/src/price_alerts.rs) when the id never existed, belongs to another wallet, or the alert has already fired or been cancelled. |
+| `110` | `AlreadyInitialized` | Protocol configuration has already been initialized | Triggered in [`initialize`](../creator-keys/src/lib.rs) when attempting to re-initialize an already-initialized contract. |
+| `111` | `BundleSizeExceeded` | A bundle contains too many items | Triggered by `bundle::buy_bundle` when the number of items exceeds `MAX_BUNDLE_ITEMS`. |
+| `112` | `BundleItemUnfilled` | A bundle item could not be filled completely | Triggered by `bundle::buy_bundle` when a requested item is partially filled. |
+| `113` | `StateRestoring` | The creator's archived state is being restored | Triggered when buying keys for a creator in the restoring lifecycle state. |
+| `114` | `InvalidLifecycleState` | The creator is in the wrong lifecycle state for the requested archive operation | Triggered by archive/restore lifecycle entrypoints when the creator state is incompatible. |
+| `115` | `AnnouncementPageSizeExceeded` | The requested announcement page exceeds the supported maximum size | Triggered when announcement pagination requests more records than the supported maximum. |
+| `116` | `AnnouncementRecordMissing` | An announcement index points to a record that is no longer available | Triggered when an announcement page references an absent record in stored pagination state. |
+| `117` | `LockupActive` | The wallet's keys are still inside an investor lock-up window | Triggered by `swap`, `sell_key`, `batch_sell`, or `batch_sell_v2` before the stored `unlock_timestamp`; call `check_lockup` for remaining seconds. |
+| `118` | `LockupNotFound` | No investor lock-up exists for the wallet and key | Triggered by `emergency_unlock` when no lock-up entry exists. |
+**Backward compatibility for 107-118**: these twelve codes
+are appended after the previously highest code (`106`, `CapTooLow`). Codes
+`115` and `116` are reserved for announcement errors; investor lock-up errors
+use `117` and `118`. No existing variant was renumbered,
+reordered, or reused. `register_alert` reports an unregistered key with
+`NotRegistered` (2) and a non-positive target price with `NotPositiveAmount`
+(6).
+
+| Code | Variant | Description | Trigger Condition |
+| :--- | :--- | :--- | :--- |
+| `119` | `TransferProposalNotFound` | No ownership-transfer proposal has that id | Triggered in [`key_ownership_transfer::read_proposal`](../creator-keys/src/key_ownership_transfer.rs) when the proposal never existed or was already executed or cancelled. |
+| `120` | `TransferAlreadyPending` | The key already has a live ownership-transfer proposal | Triggered in [`key_ownership_transfer::propose_transfer`](../creator-keys/src/key_ownership_transfer.rs) when a second proposal is raised while one is still inside its 48h window or already accepted. An expired, never-accepted proposal is replaced instead of rejected. |
+| `121` | `TransferWindowExpired` | The proposal was not accepted within 48h | Triggered in [`key_ownership_transfer::accept_transfer`](../creator-keys/src/key_ownership_transfer.rs) when `now >= expires_at` (`proposed_at + 172_800`). |
+| `122` | `TransferNotAccepted` | The proposal was executed before the new owner accepted | Triggered in [`key_ownership_transfer::execute_transfer`](../creator-keys/src/key_ownership_transfer.rs) when `accepted_at` is `None`; this is also what an expired, unaccepted proposal reports. |
+| `123` | `TransferAlreadyAccepted` | The proposed new owner accepted the proposal twice | Triggered in [`key_ownership_transfer::accept_transfer`](../creator-keys/src/key_ownership_transfer.rs) when `accepted_at` is already set. |
+
+**Backward compatibility for 119-123**: these codes are appended after the
+previously highest code (`118`, `LockupNotFound`). No existing variant
+was renumbered, reordered, or reused. The ownership-handover flow reuses existing
+codes where they already describe the failure: `NotRegistered` (2) for an
+unregistered key, `SelfTransfer` (26) for a handover to the wallet that already
+manages the key, `Unauthorized` (18) for a caller that is not the current owner,
+`TimelockNotElapsed` (74) for execution before the 24h timelock, and `Overflow`
+(3) on timestamp arithmetic.
+
+| Code | Variant | Description | Trigger Condition |
+| :--- | :--- | :--- | :--- |
+| `124` | `NoDeprecationProposed` | No notice-period deprecation has been proposed for the supplied key | Triggered when attempting to execute or query deprecation for a key without a proposed notice period. |
+| `125` | `DeprecationAlreadyProposed` | A notice-period deprecation has already been proposed for the supplied key | Triggered when proposing key deprecation on a key that already has an active deprecation notice. |
+| `126` | `DeprecationNoticePeriodActive` | Key deprecation execution was attempted before the notice period elapsed | Triggered in `execute_deprecation` when the current timestamp is earlier than the end of the notice period. |
+| `127` | `InvalidNoticePeriod` | The notice period in days is invalid (zero or above protocol ceiling) | Triggered when proposing deprecation with an out-of-range notice period. |
+| `128` | `DeprecationAlreadyExecuted` | The key's notice-period deprecation has already been executed | Triggered when attempting an operation on a key whose notice-period deprecation has already finalised. |
+
+**Backward compatibility for 124-128**: these codes are appended after the
+previously highest code (`123`, `TransferAlreadyAccepted`). No existing variant
+was renumbered, reordered, or reused.
+
+| Code | Variant | Description | Trigger Condition |
+| :--- | :--- | :--- | :--- |
+| `129` | `SelfDelegation` | Attempted vote delegation to self | Triggered by `delegate_votes` when `holder == delegate_wallet`. |
+| `130` | `AlreadyDelegated` | Key already has an active vote delegation | Triggered by `delegate_votes` when the holder has already delegated voting weight for this key; revoke first to re-delegate. |
+| `131` | `NoDelegation` | No active vote delegation found to revoke | Triggered by `revoke_delegation` when the caller has no active delegation for this key. |
+| `132` | `CannotReDelegate` | Re-delegation or chained delegation is rejected | Triggered by `delegate_votes` when a delegate tries to delegate their weight or a delegator tries to receive delegation (delegation chain limited to 1 level). |
+| `133` | `NotAHolder` | Caller holds zero keys for this creator | Triggered by `delegate_votes` when the caller has no liquid keys for the specified creator key. |
+
+**Backward compatibility for 129-133**: these five codes are appended after the
+previously highest code (`128`, `DeprecationAlreadyExecuted`). No existing variant
+was renumbered, reordered, or reused. Vote delegation (Issue #1116) reuses
+`PollError::Unauthorized` (32) in governance voting when a delegator attempts
+to vote directly.
+
+### Atomic swap parity (Issue #1192)
+
+| Code | Variant | Description | Trigger Condition |
+| :--- | :--- | :--- | :--- |
+| `138` | `ParityDeviationExceeded` | The two sides of an atomic swap deviate in value by more than the caller's tolerance | Triggered in [`atomic_swap`](../creator-keys/src/lib.rs) when the two sides' values differ by more than `max_parity_deviation_bps` basis points of the larger side; a tolerance of `0` requires an exact match. |
+
+**Backward compatibility for 138**: this code is appended after the previously
+highest code (`137`, `InvalidPollOption`). No existing variant was renumbered,
+reordered, or reused. The atomic-swap guard reuses existing codes where they
+already describe the failure: `SelfTransfer` (26) when both legs name the same
+key, `ZeroTransferAmount` (27) for a zero-quantity leg, and `Overflow` (3) on
+value arithmetic.
+
+### Key-level freeze / unfreeze (Issue #1174)
+
+| Code | Variant | Description | Trigger Condition |
+| :--- | :--- | :--- | :--- |
+| `139` | `KeyFrozen` | The key is frozen and cannot trade | Triggered in every buy, sell and transfer path (including `batch_buy`, `batch_buy_v2`, `batch_sell`, `batch_sell_v2`, `swap`, `transfer_keys`, `batch_transfer_keys` and `reinvest_dividend`) when the key's status is `KeyStatus::Frozen`. |
+| `140` | `KeyAlreadyFrozen` | The key is already frozen | Triggered in `freeze` when the key's status is already `KeyStatus::Frozen`. |
+| `141` | `KeyNotFrozen` | The key is not frozen | Triggered in `unfreeze` when the key's status is `KeyStatus::Active`. |
+
+**Backward compatibility for 139-141**: these three codes are appended after the
+previously highest code (`138`, `ParityDeviationExceeded`). No existing variant
+was renumbered, reordered, or reused. `transfer_from` reports the frozen state
+through `AllowanceError::KeyFrozen` (12) because that entrypoint returns
+`AllowanceError` rather than `ContractError`.
+
+| Code | Variant | Description | Trigger Condition |
+| :--- | :--- | :--- | :--- |
+| `148` | `CircuitBreakerActive` | Trading for the creator key is suspended by its circuit breaker | Triggered by `swap` when the configured circuit breaker reports the creator key as suspended. |
+
+**Backward compatibility for 148**: this code is appended after the key-retirement
+error codes (`142`-`147`). No existing variant was renumbered, reordered, or reused.
 
 ---
 
@@ -69,6 +178,91 @@ Defined in [`creator-keys/src/events.rs`](../creator-keys/src/events.rs#L366-L37
 | `31` | `QuorumTooLow` | Quorum threshold basis points is below minimum limit (`< 100` / 1%) | Triggered in [`set_quorum_bps`](../creator-keys/src/lib.rs) when `quorum_bps < 100`. |
 | `32` | `Unauthorized` | Caller lacks required creator authorization | Triggered in [`set_quorum_bps`](../creator-keys/src/lib.rs) when caller is not the registered creator. |
 | `33` | `AlreadyClosed` | Poll or proposal has already been closed | Triggered in [`close_poll`](../creator-keys/src/events.rs) or [`cast_vote`](../creator-keys/src/events.rs) when `poll.closed == true`. |
+
+---
+
+## `ReputationError` Reference (Creator Reputation)
+
+Defined in [`creator-keys/src/lib.rs`](../creator-keys/src/lib.rs) as `pub enum ReputationError`.
+
+Returned by [`get_reputation`](../creator-keys/src/lib.rs) and
+[`apply_governance_violation`](../creator-keys/src/lib.rs).
+
+| Code | Name | Description | Trigger Condition |
+|:---:|---|---|---|
+| `1` | `Overflow` | Arithmetic overflow while accumulating a reputation delta | Triggered when a score update would exceed `i128` bounds. |
+| `2` | `NotRegistered` | The creator address is not registered | Triggered when reading or updating reputation for an unknown creator. |
+| `3` | `Unauthorized` | The caller is not the protocol admin | Triggered in `apply_governance_violation` when the caller is not the admin. |
+| `4` | `NotPositiveAmount` | The supplied violation penalty is not positive | Triggered in `apply_governance_violation` when `penalty <= 0`. |
+
+The zero floor never surfaces as an error: a negative delta that would push the
+score below zero saturates at zero instead of reverting.
+
+---
+
+## `AllowanceError` Reference (Key Transfer Allowances)
+
+Defined in [`creator-keys/src/lib.rs`](../creator-keys/src/lib.rs) as `pub enum AllowanceError`.
+
+Returned by [`approve`](../creator-keys/src/lib.rs) and
+[`transfer_from`](../creator-keys/src/lib.rs).
+
+| Code | Name | Description | Trigger Condition |
+|:---:|---|---|---|
+| `1` | `Overflow` | Arithmetic overflow while decrementing a balance or allowance | Triggered on `u32` balance or allowance arithmetic overflow. |
+| `2` | `ZeroAmount` | The requested transfer amount was zero | Triggered in `transfer_from` when `amount == 0`. |
+| `3` | `SelfTransfer` | The spender attempted to transfer to itself | Triggered in `transfer_from` when `from == to`. |
+| `4` | `InsufficientBalance` | The owner's live (non-frozen) key balance is smaller than the amount | Triggered in `transfer_from` when the spendable balance is below `amount`. |
+| `5` | `InsufficientAllowance` | The spender's approved allowance is smaller than the amount | Triggered in `transfer_from` when the stored allowance is below `amount`. |
+| `6` | `NotRegistered` | The creator address is not registered | Triggered when `key_id` has no creator profile. |
+| `7` | `ProtocolPaused` | The contract is paused | Triggered in `transfer_from` when the pause flag is set. |
+| `8` | `FrozenPosition` | The sender's keys are frozen and cannot be transferred | Triggered when the live balance is reduced below `amount` by frozen keys. |
+| `9` | `HoldingCapExceeded` | The recipient would exceed the creator's per-wallet holding cap | Triggered when the post-transfer recipient balance exceeds the cap. |
+| `10` | `ZeroAddress` | The recipient address was the zero address | Triggered in `transfer_from` when `to` is the zero address. |
+| `11` | `CooldownActive` | The sender is still inside the creator's post-buy cooldown window | Triggered in `transfer_from` when the sender's last buy is within the creator's `cooldown_ledgers`, mirroring `transfer_keys`. |
+| `12` | `KeyFrozen` | The key is frozen and cannot be transferred | Triggered in `transfer_from` when the key's status is `KeyStatus::Frozen` (#1174). |
+
+`transfer_from` enforces the same invariants as the direct `transfer_keys`
+path, including the cooldown window, so a spender cannot route keys around a
+creator's protections.
+
+---
+
+## `SellTaxError` Reference (Sell Tax / Buyback)
+
+Defined in [`creator-keys/src/lib.rs`](../creator-keys/src/lib.rs) as `pub enum SellTaxError`.
+
+Returned by [`set_sell_tax_bps`](../creator-keys/src/lib.rs).
+
+| Code | Name | Description | Trigger Condition |
+|:---:|---|---|---|
+| `1` | `Unauthorized` | The caller is not the creator owning the key | Triggered when `caller != creator`. |
+| `2` | `NotRegistered` | The creator address is not registered | Triggered when the creator has no profile. |
+| `3` | `TaxExceedsMax` | The requested tax exceeds the protocol ceiling | Triggered when `tax_bps > MAX_SELL_TAX_BPS`. |
+| `4` | `Overflow` | Arithmetic overflow while accruing the tax into the buyback pool | Triggered on `i128` buyback balance overflow. |
+
+---
+
+## `EscalationError` Reference (Poll Quorum Escalation)
+
+Defined in [`creator-keys/src/lib.rs`](../creator-keys/src/lib.rs) as `pub enum EscalationError`.
+
+Returned by [`set_escalation_config`](../creator-keys/src/lib.rs),
+[`evaluate_poll_escalation`](../creator-keys/src/lib.rs), and
+[`get_escalation_status`](../creator-keys/src/lib.rs).
+
+| Code | Name | Description | Trigger Condition |
+|:---:|---|---|---|
+| `1` | `Unauthorized` | The caller is not the protocol admin | Triggered in `set_escalation_config`. |
+| `2` | `PollNotFound` | The poll does not exist for the creator | Triggered when the poll record is missing. |
+| `3` | `AlreadyClosed` | The poll has already been closed | Triggered in `evaluate_poll_escalation` when `poll.closed`. |
+| `4` | `Overflow` | Arithmetic overflow while extending a deadline | Triggered when `expires_at + extension_ledgers` overflows `u32`. |
+| `5` | `TooEarlyToEscalate` | The proposal is not close enough to its deadline to be evaluated | Triggered when the ledger is more than `ESCALATION_EVALUATION_WINDOW_LEDGERS` before the deadline. |
+| `6` | `BelowEscalationThreshold` | Participation is not within the escalation threshold of quorum | Triggered when participation is below `threshold_bps` of the quorum requirement, or when quorum was never configured, or when the proposal has already reached quorum. |
+| `7` | `MaxExtensionsReached` | The proposal already consumed its maximum number of extensions | Triggered when `extensions_used >= max_extensions`. |
+| `8` | `EscalationDisabled` | Quorum escalation is disabled | Triggered when no config is set, or when `max_extensions == 0`. |
+| `9` | `InvalidEscalationConfig` | The supplied escalation configuration is invalid | Triggered when a bound in `EscalationConfig` is violated. |
+| `10` | `NotRegistered` | The creator address is not registered | Triggered when the creator has no profile. |
 
 ---
 
@@ -152,6 +346,9 @@ try {
 ### Trading & Slippage
 - `InsufficientPayment` (4) applies to buys when payment is less than total price + fees.
 - `InsufficientBalance` (9) applies to sells, transfers, and buybacks when caller balance is insufficient.
+  Both `batch_sell` and `batch_sell_v2` report (9) when an order asks for more keys than the caller
+  holds — including when the excess only appears by summing several orders for the same creator —
+  and the whole call is rolled back. `SellUnderflow` (10) stays reserved for arithmetic underflow.
 - `SlippageExceeded` (16) indicates market movement between quote generation and execution. Refresh quotes and retry with wider slippage bounds.
 
 ### Governance Polls
