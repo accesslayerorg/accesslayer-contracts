@@ -2,9 +2,14 @@
     not(test),
     deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
 )]
+#![no_std]
 
 #[cfg(test)]
 mod test;
+
+use soroban_sdk::{
+    contract, contracterror, contractimpl, contracttype, token, Address, BytesN, Env, Symbol, Vec,
+};
 
 /// `keeper_registered` event topics: `(name, keeper)`.
 pub const KEEPER_REGISTERED_EVENT: &str = "keeper_registered";

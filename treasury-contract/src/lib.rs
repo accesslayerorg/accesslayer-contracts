@@ -1,7 +1,9 @@
 #![no_std]
 
 use common::{FeeReceiverClient, FeeSplit};
-use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Address, Env, Symbol, Vec};
+use soroban_sdk::{
+    contract, contracterror, contractimpl, contracttype, Address, Env, String, Symbol, Vec,
+};
 
 pub const BPS_DENOMINATOR: u32 = 10_000;
 
@@ -12,6 +14,13 @@ pub enum DataKey {
     Balance,
     Epoch,
     EpochHistory(u32),
+    Split,
+    Collector(Address),
+    TreasuryDest,
+    LpPool,
+    StakingPool,
+    DestBalance(Address),
+    MigratedBalance(Address),
     // Appended so existing Admin/Balance/Epoch entries keep their layout.
     Liability(LiabilityKey),
     TotalLiabilities,
@@ -91,18 +100,6 @@ fn require_admin(env: &Env, caller: &Address) -> Result<(), TreasuryError> {
 
 #[contract]
 pub struct TreasuryContract;
-
-fn require_admin(env: &Env, admin: &Address) {
-    admin.require_auth();
-    let stored: Address = env
-        .storage()
-        .instance()
-        .get(&DataKey::Admin)
-        .expect("Not initialized");
-    if &stored != admin {
-        panic!("Unauthorized");
-    }
-}
 
 fn balance(env: &Env) -> i128 {
     env.storage().instance().get(&DataKey::Balance).unwrap_or(0)

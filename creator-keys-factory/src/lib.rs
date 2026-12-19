@@ -106,7 +106,7 @@ impl CreatorKeysFactory {
         }
         env.storage()
             .instance()
-            .set(&DataKey::Allowed(creator), &allowed);
+            .set(&DataKey::Allowed(creator.clone()), &allowed);
 
         env.events().publish(
             (CREATOR_ALLOWED_EVENT_NAME, creator.clone(), admin.clone()),

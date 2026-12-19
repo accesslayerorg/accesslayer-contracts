@@ -207,7 +207,7 @@ impl BadgeContract {
             .ok_or(BadgeError::NotInitialized)?;
         admin.require_auth();
 
-        let had_previous = env
+        let _had_previous = env
             .storage()
             .instance()
             .has(&DataKey::PrimaryAuthorisedContract);
@@ -232,7 +232,7 @@ impl BadgeContract {
             env.storage()
                 .instance()
                 .set(&DataKey::Authorised(contract.clone()), &true);
-            list.push_back(contract);
+            list.push_back(contract.clone());
             env.storage()
                 .instance()
                 .set(&DataKey::AuthorisedList, &list);
@@ -284,7 +284,7 @@ impl BadgeContract {
             .instance()
             .get(&DataKey::AuthorisedList)
             .unwrap_or_else(|| Vec::new(&env));
-        list.push_back(contract);
+        list.push_back(contract.clone());
         env.storage()
             .instance()
             .set(&DataKey::AuthorisedList, &list);
