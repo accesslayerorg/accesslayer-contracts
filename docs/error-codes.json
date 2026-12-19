@@ -2848,6 +2848,126 @@
     "value": 15
   },
   {
+    "contract": "keeper-registry",
+    "description": "",
+    "enum": "KeeperRegistryError",
+    "name": "AlreadyInitialized",
+    "source": "keeper-registry/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "keeper-registry",
+    "description": "",
+    "enum": "KeeperRegistryError",
+    "name": "NotInitialized",
+    "source": "keeper-registry/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "keeper-registry",
+    "description": "",
+    "enum": "KeeperRegistryError",
+    "name": "Unauthorized",
+    "source": "keeper-registry/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "keeper-registry",
+    "description": "",
+    "enum": "KeeperRegistryError",
+    "name": "InvalidAmount",
+    "source": "keeper-registry/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "keeper-registry",
+    "description": "",
+    "enum": "KeeperRegistryError",
+    "name": "BondTooLow",
+    "source": "keeper-registry/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "keeper-registry",
+    "description": "",
+    "enum": "KeeperRegistryError",
+    "name": "AlreadyRegistered",
+    "source": "keeper-registry/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "keeper-registry",
+    "description": "",
+    "enum": "KeeperRegistryError",
+    "name": "NotRegistered",
+    "source": "keeper-registry/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "keeper-registry",
+    "description": "",
+    "enum": "KeeperRegistryError",
+    "name": "UnbondingInProgress",
+    "source": "keeper-registry/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "keeper-registry",
+    "description": "",
+    "enum": "KeeperRegistryError",
+    "name": "UnbondingNotReady",
+    "source": "keeper-registry/src/lib.rs",
+    "value": 9
+  },
+  {
+    "contract": "keeper-registry",
+    "description": "",
+    "enum": "KeeperRegistryError",
+    "name": "InsufficientBond",
+    "source": "keeper-registry/src/lib.rs",
+    "value": 10
+  },
+  {
+    "contract": "keeper-registry",
+    "description": "",
+    "enum": "KeeperRegistryError",
+    "name": "NoRewardPool",
+    "source": "keeper-registry/src/lib.rs",
+    "value": 11
+  },
+  {
+    "contract": "keeper-registry",
+    "description": "",
+    "enum": "KeeperRegistryError",
+    "name": "NoSuccessfulActions",
+    "source": "keeper-registry/src/lib.rs",
+    "value": 12
+  },
+  {
+    "contract": "keeper-registry",
+    "description": "",
+    "enum": "KeeperRegistryError",
+    "name": "AlreadyRewarded",
+    "source": "keeper-registry/src/lib.rs",
+    "value": 13
+  },
+  {
+    "contract": "keeper-registry",
+    "description": "",
+    "enum": "KeeperRegistryError",
+    "name": "ArithmeticOverflow",
+    "source": "keeper-registry/src/lib.rs",
+    "value": 14
+  },
+  {
+    "contract": "keeper-registry",
+    "description": "",
+    "enum": "KeeperRegistryError",
+    "name": "InvalidConfiguration",
+    "source": "keeper-registry/src/lib.rs",
+    "value": 15
+  },
+  {
     "contract": "key-analytics",
     "description": "A snapshot for this key and date already exists.",
     "enum": "AnalyticsSnapshotError",
@@ -3505,6 +3625,86 @@
   },
   {
     "contract": "launch-auction",
+    "description": "Settlement found no winning bid at the clearing index (#1416).",
+    "enum": "AuctionError",
+    "name": "NoWinningBids",
+    "source": "launch-auction/src/lib.rs",
+    "value": 10
+  },
+  {
+    "contract": "launch-auction",
+    "description": "Bid amount is below the auction's minimum required bid.",
+    "enum": "AuctionError",
+    "name": "BelowMinimum",
+    "source": "launch-auction/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "launch-auction",
+    "description": "Specified auction was not found.",
+    "enum": "AuctionError",
+    "name": "AuctionNotFound",
+    "source": "launch-auction/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "launch-auction",
+    "description": "Auction has closed and no longer accepts bids.",
+    "enum": "AuctionError",
+    "name": "AuctionExpired",
+    "source": "launch-auction/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "launch-auction",
+    "description": "Auction duration has not ended; cannot settle before close.",
+    "enum": "AuctionError",
+    "name": "AuctionNotClosed",
+    "source": "launch-auction/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "launch-auction",
+    "description": "Auction has already been settled.",
+    "enum": "AuctionError",
+    "name": "AlreadySettled",
+    "source": "launch-auction/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "launch-auction",
+    "description": "Caller is not authorized to perform this operation.",
+    "enum": "AuctionError",
+    "name": "Unauthorized",
+    "source": "launch-auction/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "launch-auction",
+    "description": "Supply must be strictly greater than zero.",
+    "enum": "AuctionError",
+    "name": "InvalidSupply",
+    "source": "launch-auction/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "launch-auction",
+    "description": "Auction duration must be strictly greater than zero.",
+    "enum": "AuctionError",
+    "name": "InvalidDuration",
+    "source": "launch-auction/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "launch-auction",
+    "description": "Minimum bid must be strictly greater than zero.",
+    "enum": "AuctionError",
+    "name": "InvalidMinBid",
+    "source": "launch-auction/src/lib.rs",
+    "value": 9
+  },
+  {
+    "contract": "launch-auction",
     "description": "A bid, escrow, auction counter, or settlement total overflowed.",
     "enum": "AuctionError",
     "name": "ArithmeticOverflow",
@@ -3782,6 +3982,142 @@
     "name": "ArithmeticOverflow",
     "source": "personhood-hook/src/lib.rs",
     "value": 10
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "AlreadyInitialized",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "NotInitialized",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "Unauthorized",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "AlreadyOpen",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "SaleNotFound",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "InvalidConfiguration",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "InvalidAmount",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "ReservationClosed",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "ReservationExists",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 9
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "NoReservation",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 10
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "CapacityExceeded",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 11
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "WalletCapExceeded",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 12
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "LaunchNotConfigured",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 13
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "ConversionNotOpen",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 14
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "ConversionWindowClosed",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 15
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "InsufficientKeys",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 16
+  },
+  {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "ArithmeticOverflow",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 17
   },
   {
     "contract": "presale-reservations",
@@ -4248,6 +4584,86 @@
     "value": 5
   },
   {
+    "contract": "safe-mode-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "NotInitialized",
+    "source": "safe-mode-contract/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "safe-mode-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "Unauthorized",
+    "source": "safe-mode-contract/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "safe-mode-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "SafeMode",
+    "source": "safe-mode-contract/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "safe-mode-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "Paused",
+    "source": "safe-mode-contract/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "safe-mode-contract",
+    "description": "",
+    "enum": "Error",
+    "name": "Timelock",
+    "source": "safe-mode-contract/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "sealed-launch-auction",
+    "description": "",
+    "enum": "Error",
+    "name": "Unauthorized",
+    "source": "sealed-launch-auction/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "sealed-launch-auction",
+    "description": "",
+    "enum": "Error",
+    "name": "NotFound",
+    "source": "sealed-launch-auction/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "sealed-launch-auction",
+    "description": "",
+    "enum": "Error",
+    "name": "Phase",
+    "source": "sealed-launch-auction/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "sealed-launch-auction",
+    "description": "",
+    "enum": "Error",
+    "name": "InvalidCommitment",
+    "source": "sealed-launch-auction/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "sealed-launch-auction",
+    "description": "",
+    "enum": "Error",
+    "name": "AlreadySettled",
+    "source": "sealed-launch-auction/src/lib.rs",
+    "value": 5
+  },
+  {
     "contract": "sealed-launch-auction",
     "description": "",
     "enum": "Error",
@@ -4526,6 +4942,134 @@
     "name": "ArithmeticOverflow",
     "source": "signed-quote-execution/src/lib.rs",
     "value": 15
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "",
+    "enum": "QuoteError",
+    "name": "AlreadyInitialized",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "",
+    "enum": "QuoteError",
+    "name": "NotInitialized",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "",
+    "enum": "QuoteError",
+    "name": "Unauthorized",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "",
+    "enum": "QuoteError",
+    "name": "InvalidConfiguration",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "",
+    "enum": "QuoteError",
+    "name": "InvalidAmount",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 5
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "",
+    "enum": "QuoteError",
+    "name": "InvalidSide",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "",
+    "enum": "QuoteError",
+    "name": "QuoterNotConfigured",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "",
+    "enum": "QuoteError",
+    "name": "QuoterNotApproved",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 8
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "",
+    "enum": "QuoteError",
+    "name": "Expired",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 9
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "",
+    "enum": "QuoteError",
+    "name": "NonceUsed",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 10
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "",
+    "enum": "QuoteError",
+    "name": "NotionalLimitExceeded",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 11
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "",
+    "enum": "QuoteError",
+    "name": "PriceDeviationTooHigh",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 12
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "",
+    "enum": "QuoteError",
+    "name": "InsufficientInventory",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 13
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "",
+    "enum": "QuoteError",
+    "name": "QuoteMismatch",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 14
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "",
+    "enum": "QuoteError",
+    "name": "ArithmeticOverflow",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 15
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "The fee configuration changed after this quote was signed (#1390).",
+    "enum": "QuoteError",
+    "name": "StaleFeeConfig",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 16
   },
   {
     "contract": "social-metadata-contract",
