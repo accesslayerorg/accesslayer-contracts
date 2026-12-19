@@ -1,4 +1,17 @@
-# Keeper Registry — Events
+# keeper-registry
+
+## Purpose
+
+Soroban contract crate **keeper-registry**. This crate is in development; review its current entrypoints and tests before deployment.
+
+## Entrypoints, roles, storage, and events
+
+The authoritative entrypoints, authorization requirements, storage keys, and event payloads are defined in [src/lib.rs](src/lib.rs) and its modules. State-changing calls require the signer documented by each method. The crate uses the workspace's shared creator-keys interfaces where declared in [Cargo.toml](Cargo.toml).
+
+## Status and testing
+
+Status: in development. Run: `cargo test -p keeper-registry`
+## Events
 
 Topics are `(Symbol::new(name), address)`; data is a `#[contracttype]`
 struct. Events are published only on the success path, after transfers and
@@ -16,3 +29,4 @@ storage writes; failed calls emit nothing.
 | `("period_advanced", admin)` | `PeriodAdvancedEvent { period }` | `advance_period` |
 | `("keeper_rewarded", keeper)` | `KeeperRewardedEvent { period, amount, successful_actions }` | `distribute_rewards` (per rewarded keeper) |
 | `("keeper_only_set", admin)` | `KeeperOnlySetEvent { enabled, exclusive_until }` | `set_keeper_only` |
+

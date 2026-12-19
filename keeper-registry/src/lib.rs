@@ -170,6 +170,21 @@ pub struct KeeperOnlySetEvent {
 #[contract]
 pub struct KeeperRegistryContract;
 
+fn refresh_instance(env: &Env) {
+    env.storage().instance().extend_ttl(
+        common::ttl::INSTANCE_TTL_THRESHOLD,
+        common::ttl::INSTANCE_TTL_EXTEND_TO,
+    );
+}
+
+fn refresh_persistent(env: &Env, key: &DataKey) {
+    env.storage().persistent().extend_ttl(
+        key,
+        common::ttl::PERSISTENT_TTL_THRESHOLD,
+        common::ttl::PERSISTENT_TTL_EXTEND_TO,
+    );
+}
+
 #[contractimpl]
 impl KeeperRegistryContract {
     /// Configures the registry. `exclusive_delay` is counted from the
@@ -210,6 +225,7 @@ impl KeeperRegistryContract {
         instance.set(&DataKey::PeriodSuccesses, &0u64);
         instance.set(&DataKey::RewardPeriod, &0u64);
         instance.set(&DataKey::KeeperList, &Vec::<Address>::new(&env));
+        refresh_instance(&env);
         env.events().publish(
             (Symbol::new(&env, KEEPER_INITIALIZED_EVENT), admin),
             KeeperInitializedEvent {
@@ -264,9 +280,11 @@ impl KeeperRegistryContract {
             deregister_at: None,
         };
         env.storage().persistent().set(&key, &record);
+        refresh_persistent(&env, &key);
         let mut keepers: Vec<Address> = env.storage().instance().get(&DataKey::KeeperList).unwrap();
         keepers.push_back(keeper.clone());
         env.storage().instance().set(&DataKey::KeeperList, &keepers);
+        refresh_instance(&env);
 
         env.events().publish(
             (Symbol::new(&env, KEEPER_REGISTERED_EVENT), keeper),
@@ -308,6 +326,7 @@ impl KeeperRegistryContract {
                 amount,
             },
         );
+        refresh_persistent(&env, &key);
         Ok(())
     }
 
@@ -346,6 +365,7 @@ impl KeeperRegistryContract {
             (Symbol::new(&env, KEEPER_DEREGISTERED_EVENT), keeper),
             KeeperDeregisteredEvent { amount: remaining },
         );
+        refresh_instance(&env);
         Ok(remaining)
     }
 
@@ -415,6 +435,7 @@ impl KeeperRegistryContract {
                         .checked_add(1)
                         .ok_or(KeeperRegistryError::ArithmeticOverflow)?,
                 );
+                refresh_instance(&env);
             } else {
                 record.failed_submissions = record
                     .failed_submissions
@@ -431,6 +452,7 @@ impl KeeperRegistryContract {
                     failed_submissions: record.failed_submissions,
                 },
             );
+            refresh_persistent(&env, &key);
         }
         Ok(())
     }
@@ -478,6 +500,7 @@ impl KeeperRegistryContract {
             record.deregister_at = Some(env.ledger().sequence());
         }
         env.storage().persistent().set(&key, &record);
+        refresh_persistent(&env, &key);
 
         let token_address: Address = env.storage().instance().get(&DataKey::BondToken).unwrap();
         let treasury: Address = env.storage().instance().get(&DataKey::Treasury).unwrap();
@@ -527,6 +550,7 @@ impl KeeperRegistryContract {
                 pool: new_pool,
             },
         );
+        refresh_instance(&env);
         Ok(())
     }
 
@@ -552,6 +576,7 @@ impl KeeperRegistryContract {
             (Symbol::new(&env, PERIOD_ADVANCED_EVENT), admin),
             PeriodAdvancedEvent { period },
         );
+        refresh_instance(&env);
         Ok(period)
     }
 
@@ -585,6 +610,7 @@ impl KeeperRegistryContract {
                 record.period_successes = 0;
                 record.last_period = period;
                 env.storage().persistent().set(&key, &record);
+                refresh_persistent(&env, &key);
             }
             if record.period_successes == 0
                 || env
@@ -609,6 +635,7 @@ impl KeeperRegistryContract {
             env.storage()
                 .persistent()
                 .set(&DataKey::Rewarded(keeper.clone(), period), &true);
+            refresh_persistent(&env, &DataKey::Rewarded(keeper.clone(), period));
             distributed = distributed
                 .checked_add(share)
                 .ok_or(KeeperRegistryError::ArithmeticOverflow)?;
@@ -625,6 +652,7 @@ impl KeeperRegistryContract {
         env.storage()
             .instance()
             .set(&DataKey::RewardPool, &(pool - distributed));
+        refresh_instance(&env);
         Ok(distributed)
     }
 
@@ -656,6 +684,7 @@ impl KeeperRegistryContract {
                 exclusive_until: until,
             },
         );
+        refresh_instance(&env);
         Ok(())
     }
 
@@ -709,7 +738,6 @@ mod event_tests {
         client: KeeperRegistryContractClient<'static>,
         admin: Address,
         keeper: Address,
-        token: Address,
     }
 
     fn setup() -> Fixture {
@@ -725,23 +753,13 @@ mod event_tests {
             .address();
         let contract_id = env.register(KeeperRegistryContract, ());
         let client = KeeperRegistryContractClient::new(&env, &contract_id);
-        client.initialize(
-            &admin,
-            &governor,
-            &token,
-            &treasury,
-            &100,
-            &10,
-            &0,
-            &false,
-        );
+        client.initialize(&admin, &governor, &token, &treasury, &100, &10, &0, &false);
         token::StellarAssetClient::new(&env, &token).mint(&keeper, &10_000);
         Fixture {
             env,
             client,
             admin,
             keeper,
-            token,
         }
     }
 
@@ -796,26 +814,46 @@ mod event_tests {
 
         f.client.record_action(&f.keeper, &true);
         assert_eq!(topic_count(&f.env, KEEPER_ACTION_EVENT), 1);
-        let (_, _, data) = f.env.events().all().get(f.env.events().all().len() - 1).unwrap();
+        let (_, _, data) = f
+            .env
+            .events()
+            .all()
+            .get(f.env.events().all().len() - 1)
+            .unwrap();
         let event = KeeperActionEvent::try_from_val(&f.env, &data).unwrap();
         assert!(event.success);
         assert_eq!(event.successful_actions, 1);
 
         f.client.fund_rewards(&f.keeper, &500);
         assert_eq!(topic_count(&f.env, REWARDS_FUNDED_EVENT), 1);
-        let (_, _, data) = f.env.events().all().get(f.env.events().all().len() - 1).unwrap();
+        let (_, _, data) = f
+            .env
+            .events()
+            .all()
+            .get(f.env.events().all().len() - 1)
+            .unwrap();
         let event = RewardsFundedEvent::try_from_val(&f.env, &data).unwrap();
         assert_eq!((event.amount, event.pool), (500, 500));
 
         let period = f.client.advance_period(&f.admin);
         assert_eq!(topic_count(&f.env, PERIOD_ADVANCED_EVENT), 1);
-        let (_, _, data) = f.env.events().all().get(f.env.events().all().len() - 1).unwrap();
+        let (_, _, data) = f
+            .env
+            .events()
+            .all()
+            .get(f.env.events().all().len() - 1)
+            .unwrap();
         let event = PeriodAdvancedEvent::try_from_val(&f.env, &data).unwrap();
         assert_eq!(event.period, period);
 
         f.client.set_keeper_only(&f.admin, &true, &25);
         assert_eq!(topic_count(&f.env, KEEPER_ONLY_SET_EVENT), 1);
-        let (_, _, data) = f.env.events().all().get(f.env.events().all().len() - 1).unwrap();
+        let (_, _, data) = f
+            .env
+            .events()
+            .all()
+            .get(f.env.events().all().len() - 1)
+            .unwrap();
         let event = KeeperOnlySetEvent::try_from_val(&f.env, &data).unwrap();
         assert!(event.enabled);
     }
@@ -827,7 +865,12 @@ mod event_tests {
 
         f.client.deregister_keeper(&f.keeper);
         assert_eq!(topic_count(&f.env, KEEPER_UNBONDING_EVENT), 1);
-        let (_, _, data) = f.env.events().all().get(f.env.events().all().len() - 1).unwrap();
+        let (_, _, data) = f
+            .env
+            .events()
+            .all()
+            .get(f.env.events().all().len() - 1)
+            .unwrap();
         let event = KeeperUnbondingEvent::try_from_val(&f.env, &data).unwrap();
         assert_eq!(event.amount, 1_000);
 
@@ -835,7 +878,12 @@ mod event_tests {
         let returned = f.client.finalize_deregistration(&f.keeper);
         assert_eq!(returned, 1_000);
         assert_eq!(topic_count(&f.env, KEEPER_DEREGISTERED_EVENT), 1);
-        let (_, _, data) = f.env.events().all().get(f.env.events().all().len() - 1).unwrap();
+        let (_, _, data) = f
+            .env
+            .events()
+            .all()
+            .get(f.env.events().all().len() - 1)
+            .unwrap();
         let event = KeeperDeregisteredEvent::try_from_val(&f.env, &data).unwrap();
         assert_eq!(event.amount, 1_000);
     }

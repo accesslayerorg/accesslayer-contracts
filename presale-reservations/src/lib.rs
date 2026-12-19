@@ -67,6 +67,10 @@ pub struct SaleConfig {
     pub total_reserved: u32,
     pub available_keys: i128,
     pub proceeds: i128,
+    /// Total payment-token units currently owed to buyers as refundable deposits.
+    /// This sum must always remain intact in the contract's payment-token balance.
+    /// `withdraw_proceeds` is guarded so it cannot touch these funds.
+    pub outstanding_deposits: i128,
     pub launch_configured: bool,
     pub launch_price: i128,
     pub max_per_wallet: u32,
@@ -198,6 +202,7 @@ impl PresaleReservationsContract {
                 total_reserved: 0,
                 available_keys: 0,
                 proceeds: 0,
+                outstanding_deposits: 0,
                 launch_configured: false,
                 launch_price: 0,
                 max_per_wallet: max_reservations,
@@ -371,6 +376,12 @@ impl PresaleReservationsContract {
         env.storage()
             .persistent()
             .set(&reservation_key, &Reservation { quantity, deposit });
+        // Track the outstanding deposit liability so withdraw_proceeds cannot
+        // touch funds that are owed back to buyers.
+        sale.outstanding_deposits = sale
+            .outstanding_deposits
+            .checked_add(deposit)
+            .ok_or(ReservationError::ArithmeticOverflow)?;
         env.storage().persistent().set(&key, &sale);
 
         env.events().publish(
@@ -418,6 +429,10 @@ impl PresaleReservationsContract {
 
         env.storage().persistent().remove(&reservation_key);
         sale.total_reserved -= reservation.quantity;
+        // The deposit exits the contract (refund + fee). Reduce the liability.
+        sale.outstanding_deposits = sale
+            .outstanding_deposits
+            .saturating_sub(reservation.deposit);
         env.storage().persistent().set(&key, &sale);
 
         let payment_token: Address = env
@@ -500,6 +515,11 @@ impl PresaleReservationsContract {
             .proceeds
             .checked_add(subtotal)
             .ok_or(ReservationError::ArithmeticOverflow)?;
+        // The deposit exits the liability: either applied as credit or refunded
+        // as excess.  Either way, the buyer's deposit is no longer outstanding.
+        sale.outstanding_deposits = sale
+            .outstanding_deposits
+            .saturating_sub(reservation.deposit);
         env.storage().persistent().set(&key, &sale);
 
         let payment_token: Address = env
@@ -570,6 +590,10 @@ impl PresaleReservationsContract {
 
         env.storage().persistent().remove(&reservation_key);
         sale.total_reserved -= reservation.quantity;
+        // Full deposit exits: reduce liability before the transfer.
+        sale.outstanding_deposits = sale
+            .outstanding_deposits
+            .saturating_sub(reservation.deposit);
         env.storage().persistent().set(&key, &sale);
 
         let payment_token: Address = env
@@ -667,6 +691,16 @@ impl PresaleReservationsContract {
     }
 
     /// Creator withdraws sale proceeds held after fees are paid out.
+    ///
+    /// # Deposit-solvency guard (INV-DEP-001, INV-DEP-002)
+    ///
+    /// `sale.proceeds` only accumulates from completed conversions and public
+    /// purchases — it never includes buyer deposits.  Even so, this function
+    /// performs an explicit balance-vs-liability check: if the contract's live
+    /// payment-token balance minus `outstanding_deposits` is less than
+    /// `sale.proceeds`, the proceeds value is capped to that safe headroom.
+    /// This guards against any accounting edge-case where the two counters
+    /// could diverge (e.g. failed token callbacks, non-standard tokens).
     pub fn withdraw_proceeds(
         env: Env,
         creator: Address,
@@ -683,25 +717,32 @@ impl PresaleReservationsContract {
             return Err(ReservationError::Unauthorized);
         }
         creator.require_auth();
-        let amount = sale.proceeds;
-        sale.proceeds = 0;
-        env.storage().persistent().set(&key, &sale);
+
         let payment_token: Address = env
             .storage()
             .instance()
             .get(&DataKey::PaymentToken)
             .unwrap();
-        token::Client::new(&env, &payment_token).transfer(
-            &env.current_contract_address(),
-            &creator,
-            &amount,
-        );
+
+        // Determine the maximum withdrawable amount: proceeds bounded by the
+        // available balance after reserving the full outstanding-deposit
+        // liability.
+        let contract = env.current_contract_address();
+        let contract_balance = token::Client::new(&env, &payment_token).balance(&contract);
+        let safe_headroom = contract_balance.saturating_sub(sale.outstanding_deposits);
+        let amount = sale.proceeds.min(safe_headroom);
+
+        if amount == 0 {
+            return Ok(0);
+        }
+        sale.proceeds = sale
+            .proceeds
+            .checked_sub(amount)
+            .ok_or(ReservationError::ArithmeticOverflow)?;
+        env.storage().persistent().set(&key, &sale);
+        token::Client::new(&env, &payment_token).transfer(&contract, &creator, &amount);
         env.events().publish(
-            (
-                Symbol::new(&env, PROCEEDS_WITHDRAWN_EVENT),
-                creator,
-                key_id,
-            ),
+            (Symbol::new(&env, PROCEEDS_WITHDRAWN_EVENT), creator, key_id),
             ProceedsWithdrawnEvent { amount },
         );
         Ok(amount)
@@ -816,7 +857,11 @@ mod event_tests {
             &Address::generate(&env),
         );
         assert_eq!(topic_count(&env, INITIALIZED_EVENT), 1);
-        let (_, _, data) = env.events().all().get(env.events().all().len() - 1).unwrap();
+        let (_, _, data) = env
+            .events()
+            .all()
+            .get(env.events().all().len() - 1)
+            .unwrap();
         let event = InitializedEvent::try_from_val(&env, &data).unwrap();
         assert_eq!(event.payment_token, payment_token);
         assert_eq!(event.key_token, key_token);
@@ -829,21 +874,35 @@ mod event_tests {
         f.client
             .open_reservations(&f.creator, &f.key_id, &10, &50, &100);
         assert_eq!(topic_count(&f.env, RESERVATIONS_OPENED_EVENT), 1);
-        let (_, _, data) = f.env.events().all().get(f.env.events().all().len() - 1).unwrap();
+        let (_, _, data) = f
+            .env
+            .events()
+            .all()
+            .get(f.env.events().all().len() - 1)
+            .unwrap();
         let event = ReservationsOpenedEvent::try_from_val(&f.env, &data).unwrap();
         assert_eq!(event.deposit_per_key, 50);
 
-        f.client.configure_launch(
-            &f.creator, &f.key_id, &100, &5, &200, &0, &0, &0,
-        );
+        f.client
+            .configure_launch(&f.creator, &f.key_id, &100, &5, &200, &0, &0, &0);
         assert_eq!(topic_count(&f.env, LAUNCH_CONFIGURED_EVENT), 1);
-        let (_, _, data) = f.env.events().all().get(f.env.events().all().len() - 1).unwrap();
+        let (_, _, data) = f
+            .env
+            .events()
+            .all()
+            .get(f.env.events().all().len() - 1)
+            .unwrap();
         let event = LaunchConfiguredEvent::try_from_val(&f.env, &data).unwrap();
         assert_eq!(event.launch_price, 100);
 
         f.client.fund_keys(&f.creator, &f.key_id, &10);
         assert_eq!(topic_count(&f.env, KEYS_FUNDED_EVENT), 1);
-        let (_, _, data) = f.env.events().all().get(f.env.events().all().len() - 1).unwrap();
+        let (_, _, data) = f
+            .env
+            .events()
+            .all()
+            .get(f.env.events().all().len() - 1)
+            .unwrap();
         let event = KeysFundedEvent::try_from_val(&f.env, &data).unwrap();
         assert_eq!((event.amount, event.available_keys), (10, 10));
 
@@ -851,14 +910,24 @@ mod event_tests {
         let gross = f.client.public_buy(&f.buyer, &f.key_id, &2);
         assert_eq!(gross, 200);
         assert_eq!(topic_count(&f.env, PUBLIC_PURCHASE_EVENT), 1);
-        let (_, _, data) = f.env.events().all().get(f.env.events().all().len() - 1).unwrap();
+        let (_, _, data) = f
+            .env
+            .events()
+            .all()
+            .get(f.env.events().all().len() - 1)
+            .unwrap();
         let event = ReservationEvent::try_from_val(&f.env, &data).unwrap();
         assert_eq!((event.quantity, event.amount), (2, 200));
 
         let withdrawn = f.client.withdraw_proceeds(&f.creator, &f.key_id);
         assert_eq!(withdrawn, 200);
         assert_eq!(topic_count(&f.env, PROCEEDS_WITHDRAWN_EVENT), 1);
-        let (_, _, data) = f.env.events().all().get(f.env.events().all().len() - 1).unwrap();
+        let (_, _, data) = f
+            .env
+            .events()
+            .all()
+            .get(f.env.events().all().len() - 1)
+            .unwrap();
         let event = ProceedsWithdrawnEvent::try_from_val(&f.env, &data).unwrap();
         assert_eq!(event.amount, 200);
     }

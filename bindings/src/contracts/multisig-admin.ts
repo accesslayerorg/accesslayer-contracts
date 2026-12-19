@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: multisig-admin
-// Interface SHA-256: 079f3a925f405e16ef10af01d9b3107df93c5836ef0d1b220377ec513a9fbac8
+// Interface SHA-256: 1cef26d218c8a3b10a9d8988a8022208c0aaaf4b2758ff02b164f9b05ee9d0a4
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -87,6 +87,28 @@ export interface ContractCallAction {
 export interface UpdateSignersAction {
   signers: Array<string>;
   threshold: u32;
+}
+
+
+/**
+ * Canonical fee split configuration across protocol destinations (sum = 10,000 bps).
+ */
+export interface FeeSplit {
+  lp_bps: u32;
+  staking_bps: u32;
+  treasury_bps: u32;
+}
+
+
+/**
+ * Monitoring summary for an entry nearing TTL expiry.
+ */
+export interface ExpiryEntry {
+  entry_id: u64;
+  entry_type: string;
+  estimated_expiry_ledger: u32;
+  last_bumped_ledger: u32;
+  owner: string;
 }
 
 export const Errors = {
@@ -197,6 +219,8 @@ export class Client extends ContractClient {
         "AAAAAAAAAAAAAAAYZXhlY3V0ZV90aHJlc2hvbGRfdXBkYXRlAAAAAQAAAAAAAAADd2hvAAAAABMAAAABAAAD6QAAA+0AAAAAAAAH0AAAAA1NdWx0aXNpZ0Vycm9yAAAA",
         "AAAAAAAAAAAAAAAYcHJvcG9zZV90aHJlc2hvbGRfdXBkYXRlAAAAAgAAAAAAAAADd2hvAAAAABMAAAAAAAAAA25ldwAAAAAEAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAANTXVsdGlzaWdFcnJvcgAAAA==",
         "AAAAAAAAAAAAAAAcZ2V0X3BlbmRpbmdfdGhyZXNob2xkX3VwZGF0ZQAAAAAAAAABAAAD6QAAA+0AAAACAAAABAAAAAYAAAfQAAAADU11bHRpc2lnRXJyb3IAAAA=",
+        "AAAAAQAAAFJDYW5vbmljYWwgZmVlIHNwbGl0IGNvbmZpZ3VyYXRpb24gYWNyb3NzIHByb3RvY29sIGRlc3RpbmF0aW9ucyAoc3VtID0gMTAsMDAwIGJwcykuAAAAAAAAAAAACEZlZVNwbGl0AAAAAwAAAAAAAAAGbHBfYnBzAAAAAAAEAAAAAAAAAAtzdGFraW5nX2JwcwAAAAAEAAAAAAAAAAx0cmVhc3VyeV9icHMAAAAE",
+        "AAAAAQAAADNNb25pdG9yaW5nIHN1bW1hcnkgZm9yIGFuIGVudHJ5IG5lYXJpbmcgVFRMIGV4cGlyeS4AAAAAAAAAAAtFeHBpcnlFbnRyeQAAAAAFAAAAAAAAAAhlbnRyeV9pZAAAAAYAAAAAAAAACmVudHJ5X3R5cGUAAAAAABEAAAAAAAAAF2VzdGltYXRlZF9leHBpcnlfbGVkZ2VyAAAAAAQAAAAAAAAAEmxhc3RfYnVtcGVkX2xlZGdlcgAAAAAABAAAAAAAAAAFb3duZXIAAAAAAAAT",
         "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAAAQAAAAAAAAAJUmVlbnRyYW50AAAAAAAAAQ==" ]),
       options
     )

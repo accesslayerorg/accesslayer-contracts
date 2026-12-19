@@ -1,3 +1,5 @@
+//! **DEPRECATED**: Consolidated into `holder-insurance-pool`.
+//! See `docs/insurance-consolidation.md` for migration and policy handling.
 #![no_std]
 
 use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Address, Env};
@@ -134,7 +136,11 @@ pub fn compute_premium(coverage_amount: i128) -> Option<i128> {
 ///
 /// threshold_price = purchase_price * threshold_bps / BPS_MAX (floor division).
 /// Payout is allowed when current_price < threshold_price.
-pub fn price_below_threshold(purchase_price: i128, threshold_bps: u32, current_price: i128) -> bool {
+pub fn price_below_threshold(
+    purchase_price: i128,
+    threshold_bps: u32,
+    current_price: i128,
+) -> bool {
     // threshold_price = floor(purchase_price * threshold_bps / BPS_MAX)
     let threshold_price = (purchase_price * threshold_bps as i128) / BPS_MAX as i128;
     current_price < threshold_price
@@ -199,6 +205,7 @@ impl KeyInsuranceContract {
     /// holder's allowance. The policy expires after one 30-day period.
     ///
     /// Emits [`events::InsurancePurchasedEvent`].
+    #[deprecated(note = "Consolidated into holder-insurance-pool::buy_cover")]
     pub fn purchase_insurance(
         env: Env,
         wallet: Address,
@@ -223,8 +230,7 @@ impl KeyInsuranceContract {
         }
 
         // Snapshot the current key price as the purchase reference price.
-        let purchase_price = read_key_price(&env, &key_id)
-            .ok_or(ContractError::KeyPriceNotSet)?;
+        let purchase_price = read_key_price(&env, &key_id).ok_or(ContractError::KeyPriceNotSet)?;
 
         let premium = compute_premium(coverage_amount).ok_or(ContractError::Overflow)?;
 
@@ -274,6 +280,7 @@ impl KeyInsuranceContract {
     /// so it cannot be claimed twice.
     ///
     /// Emits [`events::InsurancePayoutTriggeredEvent`].
+    #[deprecated(note = "Consolidated into holder-insurance-pool::trigger_price_drop and claim")]
     pub fn trigger_payout(
         env: Env,
         key_id: Address,
@@ -289,8 +296,7 @@ impl KeyInsuranceContract {
             return Err(ContractError::PolicyExpired);
         }
 
-        let current_price =
-            read_key_price(&env, &key_id).ok_or(ContractError::KeyPriceNotSet)?;
+        let current_price = read_key_price(&env, &key_id).ok_or(ContractError::KeyPriceNotSet)?;
 
         if !price_below_threshold(policy.purchase_price, policy.threshold_bps, current_price) {
             return Err(ContractError::PriceAboveThreshold);

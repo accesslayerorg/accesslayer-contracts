@@ -1,21 +1,7 @@
 #![no_std]
 
-use soroban_sdk::{
-    contract, contractclient, contracterror, contractimpl, contracttype, Address, Env, Symbol,
-};
-
-#[contractclient(name = "FeeReceiverClient")]
-pub trait FeeReceiver {
-    fn receive_fee(env: Env, amount: i128);
-}
-
-#[contracttype]
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct FeeSplit {
-    pub treasury_bps: u32,
-    pub lp_bps: u32,
-    pub staking_bps: u32,
-}
+use common::{FeeReceiverClient, FeeSplit};
+use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Address, Env, Symbol};
 
 #[contracttype]
 #[derive(Clone)]
@@ -27,6 +13,7 @@ enum DataKey {
     StakingPool,
     Split,
     Balance(Address),
+    TreasuryContract,
 }
 
 #[contracterror]
@@ -38,6 +25,7 @@ pub enum FeeError {
     InvalidSplit = 3,
     InvalidAmount = 4,
     ArithmeticOverflow = 5,
+    Deprecated = 6,
 }
 
 #[contract]
@@ -105,12 +93,16 @@ impl ProtocolFeeContract {
         Ok(())
     }
 
+    #[deprecated(note = "Consolidated into TreasuryContract::collect_fee")]
     pub fn collect_fee(
         env: Env,
         caller: Address,
         key_id: Address,
         amount: i128,
     ) -> Result<(), FeeError> {
+        if env.storage().instance().has(&DataKey::TreasuryContract) {
+            return Err(FeeError::Deprecated);
+        }
         caller.require_auth();
         let swap_contract: Address = env
             .storage()
@@ -201,6 +193,39 @@ impl ProtocolFeeContract {
         }
         Ok(amount)
     }
+
+    /// Migrates all remaining destination balances to the canonical `TreasuryContract`
+    /// and disables future `collect_fee` calls on this legacy contract.
+    pub fn migrate_to_treasury(
+        env: Env,
+        caller: Address,
+        treasury_contract: Address,
+    ) -> Result<i128, FeeError> {
+        require_admin(&env, &caller)?;
+        let keys = [DataKey::Treasury, DataKey::LpPool, DataKey::StakingPool];
+        let mut total: i128 = 0;
+        for key in keys {
+            if let Some(dest) = env.storage().instance().get::<_, Address>(&key) {
+                let bal_key = DataKey::Balance(dest);
+                let bal: i128 = env.storage().persistent().get(&bal_key).unwrap_or(0);
+                if bal > 0 {
+                    total = total.checked_add(bal).ok_or(FeeError::ArithmeticOverflow)?;
+                    env.storage().persistent().remove(&bal_key);
+                }
+            }
+        }
+        env.storage()
+            .instance()
+            .set(&DataKey::TreasuryContract, &treasury_contract);
+        if total > 0 {
+            FeeReceiverClient::new(&env, &treasury_contract).receive_fee(&total);
+        }
+        env.events().publish(
+            (Symbol::new(&env, "MigratedToTreasury"), treasury_contract),
+            total,
+        );
+        Ok(total)
+    }
 }
 
 #[cfg(test)]
@@ -231,6 +256,7 @@ mod test {
         client.initialize(&admin, &swapper, &treasury, &lp, &staking);
 
         let key_id = Address::generate(&env);
+        #[allow(deprecated)]
         client.collect_fee(&swapper, &key_id, &101);
         assert_eq!(client.get_balance(&treasury), 50);
         assert_eq!(client.get_balance(&lp), 25);
@@ -263,10 +289,9 @@ mod test {
         );
         let other = Address::generate(&env);
         let key_id = Address::generate(&env);
-        assert_eq!(
-            client.try_collect_fee(&other, &key_id, &100),
-            Err(Ok(FeeError::Unauthorized))
-        );
+        #[allow(deprecated)]
+        let res = client.try_collect_fee(&other, &key_id, &100);
+        assert_eq!(res, Err(Ok(FeeError::Unauthorized)));
     }
 
     // Invariant: INV-FEE-003 (withdrawals are destination-bound).
@@ -284,6 +309,7 @@ mod test {
         client.initialize(&admin, &swapper, &treasury, &lp, &staking);
 
         let key_id = Address::generate(&env);
+        #[allow(deprecated)]
         client.collect_fee(&swapper, &key_id, &100);
 
         let outsider = Address::generate(&env);
@@ -297,5 +323,35 @@ mod test {
 
         assert_eq!(client.withdraw(&treasury), 50);
         assert_eq!(client.get_balance(&treasury), 0);
+    }
+
+    #[test]
+    fn migrates_balances_to_treasury_and_deprecates_collect_fee() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let admin = Address::generate(&env);
+        let swapper = Address::generate(&env);
+        let treasury_dest = env.register(MockReceiver, ());
+        let lp = env.register(MockReceiver, ());
+        let staking = env.register(MockReceiver, ());
+        let canonical_treasury = env.register(MockReceiver, ());
+
+        let contract_id = env.register(ProtocolFeeContract, ());
+        let client = ProtocolFeeContractClient::new(&env, &contract_id);
+        client.initialize(&admin, &swapper, &treasury_dest, &lp, &staking);
+
+        let key_id = Address::generate(&env);
+        #[allow(deprecated)]
+        client.collect_fee(&swapper, &key_id, &1_000);
+
+        let migrated = client.migrate_to_treasury(&admin, &canonical_treasury);
+        assert_eq!(migrated, 1_000);
+        assert_eq!(client.get_balance(&treasury_dest), 0);
+        assert_eq!(client.get_balance(&lp), 0);
+        assert_eq!(client.get_balance(&staking), 0);
+
+        #[allow(deprecated)]
+        let post_migration = client.try_collect_fee(&swapper, &key_id, &100);
+        assert_eq!(post_migration, Err(Ok(FeeError::Deprecated)));
     }
 }

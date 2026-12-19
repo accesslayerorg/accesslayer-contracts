@@ -1,4 +1,17 @@
-# Presale Reservations — Events
+# presale-reservations
+
+## Purpose
+
+Soroban contract crate **presale-reservations**. This crate is in development; review its current entrypoints and tests before deployment.
+
+## Entrypoints, roles, storage, and events
+
+The authoritative entrypoints, authorization requirements, storage keys, and event payloads are defined in [src/lib.rs](src/lib.rs) and its modules. State-changing calls require the signer documented by each method. The crate uses the workspace's shared creator-keys interfaces where declared in [Cargo.toml](Cargo.toml).
+
+## Status and testing
+
+Status: in development. Run: `cargo test -p presale-reservations`
+## Events
 
 Topics are `(Symbol::new(name), address[, key_id])`; data is a
 `#[contracttype]` struct. Events are published only on the success path,
@@ -16,3 +29,4 @@ after transfers and storage writes; failed calls emit nothing.
 | `("reservation_refunded", buyer, key_id)` | `ReservationEvent { quantity, amount }` (deposit refunded) | `refund_unconverted` |
 | `("public_purchase", buyer, key_id)` | `ReservationEvent { quantity, amount }` (gross paid) | `public_buy` |
 | `("proceeds_withdrawn", creator, key_id)` | `ProceedsWithdrawnEvent { amount }` | `withdraw_proceeds` |
+

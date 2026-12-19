@@ -1,4 +1,17 @@
-# Referral Contract — Events
+# referral-contract
+
+## Purpose
+
+Soroban contract crate **referral-contract**. This crate is in development; review its current entrypoints and tests before deployment.
+
+## Entrypoints, roles, storage, and events
+
+The authoritative entrypoints, authorization requirements, storage keys, and event payloads are defined in [src/lib.rs](src/lib.rs) and its modules. State-changing calls require the signer documented by each method. The crate uses the workspace's shared creator-keys interfaces where declared in [Cargo.toml](Cargo.toml).
+
+## Status and testing
+
+Status: in development. Run: `cargo test -p referral-contract`
+## Events
 
 Topics start with a `symbol_short!` name (constants exported from the crate);
 data is a `#[contracttype]` struct unless noted. Events are published only on
@@ -22,3 +35,4 @@ the success path, after storage writes; failed calls emit nothing.
 
 `accrue_referral_reward` delegates to `record_trade` + `accrue_reward`, so it
 emits the `trade` (and possibly `tier_upg`) and `ref_rwd` events from those.
+

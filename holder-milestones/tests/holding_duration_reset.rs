@@ -2,9 +2,7 @@
 
 mod contract_test_env;
 
-use contract_test_env::{
-    advance_time, enter_wallet, setup_with_schedule, test_env_with_auths,
-};
+use contract_test_env::{advance_time, enter_wallet, setup_with_schedule, test_env_with_auths};
 use holder_milestones::{ContractError, DEFAULT_DURATION_30D};
 
 #[test]

@@ -53,12 +53,7 @@ pub fn buy_default_policy(
     key_id: &Address,
 ) -> Address {
     let wallet = Address::generate(env);
-    client.purchase_insurance(
-        &wallet,
-        key_id,
-        &DEFAULT_COVERAGE,
-        &DEFAULT_THRESHOLD_BPS,
-    );
+    client.purchase_insurance(&wallet, key_id, &DEFAULT_COVERAGE, &DEFAULT_THRESHOLD_BPS);
     wallet
 }
 

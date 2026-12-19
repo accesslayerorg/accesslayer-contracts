@@ -313,10 +313,10 @@ fn test_input_validation_and_unsupported_windows() {
         Err(Ok(TwapOracleError::TWAPInvalid))
     );
 
-    // Window > max_window_seconds (86_400) rejected with TWAPInvalid
+    // Window > max_window_seconds (86_400) rejected with UnsupportedWindow (INV-TWP-001)
     assert_eq!(
         client.try_get_twap(&key_id, &(WINDOW_24H + 1)),
-        Err(Ok(TwapOracleError::TWAPInvalid))
+        Err(Ok(TwapOracleError::UnsupportedWindow))
     );
 }
 
@@ -412,4 +412,148 @@ fn test_views_and_aliases() {
     // Cumulative at t=4,000: 500,000 + 350 * 1,000 = 850,000
     env.ledger().set_timestamp(4_000);
     assert_eq!(client.get_cumulative_price_time(&key_id), 850_000);
+}
+
+// ── Requirement 3 new tests ───────────────────────────────────────────────────
+
+/// INV-TWP-001: get_twap rejects windows below min_window_seconds with UnsupportedWindow.
+#[test]
+fn test_window_bounds_enforced() {
+    let (env, client, admin, key_id) = setup_test();
+
+    // Set min=3600, max=86400 explicitly.
+    client.set_config(&admin, &key_id, &2u32, &DEFAULT_MAX_WINDOW_SECONDS);
+
+    // Record 2 observations spanning 2 hours so threshold+coverage are met.
+    env.ledger().set_timestamp(1_000);
+    client.record_swap(&key_id, &100);
+    env.ledger().set_timestamp(8_200); // +7200s = 2h
+    client.record_swap(&key_id, &100);
+
+    // Window == 0 → TWAPInvalid (not UnsupportedWindow; zero is a special sentinel).
+    assert_eq!(
+        client.try_get_twap(&key_id, &0),
+        Err(Ok(TwapOracleError::TWAPInvalid))
+    );
+
+    // Window below min (3600) → UnsupportedWindow (INV-TWP-001).
+    assert_eq!(
+        client.try_get_twap(&key_id, &(DEFAULT_MIN_WINDOW_SECONDS - 1)),
+        Err(Ok(TwapOracleError::UnsupportedWindow))
+    );
+
+    // Window exactly at min → accepted.
+    assert!(client
+        .try_get_twap(&key_id, &DEFAULT_MIN_WINDOW_SECONDS)
+        .is_ok());
+
+    // Window above max → UnsupportedWindow (INV-TWP-001).
+    assert_eq!(
+        client.try_get_twap(&key_id, &(DEFAULT_MAX_WINDOW_SECONDS + 1)),
+        Err(Ok(TwapOracleError::UnsupportedWindow))
+    );
+
+    // set_config_full lets the caller choose min_window_seconds.
+    let key2 = soroban_sdk::Address::generate(&env);
+    client.set_config_full(&admin, &key2, &2u32, &600u64, &3_600u64);
+    env.ledger().set_timestamp(10_000);
+    client.record_swap(&key2, &200);
+    env.ledger().set_timestamp(10_601);
+    client.record_swap(&key2, &200);
+    // 600s is now accepted.
+    assert!(client.try_get_twap(&key2, &600).is_ok());
+    // 599s is below the custom min.
+    assert_eq!(
+        client.try_get_twap(&key2, &599),
+        Err(Ok(TwapOracleError::UnsupportedWindow))
+    );
+}
+
+/// INV-TWP-002: insufficient history coverage is rejected with TWAPInvalid.
+#[test]
+fn test_insufficient_history_coverage_rejected() {
+    let (env, client, _admin, key_id) = setup_test();
+
+    // Record first observation at t=1000.
+    env.ledger().set_timestamp(1_000);
+    client.record_swap(&key_id, &100);
+    // Second observation 1000s later.
+    env.ledger().set_timestamp(2_000);
+    client.record_swap(&key_id, &100);
+
+    // At t=2000 the history spans from t=1000 to t=2000 (1000s).
+    // A 1-hour (3600s) window requires coverage back to t=2000-3600 = -1600 → NOT available.
+    assert_eq!(
+        client.try_get_twap(&key_id, &WINDOW_1H),
+        Err(Ok(TwapOracleError::TWAPInvalid))
+    );
+
+    // Once enough time elapses and older observation becomes the target boundary:
+    // At t=4600 the target is t=1000 and first_obs.timestamp=1000 ≤ 1000. Should succeed.
+    env.ledger().set_timestamp(4_600);
+    assert!(client.try_get_twap(&key_id, &WINDOW_1H).is_ok());
+}
+
+/// INV-TWP-003: sparse and dense observations with identical prices produce identical TWAPs.
+#[test]
+fn test_sparse_observations_equal_dense_for_same_prices() {
+    // Dense key: 4 observations at regular 15-minute intervals over 1h, all price=500.
+    // Sparse key: only first and last observation, price=500.
+    // Both should yield TWAP = 500 for a 1h window.
+
+    let (env, client, _admin, _) = setup_test();
+    let key_dense = soroban_sdk::Address::generate(&env);
+    let key_sparse = soroban_sdk::Address::generate(&env);
+
+    let t0: u64 = 10_000;
+    let t1 = t0 + 900;
+    let t2 = t0 + 1_800;
+    let t3 = t0 + 2_700;
+    let t4 = t0 + WINDOW_1H; // t0 + 3600
+
+    // Dense: 4 intermediate observations.
+    env.ledger().set_timestamp(t0);
+    client.record_swap(&key_dense, &500);
+    env.ledger().set_timestamp(t1);
+    client.record_swap(&key_dense, &500);
+    env.ledger().set_timestamp(t2);
+    client.record_swap(&key_dense, &500);
+    env.ledger().set_timestamp(t3);
+    client.record_swap(&key_dense, &500);
+    env.ledger().set_timestamp(t4);
+    client.record_swap(&key_dense, &500);
+
+    // Sparse: only first and final observation.
+    env.ledger().set_timestamp(t0);
+    client.record_swap(&key_sparse, &500);
+    env.ledger().set_timestamp(t4);
+    client.record_swap(&key_sparse, &500);
+
+    // Both must produce TWAP = 500.
+    let twap_dense = client.get_twap(&key_dense, &WINDOW_1H);
+    let twap_sparse = client.get_twap(&key_sparse, &WINDOW_1H);
+    assert_eq!(twap_dense, 500);
+    assert_eq!(twap_sparse, 500);
+    assert_eq!(twap_dense, twap_sparse);
+}
+
+/// Adversarial: abrupt price change with a gap in observations.
+#[test]
+fn test_gap_in_observations_handled_correctly() {
+    let (env, client, _admin, key_id) = setup_test();
+
+    // t=1000: price=100 (baseline for first 2000s).
+    env.ledger().set_timestamp(1_000);
+    client.record_swap(&key_id, &100);
+    // t=3000 (+2000s): abrupt jump to 1000, then no more trades.
+    env.ledger().set_timestamp(3_000);
+    client.record_swap(&key_id, &1_000);
+    // At t=4600 (1600s after the jump), query 1h TWAP.
+    // target_time = 4600 - 3600 = 1000.
+    // From t=1000 to t=3000 (2000s) @ 100: cumulative += 200_000.
+    // From t=3000 to t=4600 (1600s) @ 1000: cumulative += 1_600_000.
+    // Total cumulative delta = 1_800_000 over 3600s → TWAP = 500.
+    env.ledger().set_timestamp(4_600);
+    let twap = client.get_twap(&key_id, &WINDOW_1H);
+    assert_eq!(twap, 500);
 }

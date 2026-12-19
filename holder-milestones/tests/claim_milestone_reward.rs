@@ -3,12 +3,12 @@
 mod contract_test_env;
 
 use contract_test_env::{
-    advance_time, enter_wallet, setup_with_schedule, test_env_with_auths, REWARD_30D, REWARD_90D,
-    REWARD_180D, REWARD_365D,
+    advance_time, enter_wallet, setup_with_schedule, test_env_with_auths, REWARD_180D, REWARD_30D,
+    REWARD_365D, REWARD_90D,
 };
 use holder_milestones::{
-    ContractError, DEFAULT_DURATION_30D, DEFAULT_DURATION_90D, DEFAULT_DURATION_180D,
-    DEFAULT_DURATION_365D,
+    ContractError, DEFAULT_DURATION_180D, DEFAULT_DURATION_30D, DEFAULT_DURATION_365D,
+    DEFAULT_DURATION_90D,
 };
 
 #[test]
@@ -29,10 +29,22 @@ fn test_claim_all_four_milestones_in_order() {
     let wallet = enter_wallet(&env, &client, &key_id);
 
     advance_time(&env, DEFAULT_DURATION_365D);
-    assert_eq!(client.claim_milestone_reward(&wallet, &key_id, &0u32), REWARD_30D);
-    assert_eq!(client.claim_milestone_reward(&wallet, &key_id, &1u32), REWARD_90D);
-    assert_eq!(client.claim_milestone_reward(&wallet, &key_id, &2u32), REWARD_180D);
-    assert_eq!(client.claim_milestone_reward(&wallet, &key_id, &3u32), REWARD_365D);
+    assert_eq!(
+        client.claim_milestone_reward(&wallet, &key_id, &0u32),
+        REWARD_30D
+    );
+    assert_eq!(
+        client.claim_milestone_reward(&wallet, &key_id, &1u32),
+        REWARD_90D
+    );
+    assert_eq!(
+        client.claim_milestone_reward(&wallet, &key_id, &2u32),
+        REWARD_180D
+    );
+    assert_eq!(
+        client.claim_milestone_reward(&wallet, &key_id, &3u32),
+        REWARD_365D
+    );
 }
 
 #[test]

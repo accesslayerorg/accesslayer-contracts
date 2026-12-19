@@ -154,17 +154,15 @@ impl KeySpotlightContract {
     }
 
     /// Set the treasury address that receives winning bid proceeds.
-    pub fn set_treasury(
-        env: Env,
-        admin: Address,
-        treasury: Address,
-    ) -> Result<(), ContractError> {
+    pub fn set_treasury(env: Env, admin: Address, treasury: Address) -> Result<(), ContractError> {
         admin.require_auth();
         let stored = read_admin(&env).ok_or(ContractError::AdminNotSet)?;
         if admin != stored {
             return Err(ContractError::Unauthorised);
         }
-        env.storage().persistent().set(&DataKey::Treasury, &treasury);
+        env.storage()
+            .persistent()
+            .set(&DataKey::Treasury, &treasury);
         Ok(())
     }
 
@@ -284,8 +282,7 @@ impl KeySpotlightContract {
             .get(&DataKey::SlotFinalised(slot_id))
             .unwrap_or(false);
 
-        let leader =
-            read_slot_leader(&env, slot_id).ok_or(ContractError::NoActiveSpotlight)?;
+        let leader = read_slot_leader(&env, slot_id).ok_or(ContractError::NoActiveSpotlight)?;
 
         if !already {
             env.storage()
@@ -331,8 +328,7 @@ impl KeySpotlightContract {
             return Err(ContractError::NoActiveSpotlight);
         }
 
-        let leader =
-            read_slot_leader(&env, slot_id).ok_or(ContractError::NoActiveSpotlight)?;
+        let leader = read_slot_leader(&env, slot_id).ok_or(ContractError::NoActiveSpotlight)?;
 
         let end_time = slot_id
             .checked_add(leader.duration_days as u64 * SECS_PER_DAY)

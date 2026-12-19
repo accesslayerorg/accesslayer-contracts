@@ -1,3 +1,4 @@
+
 [package]
 name = "protocol-fee-contract"
 version = "0.1.0"
@@ -8,7 +9,8 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-soroban-sdk = { workspace = true }
+soroban-sdk = "22.0.11"
+common = { path = "../common" }
 
 [dev-dependencies]
-soroban-sdk = { workspace = true, features = ["testutils"] }
+soroban-sdk = { version = "22.0.11", features = ["testutils"] }
