@@ -97,6 +97,7 @@ fn quote(s: &Setup<'_>, nonce: u64, price: i128, quantity: i128, expiry: u32) ->
         price,
         nonce,
         expiry,
+        fee_config_version: 0,
     }
 }
 
