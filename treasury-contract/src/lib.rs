@@ -43,13 +43,6 @@ pub struct TreasuryPosition {
     pub balance: i128,
     pub liabilities: i128,
     pub spendable: i128,
-    Collector(Address),
-    TreasuryDest,
-    LpPool,
-    StakingPool,
-    Split,
-    DestBalance(Address),
-    MigratedBalance(Address),
 }
 
 #[contracttype]
@@ -546,7 +539,6 @@ impl TreasuryContract {
         let current_balance = balance(&env);
         if total_amount > current_balance {
             panic!("Insufficient balance");
-                .ok_or(TreasuryError::ArithmeticOverflow)?;
         }
 
         let mut balance: i128 = env.storage().instance().get(&DataKey::Balance).unwrap_or(0);

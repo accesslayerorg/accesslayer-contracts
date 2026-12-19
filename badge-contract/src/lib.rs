@@ -1,12 +1,13 @@
 #![no_std]
 
-use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Address, Env, Symbol, Vec};
+use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Address, Env, Vec};
 
 #[cfg(test)]
 mod test;
 
-/// Event name for badge minting.
-pub const BADGE_MINTED_EVENT_NAME: &str = "BadgeMinted";
+pub mod events;
+
+pub use events::*;
 
 /// Default persistent storage TTL thresholds (~30 days).
 pub const BADGE_TTL_THRESHOLD: u32 = 100_000;
@@ -84,14 +85,8 @@ impl BadgeRecord {
 }
 
 /// Event payload emitted when a badge is minted.
-#[contracttype]
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct BadgeMinted {
-    pub wallet: Address,
-    pub badge_type: BadgeType,
-}
-
-pub type BadgeMintedEvent = BadgeMinted;
+///
+/// Defined in [`events::BadgeMintedEvent`] and re-exported at the crate root.
 
 /// Persistent and instance storage keys.
 #[contracttype]
@@ -158,6 +153,14 @@ impl BadgeContract {
             .set(&DataKey::TotalBadgesMinted, &0u64);
         extend_instance_ttl(&env);
 
+        env.events().publish(
+            (BADGE_INIT_EVENT_NAME, admin.clone()),
+            BadgeInitializedEvent {
+                admin,
+                ledger: env.ledger().sequence(),
+            },
+        );
+
         Ok(())
     }
 
@@ -175,8 +178,18 @@ impl BadgeContract {
             .ok_or(BadgeError::NotInitialized)?;
         admin.require_auth();
 
+        let old_admin = admin.clone();
         env.storage().instance().set(&DataKey::Admin, &new_admin);
         extend_instance_ttl(&env);
+
+        env.events().publish(
+            (ADMIN_UPDATED_EVENT_NAME, new_admin.clone(), old_admin.clone()),
+            AdminUpdatedEvent {
+                old_admin,
+                new_admin,
+                ledger: env.ledger().sequence(),
+            },
+        );
 
         Ok(())
     }
@@ -190,6 +203,10 @@ impl BadgeContract {
             .ok_or(BadgeError::NotInitialized)?;
         admin.require_auth();
 
+        let had_previous = env
+            .storage()
+            .instance()
+            .has(&DataKey::PrimaryAuthorisedContract);
         env.storage()
             .instance()
             .set(&DataKey::PrimaryAuthorisedContract, &contract);
@@ -218,6 +235,15 @@ impl BadgeContract {
         }
 
         extend_instance_ttl(&env);
+
+        env.events().publish(
+            (PRIMARY_CONFIGURED_EVENT_NAME, contract.clone()),
+            PrimaryConfiguredEvent {
+                contract,
+                ledger: env.ledger().sequence(),
+            },
+        );
+
         Ok(())
     }
 
@@ -260,6 +286,20 @@ impl BadgeContract {
             .set(&DataKey::AuthorisedList, &list);
 
         extend_instance_ttl(&env);
+
+        let is_primary = env
+            .storage()
+            .instance()
+            .get::<_, Address>(&DataKey::PrimaryAuthorisedContract)
+            .map_or(false, |primary| primary == contract);
+        env.events().publish(
+            (AUTHORISED_ADDED_EVENT_NAME, contract.clone()),
+            AuthorisedAddedEvent {
+                contract,
+                is_primary,
+                ledger: env.ledger().sequence(),
+            },
+        );
         Ok(())
     }
 
@@ -275,6 +315,12 @@ impl BadgeContract {
         if !is_authorised_internal(&env, &contract) {
             return Err(BadgeError::ContractNotAuthorized);
         }
+
+        let was_primary = env
+            .storage()
+            .instance()
+            .get::<_, Address>(&DataKey::PrimaryAuthorisedContract)
+            .map_or(false, |primary| primary == contract);
 
         env.storage()
             .instance()
@@ -318,6 +364,16 @@ impl BadgeContract {
         }
 
         extend_instance_ttl(&env);
+
+        env.events().publish(
+            (AUTHORISED_REMOVED_EVENT_NAME, contract.clone()),
+            AuthorisedRemovedEvent {
+                contract,
+                was_primary,
+                ledger: env.ledger().sequence(),
+            },
+        );
+
         Ok(())
     }
 
@@ -406,8 +462,8 @@ impl BadgeContract {
 
         // Emit BadgeMinted event with wallet and badge_type
         env.events().publish(
-            (Symbol::new(&env, BADGE_MINTED_EVENT_NAME), wallet.clone()),
-            BadgeMinted { wallet, badge_type },
+            (BADGE_MINTED_EVENT_NAME, wallet.clone()),
+            BadgeMintedEvent { wallet, badge_type },
         );
 
         Ok(())
@@ -475,8 +531,8 @@ impl BadgeContract {
         extend_instance_ttl(&env);
 
         env.events().publish(
-            (Symbol::new(&env, BADGE_MINTED_EVENT_NAME), wallet.clone()),
-            BadgeMinted { wallet, badge_type },
+            (BADGE_MINTED_EVENT_NAME, wallet.clone()),
+            BadgeMintedEvent { wallet, badge_type },
         );
 
         Ok(())
