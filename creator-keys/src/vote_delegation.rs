@@ -45,31 +45,43 @@ pub fn has_active_delegation(env: &Env, key_id: &Address, wallet: &Address) -> b
 }
 
 /// Returns whether a registered key has any delegation state reachable from
-/// its holder registry. Merges fail closed while delegation is active because
-/// two key-specific delegations can conflict when their voting weights merge.
+/// its indexed holder registry. Scans in bounded batches and short-circuits on
+/// the first active delegation. Merges fail closed while delegation is active
+/// because two key-specific delegations can conflict when their voting weights
+/// merge.
 pub fn key_has_active_delegations(env: &Env, key_id: &Address) -> bool {
-    let holders: Vec<Address> = env
-        .storage()
-        .persistent()
-        .get(&constants::storage::holder_registry(key_id))
-        .unwrap_or_else(|| Vec::new(env));
+    let total = crate::holder_registry_count_internal(env, key_id, false);
+    let mut offset: u32 = 0;
 
-    for holder in holders.iter() {
-        let delegation = VoteDelegationKey::Delegate(key_id.clone(), holder.clone());
-        if env.storage().persistent().has(&delegation) {
-            return true;
+    while offset < total {
+        let batch = crate::read_holder_registry_batch(
+            env,
+            key_id,
+            offset,
+            crate::HOLDER_REGISTRY_BATCH_SIZE,
+            false,
+        );
+        if batch.is_empty() {
+            break;
         }
+        for holder in batch.iter() {
+            let delegation = VoteDelegationKey::Delegate(key_id.clone(), holder.clone());
+            if env.storage().persistent().has(&delegation) {
+                return true;
+            }
 
-        let delegators = VoteDelegationKey::Delegators(key_id.clone(), holder);
-        if env
-            .storage()
-            .persistent()
-            .get::<_, Vec<Address>>(&delegators)
-            .map(|entries| !entries.is_empty())
-            .unwrap_or(false)
-        {
-            return true;
+            let delegators = VoteDelegationKey::Delegators(key_id.clone(), holder);
+            if env
+                .storage()
+                .persistent()
+                .get::<_, Vec<Address>>(&delegators)
+                .map(|entries| !entries.is_empty())
+                .unwrap_or(false)
+            {
+                return true;
+            }
         }
+        offset = offset.saturating_add(crate::HOLDER_REGISTRY_BATCH_SIZE);
     }
 
     false

@@ -136,8 +136,8 @@ impl CreatorKeysContract {
         {
             return Err(ContractError::BondExecutionFailed);
         }
-        let holders = Self::get_holder_registry(env.clone(), config.key_id.clone());
-        if holders.len() > MAX_GOVERNANCE_HOLDERS {
+        let total_holders = crate::holder_registry_count_internal(&env, &config.key_id, true);
+        if total_holders > MAX_GOVERNANCE_HOLDERS {
             return Err(ContractError::SnapshotHolderLimitExceeded);
         }
         let id: u32 = env
@@ -157,16 +157,30 @@ impl CreatorKeysContract {
         // Snapshot weights from the historical checkpoint at this ledger so a
         // later trade cannot change the electorate after the proposal opens.
         let snapshot_ledger = env.ledger().sequence();
-        for holder in holders.iter() {
-            let balance = balance_checkpoints::balance_at_or_live(
+        let mut offset: u32 = 0;
+        while offset < total_holders {
+            let batch = crate::read_holder_registry_batch(
                 &env,
                 &config.key_id,
-                &holder,
-                snapshot_ledger,
+                offset,
+                crate::HOLDER_REGISTRY_BATCH_SIZE,
+                true,
             );
-            let key = GovernanceKey::ProtocolGovWeight(id, holder);
-            env.storage().persistent().set(&key, &balance);
-            extend_key_ttl_to_full_window(&env, &key);
+            if batch.is_empty() {
+                break;
+            }
+            for holder in batch.iter() {
+                let balance = balance_checkpoints::balance_at_or_live(
+                    &env,
+                    &config.key_id,
+                    &holder,
+                    snapshot_ledger,
+                );
+                let key = GovernanceKey::ProtocolGovWeight(id, holder);
+                env.storage().persistent().set(&key, &balance);
+                extend_key_ttl_to_full_window(&env, &key);
+            }
+            offset = offset.saturating_add(crate::HOLDER_REGISTRY_BATCH_SIZE);
         }
         let proposal = ProtocolProposal {
             id,
