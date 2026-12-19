@@ -22,7 +22,6 @@ members = [
     "fee-discount-contract",
     "batch-trade-contract",
     "social-metadata-contract",
-    "key-liquidity-depth",
     "treasury-diversification",
     "storage-cleanup",
     "key-health-score",
@@ -37,12 +36,33 @@ members = [
     "signed-quote-execution",
     "presale-reservations",
     "bounty-board",
+    "access-control",
+    "badge-contract",
+    "circuit-breaker",
+    "holder-milestones",
+    "holder-rewards",
+    "key-discovery-registry",
+    "key-insurance",
+    "key-reputation",
+    "key-spotlight",
+    "leaderboard-contract",
+    "protocol-config-snapshot",
+    "protocol-fee-contract",
+    "rating-contract",
+    "reserve-contract",
+    "timelock",
+    "treasury-contract",
+    "twap-oracle-contract",
+    "holder-rewards",
+    "holder-milestones",
     "examples/consumer-contract",
 ]
+exclude = ["kani"]
 resolver = "2"
 
 [workspace.package]
 edition = "2021"
+rust-version = "1.95.0"
 license = "MIT"
 publish = false
 

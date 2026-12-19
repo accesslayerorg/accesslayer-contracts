@@ -30,6 +30,47 @@ The contracts layer is responsible for:
 * [bindings](./bindings): generated TypeScript clients, error enums and event decoders for every contract ([docs](./docs/typescript-bindings.md))
 * [examples/consumer-contract](./examples/consumer-contract): example integrator contract used by [docs/integration.md](./docs/integration.md)
 
+### Contract crate index
+
+Each crate README lists its purpose, entrypoints, roles, storage, events,
+dependencies, deployment status, and relationship to `creator-keys`. CI checks
+that this index remains complete.
+
+* [creator-keys](./creator-keys/README.md)
+* [vesting-contract](./vesting-contract/README.md)
+* [creator-keys-factory](./creator-keys-factory/README.md)
+* [referral-contract](./referral-contract/README.md)
+* [lp-reward-contract](./lp-reward-contract/README.md)
+* [key-staking-contract](./key-staking-contract/README.md)
+* [multisig-admin](./multisig-admin/README.md)
+* [nonce-registry](./nonce-registry/README.md)
+* [session-nonce](./session-nonce/README.md)
+* [launch-auction](./launch-auction/README.md)
+* [key-liquidity-depth](./key-liquidity-depth/README.md)
+* [seasonal-rewards](./seasonal-rewards/README.md)
+* [auto-invest-registry](./auto-invest-registry/README.md)
+* [key-analytics](./key-analytics/README.md)
+* [dividend-contract](./dividend-contract/README.md)
+* [key-dividend-contract](./key-dividend-contract/README.md)
+* [subscription-contract](./subscription-contract/README.md)
+* [fee-discount-contract](./fee-discount-contract/README.md)
+* [batch-trade-contract](./batch-trade-contract/README.md)
+* [social-metadata-contract](./social-metadata-contract/README.md)
+* [treasury-diversification](./treasury-diversification/README.md)
+* [storage-cleanup](./storage-cleanup/README.md)
+* [key-health-score](./key-health-score/README.md)
+* [personhood-hook](./personhood-hook/README.md)
+* [creator-penalty](./creator-penalty/README.md)
+* [sponsored-transactions](./sponsored-transactions/README.md)
+* [vote-escrow-contract](./vote-escrow-contract/README.md)
+* [safe-mode-contract](./safe-mode-contract/README.md)
+* [holder-insurance-pool](./holder-insurance-pool/README.md)
+* [sealed-launch-auction](./sealed-launch-auction/README.md)
+* [keeper-registry](./keeper-registry/README.md)
+* [signed-quote-execution](./signed-quote-execution/README.md)
+* [presale-reservations](./presale-reservations/README.md)
+* [bounty-board](./bounty-board/README.md)
+
 ## Current state
 
 The initial `creator-keys` contract is only a starting point. It currently supports:

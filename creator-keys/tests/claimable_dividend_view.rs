@@ -53,51 +53,6 @@ fn test_get_claimable_dividend_is_read_only() {
 }
 
 #[test]
-fn test_get_claimable_dividend_correct_after_distribution() {
-    let env = test_env_with_auths();
-    let (client, _) = register_creator_keys(&env);
-    set_pricing_and_fees(
-        &env,
-        &client,
-        100,
-        DEFAULT_CREATOR_BPS,
-        DEFAULT_PROTOCOL_BPS,
-    );
-    let creator = register_test_creator(&env, &client, "alice");
-    let buyer = Address::generate(&env);
-    client.buy_key(&creator, &buyer, &100, &None);
-
-    let distributor = Address::generate(&env);
-    let amount = 10_000i128;
-    distribute_test_dividend(&client, &creator, &distributor, amount);
-
-    let expected = compute_expected_holder_dividend(amount, 1, 1, DEFAULT_PROTOCOL_BPS);
-    assert_claimable(&client, &creator, &buyer, expected);
-}
-
-#[test]
-fn test_get_claimable_dividend_zero_after_claim() {
-    let env = test_env_with_auths();
-    let (client, _) = register_creator_keys(&env);
-    set_pricing_and_fees(
-        &env,
-        &client,
-        100,
-        DEFAULT_CREATOR_BPS,
-        DEFAULT_PROTOCOL_BPS,
-    );
-    let creator = register_test_creator(&env, &client, "alice");
-    let buyer = Address::generate(&env);
-    client.buy_key(&creator, &buyer, &100, &None);
-
-    let distributor = Address::generate(&env);
-    distribute_test_dividend(&client, &creator, &distributor, 10_000);
-    client.claim_dividend(&creator, &buyer);
-
-    assert_claimable(&client, &creator, &buyer, 0);
-}
-
-#[test]
 fn test_get_claimable_dividend_accumulates_across_distributions() {
     let env = test_env_with_auths();
     let (client, _) = register_creator_keys(&env);

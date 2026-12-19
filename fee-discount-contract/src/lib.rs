@@ -33,6 +33,9 @@ struct Volume {
 }
 #[contract]
 pub struct FeeDiscountContract;
+
+#[cfg(test)]
+mod test;
 #[contractimpl]
 impl FeeDiscountContract {
     pub fn initialize(e: Env, admin: Address) -> Result<(), Error> {

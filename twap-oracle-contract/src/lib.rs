@@ -5,10 +5,16 @@ use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Address, 
 #[cfg(test)]
 mod test;
 
+pub use common::keys::twap_oracle_contract::DataKey;
+
 /// Supported TWAP calculation windows in seconds.
 pub const WINDOW_1H: u64 = 3_600;
 pub const WINDOW_4H: u64 = 14_400;
 pub const WINDOW_24H: u64 = 86_400;
+
+/// Default minimum observation window in seconds (1 hour).
+/// Requests for a window shorter than this are rejected with `UnsupportedWindow`.
+pub const DEFAULT_MIN_WINDOW_SECONDS: u64 = WINDOW_1H;
 
 /// Default minimum observation count guard before TWAP calculation is considered valid.
 pub const DEFAULT_MIN_OBSERVATIONS: u32 = 2;
@@ -67,6 +73,9 @@ pub struct TwapConfig {
     pub min_observations: u32,
     /// Maximum time window in seconds beyond which old observations are pruned.
     pub max_window_seconds: u64,
+    /// Minimum window in seconds accepted by `get_twap`.
+    /// Requests below this are rejected with `UnsupportedWindow`.
+    pub min_window_seconds: u64,
 }
 
 /// Event payload emitted on each swap recording an updated cumulative price-time value.
@@ -77,17 +86,6 @@ pub struct TwapUpdatedEvent {
     pub price: i128,
     pub cumulative_price_time: i128,
     pub timestamp: u64,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub enum DataKey {
-    /// Protocol admin address.
-    Admin,
-    /// Key-specific TWAP configuration: key_id -> TwapConfig.
-    Config(Address),
-    /// Key-specific observation history: key_id -> Vec<TwapObservation>.
-    Observations(Address),
 }
 
 fn extend_ttl(env: &Env, key: &DataKey) {
@@ -137,7 +135,12 @@ impl TwapOracleContract {
         Ok(())
     }
 
-    /// Configures the minimum observation count guard and maximum window for a creator key.
+    /// Configures the minimum observation count guard and window bounds for a creator key.
+    ///
+    /// # Parameters
+    /// - `min_observations`: must be ≥ 1.
+    /// - `min_window_seconds`: must be > 0 and ≤ `max_window_seconds`.
+    /// - `max_window_seconds`: must be > 0.
     ///
     /// Requires authorization from the protocol admin.
     pub fn set_config(
@@ -159,9 +162,56 @@ impl TwapOracleContract {
             return Err(TwapOracleError::TWAPInvalid);
         }
 
+        // Use the default minimum window; callers wanting a custom minimum
+        // should use set_config_full.
+        let min_window_seconds = DEFAULT_MIN_WINDOW_SECONDS.min(max_window_seconds);
+
         let config = TwapConfig {
             min_observations,
             max_window_seconds,
+            min_window_seconds,
+        };
+        let config_key = DataKey::Config(key_id.clone());
+        env.storage().persistent().set(&config_key, &config);
+        extend_ttl(&env, &config_key);
+        Ok(())
+    }
+
+    /// Full configuration update that also sets the minimum acceptable window.
+    ///
+    /// - `min_observations` ≥ 1.
+    /// - `0 < min_window_seconds ≤ max_window_seconds`.
+    ///
+    /// Requests to `get_twap` with `window_seconds < min_window_seconds` are
+    /// rejected with `UnsupportedWindow` (INV-TWP-001).
+    pub fn set_config_full(
+        env: Env,
+        admin: Address,
+        key_id: Address,
+        min_observations: u32,
+        min_window_seconds: u64,
+        max_window_seconds: u64,
+    ) -> Result<(), TwapOracleError> {
+        admin.require_auth();
+        let stored_admin: Option<Address> = env.storage().persistent().get(&DataKey::Admin);
+        if let Some(expected_admin) = stored_admin {
+            if admin != expected_admin {
+                return Err(TwapOracleError::Unauthorized);
+            }
+        }
+
+        if min_observations < 1
+            || min_window_seconds == 0
+            || max_window_seconds == 0
+            || min_window_seconds > max_window_seconds
+        {
+            return Err(TwapOracleError::TWAPInvalid);
+        }
+
+        let config = TwapConfig {
+            min_observations,
+            max_window_seconds,
+            min_window_seconds,
         };
         let config_key = DataKey::Config(key_id.clone());
         env.storage().persistent().set(&config_key, &config);
@@ -177,6 +227,7 @@ impl TwapOracleContract {
             .unwrap_or(TwapConfig {
                 min_observations: DEFAULT_MIN_OBSERVATIONS,
                 max_window_seconds: DEFAULT_MAX_WINDOW_SECONDS,
+                min_window_seconds: DEFAULT_MIN_WINDOW_SECONDS,
             })
     }
 
@@ -292,9 +343,20 @@ impl TwapOracleContract {
 
     /// Returns TWAP for the requested window in seconds (e.g. 1h = 3600, 4h = 14400, 24h = 86400).
     ///
-    /// - Enforces the minimum observation count guard before TWAP is considered valid.
-    /// - Returns `TwapOracleError::TWAPInvalid` if the observation count threshold has not been met.
-    /// - Continuous interpolation ensures price manipulation via brief outliers is diluted across the window.
+    /// # Validation (INV-TWP-001)
+    /// - `window_seconds == 0` → `TWAPInvalid` (unchanged behaviour).
+    /// - `window_seconds < config.min_window_seconds` → `UnsupportedWindow`.
+    /// - `window_seconds > config.max_window_seconds` → `UnsupportedWindow`.
+    ///
+    /// # Coverage check (INV-TWP-002)
+    /// The oldest retained observation must pre-date `now − window_seconds`.
+    /// If the available history does not span the full window, `TWAPInvalid`
+    /// is returned so callers receive an explicit error instead of a silently
+    /// under-sampled estimate.
+    ///
+    /// # Minimum observation count
+    /// At least `config.min_observations` distinct observations must exist
+    /// before the TWAP is considered valid.
     pub fn get_twap(
         env: Env,
         key_id: Address,
@@ -305,8 +367,11 @@ impl TwapOracleContract {
         }
 
         let config = Self::get_config(env.clone(), key_id.clone());
-        if window_seconds > config.max_window_seconds {
-            return Err(TwapOracleError::TWAPInvalid);
+
+        // INV-TWP-001: reject windows outside [min, max].
+        if window_seconds < config.min_window_seconds || window_seconds > config.max_window_seconds
+        {
+            return Err(TwapOracleError::UnsupportedWindow);
         }
 
         let obs_key = DataKey::Observations(key_id.clone());
@@ -329,41 +394,67 @@ impl TwapOracleContract {
 
         let target_time = now.saturating_sub(window_seconds);
 
-        // Compute cumulative price-time at current ledger timestamp `now`
+        // INV-TWP-002: history must cover the full requested window.
+        let first_obs = observations.get(0).unwrap();
+        if first_obs.timestamp > target_time {
+            return Err(TwapOracleError::TWAPInvalid);
+        }
+
+        // Compute cumulative price-time at `now` by projecting the last
+        // recorded observation forward.  Use checked arithmetic throughout
+        // to avoid silent overflow (INV-TWP-003 coverage).
         let latest_delta = (now.saturating_sub(latest_obs.timestamp)) as i128;
+        let latest_price_time = latest_obs
+            .price
+            .checked_mul(latest_delta)
+            .ok_or(TwapOracleError::ArithmeticOverflow)?;
         let latest_cumulative = latest_obs
             .cumulative_price_time
-            .saturating_add(latest_obs.price.saturating_mul(latest_delta));
+            .checked_add(latest_price_time)
+            .ok_or(TwapOracleError::ArithmeticOverflow)?;
 
-        // Compute cumulative price-time at `target_time`
-        let first_obs = observations.get(0).unwrap();
-        let target_cumulative = if target_time < first_obs.timestamp {
-            let delta = (first_obs.timestamp.saturating_sub(target_time)) as i128;
-            first_obs
-                .cumulative_price_time
-                .saturating_sub(first_obs.price.saturating_mul(delta))
-        } else {
-            let mut target_val = first_obs.cumulative_price_time;
+        // Compute cumulative price-time at `target_time` by finding the
+        // bracketing observations and interpolating.
+        let target_cumulative = {
+            // Walk backwards to find the last observation at or before target_time.
+            let mut found: Option<TwapObservation> = None;
+            // We iterate via indices to satisfy the borrow checker with Soroban Vec.
             for i in (0..observations.len()).rev() {
                 let obs = observations.get(i).unwrap();
                 if obs.timestamp <= target_time {
-                    let delta = (target_time.saturating_sub(obs.timestamp)) as i128;
-                    target_val = obs
-                        .cumulative_price_time
-                        .saturating_add(obs.price.saturating_mul(delta));
+                    found = Some(observations.get(i).unwrap());
                     break;
                 }
             }
-            target_val
+            match found {
+                Some(obs) => {
+                    let delta = (target_time.saturating_sub(obs.timestamp)) as i128;
+                    let price_time = obs
+                        .price
+                        .checked_mul(delta)
+                        .ok_or(TwapOracleError::ArithmeticOverflow)?;
+                    obs.cumulative_price_time
+                        .checked_add(price_time)
+                        .ok_or(TwapOracleError::ArithmeticOverflow)?
+                }
+                None => {
+                    // target_time predates every stored observation; already
+                    // rejected by the INV-TWP-002 coverage check above, so this
+                    // branch is unreachable, but return an error defensively.
+                    return Err(TwapOracleError::TWAPInvalid);
+                }
+            }
         };
 
-        let total_time = (now.saturating_sub(target_time)) as i128;
+        let total_time = window_seconds as i128;
         if total_time <= 0 {
             return Ok(latest_obs.price);
         }
 
-        let twap = latest_cumulative
-            .saturating_sub(target_cumulative)
+        let numerator = latest_cumulative
+            .checked_sub(target_cumulative)
+            .ok_or(TwapOracleError::ArithmeticOverflow)?;
+        let twap = numerator
             .checked_div(total_time)
             .ok_or(TwapOracleError::ArithmeticOverflow)?;
 

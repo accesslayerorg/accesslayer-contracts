@@ -105,6 +105,43 @@ fn test_get_whitelist_status_tracks_active_and_expired_state() {
 }
 
 #[test]
+fn test_whitelist_expiry_is_exclusive_and_sequence_gaps_do_not_extend_it() {
+    let env = test_env_with_auths();
+    let (client, contract_id) = register_creator_keys(&env);
+    let buyer = Address::generate(&env);
+    let creator = register_whitelisted_creator(&env, &client, vec![&env, buyer], 4);
+    let expiry = client.get_whitelist_status(&creator).expires_at_ledger;
+
+    advance_ledgers(&env, 3);
+    let last_active_ledger = client.get_whitelist_status(&creator);
+    assert!(last_active_ledger.active);
+    assert_eq!(last_active_ledger.remaining_ledgers, 1);
+
+    advance_ledgers(&env, 1);
+    let at_boundary = client.get_whitelist_status(&creator);
+    assert!(!at_boundary.active);
+    assert_eq!(at_boundary.expires_at_ledger, expiry);
+    assert_eq!(at_boundary.remaining_ledgers, 0);
+
+    // A ledger-sequence gap is evaluated against the absolute expiry, not counted
+    // as a sequence of missed callbacks or cleanup operations.
+    advance_ledgers(&env, 100);
+    let after_gap = client.get_whitelist_status(&creator);
+    assert!(!after_gap.active);
+    assert_eq!(after_gap.expires_at_ledger, expiry);
+    assert_eq!(client.get_whitelist_status(&creator), after_gap);
+
+    // Expiration is logical only. The contract does not eagerly delete stale
+    // configuration during a read; persistent-storage TTL owns eventual cleanup.
+    let stale_record_remains = env.as_contract(&contract_id, || {
+        env.storage()
+            .persistent()
+            .has(&creator_keys::DataKey::Whitelist(creator.clone()))
+    });
+    assert!(stale_record_remains);
+}
+
+#[test]
 fn test_whitelist_over_500_addresses_reverts_at_registration() {
     let env = test_env_with_auths();
     let (client, _) = register_creator_keys(&env);
