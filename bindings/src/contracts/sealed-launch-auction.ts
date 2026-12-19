@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: sealed-launch-auction
-// Interface SHA-256: b06d4f0e9204cd27acf200a57174f50239ab3a3f93f7886da13d4ea68fcee604
+// Interface SHA-256: cff0c631bd22a9ac5dd45b40266d988769696739b36de7fa1c2cfadd44cf5bd6
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -69,6 +69,28 @@ export interface Auction {
   reveal_end: u32;
   settled: boolean;
   supply: u32;
+}
+
+
+/**
+ * Canonical fee split configuration across protocol destinations (sum = 10,000 bps).
+ */
+export interface FeeSplit {
+  lp_bps: u32;
+  staking_bps: u32;
+  treasury_bps: u32;
+}
+
+
+/**
+ * Monitoring summary for an entry nearing TTL expiry.
+ */
+export interface ExpiryEntry {
+  entry_id: u64;
+  entry_type: string;
+  estimated_expiry_ledger: u32;
+  last_bumped_ledger: u32;
+  owner: string;
 }
 
 export const Errors_2 = {
@@ -141,6 +163,8 @@ export class Client extends ContractClient {
         "AAAAAAAAADxSZXR1cm5zIHRoZSBxdWFudGl0eSBhbGxvY2F0ZWQgdG8gYGJpZGRlcmAgYWZ0ZXIgc2V0dGxlbWVudC4AAAAOZ2V0X2FsbG9jYXRpb24AAAAAAAIAAAAAAAAACmF1Y3Rpb25faWQAAAAAAAQAAAAAAAAABmJpZGRlcgAAAAAAEwAAAAEAAAAE",
         "AAAAAAAAAAAAAAAVY3JlYXRlX3NlYWxlZF9hdWN0aW9uAAAAAAAABgAAAAAAAAAHY3JlYXRvcgAAAAATAAAAAAAAAAZrZXlfaWQAAAAAABMAAAAAAAAABnN1cHBseQAAAAAABAAAAAAAAAAJbWluX3ByaWNlAAAAAAAACwAAAAAAAAALYmlkX2xlZGdlcnMAAAAABAAAAAAAAAAOcmV2ZWFsX2xlZGdlcnMAAAAAAAQAAAABAAAD6QAAAAQAAAAD",
         "AAAAAAAAAC9SZXR1cm5zIHRoZSBhY3RpdmUgc2VhbGVkLWF1Y3Rpb24gcnVsZSB2ZXJzaW9uLgAAAAAYZ2V0X2F1Y3Rpb25fcnVsZV92ZXJzaW9uAAAAAAAAAAEAAAAE",
+        "AAAAAQAAAFJDYW5vbmljYWwgZmVlIHNwbGl0IGNvbmZpZ3VyYXRpb24gYWNyb3NzIHByb3RvY29sIGRlc3RpbmF0aW9ucyAoc3VtID0gMTAsMDAwIGJwcykuAAAAAAAAAAAACEZlZVNwbGl0AAAAAwAAAAAAAAAGbHBfYnBzAAAAAAAEAAAAAAAAAAtzdGFraW5nX2JwcwAAAAAEAAAAAAAAAAx0cmVhc3VyeV9icHMAAAAE",
+        "AAAAAQAAADNNb25pdG9yaW5nIHN1bW1hcnkgZm9yIGFuIGVudHJ5IG5lYXJpbmcgVFRMIGV4cGlyeS4AAAAAAAAAAAtFeHBpcnlFbnRyeQAAAAAFAAAAAAAAAAhlbnRyeV9pZAAAAAYAAAAAAAAACmVudHJ5X3R5cGUAAAAAABEAAAAAAAAAF2VzdGltYXRlZF9leHBpcnlfbGVkZ2VyAAAAAAQAAAAAAAAAEmxhc3RfYnVtcGVkX2xlZGdlcgAAAAAABAAAAAAAAAAFb3duZXIAAAAAAAAT",
         "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAAAQAAAAAAAAAJUmVlbnRyYW50AAAAAAAAAQ==" ]),
       options
     )

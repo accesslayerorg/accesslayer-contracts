@@ -1,9 +1,7 @@
 #![no_std]
 
 use common::{FeeReceiverClient, FeeSplit};
-use soroban_sdk::{
-    contract, contracterror, contractimpl, contracttype, Address, Env, Symbol,
-};
+use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Address, Env, Symbol};
 
 #[contracttype]
 #[derive(Clone)]

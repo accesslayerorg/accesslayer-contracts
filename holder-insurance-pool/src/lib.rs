@@ -60,6 +60,8 @@ impl HolderInsurancePool {
         e.storage().persistent().set(&Key::Pool, &0i128);
         e.storage().persistent().set(&Key::NextId, &0u64);
         e.storage().persistent().set(&Key::TotalCover, &0i128);
+        e.events()
+            .publish((soroban_sdk::symbol_short!("init"), admin), ());
         Ok(())
     }
 
@@ -76,6 +78,8 @@ impl HolderInsurancePool {
             .checked_add(amount)
             .ok_or(Error::InvalidAmount)?;
         e.storage().persistent().set(&Key::Pool, &p);
+        e.events()
+            .publish((soroban_sdk::symbol_short!("fund"), from), (amount, p));
         Ok(())
     }
 
@@ -165,6 +169,7 @@ impl HolderInsurancePool {
             .persistent()
             .set(&Key::KeyTotal(key_id.clone()), &new_key_total);
         e.storage().persistent().set(&Key::TotalCover, &total_cover);
+        let expiry = e.ledger().sequence().saturating_add(duration);
         e.storage().persistent().set(
             &Key::Cover(id),
             &Cover {
@@ -173,13 +178,21 @@ impl HolderInsurancePool {
                 key_id: key_id.clone(),
                 amount,
                 premium,
-                expiry: e.ledger().sequence().saturating_add(duration),
+                expiry,
                 claimed: false,
             },
         );
         e.events().publish(
-            (soroban_sdk::symbol_short!("buy_cov"), holder, key_id),
+            (
+                soroban_sdk::symbol_short!("buy_cov"),
+                holder.clone(),
+                key_id.clone(),
+            ),
             (id, amount, premium),
+        );
+        e.events().publish(
+            (soroban_sdk::symbol_short!("cover"), holder, key_id),
+            (id, amount, premium, expiry),
         );
         Ok(id)
     }
@@ -328,6 +341,10 @@ impl HolderInsurancePool {
             return Err(Error::ReserveViolation);
         }
         e.storage().persistent().set(&Key::Pool, &remaining);
+        e.events().publish(
+            (soroban_sdk::symbol_short!("surplus"), admin),
+            (amount, remaining),
+        );
         Ok(())
     }
 
@@ -345,4 +362,85 @@ impl HolderInsurancePool {
 }
 
 #[cfg(test)]
-mod test;
+mod event_tests {
+    use super::*;
+    use soroban_sdk::{
+        symbol_short,
+        testutils::{Address as _, Events},
+        Symbol, TryFromVal,
+    };
+
+    fn setup() -> (Env, HolderInsurancePoolClient<'static>, Address) {
+        let e = Env::default();
+        e.mock_all_auths();
+        let contract_id = e.register(HolderInsurancePool, ());
+        let client = HolderInsurancePoolClient::new(&e, &contract_id);
+        let admin = Address::generate(&e);
+        (e, client, admin)
+    }
+
+    fn topic_count(e: &Env, name: Symbol) -> u32 {
+        let mut count = 0;
+        for (_, topics, _) in e.events().all().iter() {
+            if let Some(first) = topics.get(0) {
+                if Symbol::try_from_val(e, &first) == Ok(name.clone()) {
+                    count += 1;
+                }
+            }
+        }
+        count
+    }
+
+    #[test]
+    fn test_initialize_and_fund_emit_events() {
+        let (e, client, admin) = setup();
+        client.initialize(&admin);
+        assert_eq!(topic_count(&e, symbol_short!("init")), 1);
+
+        let funder = Address::generate(&e);
+        client.fund(&funder, &1_000);
+        assert_eq!(topic_count(&e, symbol_short!("fund")), 1);
+        let (_, _, data) = e.events().all().get(e.events().all().len() - 1).unwrap();
+        // (amount, new pool balance)
+        assert_eq!(
+            <(i128, i128)>::try_from_val(&e, &data).unwrap(),
+            (1_000, 1_000)
+        );
+    }
+
+    #[test]
+    fn test_buy_cover_and_withdraw_surplus_emit_events() {
+        let (e, client, admin) = setup();
+        client.initialize(&admin);
+        client.fund(&admin, &10_000);
+
+        let holder = Address::generate(&e);
+        let key_id = Address::generate(&e);
+        // amount 1_000, premium 5% = 50, cover cap 100% of pool
+        let id = client.buy_cover(&holder, &key_id, &1_000, &100, &500, &10_000);
+        assert_eq!(topic_count(&e, symbol_short!("cover")), 1);
+        let (_, _, data) = e.events().all().get(e.events().all().len() - 1).unwrap();
+        // (cover id, amount, premium, expiry ledger)
+        let (event_id, amount, premium, _expiry) =
+            <(u64, i128, i128, u32)>::try_from_val(&e, &data).unwrap();
+        assert_eq!((event_id, amount, premium), (id, 1_000, 50));
+
+        client.withdraw_premium_surplus(&admin, &500);
+        assert_eq!(topic_count(&e, symbol_short!("surplus")), 1);
+        let (_, _, data) = e.events().all().get(e.events().all().len() - 1).unwrap();
+        // (amount withdrawn, remaining pool balance)
+        assert_eq!(
+            <(i128, i128)>::try_from_val(&e, &data).unwrap(),
+            (500, 9_500)
+        );
+    }
+
+    #[test]
+    fn test_failed_call_emits_no_event() {
+        let (e, client, admin) = setup();
+        client.initialize(&admin);
+        let result = client.try_fund(&admin, &0);
+        assert_eq!(result, Err(Ok(Error::InvalidAmount)));
+        assert_eq!(topic_count(&e, symbol_short!("fund")), 0);
+    }
+}

@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: vesting-contract
-// Interface SHA-256: c43226a7cd1b4ddfbfd4355207caa7fb41c91fad8dd7934e370f07ba1e344d25
+// Interface SHA-256: a534d36028bf19edf242ebc57c1898cf2360afeb1c892280e19f4af8806a214d
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -36,6 +36,17 @@ if (typeof window !== "undefined") {
 
 
 
+
+/**
+ * Storage keys for the vesting contract.
+ * 
+ * Defined locally (rather than re-exported from `common::keys`) so the
+ * generated TypeScript bindings include this type, which appears in the
+ * public `bump` entrypoint signature. Variant names and order match
+ * `common::keys::vesting_contract::DataKey`, so storage encoding is
+ * unchanged.
+ */
+export type DataKey = {tag: "Admin", values: void} | {tag: "PendingAdmin", values: void} | {tag: "NextVestId", values: void} | {tag: "Vest", values: readonly [u64]} | {tag: "VestBumpedAt", values: readonly [u64]};
 
 
 export interface VestClaimed {
@@ -236,6 +247,7 @@ export class Client extends ContractClient {
         "AAAAAAAAAC9Jbml0aWFsaXplcyB0aGUgdmVzdGluZyBjb250cmFjdCB3aXRoIGFuIGFkbWluLgAAAAAEaW5pdAAAAAEAAAAAAAAABWFkbWluAAAAAAAAEwAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADUNvbnRyYWN0RXJyb3IAAAA=",
         "AAAAAAAAADBSZXR1cm5zIHRoZSBmdWxsIHZlc3Rpbmcgc2NoZWR1bGUgZm9yIGEgdmVzdCBJRC4AAAAIZ2V0X3Zlc3QAAAABAAAAAAAAAAd2ZXN0X2lkAAAAAAYAAAABAAAD6QAAB9AAAAAMVmVzdFNjaGVkdWxlAAAH0AAAAA1Db250cmFjdEVycm9yAAAA",
         "AAAAAAAAADNSZXR1cm5zIHRoZSBjb250cmFjdCBhZG1pbiBhZGRyZXNzLCBpZiBpbml0aWFsaXplZC4AAAAACWdldF9hZG1pbgAAAAAAAAAAAAABAAAD6AAAABM=",
+        "AAAAAgAAAUFTdG9yYWdlIGtleXMgZm9yIHRoZSB2ZXN0aW5nIGNvbnRyYWN0LgoKRGVmaW5lZCBsb2NhbGx5IChyYXRoZXIgdGhhbiByZS1leHBvcnRlZCBmcm9tIGBjb21tb246OmtleXNgKSBzbyB0aGUKZ2VuZXJhdGVkIFR5cGVTY3JpcHQgYmluZGluZ3MgaW5jbHVkZSB0aGlzIHR5cGUsIHdoaWNoIGFwcGVhcnMgaW4gdGhlCnB1YmxpYyBgYnVtcGAgZW50cnlwb2ludCBzaWduYXR1cmUuIFZhcmlhbnQgbmFtZXMgYW5kIG9yZGVyIG1hdGNoCmBjb21tb246OmtleXM6OnZlc3RpbmdfY29udHJhY3Q6OkRhdGFLZXlgLCBzbyBzdG9yYWdlIGVuY29kaW5nIGlzCnVuY2hhbmdlZC4AAAAAAAAAAAAAB0RhdGFLZXkAAAAABQAAAAAAAAAAAAAABUFkbWluAAAAAAAAAAAAAAAAAAAMUGVuZGluZ0FkbWluAAAAAAAAAAAAAAAKTmV4dFZlc3RJZAAAAAAAAQAAAAAAAAAEVmVzdAAAAAEAAAAGAAAAAQAAAAAAAAAMVmVzdEJ1bXBlZEF0AAAAAQAAAAY=",
         "AAAAAAAAAEhDcmVhdGVzIGEgbmV3IHZlc3Rpbmcgc2NoZWR1bGUgZm9yIGEgY3JlYXRvciBrZXkgYWxsb2NhdGlvbi4gQWRtaW4tb25seS4AAAALY3JlYXRlX3Zlc3QAAAAABQAAAAAAAAAGd2FsbGV0AAAAAAATAAAAAAAAAAZrZXlfaWQAAAAAABMAAAAAAAAABmFtb3VudAAAAAAACwAAAAAAAAANY2xpZmZfc2Vjb25kcwAAAAAAAAYAAAAAAAAAEGR1cmF0aW9uX3NlY29uZHMAAAAGAAAAAQAAA+kAAAAGAAAH0AAAAA1Db250cmFjdEVycm9yAAAA",
         "AAAAAAAAAG1GaW5hbGl6ZXMgdGhlIHRyYW5zZmVyLiBPbmx5IHRoZSBwZW5kaW5nIGFkbWluIGNhbiBjYWxsIHRoaXMsIGFuZCBvbmx5CnVwIHRvIGFuZCBpbmNsdWRpbmcgdGhlIGV4cGlyeSBsZWRnZXIuAAAAAAAADGFjY2VwdF9hZG1pbgAAAAEAAAAAAAAACW5ld19hZG1pbgAAAAAAABMAAAABAAAD6QAAA+0AAAAAAAAH0AAAAA1Db250cmFjdEVycm9yAAAA",
         "AAAAAAAAAEtDbGFpbXMgdW5sb2NrZWQgdmVzdGVkIHRva2VucyBmb3IgYSB2ZXN0IHNjaGVkdWxlLiBDYWxsYWJsZSBieSBiZW5lZmljaWFyeS4AAAAADGNsYWltX3Zlc3RlZAAAAAEAAAAAAAAAB3Zlc3RfaWQAAAAABgAAAAEAAAPpAAAACwAAB9AAAAANQ29udHJhY3RFcnJvcgAAAA==",

@@ -7,7 +7,6 @@ use soroban_sdk::{
 };
 
 #[test]
-fn transitions_and_mode_guards_work() {
 fn transitions_enforce_mode_and_normal_timelock() {
     let env = Env::default();
     env.mock_all_auths();
@@ -34,7 +33,6 @@ fn transitions_enforce_mode_and_normal_timelock() {
 }
 
 #[test]
-fn paused_mode_only_allows_admin_actions() {
 fn paused_mode_allows_admin_only() {
     let env = Env::default();
     env.mock_all_auths();

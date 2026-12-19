@@ -104,7 +104,22 @@ pub struct PendingAdmin {
     pub expiry_ledger: u32,
 }
 
-pub use common::keys::vesting_contract::DataKey;
+/// Storage keys for the vesting contract.
+///
+/// Defined locally (rather than re-exported from `common::keys`) so the
+/// generated TypeScript bindings include this type, which appears in the
+/// public `bump` entrypoint signature. Variant names and order match
+/// `common::keys::vesting_contract::DataKey`, so storage encoding is
+/// unchanged.
+#[derive(Clone, Debug, PartialEq)]
+#[contracttype]
+pub enum DataKey {
+    Admin,
+    PendingAdmin,
+    NextVestId,
+    Vest(u64),
+    VestBumpedAt(u64),
+}
 
 #[contract]
 pub struct VestingContract;

@@ -1,15 +1,6 @@
 extern crate std;
 
 use crate::{BatchTradeContract, BatchTradeContractClient, Direction, Error, KeyMarket, SwapItem};
-use soroban_sdk::{testutils::Address as _, Address, Env};
-
-fn item(env: &Env, key_id: Address, amount: i128, max_slippage_bps: u32) -> SwapItem {
-    SwapItem {
-        key_id,
-        amount,
-        direction: Direction::Buy,
-        max_slippage_bps,
-use crate::{BatchTradeContract, BatchTradeContractClient, Direction, Error, KeyMarket, SwapItem};
 use soroban_sdk::{
     testutils::{Address as _, Events},
     Address, Env, Vec,
@@ -73,6 +64,9 @@ fn invalid_amounts_and_slippage_are_rejected() {
         client.try_batch_swap(&Address::generate(&env), &too_slippy),
         Err(Ok(Error::SlippageExceeded))
     );
+}
+
+#[test]
 fn batch_swap_quotes_duplicate_legs_without_partial_execution() {
     let env = Env::default();
     env.mock_all_auths();

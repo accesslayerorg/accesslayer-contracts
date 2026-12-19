@@ -1,4 +1,3 @@
-[workspace]
 
 [package]
 name = "treasury-contract"

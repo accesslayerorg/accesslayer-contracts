@@ -1,6 +1,8 @@
-use super::*;
+extern crate std;
+
+use crate::{Error, HolderInsurancePool, HolderInsurancePoolClient};
 use soroban_sdk::{
-    testutils::{Address as _, Ledger as _},
+    testutils::{Address as _, Ledger},
     Address, BytesN, Env,
 };
 
@@ -13,44 +15,6 @@ fn setup(env: &Env) -> (HolderInsurancePoolClient<'_>, Address, Address) {
     client.initialize(&admin);
     (client, admin, key_id)
 }
-
-#[test]
-fn test_fund_buy_cover_and_claim() {
-    let env = Env::default();
-    let (client, admin, key_id) = setup(&env);
-    let lp = Address::generate(&env);
-    let holder = Address::generate(&env);
-
-    client.fund(&lp, &10_000);
-    assert_eq!(client.get_pool_balance(), 10_000);
-
-    let cover_id = client.buy_cover(&holder, &key_id, &2_000, &100, &100, &5_000);
-    assert_eq!(cover_id, 1);
-    assert_eq!(client.get_total_cover(), 2_000);
-
-    let cover = client.get_cover(&cover_id).unwrap();
-    assert_eq!(cover.amount, 2_000);
-    assert_eq!(cover.premium, 20);
-    assert!(!cover.claimed);
-
-    let evidence = BytesN::from_array(&env, &[1u8; 32]);
-    client.declare_trigger(&admin, &key_id, &1, &evidence);
-
-    let payout = client.claim(&holder, &cover_id);
-    assert_eq!(payout, 2_000);
-    assert_eq!(client.get_pool_balance(), 8_000);
-    assert_eq!(client.get_total_cover(), 0);
-
-    // Double claim rejected
-    assert_eq!(
-        client.try_claim(&holder, &cover_id),
-extern crate std;
-
-use crate::{Error, HolderInsurancePool, HolderInsurancePoolClient};
-use soroban_sdk::{
-    testutils::{Address as _, Ledger},
-    Address, BytesN, Env,
-};
 
 #[test]
 fn cover_trigger_claim_and_double_claim_are_tracked() {
@@ -155,6 +119,9 @@ fn test_withdraw_premium_surplus_enforces_reserve_ratio() {
     );
     client.withdraw_premium_surplus(&admin, &9_000);
     assert_eq!(client.get_pool_balance(), 1_000);
+}
+
+#[test]
 fn cover_cap_and_expiry_are_enforced() {
     let env = Env::default();
     env.mock_all_auths();

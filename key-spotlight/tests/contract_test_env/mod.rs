@@ -30,9 +30,7 @@ pub fn register_key_spotlight(env: &Env) -> (KeySpotlightContractClient<'_>, Add
 
 /// Bootstrap: register + set admin + set treasury.
 /// Returns (client, id, admin, treasury).
-pub fn setup_full(
-    env: &Env,
-) -> (KeySpotlightContractClient<'_>, Address, Address, Address) {
+pub fn setup_full(env: &Env) -> (KeySpotlightContractClient<'_>, Address, Address, Address) {
     let (client, id) = register_key_spotlight(env);
     let admin = Address::generate(env);
     let treasury = Address::generate(env);
@@ -47,14 +45,17 @@ pub fn future_start(env: &Env) -> u64 {
 }
 
 /// Place a bid with default parameters and return the key_id used.
-pub fn place_default_bid(
-    env: &Env,
-    client: &KeySpotlightContractClient<'_>,
-) -> (Address, u64) {
+pub fn place_default_bid(env: &Env, client: &KeySpotlightContractClient<'_>) -> (Address, u64) {
     let creator = Address::generate(env);
     let key_id = Address::generate(env);
     let start = future_start(env);
-    client.place_spotlight_bid(&key_id, &creator, &start, &DEFAULT_DURATION_DAYS, &DEFAULT_BID);
+    client.place_spotlight_bid(
+        &key_id,
+        &creator,
+        &start,
+        &DEFAULT_DURATION_DAYS,
+        &DEFAULT_BID,
+    );
     let slot_id = key_spotlight::day_floor(start);
     (key_id, slot_id)
 }
