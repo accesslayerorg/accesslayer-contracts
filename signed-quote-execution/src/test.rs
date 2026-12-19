@@ -200,3 +200,109 @@ fn revoking_a_quoter_blocks_new_quotes() {
         .try_execute_quote(&s.taker, &q, &signature)
         .is_err());
 }
+
+#[test]
+fn all_state_changing_entrypoints_emit_events_and_failures_emit_none() {
+    use soroban_sdk::{symbol_short, TryFromVal};
+
+    let s = setup(50_000);
+
+    // Trigger deposit & withdraw events, plus key/approval updates.
+    let key_v2 = BytesN::from_array(&s.env, &[9u8; 32]);
+    s.client.set_quoter_public_key(&s.admin, &s.quoter, &key_v2);
+    let key_events = s.env.events().all();
+    assert_eq!(key_events.len(), 1);
+    let (_, tk, dk) = key_events.get(0).unwrap();
+    assert_eq!(
+        Symbol::try_from_val(&s.env, &tk.get(0).unwrap()),
+        Ok(symbol_short!("qkey_upd"))
+    );
+    let kp1 = QuoterKeyUpdatedEvent::try_from_val(&s.env, &dk).unwrap();
+    assert_eq!(kp1.old_public_key, None);
+    assert_eq!(kp1.new_public_key, key_v2);
+
+    // Second key update captures prior key.
+    let key_v3 = BytesN::from_array(&s.env, &[10u8; 32]);
+    s.client.set_quoter_public_key(&s.admin, &s.quoter, &key_v3);
+    let (_, _, dk2) = s.env.events().all().get(0).unwrap();
+    let kp2 = QuoterKeyUpdatedEvent::try_from_val(&s.env, &dk2).unwrap();
+    assert_eq!(kp2.old_public_key, Some(key_v2));
+    assert_eq!(kp2.new_public_key, key_v3);
+
+    // approve_quoter emits old & new approval state.
+    s.client.approve_quoter(&s.admin, &s.quoter, &75_000);
+    let appr_events = s.env.events().all();
+    assert_eq!(appr_events.len(), 1);
+    let (_, ta, da) = appr_events.get(0).unwrap();
+    assert_eq!(
+        Symbol::try_from_val(&s.env, &ta.get(0).unwrap()),
+        Ok(symbol_short!("q_appr"))
+    );
+    let ap = QuoterApprovedEvent::try_from_val(&s.env, &da).unwrap();
+    assert!(ap.old_approved);
+    assert_eq!(ap.old_max_notional, 50_000);
+    assert!(ap.new_approved);
+    assert_eq!(ap.new_max_notional, 75_000);
+    assert_eq!(ap.new_public_key, key_v3);
+
+    // Failed approve_quoter emits no event.
+    assert_eq!(
+        s.client.try_approve_quoter(&s.admin, &s.quoter, &0),
+        Err(Ok(QuoteError::InvalidAmount))
+    );
+    assert_eq!(s.env.events().all().len(), 0);
+
+    // Deposit emits inv_dep and failed deposit emits none.
+    token::StellarAssetClient::new(&s.env, &s.key_token).mint(&s.quoter, &50);
+    s.client
+        .deposit_quote_inventory(&s.quoter, &s.key_id, &50, &0);
+    let dep_events = s.env.events().all();
+    let (_, td, dd) = dep_events.get(dep_events.len() - 1).unwrap();
+    assert_eq!(
+        Symbol::try_from_val(&s.env, &td.get(0).unwrap()),
+        Ok(symbol_short!("inv_dep"))
+    );
+    let dp = QuoteInventoryUpdatedEvent::try_from_val(&s.env, &dd).unwrap();
+    assert_eq!(dp.keys_delta, 50);
+    assert_eq!(dp.new_keys, 1_050);
+
+    assert_eq!(
+        s.client
+            .try_deposit_quote_inventory(&s.quoter, &s.key_id, &0, &0),
+        Err(Ok(QuoteError::InvalidAmount))
+    );
+    assert_eq!(s.env.events().all().len(), 0);
+
+    // Withdraw emits inv_wdr and failed withdraw emits none.
+    s.client
+        .withdraw_quote_inventory(&s.quoter, &s.key_id, &50, &0);
+    let wdr_events = s.env.events().all();
+    let (_, tw, dw) = wdr_events.get(wdr_events.len() - 1).unwrap();
+    assert_eq!(
+        Symbol::try_from_val(&s.env, &tw.get(0).unwrap()),
+        Ok(symbol_short!("inv_wdr"))
+    );
+    let wp = QuoteInventoryUpdatedEvent::try_from_val(&s.env, &dw).unwrap();
+    assert_eq!(wp.keys_delta, 50);
+    assert_eq!(wp.new_keys, 1_000);
+
+    assert_eq!(
+        s.client
+            .try_withdraw_quote_inventory(&s.quoter, &s.key_id, &10_000, &0),
+        Err(Ok(QuoteError::InsufficientInventory))
+    );
+    assert_eq!(s.env.events().all().len(), 0);
+
+    // Revoke emits q_rev with old & new approved state.
+    s.client.revoke_quoter(&s.admin, &s.quoter);
+    let rev_events = s.env.events().all();
+    assert_eq!(rev_events.len(), 1);
+    let (_, tr, dr) = rev_events.get(0).unwrap();
+    assert_eq!(
+        Symbol::try_from_val(&s.env, &tr.get(0).unwrap()),
+        Ok(symbol_short!("q_rev"))
+    );
+    let rp = QuoterRevokedEvent::try_from_val(&s.env, &dr).unwrap();
+    assert!(rp.old_approved);
+    assert!(!rp.new_approved);
+}

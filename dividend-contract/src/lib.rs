@@ -60,6 +60,14 @@ pub const DIVIDEND_CLAIMED_EVENT: Symbol = symbol_short!("div_claim");
 /// Event emitted when a creator funds a snapshot's distribution pool (#1073).
 pub const DIVIDEND_FUNDED_EVENT: Symbol = symbol_short!("div_fund");
 
+/// Payload emitted when `DividendDistributionContract::initialize` succeeds.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct DividendInitializedEvent {
+    pub admin: Address,
+    pub creator_keys_contract: Address,
+}
+
 /// Upper bound on the number of holders a single snapshot can record.
 ///
 /// Mirrors `creator-keys::MAX_SNAPSHOT_HOLDERS`: reading the holder registry
@@ -207,6 +215,14 @@ impl DividendDistributionContract {
             .set(&DataKey::CreatorKeysContract, &creator_keys_contract);
         extend_ttl(&env, &DataKey::Admin);
         extend_ttl(&env, &DataKey::CreatorKeysContract);
+        common::events::publish_init(
+            &env,
+            &admin,
+            DividendInitializedEvent {
+                admin: admin.clone(),
+                creator_keys_contract,
+            },
+        );
 
         Ok(())
     }
