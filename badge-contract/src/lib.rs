@@ -183,7 +183,11 @@ impl BadgeContract {
         extend_instance_ttl(&env);
 
         env.events().publish(
-            (ADMIN_UPDATED_EVENT_NAME, new_admin.clone(), old_admin.clone()),
+            (
+                ADMIN_UPDATED_EVENT_NAME,
+                new_admin.clone(),
+                old_admin.clone(),
+            ),
             AdminUpdatedEvent {
                 old_admin,
                 new_admin,

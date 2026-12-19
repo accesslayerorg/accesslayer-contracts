@@ -1,9 +1,7 @@
 #![no_std]
 
 use common::{FeeReceiverClient, FeeSplit};
-use soroban_sdk::{
-    contract, contracterror, contractimpl, contracttype, Address, Env, Symbol, Vec,
-};
+use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Address, Env, Symbol, Vec};
 
 pub const BPS_DENOMINATOR: u32 = 10_000;
 
@@ -132,7 +130,9 @@ impl TreasuryContract {
         env.storage().instance().set(&DataKey::Admin, &admin);
         env.storage().instance().set(&DataKey::Balance, &0i128);
         env.storage().instance().set(&DataKey::Epoch, &0u32);
-        env.storage().instance().set(&DataKey::TotalLiabilities, &0i128);
+        env.storage()
+            .instance()
+            .set(&DataKey::TotalLiabilities, &0i128);
         env.storage().instance().set(
             &DataKey::Split,
             &FeeSplit {
@@ -192,11 +192,14 @@ impl TreasuryContract {
     }
 
     pub fn get_split(env: Env) -> FeeSplit {
-        env.storage().instance().get(&DataKey::Split).unwrap_or(FeeSplit {
-            treasury_bps: BPS_DENOMINATOR,
-            lp_bps: 0,
-            staking_bps: 0,
-        })
+        env.storage()
+            .instance()
+            .get(&DataKey::Split)
+            .unwrap_or(FeeSplit {
+                treasury_bps: BPS_DENOMINATOR,
+                lp_bps: 0,
+                staking_bps: 0,
+            })
     }
 
     /// Canonical fee collection entrypoint.
@@ -257,7 +260,8 @@ impl TreasuryContract {
                 }
                 let dest: Address = env.storage().instance().get(&dest_key).unwrap();
                 if dest == self_addr {
-                    let balance: i128 = env.storage().instance().get(&DataKey::Balance).unwrap_or(0);
+                    let balance: i128 =
+                        env.storage().instance().get(&DataKey::Balance).unwrap_or(0);
                     let updated = balance
                         .checked_add(value)
                         .ok_or(TreasuryError::ArithmeticOverflow)?;
@@ -338,8 +342,10 @@ impl TreasuryContract {
             &updated_migrated,
         );
 
-        env.events()
-            .publish((Symbol::new(&env, "BalanceMigrated"), source_contract), amount);
+        env.events().publish(
+            (Symbol::new(&env, "BalanceMigrated"), source_contract),
+            amount,
+        );
         Ok(())
     }
 
@@ -391,11 +397,7 @@ impl TreasuryContract {
             .instance()
             .set(&DataKey::TotalLiabilities, &next_total);
         env.events().publish(
-            (
-                Symbol::new(&env, "LiabilityReserved"),
-                kind,
-                reference,
-            ),
+            (Symbol::new(&env, "LiabilityReserved"), kind, reference),
             amount,
         );
     }
@@ -429,9 +431,7 @@ impl TreasuryContract {
         }
         let updated = existing - amount;
         if updated == 0 {
-            env.storage()
-                .instance()
-                .remove(&DataKey::Liability(key));
+            env.storage().instance().remove(&DataKey::Liability(key));
         } else {
             env.storage()
                 .instance()

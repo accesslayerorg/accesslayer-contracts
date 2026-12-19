@@ -102,10 +102,7 @@ fn calls_before_initialization_are_rejected() {
     let collect_res = client.try_collect_fee(&caller, &key_id, &100);
     assert_eq!(collect_res, Err(Ok(FeeError::Unauthorized)));
 
-    assert_eq!(
-        client.try_withdraw(&dest),
-        Err(Ok(FeeError::Unauthorized))
-    );
+    assert_eq!(client.try_withdraw(&dest), Err(Ok(FeeError::Unauthorized)));
     assert_eq!(
         client.try_migrate_to_treasury(&caller, &dest),
         Err(Ok(FeeError::Unauthorized))

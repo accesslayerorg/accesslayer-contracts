@@ -2,12 +2,17 @@
 
 mod contract_test_env;
 
-use contract_test_env::{advance_time, enter_wallet, setup_with_schedule, test_env_with_auths, REWARD_30D};
+use contract_test_env::{
+    advance_time, enter_wallet, setup_with_schedule, test_env_with_auths, REWARD_30D,
+};
 use holder_milestones::{
     events::{MilestoneRewardClaimedEvent, MILESTONE_REWARD_CLAIMED_NAME},
     DEFAULT_DURATION_30D,
 };
-use soroban_sdk::{testutils::{Address as _, Events as _}, IntoVal};
+use soroban_sdk::{
+    testutils::{Address as _, Events as _},
+    IntoVal,
+};
 
 #[test]
 fn test_milestone_reward_claimed_event_is_emitted() {
@@ -29,7 +34,10 @@ fn test_milestone_reward_claimed_event_is_emitted() {
         })
         .collect();
 
-    assert!(!matching.is_empty(), "MilestoneRewardClaimed event must be emitted");
+    assert!(
+        !matching.is_empty(),
+        "MilestoneRewardClaimed event must be emitted"
+    );
 }
 
 #[test]

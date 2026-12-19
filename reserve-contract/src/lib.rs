@@ -65,8 +65,14 @@ impl ReserveContract {
         env.storage()
             .persistent()
             .set(&DataKey::Reserve(key_id.clone()), &balance);
-        let total: i128 = env.storage().instance().get(&DataKey::TotalReserve).unwrap_or(0);
-        env.storage().instance().set(&DataKey::TotalReserve, &(total + accrued));
+        let total: i128 = env
+            .storage()
+            .instance()
+            .get(&DataKey::TotalReserve)
+            .unwrap_or(0);
+        env.storage()
+            .instance()
+            .set(&DataKey::TotalReserve, &(total + accrued));
         env.events().publish(
             (RESERVE_ACCRUED_EVENT_NAME, key_id.clone()),
             ReserveAccruedEvent {
@@ -103,8 +109,14 @@ impl ReserveContract {
         env.storage()
             .persistent()
             .set(&DataKey::Reserve(key_id.clone()), &(balance - amount));
-        let total: i128 = env.storage().instance().get(&DataKey::TotalReserve).unwrap_or(0);
-        env.storage().instance().set(&DataKey::TotalReserve, &(total - amount));
+        let total: i128 = env
+            .storage()
+            .instance()
+            .get(&DataKey::TotalReserve)
+            .unwrap_or(0);
+        env.storage()
+            .instance()
+            .set(&DataKey::TotalReserve, &(total - amount));
         env.events().publish(
             (RESERVE_DEPLOYED_EVENT_NAME, key_id.clone()),
             ReserveDeployedEvent {
@@ -122,9 +134,15 @@ impl ReserveContract {
     }
 
     pub fn set_outstanding_liabilities(env: Env, amount: i128) -> Result<(), ReserveError> {
-        let admin: Address = env.storage().instance().get(&DataKey::Admin).ok_or(ReserveError::NotInitialized)?;
+        let admin: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::Admin)
+            .ok_or(ReserveError::NotInitialized)?;
         admin.require_auth();
-        if amount < 0 { return Err(ReserveError::NotPositiveAmount); }
+        if amount < 0 {
+            return Err(ReserveError::NotPositiveAmount);
+        }
         env.storage().instance().set(&DataKey::Liabilities, &amount);
         env.events().publish(
             (LIABILITIES_SET_EVENT_NAME, admin.clone()),
@@ -137,11 +155,22 @@ impl ReserveContract {
         Ok(())
     }
 
-    pub fn total_reserves(env: Env) -> i128 { env.storage().instance().get(&DataKey::TotalReserve).unwrap_or(0) }
+    pub fn total_reserves(env: Env) -> i128 {
+        env.storage()
+            .instance()
+            .get(&DataKey::TotalReserve)
+            .unwrap_or(0)
+    }
 
     pub fn is_solvent(env: Env, liabilities: i128) -> bool {
-        if liabilities < 0 { return false; }
-        let reserves: i128 = env.storage().instance().get(&DataKey::TotalReserve).unwrap_or(0);
+        if liabilities < 0 {
+            return false;
+        }
+        let reserves: i128 = env
+            .storage()
+            .instance()
+            .get(&DataKey::TotalReserve)
+            .unwrap_or(0);
         reserves >= liabilities
     }
 }

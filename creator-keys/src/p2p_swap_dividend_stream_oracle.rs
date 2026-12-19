@@ -573,7 +573,10 @@ fn select_source(
 
     match state.source {
         PriceSource::Fallback => {
-            if primary_age <= cfg.max_age_ledgers.saturating_sub(policy.hysteresis_ledgers)
+            if primary_age
+                <= cfg
+                    .max_age_ledgers
+                    .saturating_sub(policy.hysteresis_ledgers)
                 && cooldown_elapsed
             {
                 PriceSource::Primary
@@ -585,7 +588,9 @@ fn select_source(
             if primary_fresh {
                 PriceSource::Primary
             } else if primary_age
-                > cfg.max_age_ledgers.saturating_add(policy.hysteresis_ledgers)
+                > cfg
+                    .max_age_ledgers
+                    .saturating_add(policy.hysteresis_ledgers)
                 && cooldown_elapsed
             {
                 PriceSource::Fallback
@@ -744,10 +749,9 @@ pub mod oracle_guard_contract {
             if source != state.source {
                 state.source = source;
                 state.switched_at_ledger = seq;
-                env.storage().persistent().set(
-                    &OracleKey::SourceState(asset.clone()),
-                    &state,
-                );
+                env.storage()
+                    .persistent()
+                    .set(&OracleKey::SourceState(asset.clone()), &state);
                 let event = if source == PriceSource::Fallback {
                     "oracle_fallback_used"
                 } else {

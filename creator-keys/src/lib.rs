@@ -13877,7 +13877,10 @@ impl CreatorKeysContract {
             .set(&constants::storage::LP_CONTRACT_ADDRESS, &lp_address);
         extend_key_ttl_to_full_window(&env, &constants::storage::LP_CONTRACT_ADDRESS);
         env.events().publish(
-            (soroban_sdk::symbol_short!("addr_chg"), Symbol::new(&env, "lp_contract")),
+            (
+                soroban_sdk::symbol_short!("addr_chg"),
+                Symbol::new(&env, "lp_contract"),
+            ),
             lp_address,
         );
         Ok(())
@@ -13897,7 +13900,11 @@ impl CreatorKeysContract {
 
     /// Claims the caller's deferred payout in `token` (#1404). The transfer must succeed:
     /// a recipient that still cannot receive it keeps the amount deferred.
-    pub fn claim_unpaid(env: Env, recipient: Address, token: Address) -> Result<i128, ContractError> {
+    pub fn claim_unpaid(
+        env: Env,
+        recipient: Address,
+        token: Address,
+    ) -> Result<i128, ContractError> {
         payouts::claim_deferred(&env, recipient, token)
     }
 
@@ -14000,7 +14007,11 @@ impl CreatorKeysContract {
     /// for protocol fee routing.
     /// Admin only. Points protocol fees at `treasury` (#1407). Before this change
     /// any caller who authorised itself could set it; the admin check is now enforced.
-    pub fn set_treasury_address(env: Env, admin: Address, treasury: Address) -> Result<(), ContractError> {
+    pub fn set_treasury_address(
+        env: Env,
+        admin: Address,
+        treasury: Address,
+    ) -> Result<(), ContractError> {
         admin.require_auth();
         assert_is_admin(&env, &admin)?;
         validate_non_zero_address(&env, &treasury)?;
@@ -14018,7 +14029,10 @@ impl CreatorKeysContract {
             .set(&constants::storage::TREASURY_ADDRESS, &treasury);
         extend_key_ttl_to_full_window(&env, &constants::storage::TREASURY_ADDRESS);
         env.events().publish(
-            (soroban_sdk::symbol_short!("addr_chg"), Symbol::new(&env, "treasury")),
+            (
+                soroban_sdk::symbol_short!("addr_chg"),
+                Symbol::new(&env, "treasury"),
+            ),
             treasury,
         );
         Ok(())
@@ -14357,7 +14371,10 @@ impl CreatorKeysContract {
             .set(&constants::storage::ADMIN_ADDRESS, &new_admin);
         extend_key_ttl_to_full_window(&env, &constants::storage::ADMIN_ADDRESS);
         env.events().publish(
-            (soroban_sdk::symbol_short!("addr_chg"), Symbol::new(&env, "protocol_admin")),
+            (
+                soroban_sdk::symbol_short!("addr_chg"),
+                Symbol::new(&env, "protocol_admin"),
+            ),
             new_admin,
         );
         Ok(())
@@ -21977,7 +21994,10 @@ impl CreatorKeysContract {
             .set(&constants::storage::ORACLE_ADDRESS, &oracle);
         extend_key_ttl_to_full_window(&env, &constants::storage::ORACLE_ADDRESS);
         env.events().publish(
-            (soroban_sdk::symbol_short!("addr_chg"), Symbol::new(&env, "oracle")),
+            (
+                soroban_sdk::symbol_short!("addr_chg"),
+                Symbol::new(&env, "oracle"),
+            ),
             oracle,
         );
         Ok(())
@@ -23063,7 +23083,10 @@ impl CreatorKeysContract {
             .persistent()
             .set(&constants::storage::fee_router(), &router);
         env.events().publish(
-            (soroban_sdk::symbol_short!("addr_chg"), Symbol::new(&env, "fee_router")),
+            (
+                soroban_sdk::symbol_short!("addr_chg"),
+                Symbol::new(&env, "fee_router"),
+            ),
             router,
         );
         Ok(())
@@ -28464,6 +28487,6 @@ mod test_issue_1177;
 #[cfg(test)]
 mod test_issue_1259;
 #[cfg(test)]
-mod test_issues_1072_1186_1250_1251;
-#[cfg(test)]
 mod test_issue_1394;
+#[cfg(test)]
+mod test_issues_1072_1186_1250_1251;

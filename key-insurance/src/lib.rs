@@ -136,7 +136,11 @@ pub fn compute_premium(coverage_amount: i128) -> Option<i128> {
 ///
 /// threshold_price = purchase_price * threshold_bps / BPS_MAX (floor division).
 /// Payout is allowed when current_price < threshold_price.
-pub fn price_below_threshold(purchase_price: i128, threshold_bps: u32, current_price: i128) -> bool {
+pub fn price_below_threshold(
+    purchase_price: i128,
+    threshold_bps: u32,
+    current_price: i128,
+) -> bool {
     // threshold_price = floor(purchase_price * threshold_bps / BPS_MAX)
     let threshold_price = (purchase_price * threshold_bps as i128) / BPS_MAX as i128;
     current_price < threshold_price
@@ -226,8 +230,7 @@ impl KeyInsuranceContract {
         }
 
         // Snapshot the current key price as the purchase reference price.
-        let purchase_price = read_key_price(&env, &key_id)
-            .ok_or(ContractError::KeyPriceNotSet)?;
+        let purchase_price = read_key_price(&env, &key_id).ok_or(ContractError::KeyPriceNotSet)?;
 
         let premium = compute_premium(coverage_amount).ok_or(ContractError::Overflow)?;
 
@@ -293,8 +296,7 @@ impl KeyInsuranceContract {
             return Err(ContractError::PolicyExpired);
         }
 
-        let current_price =
-            read_key_price(&env, &key_id).ok_or(ContractError::KeyPriceNotSet)?;
+        let current_price = read_key_price(&env, &key_id).ok_or(ContractError::KeyPriceNotSet)?;
 
         if !price_below_threshold(policy.purchase_price, policy.threshold_bps, current_price) {
             return Err(ContractError::PriceAboveThreshold);

@@ -626,7 +626,10 @@ mod test {
         assert_eq!(ev.concentration, 25);
         assert_eq!(ev.trade_activity, 25);
         assert_eq!(ev.age, 20);
-        assert_eq!(health_topic_address(&env, WEIGHTS_UPDATED_EVENT_NAME, 1), admin);
+        assert_eq!(
+            health_topic_address(&env, WEIGHTS_UPDATED_EVENT_NAME, 1),
+            admin
+        );
 
         // Invalid weights fail and emit nothing
         let before = health_event_count(&env);
@@ -665,7 +668,10 @@ mod test {
         assert_eq!(ev.admin, admin);
         assert_eq!(ev.feature, 0);
         assert_eq!(ev.min_score, 70);
-        assert_eq!(health_topic_address(&env, MIN_HEALTH_UPDATED_EVENT_NAME, 1), admin);
+        assert_eq!(
+            health_topic_address(&env, MIN_HEALTH_UPDATED_EVENT_NAME, 1),
+            admin
+        );
 
         // Invalid min score fails and emits nothing
         let before = health_event_count(&env);
@@ -703,7 +709,10 @@ mod test {
         assert_eq!(ev.volume_7d, 50_000);
         assert_eq!(ev.created_at, now);
         assert_eq!(ev.score, 100);
-        assert_eq!(health_topic_address(&env, HEALTH_UPDATED_EVENT_NAME, 1), key_id);
+        assert_eq!(
+            health_topic_address(&env, HEALTH_UPDATED_EVENT_NAME, 1),
+            key_id
+        );
 
         // Non-admin fails and emits nothing
         let stranger = Address::generate(&env);

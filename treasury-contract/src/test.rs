@@ -217,12 +217,7 @@ fn invariant_fee_006_liabilities_reduce_spendable_and_bound_distribution() {
     let (env, client, admin, reference) = fixture();
     env.mock_all_auths();
     client.collect_fee(&String::from_str(&env, "key"), &1_000);
-    client.reserve_liability(
-        &admin,
-        &LiabilityKind::CreatorPayout,
-        &reference,
-        &300,
-    );
+    client.reserve_liability(&admin, &LiabilityKind::CreatorPayout, &reference, &300);
 
     let position = client.get_treasury_position();
     assert_eq!(
@@ -272,7 +267,10 @@ fn failed_transfer_keeps_liability_reserved_until_release() {
     // The payout transfer fails; no release call is made.
     let (recipients, amounts) = payout(&env, 250);
     assert!(client.try_distribute(&recipients, &amounts).is_err());
-    assert_eq!(client.get_liability(&LiabilityKind::PendingRefund, &reference), 250);
+    assert_eq!(
+        client.get_liability(&LiabilityKind::PendingRefund, &reference),
+        250
+    );
 
     // Retry after an explicit release (confirmed settlement).
     client.release_liability(&admin, &LiabilityKind::PendingRefund, &reference, &250);
@@ -338,12 +336,18 @@ fn reordered_collection_and_release_keep_view_conservative() {
     assert_eq!(client.get_treasury_position().spendable, 200);
 
     client.release_liability(&admin, &LiabilityKind::HolderDividend, &reference, &20);
-    assert_eq!(client.get_liability(&LiabilityKind::HolderDividend, &reference), 30);
+    assert_eq!(
+        client.get_liability(&LiabilityKind::HolderDividend, &reference),
+        30
+    );
     assert_eq!(client.get_treasury_position().spendable, 220);
 
     client.collect_fee(&String::from_str(&env, "key"), &10);
     let position = client.get_treasury_position();
-    assert_eq!((position.balance, position.liabilities, position.spendable), (260, 30, 230));
+    assert_eq!(
+        (position.balance, position.liabilities, position.spendable),
+        (260, 30, 230)
+    );
 }
 
 #[test]
@@ -647,7 +651,10 @@ fn test_withdraw_and_distribute_edge_cases_and_epochs() {
         Err(Ok(TreasuryError::InvalidAmount))
     );
     assert_eq!(
-        client.try_distribute(&vec![&env, r1.clone(), r2.clone()], &vec![&env, i128::MAX, 1]),
+        client.try_distribute(
+            &vec![&env, r1.clone(), r2.clone()],
+            &vec![&env, i128::MAX, 1]
+        ),
         Err(Ok(TreasuryError::ArithmeticOverflow))
     );
 

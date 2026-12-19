@@ -8,7 +8,10 @@ const DOC: &str = include_str!("../../docs/PARAMETER_BOUNDS.md");
 
 #[test]
 fn protocol_fee_accepts_the_ceiling_and_refuses_one_over() {
-    assert_eq!(assert_valid_fee_bps(100, bounds::PROTOCOL_FEE_BPS_MAX), Ok(()));
+    assert_eq!(
+        assert_valid_fee_bps(100, bounds::PROTOCOL_FEE_BPS_MAX),
+        Ok(())
+    );
     assert_eq!(
         assert_valid_fee_bps(100, bounds::PROTOCOL_FEE_BPS_MAX + 1),
         Err(ContractError::ProtocolFeeExceedsCap)
@@ -35,7 +38,10 @@ fn combined_fee_overflow_is_refused_as_out_of_bounds() {
 
 #[test]
 fn zero_combined_fee_is_still_an_invalid_config() {
-    assert_eq!(assert_valid_fee_bps(0, 0), Err(ContractError::InvalidFeeConfig));
+    assert_eq!(
+        assert_valid_fee_bps(0, 0),
+        Err(ContractError::InvalidFeeConfig)
+    );
 }
 
 #[test]
@@ -67,7 +73,10 @@ fn the_documented_table_names_every_bound() {
         "LP_ALLOCATION_BPS_MAX",
         "VAULT_TOLERANCE_BPS_MAX",
     ] {
-        assert!(DOC.contains(name), "docs/PARAMETER_BOUNDS.md is missing {name}");
+        assert!(
+            DOC.contains(name),
+            "docs/PARAMETER_BOUNDS.md is missing {name}"
+        );
     }
 }
 

@@ -3,17 +3,21 @@
 mod contract_test_env;
 
 use contract_test_env::{
-    advance_time, future_start, place_default_bid, setup_full, test_env_with_auths,
-    DEFAULT_BID, DEFAULT_DURATION_DAYS, FUTURE_OFFSET_SECS,
+    advance_time, future_start, place_default_bid, setup_full, test_env_with_auths, DEFAULT_BID,
+    DEFAULT_DURATION_DAYS, FUTURE_OFFSET_SECS,
 };
 use key_spotlight::{
+    day_floor,
     events::{
         SpotlightAwardedEvent, SpotlightBidPlacedEvent, SPOTLIGHT_AWARDED_NAME,
         SPOTLIGHT_BID_PLACED_NAME,
     },
-    day_floor, SECS_PER_DAY,
+    SECS_PER_DAY,
 };
-use soroban_sdk::{testutils::{Address as _, Events as _}, IntoVal};
+use soroban_sdk::{
+    testutils::{Address as _, Events as _},
+    IntoVal,
+};
 
 fn jump_to_slot(env: &soroban_sdk::Env, slot_id: u64) {
     let now = env.ledger().timestamp();
@@ -50,7 +54,13 @@ fn test_spotlight_bid_placed_event_data_is_correct() {
     let key_id = soroban_sdk::Address::generate(&env);
     let start = future_start(&env);
 
-    client.place_spotlight_bid(&key_id, &creator, &start, &DEFAULT_DURATION_DAYS, &DEFAULT_BID);
+    client.place_spotlight_bid(
+        &key_id,
+        &creator,
+        &start,
+        &DEFAULT_DURATION_DAYS,
+        &DEFAULT_BID,
+    );
 
     let events = env.events().all();
     let (_, _, data) = events.last().unwrap();

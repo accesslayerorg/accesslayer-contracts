@@ -172,7 +172,10 @@ fn boundary_scores_emit_events_and_update_distribution_and_validity() {
     let agg_five = client.get_aggregate_rating(&creator);
     assert_eq!(agg_five.total_ratings, 5);
     assert_eq!(agg_five.average_score_scaled, 300);
-    assert_eq!(agg_five.distribution, Vec::from_array(&env, [1, 1, 1, 1, 1]));
+    assert_eq!(
+        agg_five.distribution,
+        Vec::from_array(&env, [1, 1, 1, 1, 1])
+    );
     assert!(agg_five.valid);
 
     // Update holder 0 from score 1 to score 5.

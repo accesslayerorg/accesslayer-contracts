@@ -3,12 +3,7 @@
 //! registry of the deployed addresses.
 
 use creator_keys::{CreatorKeysContractClient, CurvePreset, RegisterCreatorParams};
-use soroban_sdk::{
-    contract, contracterror, contractimpl, contracttype, Address, BytesN, Env, Vec,
-};
-
-#[cfg(test)]
-mod test;
+use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Address, BytesN, Env, Vec};
 
 pub mod events;
 
@@ -473,7 +468,9 @@ mod test {
         let contract_id = env.register(CreatorKeysFactory, ());
         let client = CreatorKeysFactoryClient::new(&env, &contract_id);
         let admin = Address::generate(&env);
-        let wasm_hash = env.deployer().upload_contract_wasm(include_bytes!("../test_wasm/contract.wasm"));
+        let wasm_hash = env
+            .deployer()
+            .upload_contract_wasm(include_bytes!("../test_wasm/contract.wasm"));
 
         let before = env.events().all().len();
         client.initialise(&admin, &wasm_hash);
@@ -487,7 +484,10 @@ mod test {
                     let ev: FactoryInitializedEvent =
                         FactoryInitializedEvent::try_from_val(&env, &data).unwrap();
                     assert_eq!(ev.admin, admin);
-                    let topics: Vec<Address> = topics.iter().map(|v| Address::try_from_val(&env, v).unwrap()).collect();
+                    let topics: Vec<Address> = topics
+                        .iter()
+                        .map(|v| Address::try_from_val(&env, v).unwrap())
+                        .collect();
                     assert_eq!(topics.get(1).unwrap(), admin);
                 }
             }
@@ -502,7 +502,9 @@ mod test {
         let contract_id = env.register(CreatorKeysFactory, ());
         let client = CreatorKeysFactoryClient::new(&env, &contract_id);
         let admin = Address::generate(&env);
-        let wasm_hash = env.deployer().upload_contract_wasm(include_bytes!("../test_wasm/contract.wasm"));
+        let wasm_hash = env
+            .deployer()
+            .upload_contract_wasm(include_bytes!("../test_wasm/contract.wasm"));
         client.initialise(&admin, &wasm_hash);
 
         let creator = Address::generate(&env);
@@ -530,7 +532,10 @@ mod test {
                     assert_eq!(ev.creator, creator);
                     assert!(ev.allowed);
                     assert_eq!(ev.admin, admin);
-                    let topics: Vec<Address> = topics.iter().map(|v| Address::try_from_val(&env, v).unwrap()).collect();
+                    let topics: Vec<Address> = topics
+                        .iter()
+                        .map(|v| Address::try_from_val(&env, v).unwrap())
+                        .collect();
                     assert_eq!(topics.get(1).unwrap(), creator);
                     assert_eq!(topics.get(2).unwrap(), admin);
                 }
@@ -552,7 +557,9 @@ mod test {
         let client = CreatorKeysFactoryClient::new(&env, &contract_id);
         let admin = Address::generate(&env);
         let creator = Address::generate(&env);
-        let wasm_hash = env.deployer().upload_contract_wasm(include_bytes!("../test_wasm/contract.wasm"));
+        let wasm_hash = env
+            .deployer()
+            .upload_contract_wasm(include_bytes!("../test_wasm/contract.wasm"));
         client.initialise(&admin, &wasm_hash);
         client.set_creator_allowed(&admin, &creator, &true);
 
@@ -569,7 +576,10 @@ mod test {
                     let ev: KeyDeployedEvent = KeyDeployedEvent::try_from_val(&env, &data).unwrap();
                     assert_eq!(ev.key, key);
                     assert_eq!(ev.creator, creator);
-                    let topics: Vec<Address> = topics.iter().map(|v| Address::try_from_val(&env, v).unwrap()).collect();
+                    let topics: Vec<Address> = topics
+                        .iter()
+                        .map(|v| Address::try_from_val(&env, v).unwrap())
+                        .collect();
                     assert_eq!(topics.get(1).unwrap(), creator);
                 }
             }
@@ -585,7 +595,9 @@ mod test {
         let client = CreatorKeysFactoryClient::new(&env, &contract_id);
         let admin = Address::generate(&env);
         let creator = Address::generate(&env);
-        let wasm_hash = env.deployer().upload_contract_wasm(include_bytes!("../test_wasm/contract.wasm"));
+        let wasm_hash = env
+            .deployer()
+            .upload_contract_wasm(include_bytes!("../test_wasm/contract.wasm"));
         client.initialise(&admin, &wasm_hash);
         client.set_creator_allowed(&admin, &creator, &true);
 
@@ -604,7 +616,10 @@ mod test {
                     let ev: KeyRemovedEvent = KeyRemovedEvent::try_from_val(&env, &data).unwrap();
                     assert_eq!(ev.key, key_1);
                     assert_eq!(ev.creator, creator);
-                    let topics: Vec<Address> = topics.iter().map(|v| Address::try_from_val(&env, v).unwrap()).collect();
+                    let topics: Vec<Address> = topics
+                        .iter()
+                        .map(|v| Address::try_from_val(&env, v).unwrap())
+                        .collect();
                     assert_eq!(topics.get(1).unwrap(), key_1);
                 }
             }

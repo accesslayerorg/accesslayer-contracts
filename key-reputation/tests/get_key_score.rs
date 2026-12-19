@@ -37,7 +37,10 @@ fn test_get_key_score_full_metrics_returns_1000() {
     client.update_key_score(&caller, &key_id, &METRIC_RATING_AVG, &1000u32);
 
     let view = client.get_key_score(&key_id);
-    assert_eq!(view.composite_score, 1000, "all-max inputs must yield composite 1000");
+    assert_eq!(
+        view.composite_score, 1000,
+        "all-max inputs must yield composite 1000"
+    );
     assert_eq!(view.metrics.trade_volume, 1000);
     assert_eq!(view.metrics.holder_count, 1000);
     assert_eq!(view.metrics.price_stability_bps, 1000);

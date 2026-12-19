@@ -589,10 +589,7 @@ impl ProtocolConfigSnapshotContract {
     }
 
     pub fn get_latest_snapshot(env: Env) -> Option<ProtocolConfigSnapshot> {
-        let latest_id: u64 = env
-            .storage()
-            .instance()
-            .get(&DataKey::LatestSnapshotId)?;
+        let latest_id: u64 = env.storage().instance().get(&DataKey::LatestSnapshotId)?;
         env.storage()
             .persistent()
             .get(&DataKey::Snapshot(latest_id))

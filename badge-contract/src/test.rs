@@ -81,7 +81,11 @@ fn event_data_of(env: &Env, name: Symbol) -> soroban_sdk::Val {
 
 /// Asserts a failing call emitted no new events.
 fn assert_no_new_event(env: &Env, before: u32, name: Symbol) {
-    assert_eq!(event_count(env), before, "failed call must not emit {name:?}");
+    assert_eq!(
+        event_count(env),
+        before,
+        "failed call must not emit {name:?}"
+    );
 }
 
 #[test]
@@ -130,7 +134,10 @@ fn test_authorised_contract_management() {
     let (env, client, _admin, auth_contract_1) = setup_test();
 
     assert!(client.is_authorised(&auth_contract_1));
-    assert_eq!(client.get_authorised_contract(), Some(auth_contract_1.clone()));
+    assert_eq!(
+        client.get_authorised_contract(),
+        Some(auth_contract_1.clone())
+    );
 
     let data = event_data_of(&env, PRIMARY_CONFIGURED_EVENT_NAME);
     let cfg_event = PrimaryConfiguredEvent::try_from_val(&env, &data).unwrap();

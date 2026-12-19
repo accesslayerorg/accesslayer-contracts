@@ -1432,9 +1432,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "protocol-config-snapshot"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "protocol-fee-contract"
 version = "0.1.0"
 dependencies = [
+ "common",
  "soroban-sdk",
 ]
 
@@ -2174,6 +2183,7 @@ checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
 name = "treasury-contract"
 version = "0.1.0"
 dependencies = [
+ "common",
  "soroban-sdk",
 ]
 
@@ -2189,6 +2199,7 @@ dependencies = [
 name = "twap-oracle-contract"
 version = "0.1.0"
 dependencies = [
+ "common",
  "soroban-sdk",
 ]
 
