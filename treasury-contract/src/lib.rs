@@ -43,13 +43,6 @@ pub struct TreasuryPosition {
     pub balance: i128,
     pub liabilities: i128,
     pub spendable: i128,
-    Collector: Address,
-    TreasuryDest,
-    LpPool,
-    StakingPool,
-    Split,
-    DestBalance(Address),
-    MigratedBalance(Address),
 }
 
 #[contracttype]
