@@ -38,6 +38,7 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
+          toolchain: stable
           targets: wasm32v1-none
 
       - name: Cache cargo

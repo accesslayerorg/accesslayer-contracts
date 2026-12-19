@@ -12,7 +12,7 @@ repository enforces that and what a maintainer has to approve.
 | [`.github/CODEOWNERS`](../.github/CODEOWNERS) | Requests a review from the owners of every sensitive path a pull request touches. |
 | [`.github/PULL_REQUEST_TEMPLATE.md`](../.github/PULL_REQUEST_TEMPLATE.md) | Carries the **Security review** checklist (authorization, arithmetic, fund movement, storage, upgrades, events). |
 | [`.github/workflows/security-review.yml`](../.github/workflows/security-review.yml) | The **Security checklist** job. Fails a pull request that changes a sensitive path while any Security review box is unticked. |
-| [`.github/labeler.yml`](../.github/labeler.yml) and [`.github/workflows/labeler.yml`](../.github/workflows/labeler.yml) | Label each pull request `area: <name>` for every area it touches. |
+| [`.github/labeler.yml`](../.github/labeler.yml) | Label each pull request `area: <name>` for every area it touches. |
 | [`scripts/security_checklist/check.py`](../scripts/security_checklist/check.py) | The checker the job runs, with unit tests in `scripts/security_checklist/tests/`. |
 
 The Security checklist job also fails when `CODEOWNERS` or `labeler.yml` stops
