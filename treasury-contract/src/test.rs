@@ -344,6 +344,8 @@ fn reordered_collection_and_release_keep_view_conservative() {
     client.collect_fee(&String::from_str(&env, "key"), &10);
     let position = client.get_treasury_position();
     assert_eq!((position.balance, position.liabilities, position.spendable), (260, 30, 230));
+}
+
 #[test]
 fn test_double_initialize_and_pre_init_guards() {
     let env = Env::default();

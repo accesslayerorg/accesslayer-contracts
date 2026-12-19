@@ -1,3 +1,6 @@
+#![allow(clippy::too_many_arguments)]
+#![no_std]
+
 //! Execution of firm prices agreed off-chain between approved market makers
 //! and takers (#1288).
 //!
@@ -5,11 +8,8 @@
 //! atomically from quoter escrow. Nonces prevent replay, expiries bound staleness,
 //! per-window notional caps bound exposure, and deviation checks prevent a
 //! quoter from settling far away from the current curve price.
-
-#![no_std]
 // Soroban's `contractimpl` generates client/args helpers that inherit the
 // argument count of configuration entrypoints.
-#![allow(clippy::too_many_arguments)]
 #[cfg(test)]
 extern crate std;
 
