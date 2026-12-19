@@ -888,7 +888,7 @@
       "name": "vesting-contract",
       "crate": "vesting-contract",
       "crateDir": "vesting-contract",
-      "interfaceSha256": "026c500dd87b9c395654816accbbf3ed0bfe6792c49f0c9f9f5964284f329f35",
+      "interfaceSha256": "a534d36028bf19edf242ebc57c1898cf2360afeb1c892280e19f4af8806a214d",
       "entrypoints": 12,
       "errorEnums": [
         "ContractError",
