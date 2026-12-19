@@ -66,11 +66,14 @@ impl SafeModeContract {
             .get(&Key::Mode)
             .unwrap_or(Mode::Normal);
         if let (Mode::SafeMode, Mode::Normal) = (current, mode) {
+            return Err(Error::Timelock);
+        }
+        if current != Mode::SafeMode && mode == Mode::SafeMode {
+            // Arm the normal-mode timelock when safe mode begins.
             e.storage().instance().set(
                 &Key::PendingNormal(e.ledger().sequence().saturating_add(NORMAL_DELAY)),
                 &true,
             );
-            return Err(Error::Timelock);
         }
         e.storage().instance().set(&Key::Mode, &mode);
         e.events()

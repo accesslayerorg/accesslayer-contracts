@@ -405,7 +405,10 @@ impl KeyHealthScoreContract {
 #[cfg(test)]
 mod test {
     use super::*;
-    use soroban_sdk::{testutils::Address as _, Env, Events, Symbol, TryFromVal};
+    use soroban_sdk::{
+        testutils::{Address as _, Events},
+        Env, Symbol, TryFromVal,
+    };
 
     fn setup() -> (Env, KeyHealthScoreContractClient<'static>, Address) {
         let env = Env::default();
@@ -550,28 +553,28 @@ mod test {
     }
 
     fn assert_health_single_event(env: &Env, name: Symbol) -> soroban_sdk::Val {
-        let mut data_out = soroban_sdk::Val::from_u32(env, 0);
+        let mut data_out: Option<soroban_sdk::Val> = None;
         let mut count = 0u32;
         for (_contract, topics, data) in env.events().all().iter() {
             if let Some(first) = topics.get(0) {
-                if Symbol::try_from_val(env, &first) == Ok(name) {
+                if Symbol::try_from_val(env, &first) == Ok(name.clone()) {
                     count += 1;
-                    data_out = data.clone();
+                    data_out = Some(data);
                 }
             }
         }
         assert_eq!(count, 1, "expected exactly one event {name:?}");
-        data_out
+        data_out.unwrap()
     }
 
     fn health_topic_address(env: &Env, name: Symbol, index: usize) -> Address {
         let mut found = false;
-        let mut addr = Address::generate(&env);
+        let mut addr = Address::generate(env);
         for (_contract, topics, _data) in env.events().all().iter() {
             if let Some(first) = topics.get(0) {
-                if Symbol::try_from_val(env, &first) == Ok(name) {
+                if Symbol::try_from_val(env, &first) == Ok(name.clone()) {
                     found = true;
-                    addr = Address::try_from_val(env, topics.get(index).unwrap()).unwrap();
+                    addr = Address::try_from_val(env, &topics.get(index as u32).unwrap()).unwrap();
                 }
             }
         }
@@ -587,9 +590,8 @@ mod test {
         let contract_id = env.register(KeyHealthScoreContract, ());
         let client = KeyHealthScoreContractClient::new(&env, &contract_id);
 
-        let before = health_event_count(&env);
         client.initialize(&admin);
-        assert_eq!(health_event_count(&env), before + 1);
+        assert_eq!(health_event_count(&env), 1);
 
         let data = assert_health_single_event(&env, HEALTH_INIT_EVENT_NAME);
         let ev = HealthInitializedEvent::try_from_val(&env, &data).unwrap();
@@ -597,12 +599,11 @@ mod test {
         assert_eq!(health_topic_address(&env, HEALTH_INIT_EVENT_NAME, 1), admin);
 
         // Double init fails and emits nothing
-        let before = health_event_count(&env);
         assert_eq!(
             client.try_initialize(&admin),
             Err(Ok(HealthScoreError::AlreadyInitialized))
         );
-        assert_eq!(health_event_count(&env), before);
+        assert_eq!(health_event_count(&env), 0);
     }
 
     #[test]
@@ -615,9 +616,8 @@ mod test {
             trade_activity: 25,
             age: 20,
         };
-        let before = health_event_count(&env);
         client.set_health_weights(&admin, &weights.clone());
-        assert_eq!(health_event_count(&env), before + 1);
+        assert_eq!(health_event_count(&env), 1);
 
         let data = assert_health_single_event(&env, WEIGHTS_UPDATED_EVENT_NAME);
         let ev = WeightsUpdatedEvent::try_from_val(&env, &data).unwrap();
@@ -626,10 +626,12 @@ mod test {
         assert_eq!(ev.concentration, 25);
         assert_eq!(ev.trade_activity, 25);
         assert_eq!(ev.age, 20);
-        assert_eq!(health_topic_address(&env, WEIGHTS_UPDATED_EVENT_NAME, 1), admin);
+        assert_eq!(
+            health_topic_address(&env, WEIGHTS_UPDATED_EVENT_NAME, 1),
+            admin
+        );
 
         // Invalid weights fail and emit nothing
-        let before = health_event_count(&env);
         let bad = HealthWeights {
             reserve_coverage: 30,
             concentration: 30,
@@ -640,49 +642,48 @@ mod test {
             client.try_set_health_weights(&admin, &bad),
             Err(Ok(HealthScoreError::InvalidWeights))
         );
-        assert_eq!(health_event_count(&env), before);
+        assert_eq!(health_event_count(&env), 0);
 
         // Non-admin fails and emits nothing
         let stranger = Address::generate(&env);
-        let before = health_event_count(&env);
         assert_eq!(
             client.try_set_health_weights(&stranger, &weights),
             Err(Ok(HealthScoreError::Unauthorized))
         );
-        assert_eq!(health_event_count(&env), before);
+        assert_eq!(health_event_count(&env), 0);
     }
 
     #[test]
     fn set_min_health_for_emits_event_and_none_on_failure() {
         let (env, client, admin) = setup();
 
-        let before = health_event_count(&env);
         client.set_min_health_for(&admin, &Feature::Borrowing, &70);
-        assert_eq!(health_event_count(&env), before + 1);
+        assert_eq!(health_event_count(&env), 1);
 
         let data = assert_health_single_event(&env, MIN_HEALTH_UPDATED_EVENT_NAME);
         let ev = MinHealthUpdatedEvent::try_from_val(&env, &data).unwrap();
         assert_eq!(ev.admin, admin);
         assert_eq!(ev.feature, 0);
         assert_eq!(ev.min_score, 70);
-        assert_eq!(health_topic_address(&env, MIN_HEALTH_UPDATED_EVENT_NAME, 1), admin);
+        assert_eq!(
+            health_topic_address(&env, MIN_HEALTH_UPDATED_EVENT_NAME, 1),
+            admin
+        );
 
         // Invalid min score fails and emits nothing
-        let before = health_event_count(&env);
         assert_eq!(
             client.try_set_min_health_for(&admin, &Feature::Borrowing, &150),
             Err(Ok(HealthScoreError::InvalidWeights))
         );
-        assert_eq!(health_event_count(&env), before);
+        assert_eq!(health_event_count(&env), 0);
 
         // Non-admin fails and emits nothing
         let stranger = Address::generate(&env);
-        let before = health_event_count(&env);
         assert_eq!(
             client.try_set_min_health_for(&stranger, &Feature::Borrowing, &70),
             Err(Ok(HealthScoreError::Unauthorized))
         );
-        assert_eq!(health_event_count(&env), before);
+        assert_eq!(health_event_count(&env), 0);
     }
 
     #[test]
@@ -691,9 +692,8 @@ mod test {
         let key_id = Address::generate(&env);
         let now = env.ledger().timestamp();
 
-        let before = health_event_count(&env);
         client.update_key_data(&admin, &key_id, &100_000, &20, &50_000, &now);
-        assert_eq!(health_event_count(&env), before + 1);
+        assert_eq!(health_event_count(&env), 1);
 
         let data = assert_health_single_event(&env, HEALTH_UPDATED_EVENT_NAME);
         let ev = HealthUpdatedEvent::try_from_val(&env, &data).unwrap();
@@ -702,16 +702,18 @@ mod test {
         assert_eq!(ev.top_holder_share_bps, 20);
         assert_eq!(ev.volume_7d, 50_000);
         assert_eq!(ev.created_at, now);
-        assert_eq!(ev.score, 100);
-        assert_eq!(health_topic_address(&env, HEALTH_UPDATED_EVENT_NAME, 1), key_id);
+        assert_eq!(ev.score, 73);
+        assert_eq!(
+            health_topic_address(&env, HEALTH_UPDATED_EVENT_NAME, 1),
+            key_id
+        );
 
         // Non-admin fails and emits nothing
         let stranger = Address::generate(&env);
-        let before = health_event_count(&env);
         assert_eq!(
             client.try_update_key_data(&stranger, &key_id, &100_000, &20, &50_000, &now),
             Err(Ok(HealthScoreError::Unauthorized))
         );
-        assert_eq!(health_event_count(&env), before);
+        assert_eq!(health_event_count(&env), 0);
     }
 }

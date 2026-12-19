@@ -84,10 +84,6 @@ impl BadgeRecord {
     }
 }
 
-/// Event payload emitted when a badge is minted.
-///
-/// Defined in [`events::BadgeMintedEvent`] and re-exported at the crate root.
-
 /// Persistent and instance storage keys.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -183,7 +179,11 @@ impl BadgeContract {
         extend_instance_ttl(&env);
 
         env.events().publish(
-            (ADMIN_UPDATED_EVENT_NAME, new_admin.clone(), old_admin.clone()),
+            (
+                ADMIN_UPDATED_EVENT_NAME,
+                new_admin.clone(),
+                old_admin.clone(),
+            ),
             AdminUpdatedEvent {
                 old_admin,
                 new_admin,
@@ -203,10 +203,6 @@ impl BadgeContract {
             .ok_or(BadgeError::NotInitialized)?;
         admin.require_auth();
 
-        let had_previous = env
-            .storage()
-            .instance()
-            .has(&DataKey::PrimaryAuthorisedContract);
         env.storage()
             .instance()
             .set(&DataKey::PrimaryAuthorisedContract, &contract);
@@ -228,7 +224,7 @@ impl BadgeContract {
             env.storage()
                 .instance()
                 .set(&DataKey::Authorised(contract.clone()), &true);
-            list.push_back(contract);
+            list.push_back(contract.clone());
             env.storage()
                 .instance()
                 .set(&DataKey::AuthorisedList, &list);
@@ -280,7 +276,7 @@ impl BadgeContract {
             .instance()
             .get(&DataKey::AuthorisedList)
             .unwrap_or_else(|| Vec::new(&env));
-        list.push_back(contract);
+        list.push_back(contract.clone());
         env.storage()
             .instance()
             .set(&DataKey::AuthorisedList, &list);
@@ -291,7 +287,7 @@ impl BadgeContract {
             .storage()
             .instance()
             .get::<_, Address>(&DataKey::PrimaryAuthorisedContract)
-            .map_or(false, |primary| primary == contract);
+            .is_some_and(|primary| primary == contract);
         env.events().publish(
             (AUTHORISED_ADDED_EVENT_NAME, contract.clone()),
             AuthorisedAddedEvent {
@@ -320,7 +316,7 @@ impl BadgeContract {
             .storage()
             .instance()
             .get::<_, Address>(&DataKey::PrimaryAuthorisedContract)
-            .map_or(false, |primary| primary == contract);
+            .is_some_and(|primary| primary == contract);
 
         env.storage()
             .instance()

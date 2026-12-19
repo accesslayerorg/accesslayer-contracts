@@ -169,15 +169,46 @@ fn boundary_scores_emit_events_and_update_distribution_and_validity() {
     // 5th rating with max boundary score 5 makes aggregate valid.
     let h5 = holders.get(4).unwrap();
     client.submit_rating(&creator, &h5, &5);
+
+    // The SDK clears the event buffer at each call: check the last submit now.
+    let mut submitted_count = 0u32;
+    for (_, topics, _data) in env.events().all().iter() {
+        if let Some(first) = topics.get(0) {
+            let sym: Symbol = first.into_val(&env);
+            if sym == Symbol::new(&env, "RatingSubmitted") {
+                submitted_count += 1;
+            }
+        }
+    }
+    assert_eq!(submitted_count, 1);
+
     let agg_five = client.get_aggregate_rating(&creator);
     assert_eq!(agg_five.total_ratings, 5);
     assert_eq!(agg_five.average_score_scaled, 300);
-    assert_eq!(agg_five.distribution, Vec::from_array(&env, [1, 1, 1, 1, 1]));
+    assert_eq!(
+        agg_five.distribution,
+        Vec::from_array(&env, [1, 1, 1, 1, 1])
+    );
     assert!(agg_five.valid);
 
     // Update holder 0 from score 1 to score 5.
     let h0 = holders.get(0).unwrap();
     client.update_rating(&creator, &h0, &5);
+
+    // Verify the RatingUpdated event before any further contract calls.
+    let mut updated_count = 0u32;
+    for (_, topics, data) in env.events().all().iter() {
+        if let Some(first) = topics.get(0) {
+            let sym: Symbol = first.into_val(&env);
+            if sym == Symbol::new(&env, "RatingUpdated") {
+                let score = u32::try_from_val(&env, &data).unwrap();
+                assert_eq!(score, 5);
+                updated_count += 1;
+            }
+        }
+    }
+    assert_eq!(updated_count, 1);
+
     assert_eq!(client.get_rating(&creator, &h0), Some(5));
     let agg_updated = client.get_aggregate_rating(&creator);
     assert_eq!(agg_updated.total_ratings, 5);
@@ -186,24 +217,6 @@ fn boundary_scores_emit_events_and_update_distribution_and_validity() {
         agg_updated.distribution,
         Vec::from_array(&env, [0, 1, 1, 1, 2])
     );
-
-    // Verify RatingSubmitted and RatingUpdated events were emitted.
-    let mut submitted_count = 0u32;
-    let mut updated_count = 0u32;
-    for (_, topics, data) in env.events().all().iter() {
-        if let Some(first) = topics.get(0) {
-            let sym: Symbol = first.into_val(&env);
-            if sym == Symbol::new(&env, "RatingSubmitted") {
-                submitted_count += 1;
-            } else if sym == Symbol::new(&env, "RatingUpdated") {
-                let score = u32::try_from_val(&env, &data).unwrap();
-                assert_eq!(score, 5);
-                updated_count += 1;
-            }
-        }
-    }
-    assert_eq!(submitted_count, 5);
-    assert_eq!(updated_count, 1);
 }
 
 #[test]

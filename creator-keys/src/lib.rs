@@ -493,6 +493,8 @@ pub enum ContractError {
     UnsupportedToken = 200,
     /// A source switch was requested inside the cooldown/hysteresis window.
     OracleTransitionBlocked = 201,
+    /// Optional creator metadata exceeded a configured byte or entry bound.
+    InvalidCreatorMetadata = 202,
 }
 
 impl ContractError {
@@ -1903,6 +1905,14 @@ pub fn assert_schema_version(client_version: u32) -> Result<(), ContractError> {
 
 pub const HANDLE_LEN_MIN: u32 = 3;
 pub const HANDLE_LEN_MAX: u32 = 32;
+/// Maximum UTF-8 byte length for optional creator display names.
+pub const MAX_CREATOR_DISPLAY_NAME_BYTES: u32 = 80;
+/// Maximum UTF-8 byte length for optional creator biographies.
+pub const MAX_CREATOR_BIO_BYTES: u32 = 1_000;
+/// Maximum UTF-8 byte length for each optional URL/reference field.
+pub const MAX_CREATOR_LINK_BYTES: u32 = 256;
+/// Maximum number of optional social links stored per creator.
+pub const MAX_CREATOR_SOCIAL_LINKS: u32 = 5;
 
 /// Maximum byte-length of the `name` field in [`KeyMetadata`].
 pub const METADATA_NAME_MAX_LEN: u32 = 64;
@@ -2238,6 +2248,7 @@ pub enum DataKey {
     ReferralFeeBps,
     DiscountTiers,
     CreatorVolume(Address),
+    CreatorMetadataV1(Address),
     ApprovedCallers,
     PriceHistory(Address),
     /// Absolute live-until ledger the contract last set for the creator key
@@ -3384,6 +3395,33 @@ pub struct CreatorProfile {
     pub registered_at: u32,
 }
 
+/// Optional creator metadata stored separately from the legacy `CreatorProfile` record.
+///
+/// The storage key and type are explicitly versioned so future additions can coexist
+/// with this schema without changing the registered-profile layout or its read ABI.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct CreatorMetadataV1 {
+    pub display_name: String,
+    pub bio: String,
+    pub avatar_url: String,
+    pub social_links: Vec<String>,
+    pub website_url: String,
+}
+
+/// Stable metadata view. `schema_version == 0` means no sidecar record exists and
+/// every optional field is returned as an empty value; version `1` is the V1 sidecar.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct CreatorMetadataView {
+    pub schema_version: u32,
+    pub display_name: String,
+    pub bio: String,
+    pub avatar_url: String,
+    pub social_links: Vec<String>,
+    pub website_url: String,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 #[contracttype]
 pub struct ClaimResult {
@@ -3582,6 +3620,40 @@ fn validate_whitelist_config(config: &WhitelistConfig) -> Result<(), ContractErr
         return Err(ContractError::WhitelistTooLarge);
     }
     Ok(())
+}
+
+fn validate_creator_metadata(metadata: &CreatorMetadataV1) -> Result<(), ContractError> {
+    if metadata.display_name.len() > MAX_CREATOR_DISPLAY_NAME_BYTES
+        || metadata.bio.len() > MAX_CREATOR_BIO_BYTES
+        || metadata.avatar_url.len() > MAX_CREATOR_LINK_BYTES
+        || metadata.website_url.len() > MAX_CREATOR_LINK_BYTES
+        || metadata.social_links.len() > MAX_CREATOR_SOCIAL_LINKS
+    {
+        return Err(ContractError::InvalidCreatorMetadata);
+    }
+    for link in metadata.social_links.iter() {
+        if link.len() > MAX_CREATOR_LINK_BYTES {
+            return Err(ContractError::InvalidCreatorMetadata);
+        }
+    }
+    Ok(())
+}
+
+fn checked_whitelist_expiry(registered_at: u32, window_ledgers: u32) -> Result<u32, ContractError> {
+    registered_at
+        .checked_add(window_ledgers)
+        .ok_or(ContractError::Overflow)
+}
+
+fn empty_creator_metadata(env: &Env) -> CreatorMetadataView {
+    CreatorMetadataView {
+        schema_version: 0,
+        display_name: String::from_str(env, ""),
+        bio: String::from_str(env, ""),
+        avatar_url: String::from_str(env, ""),
+        social_links: Vec::new(env),
+        website_url: String::from_str(env, ""),
+    }
 }
 
 fn read_whitelist_config(env: &Env, creator: &Address) -> Option<WhitelistConfig> {
@@ -7528,6 +7600,9 @@ impl CreatorKeysContract {
         }
 
         let current_ledger = env.ledger().sequence();
+        if let Some(config) = whitelist.as_ref() {
+            checked_whitelist_expiry(current_ledger, config.window_ledgers)?;
+        }
         let mut supply = 0u32;
 
         // Handle locked allocation
@@ -11596,6 +11671,53 @@ impl CreatorKeysContract {
 
     pub fn get_creator(env: Env, creator: Address) -> Result<CreatorProfile, ContractError> {
         read_registered_creator_profile(&env, &creator)
+    }
+
+    /// Creator-authorized write for the versioned optional metadata sidecar.
+    /// Empty fields are valid and provide a deterministic way to clear metadata.
+    pub fn set_creator_metadata(
+        env: Env,
+        creator: Address,
+        metadata: CreatorMetadataV1,
+    ) -> Result<(), ContractError> {
+        creator.require_auth();
+        assert_not_paused(&env)?;
+        read_registered_creator_profile(&env, &creator)?;
+        validate_creator_metadata(&metadata)?;
+
+        let current_ledger = env.ledger().sequence();
+        let extend_to = current_ledger
+            .checked_add(CREATOR_TTL_LEDGERS)
+            .ok_or(ContractError::Overflow)?;
+        let key = DataKey::CreatorMetadataV1(creator.clone());
+        env.storage().persistent().set(&key, &metadata);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, current_ledger, extend_to);
+        env.events()
+            .publish((events::CREATOR_METADATA_UPDATED_EVENT_NAME, creator), 1u32);
+        Ok(())
+    }
+
+    /// Returns optional metadata without changing the legacy `get_creator` response.
+    /// Creators without a V1 sidecar receive version `0` and empty fields.
+    pub fn get_creator_metadata(env: Env, creator: Address) -> CreatorMetadataView {
+        let key = DataKey::CreatorMetadataV1(creator);
+        match env
+            .storage()
+            .persistent()
+            .get::<DataKey, CreatorMetadataV1>(&key)
+        {
+            Some(metadata) => CreatorMetadataView {
+                schema_version: 1,
+                display_name: metadata.display_name,
+                bio: metadata.bio,
+                avatar_url: metadata.avatar_url,
+                social_links: metadata.social_links,
+                website_url: metadata.website_url,
+            },
+            None => empty_creator_metadata(&env),
+        }
     }
 
     /// Read-only view: returns stable creator details.
@@ -27092,7 +27214,17 @@ pub fn read_reset_count(env: &Env, creator: &Address) -> u32 {
 
 #[cfg(test)]
 mod tests {
-    use super::fee;
+    use super::{checked_whitelist_expiry, fee, ContractError};
+
+    #[test]
+    fn whitelist_expiry_uses_checked_absolute_ledger_addition() {
+        assert_eq!(checked_whitelist_expiry(100, 0), Ok(100));
+        assert_eq!(checked_whitelist_expiry(u32::MAX - 1, 1), Ok(u32::MAX));
+        assert_eq!(
+            checked_whitelist_expiry(u32::MAX, 1),
+            Err(ContractError::Overflow)
+        );
+    }
 
     #[test]
     fn test_fee_split_90_10_1000() {
@@ -28353,6 +28485,6 @@ mod test_issue_1177;
 #[cfg(test)]
 mod test_issue_1259;
 #[cfg(test)]
-mod test_issues_1072_1186_1250_1251;
-#[cfg(test)]
 mod test_issue_1394;
+#[cfg(test)]
+mod test_issues_1072_1186_1250_1251;

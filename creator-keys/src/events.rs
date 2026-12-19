@@ -253,6 +253,9 @@ pub const POLL_CREATED_EVENT_NAME: Symbol = symbol_short!("poll_new");
 /// Event name for governance poll votes.
 pub const POLL_VOTE_EVENT_NAME: Symbol = symbol_short!("poll_vote");
 
+/// Event name for creator optional-metadata updates.
+pub const CREATOR_METADATA_UPDATED_EVENT_NAME: Symbol = symbol_short!("metadata");
+
 /// Event name for delegation set.
 pub const DELEGATION_SET_EVENT_NAME: Symbol = symbol_short!("dlg_set");
 

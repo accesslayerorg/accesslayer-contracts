@@ -157,14 +157,14 @@ fn compute_composite(metrics: &KeyMetrics, weights: &MetricWeights) -> Option<u3
     // which fits comfortably in u32 per term and u64 for the accumulated sum.
     let sum = (metrics.trade_volume as u64)
         .checked_mul(weights.trade_volume_weight as u64)?
-        .checked_add((metrics.holder_count as u64).checked_mul(weights.holder_count_weight as u64)?)?
+        .checked_add(
+            (metrics.holder_count as u64).checked_mul(weights.holder_count_weight as u64)?,
+        )?
         .checked_add(
             (metrics.price_stability_bps as u64)
                 .checked_mul(weights.price_stability_weight as u64)?,
         )?
-        .checked_add(
-            (metrics.rating_avg as u64).checked_mul(weights.rating_avg_weight as u64)?,
-        )?;
+        .checked_add((metrics.rating_avg as u64).checked_mul(weights.rating_avg_weight as u64)?)?;
 
     // Divide by WEIGHT_TOTAL (10_000); result ≤ 1000.
     Some((sum / WEIGHT_TOTAL as u64) as u32)
