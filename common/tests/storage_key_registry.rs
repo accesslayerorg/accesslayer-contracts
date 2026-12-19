@@ -110,6 +110,8 @@ pub fn all_entries(env: &Env) -> std::vec::Vec<Entry> {
             keys::holder_insurance_pool::Key::Cover(1u64),
             keys::holder_insurance_pool::Key::KeyTotal(addr(env, 1)),
             keys::holder_insurance_pool::Key::Trigger(addr(env, 1)),
+            keys::holder_insurance_pool::Key::KeyPrice(addr(env, 1)),
+            keys::holder_insurance_pool::Key::TotalCover,
         ],
         &mut out,
     );
@@ -404,7 +406,26 @@ pub fn all_entries(env: &Env) -> std::vec::Vec<Entry> {
         encode(
             env,
             "DataKey",
-            std::vec![K::Admin, K::PendingAdmin, K::NextVestId, K::Vest(1u64),],
+            std::vec![
+                K::Admin,
+                K::PendingAdmin,
+                K::NextVestId,
+                K::Vest(1u64),
+                K::VestBumpedAt(1u64),
+            ],
+            &mut out,
+        );
+    }
+    {
+        use keys::twap_oracle_contract::DataKey as K;
+        encode(
+            env,
+            "DataKey",
+            std::vec![
+                K::Admin,
+                K::Config(addr(env, 1)),
+                K::Observations(addr(env, 1)),
+            ],
             &mut out,
         );
     }

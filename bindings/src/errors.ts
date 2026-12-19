@@ -5,6 +5,7 @@
 // Regenerate with: ./scripts/generate-bindings.sh
 
 import { Errors as batchTradeContract_Error } from "./contracts/batch-trade-contract.js";
+import { Errors_2 as batchTradeContract_Error_2 } from "./contracts/batch-trade-contract.js";
 import { ContractError as bountyBoard_ContractError } from "./contracts/bounty-board.js";
 import { Errors as bountyBoard_Error } from "./contracts/bounty-board.js";
 import { AllowanceError as creatorKeys_AllowanceError } from "./contracts/creator-keys.js";
@@ -73,6 +74,7 @@ import { Errors as lpRewardContract_Error } from "./contracts/lp-reward-contract
 import { LpRewardError as lpRewardContract_LpRewardError } from "./contracts/lp-reward-contract.js";
 import { Errors as multisigAdmin_Error } from "./contracts/multisig-admin.js";
 import { MultisigError as multisigAdmin_MultisigError } from "./contracts/multisig-admin.js";
+import { Errors as nonceRegistry_Error } from "./contracts/nonce-registry.js";
 import { NonceRegistryError as nonceRegistry_NonceRegistryError } from "./contracts/nonce-registry.js";
 import { Errors as personhoodHook_Error } from "./contracts/personhood-hook.js";
 import { PersonhoodError as personhoodHook_PersonhoodError } from "./contracts/personhood-hook.js";
@@ -83,6 +85,7 @@ import { Errors as safeModeContract_Error } from "./contracts/safe-mode-contract
 import { Errors_2 as safeModeContract_Error_2 } from "./contracts/safe-mode-contract.js";
 import { Errors as sealedLaunchAuction_Error } from "./contracts/sealed-launch-auction.js";
 import { Errors_2 as sealedLaunchAuction_Error_2 } from "./contracts/sealed-launch-auction.js";
+import { Errors as sessionNonce_Error } from "./contracts/session-nonce.js";
 import { SessionNonceError as sessionNonce_SessionNonceError } from "./contracts/session-nonce.js";
 import { Errors as signedQuoteExecution_Error } from "./contracts/signed-quote-execution.js";
 import { QuoteError as signedQuoteExecution_QuoteError } from "./contracts/signed-quote-execution.js";
@@ -92,6 +95,7 @@ import { Errors as sponsoredTransactions_Error } from "./contracts/sponsored-tra
 import { Errors_2 as sponsoredTransactions_Error_2 } from "./contracts/sponsored-transactions.js";
 import { CleanupError as storageCleanup_CleanupError } from "./contracts/storage-cleanup.js";
 import { ContractError as subscriptionContract_ContractError } from "./contracts/subscription-contract.js";
+import { Errors as subscriptionContract_Error } from "./contracts/subscription-contract.js";
 import { DiversificationError as treasuryDiversification_DiversificationError } from "./contracts/treasury-diversification.js";
 import { Errors as treasuryDiversification_Error } from "./contracts/treasury-diversification.js";
 import { ContractError as vestingContract_ContractError } from "./contracts/vesting-contract.js";
@@ -102,6 +106,7 @@ import { Errors_2 as voteEscrowContract_Error_2 } from "./contracts/vote-escrow-
 export const contractErrorEnums = {
   "batch-trade-contract": {
     "Error": batchTradeContract_Error,
+    "Error_2": batchTradeContract_Error_2,
   },
   "bounty-board": {
     "ContractError": bountyBoard_ContractError,
@@ -202,6 +207,7 @@ export const contractErrorEnums = {
     "MultisigError": multisigAdmin_MultisigError,
   },
   "nonce-registry": {
+    "Error": nonceRegistry_Error,
     "NonceRegistryError": nonceRegistry_NonceRegistryError,
   },
   "personhood-hook": {
@@ -224,6 +230,7 @@ export const contractErrorEnums = {
     "Error_2": sealedLaunchAuction_Error_2,
   },
   "session-nonce": {
+    "Error": sessionNonce_Error,
     "SessionNonceError": sessionNonce_SessionNonceError,
   },
   "signed-quote-execution": {
@@ -243,6 +250,7 @@ export const contractErrorEnums = {
   },
   "subscription-contract": {
     "ContractError": subscriptionContract_ContractError,
+    "Error": subscriptionContract_Error,
   },
   "treasury-diversification": {
     "DiversificationError": treasuryDiversification_DiversificationError,

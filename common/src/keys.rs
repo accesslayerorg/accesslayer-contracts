@@ -179,6 +179,8 @@ pub mod holder_insurance_pool {
             Cover(u64) => Persistent,
             KeyTotal(Address) => Persistent,
             Trigger(Address) => Persistent,
+            KeyPrice(Address) => Persistent,
+            TotalCover => Persistent,
         }
     }
 }
@@ -543,6 +545,24 @@ pub mod presale_reservations {
     }
 }
 
+/// Storage keys of the `twap-oracle-contract` contract.
+pub mod twap_oracle_contract {
+    use soroban_sdk::Address;
+
+    crate::storage_keys! {
+        /// Moved from `twap-oracle-contract/src/lib.rs`; encodings are unchanged.
+        #[derive(Clone, Debug, Eq, PartialEq)]
+        pub enum DataKey for "twap-oracle-contract" {
+            /// Protocol admin address.
+            Admin => Persistent,
+            /// Key-specific TWAP configuration: key_id -> TwapConfig.
+            Config(Address) => Persistent,
+            /// Key-specific observation history: key_id -> Vec<TwapObservation>.
+            Observations(Address) => Persistent,
+        }
+    }
+}
+
 /// Storage keys of the `signed-quote-execution` contract.
 pub mod signed_quote_execution {
     use soroban_sdk::Address;
@@ -577,6 +597,7 @@ pub mod vesting_contract {
             PendingAdmin => Instance,
             NextVestId => Instance,
             Vest(u64) => Persistent,
+            VestBumpedAt(u64) => Persistent,
         }
     }
 }

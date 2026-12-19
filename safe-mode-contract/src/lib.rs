@@ -36,6 +36,9 @@ const NORMAL_DELAY: u32 = 100;
 #[contract]
 pub struct SafeModeContract;
 
+#[cfg(test)]
+mod test;
+
 #[contractimpl]
 impl SafeModeContract {
     pub fn initialize(e: Env, admin: Address) -> Result<(), Error> {
