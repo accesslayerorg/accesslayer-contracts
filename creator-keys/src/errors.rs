@@ -370,6 +370,13 @@ pub enum ContractError {
     /// Token transfer received less/more than expected, decimals are unsupported,
     /// or the token is not on the admin allowlist (Issue #1327).
     UnsupportedToken = 200,
+    /// A source switch was requested inside the cooldown/hysteresis window.
+    OracleTransitionBlocked = 201,
+    /// An admin-configurable parameter is outside its hard bounds (#1406).
+    /// The bounds are listed in `docs/PARAMETER_BOUNDS.md`.
+    ParameterOutOfBounds = 202,
+    /// A key symbol contains a character outside ASCII uppercase letters and digits (#1405).
+    InvalidSymbolCharacter = 203,
 }
 
 /// Errors raised by the redeemable event-pass key entrypoints

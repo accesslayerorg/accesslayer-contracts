@@ -92,9 +92,9 @@ fn read_bounty(env: &Env, bounty_id: u64) -> Result<Bounty, ContractError> {
 }
 
 fn write_bounty(env: &Env, bounty: &Bounty) {
-    env.storage()
-        .persistent()
-        .set(&DataKey::Bounty(bounty.bounty_id), bounty);
+    let key = DataKey::Bounty(bounty.bounty_id);
+    env.storage().persistent().set(&key, bounty);
+    refresh_persistent(env, &key);
 }
 
 fn read_submission(
@@ -109,9 +109,23 @@ fn read_submission(
 }
 
 fn write_submission(env: &Env, bounty_id: u64, submission: &Submission) {
-    env.storage().persistent().set(
-        &DataKey::Submission(bounty_id, submission.worker.clone()),
-        submission,
+    let key = DataKey::Submission(bounty_id, submission.worker.clone());
+    env.storage().persistent().set(&key, submission);
+    refresh_persistent(env, &key);
+}
+
+fn refresh_instance(env: &Env) {
+    env.storage().instance().extend_ttl(
+        common::ttl::INSTANCE_TTL_THRESHOLD,
+        common::ttl::INSTANCE_TTL_EXTEND_TO,
+    );
+}
+
+fn refresh_persistent(env: &Env, key: &DataKey) {
+    env.storage().persistent().extend_ttl(
+        key,
+        common::ttl::PERSISTENT_TTL_THRESHOLD,
+        common::ttl::PERSISTENT_TTL_EXTEND_TO,
     );
 }
 
@@ -148,6 +162,7 @@ impl BountyBoard {
             },
         );
         env.storage().instance().set(&DataKey::NextBountyId, &1u64);
+        refresh_instance(&env);
         Ok(())
     }
 
@@ -183,6 +198,7 @@ impl BountyBoard {
         env.storage()
             .instance()
             .set(&DataKey::NextBountyId, &next_id);
+        refresh_instance(&env);
 
         TokenClient::new(&env, &config.reward_token).transfer(
             &creator,

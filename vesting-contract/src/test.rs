@@ -559,3 +559,33 @@ fn test_admin_transfer_events() {
     client.accept_admin(&new_admin);
     assert_eq!(topic0(&env, 0), Symbol::new(&env, "admin_accepted"));
 }
+
+#[test]
+fn test_bump_and_entries_nearing_expiry_monitoring_view() {
+    let (env, client, _admin) = setup_test();
+    let beneficiary = Address::generate(&env);
+    let key_id = Address::generate(&env);
+
+    let vest_id = client.create_vest(&beneficiary, &key_id, &1_000, &0, &1_000);
+
+    // Initially, estimated expiry is far in the future, so small threshold returns empty.
+    let early = client.entries_nearing_expiry(&beneficiary, &1_000);
+    assert_eq!(early.len(), 0);
+
+    // Advance ledger close to VEST_TTL_EXTEND_TO.
+    env.ledger().with_mut(|l| {
+        l.sequence_number += VEST_TTL_EXTEND_TO - 500;
+    });
+    let nearing = client.entries_nearing_expiry(&beneficiary, &1_000);
+    assert_eq!(nearing.len(), 1);
+    assert_eq!(nearing.get(0).unwrap().entry_id, vest_id);
+
+    // Anyone can call bump(keys); valid keys are extended, missing keys are ignored.
+    let keys = soroban_sdk::vec![&env, DataKey::Vest(vest_id), DataKey::Vest(999)];
+    let bumped = client.bump(&keys);
+    assert_eq!(bumped, 1);
+
+    // After bump, entry is no longer nearing expiry within the small threshold.
+    let after_bump = client.entries_nearing_expiry(&beneficiary, &1_000);
+    assert_eq!(after_bump.len(), 0);
+}

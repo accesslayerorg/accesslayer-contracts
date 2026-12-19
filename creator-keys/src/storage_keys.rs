@@ -231,6 +231,21 @@ pub enum DataKey {
     UniqueTraderCount(Address),
     /// Per-creator per-wallet flag: true if this wallet has ever traded.
     HasTraded(Address, Address),
+    // ── Hardened governance v2 (additive; v1 keys above are unchanged) ──
+    /// Canonical v2 governance action record keyed by its 32-byte hash.
+    GovActionRecord(BytesN<32>),
+    /// Per-proposer monotonic nonce used to derive collision-free action ids.
+    GovActionNonce(Address),
+    /// `(target, selector)` allowlist rule; stored value is `bool` (allowed).
+    GovPolicyRule(Address, BytesN<4>),
+    /// `true` once the first policy update has been executed (enforcement on).
+    GovPolicyEnabled,
+    /// The single policy update currently awaiting its timelock delay.
+    GovPolicyUpdate,
+    /// Versioned multisig configuration for v2 governance actions.
+    GovMultisigConfig,
+    /// `(action_hash, approver)` -> versioned approval snapshot.
+    GovMultisigApproval(BytesN<32>, Address),
     /// LP contract address for liquidity pool routing.
     LpContractAddress,
     /// LP allocation percentage in basis points for liquidity pool routing.
@@ -404,6 +419,19 @@ pub enum FeatureKey {
     MergeProposal(u32),
     MergeVote(u32, Address),
     MergeSnapshotWeight(u32, Address),
+    /// Proposal-time liquid balance per source/target key and holder. Additive
+    /// migration key used to reject execution against stale merge snapshots.
+    MergeSnapshotBalance(u32, Address, Address),
+    /// Proposal-time staked balance per source/target key and holder.
+    MergeSnapshotStakedBalance(u32, Address, Address),
+    /// Proposal-time lock state for position-based staking per holder/key.
+    MergeSnapshotStakePositions(u32, Address, Address),
+    /// Proposal-time aggregate reward accounting per key.
+    MergeSnapshotRewardPool(u32, Address),
+    /// Proposal-time simple-staking aggregate per key.
+    MergeSnapshotTotalStaked(u32, Address),
+    /// Proposal-time simple-staking unlock ledger per holder/key.
+    MergeSnapshotStakeUnlock(u32, Address, Address),
     MergeHolders(u32),
     /// Configured XLM Stellar Asset Contract address.
     XlmTokenAddress,

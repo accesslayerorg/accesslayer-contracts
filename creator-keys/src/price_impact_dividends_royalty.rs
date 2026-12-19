@@ -48,9 +48,9 @@ pub fn set_max_price_impact_limit(
     max_impact_bps: u32,
 ) -> Result<(), ContractError> {
     creator.require_auth();
-    if max_impact_bps > 5000 {
-        // Maximum 50% impact cap
-        return Err(ContractError::InvalidFeeConfig);
+    if max_impact_bps > crate::bounds::PRICE_IMPACT_LIMIT_BPS_MAX {
+        // Maximum 50% impact cap (#1406)
+        return Err(ContractError::ParameterOutOfBounds);
     }
 
     let config = PriceImpactConfig {
@@ -219,9 +219,9 @@ pub fn set_secondary_transfer_royalty(
     royalty_bps: u32,
 ) -> Result<(), ContractError> {
     creator.require_auth();
-    if royalty_bps > 3000 {
-        // Max 30% upper bound
-        return Err(ContractError::InvalidFeeConfig);
+    if royalty_bps > crate::bounds::SECONDARY_TRANSFER_ROYALTY_BPS_MAX {
+        // Max 30% upper bound (#1406)
+        return Err(ContractError::ParameterOutOfBounds);
     }
 
     env.growing().set(

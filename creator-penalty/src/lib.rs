@@ -35,6 +35,9 @@ enum Key {
 #[contract]
 pub struct CreatorPenaltyContract;
 
+#[cfg(test)]
+mod test;
+
 #[contractimpl]
 impl CreatorPenaltyContract {
     pub fn initialize(e: Env, admin: Address) -> Result<(), Error> {

@@ -87,21 +87,13 @@ pub const CURRENT_SCHEMA_VERSION: u32 = 1;
 /// upgrade before interacting with the contract.
 pub const MIN_SCHEMA_VERSION: u32 = 1;
 
-pub const HANDLE_LEN_MIN: u32 = 3;
-
-pub const HANDLE_LEN_MAX: u32 = 32;
-
-/// Maximum byte-length of the `name` field in [`KeyMetadata`].
-pub const METADATA_NAME_MAX_LEN: u32 = 64;
-
-/// Maximum byte-length of the `symbol` field in [`KeyMetadata`].
-pub const METADATA_SYMBOL_MAX_LEN: u32 = 12;
-
-/// Maximum byte-length of the `description` field in [`KeyMetadata`].
-pub const METADATA_DESCRIPTION_MAX_LEN: u32 = 256;
-
-/// Maximum byte-length of the `image_cid` field in [`KeyMetadata`].
-pub const METADATA_IMAGE_CID_MAX_LEN: u32 = 256;
+/// Length and format limits for user-supplied strings (#1405). The values live in
+/// the `common` crate, so every contract shares one definition; they are listed in
+/// `docs/STRING_LIMITS.md`.
+pub use common::limits::{
+    HANDLE_LEN_MAX, HANDLE_LEN_MIN, METADATA_DESCRIPTION_MAX_LEN, METADATA_IMAGE_CID_MAX_LEN,
+    METADATA_NAME_MAX_LEN, METADATA_SYMBOL_MAX_LEN, REASON_MAX_LEN,
+};
 
 /// Backward-compatible alias for [`METADATA_DESCRIPTION_MAX_LEN`].
 pub const METADATA_BIO_MAX_LEN: u32 = METADATA_DESCRIPTION_MAX_LEN;
@@ -138,6 +130,39 @@ pub const MAX_BATCH_SELL_SIZE: usize = 5;
 ///
 /// Larger lists revert with [`ContractError::BatchTransferSizeExceeded`].
 pub const MAX_BATCH_TRANSFER_SIZE: u32 = 10;
+
+/// Hard bounds for admin-configurable parameters (#1406). Every value here is
+/// listed in `docs/PARAMETER_BOUNDS.md`, which must be kept in step with this module.
+///
+/// The figures are proposals for maintainer review. Changing one is a policy
+/// decision, not a refactor.
+pub mod bounds {
+    /// Maximum protocol fee, in basis points (10%). Previously 100%.
+    pub const PROTOCOL_FEE_BPS_MAX: u32 = 1_000;
+    /// Maximum creator fee plus protocol fee, in basis points (20%).
+    pub const COMBINED_FEE_BPS_MAX: u32 = 2_000;
+    /// Maximum referral fee, in basis points (10%).
+    pub const REFERRAL_FEE_BPS_MAX: u32 = 1_000;
+    /// Maximum early-exit penalty, in basis points (50%).
+    pub const EARLY_EXIT_PENALTY_BPS_MAX: u32 = 5_000;
+    /// Maximum lockup duration, in seconds (365 days). Longer lockups effectively
+    /// block exits, so they are refused.
+    pub const LOCKUP_DURATION_SECS_MAX: u64 = 31_536_000;
+    /// Maximum creator royalty, in basis points (25%). Unchanged value; now named.
+    pub const CREATOR_ROYALTY_BPS_MAX: u32 = 2_500;
+    /// Maximum secondary-transfer royalty, in basis points (30%). Unchanged value; now named.
+    pub const SECONDARY_TRANSFER_ROYALTY_BPS_MAX: u32 = 3_000;
+    /// Maximum price-impact limit, in basis points (50%). Unchanged value; now named.
+    pub const PRICE_IMPACT_LIMIT_BPS_MAX: u32 = 5_000;
+    /// Maximum poll quorum, in basis points (50%). Unchanged value; now named.
+    pub const QUORUM_BPS_MAX: u32 = 5_000;
+    /// Maximum oracle staleness threshold, in seconds (7 days). Proposed: previously unbounded.
+    pub const ORACLE_STALENESS_SECS_MAX: u64 = 604_800;
+    /// Maximum LP allocation, in basis points (50%). Proposed: previously 100%.
+    pub const LP_ALLOCATION_BPS_MAX: u32 = 5_000;
+    /// Maximum vault tolerance, in basis points (50%). Proposed: previously 100%.
+    pub const VAULT_TOLERANCE_BPS_MAX: u32 = 5_000;
+}
 
 /// Maximum royalty fee basis points (5%).
 pub const MAX_ROYALTY_BPS: u32 = 500;

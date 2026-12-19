@@ -180,7 +180,9 @@ pub fn place_bid(
             .ok_or(ContractError::Overflow)?;
         auction
             .highest_bid
-            .checked_add(increment)
+            // A zero configured increment or integer rounding must not allow
+            // equal-price bids to replace the first accepted bidder.
+            .checked_add(increment.max(1))
             .ok_or(ContractError::Overflow)?
     };
 

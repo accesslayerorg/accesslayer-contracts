@@ -558,12 +558,29 @@ pub fn assert_metadata_field_length(
     Ok(())
 }
 
+/// Checks a key symbol's characters. The length is checked first, so the buffer below fits (#1405).
+fn assert_symbol_format(symbol: &String) -> Result<(), ContractError> {
+    let len = symbol.len() as usize;
+    let mut bytes = [0u8; METADATA_SYMBOL_MAX_LEN as usize];
+    symbol.copy_into_slice(&mut bytes[..len]);
+    if bytes[..len]
+        .iter()
+        .any(|byte| !common::limits::is_valid_symbol_byte(*byte))
+    {
+        return Err(ContractError::InvalidSymbolCharacter);
+    }
+    Ok(())
+}
+
 /// Validates a complete [`KeyMetadata`] payload.
 ///
 /// Rejects empty `name` and `symbol`, and enforces per-field byte-length limits.
 pub fn validate_key_metadata(metadata: &KeyMetadata) -> Result<(), ContractError> {
     if metadata.name.is_empty() || metadata.symbol.is_empty() {
         return Err(ContractError::DisplayNameEmpty);
+    }
+    if metadata.symbol.len() <= METADATA_SYMBOL_MAX_LEN {
+        assert_symbol_format(&metadata.symbol)?;
     }
     assert_metadata_field_length(
         &metadata.name,
@@ -3989,8 +4006,8 @@ pub fn set_vault_tolerance_bps(
 ) -> Result<(), ContractError> {
     admin.require_auth();
     assert_is_admin_or_governance(&env, &admin)?;
-    if tol > fee::BPS_MAX {
-        return Err(ContractError::InvalidTargetWeights);
+    if tol > bounds::VAULT_TOLERANCE_BPS_MAX {
+        return Err(ContractError::ParameterOutOfBounds);
     }
     env.storage()
         .persistent()

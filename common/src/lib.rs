@@ -1,11 +1,15 @@
 #![no_std]
 
-use soroban_sdk::{contractclient, symbol_short, token::TokenClient, Address, Bytes, Env, Symbol};
+use soroban_sdk::{
+    contractclient, contracttype, symbol_short, token::TokenClient, Address, Bytes, Env, Symbol,
+};
 
 pub mod guard;
 pub mod keys;
+pub mod limits;
 pub mod math;
 pub mod time;
+pub mod ttl;
 
 /// Error returned when a token transfer delivers a different amount than expected.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -75,4 +79,25 @@ pub fn require_all_positive(amounts: &[i128]) -> Result<(), NonPositiveAmountErr
         require_positive_amount(*amount)?;
     }
     Ok(())
+}
+
+/// Canonical fee split configuration across protocol destinations (sum = 10,000 bps).
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FeeSplit {
+    pub treasury_bps: u32,
+    pub lp_bps: u32,
+    pub staking_bps: u32,
+}
+
+/// Canonical fee collection interface for protocol fee routing.
+#[contractclient(name = "FeeCollectorClient")]
+pub trait FeeCollector {
+    fn collect_fee(env: Env, caller: Address, key_id: Address, amount: i128);
+}
+
+/// Push-payment callback interface for fee destinations withdrawing from the treasury.
+#[contractclient(name = "FeeReceiverClient")]
+pub trait FeeReceiver {
+    fn receive_fee(env: Env, amount: i128);
 }

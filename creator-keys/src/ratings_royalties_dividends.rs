@@ -138,9 +138,9 @@ pub fn set_creator_royalty(
     royalty_bps: u32,
 ) -> Result<(), ContractError> {
     creator.require_auth();
-    if royalty_bps > 2500 {
-        // Max 25% royalty bound
-        return Err(ContractError::InvalidFeeConfig);
+    if royalty_bps > crate::bounds::CREATOR_ROYALTY_BPS_MAX {
+        // Max 25% royalty bound (#1406)
+        return Err(ContractError::ParameterOutOfBounds);
     }
     env.growing().set(
         &DevPeterDataKey::CreatorRoyaltyBps(creator.clone()),

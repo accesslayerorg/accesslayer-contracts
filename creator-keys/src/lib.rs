@@ -74,6 +74,7 @@ pub mod curve_subscriptions_swaps;
 pub mod dynamic_fees;
 pub mod emergency_pause;
 pub mod key_merge;
+pub mod payouts;
 pub mod performance_bonds;
 pub mod tipping;
 
@@ -102,11 +103,17 @@ pub mod trading_primitives;
 pub use proxy::{BondingCurveProxy, BondingCurveProxyClient};
 pub mod vote_delegation;
 pub use vote_delegation::VoteDelegationKey;
+pub mod governance_v2;
+// Hardened governance v2 types re-exported at crate root so clients can import
+// them alongside the legacy timelock types. v1 structures are untouched.
+pub use governance_v2::{
+    hash_action, ActionRecordV2, ActionState, CancellationReason, GovernanceActionV2,
+    GovernanceError, MultisigApprovalV2, MultisigConfigV2, PolicyRule, PolicyUpdate,
+};
 
 pub mod test_feature_impl;
 pub mod test_issues_1086_1087_1088_1093;
 pub mod test_new_features;
-
 // New features for issues #1283-#1286
 pub mod badge_access_control;
 pub mod basket_tokens;
@@ -167,11 +174,10 @@ pub mod fee {
     /// Largest amount whose direct product with any valid basis-point rate fits in `i128`.
     pub const MAX_SAFE_AMOUNT: i128 = crate::math::MAX_SAFE_AMOUNT;
 
-    /// Maximum protocol share when configuring fees via [`assert_valid_fee_bps`].
-    ///
-    /// Caps the on-chain configured protocol take at 50% so fee settings stay within
-    /// expected economic bounds before they affect market logic.
-    pub const PROTOCOL_BPS_MAX: u32 = 10_000;
+    /// Maximum protocol share when configuring fees via [`assert_valid_fee_bps`]
+    /// (#1406). Taken from [`crate::bounds`]. Before #1406 this was 10 000 (100%),
+    /// although the doc comment said 50%.
+    pub const PROTOCOL_BPS_MAX: u32 = crate::bounds::PROTOCOL_FEE_BPS_MAX;
 
     #[derive(Clone, Eq, PartialEq)]
     #[contracttype]
@@ -188,7 +194,7 @@ pub mod fee {
         let Some(sum) = creator_bps.checked_add(protocol_bps) else {
             return false;
         };
-        sum != 0 && sum <= BPS_MAX
+        sum != 0 && sum <= crate::bounds::COMBINED_FEE_BPS_MAX
     }
 
     /// Shared guard for fee config updates that need structured contract errors.
@@ -197,10 +203,13 @@ pub mod fee {
             return Err(ContractError::ProtocolFeeExceedsCap);
         }
         let Some(sum) = creator_bps.checked_add(protocol_bps) else {
-            return Err(ContractError::InvalidFeeConfig);
+            return Err(ContractError::ParameterOutOfBounds);
         };
-        if sum == 0 || sum > BPS_MAX {
+        if sum == 0 {
             return Err(ContractError::InvalidFeeConfig);
+        }
+        if sum > crate::bounds::COMBINED_FEE_BPS_MAX {
+            return Err(ContractError::ParameterOutOfBounds);
         }
         Ok(())
     }
@@ -353,7 +362,7 @@ pub mod constants {
     pub mod storage {
         use super::{creator_key, key_balance_key, DataKey};
         use crate::StakingKey;
-        use soroban_sdk::Address;
+        use soroban_sdk::{Address, BytesN};
 
         pub const FEE_CONFIG: DataKey = DataKey::FeeConfig;
         pub const KEY_PRICE: DataKey = DataKey::KeyPrice;
@@ -760,6 +769,28 @@ pub mod constants {
         /// timelocked upgrade identified by `action_id`.
         pub fn upgrade_approval_vote(admin: &Address, action_id: u32) -> DataKey {
             DataKey::UpgradeApprovalVote(admin.clone(), action_id)
+        }
+
+        // ── Hardened governance v2 storage keys ──────────────────────────────
+
+        pub fn gov_action_record(action_hash: &BytesN<32>) -> DataKey {
+            DataKey::GovActionRecord(action_hash.clone())
+        }
+
+        pub fn gov_action_nonce(proposer: &Address) -> DataKey {
+            DataKey::GovActionNonce(proposer.clone())
+        }
+
+        pub fn gov_policy_rule(target: &Address, selector: &BytesN<4>) -> DataKey {
+            DataKey::GovPolicyRule(target.clone(), selector.clone())
+        }
+
+        pub const GOV_POLICY_ENABLED: DataKey = DataKey::GovPolicyEnabled;
+        pub const GOV_POLICY_UPDATE: DataKey = DataKey::GovPolicyUpdate;
+        pub const GOV_MULTISIG_CONFIG: DataKey = DataKey::GovMultisigConfig;
+
+        pub fn gov_multisig_approval(action_hash: &BytesN<32>, approver: &Address) -> DataKey {
+            DataKey::GovMultisigApproval(action_hash.clone(), approver.clone())
         }
 
         pub fn vault_shares(creator: &Address, holder: &Address) -> DataKey {
@@ -3591,7 +3622,7 @@ impl CreatorKeysContract {
         }
 
         // Reject reason strings longer than 256 bytes.
-        if reason.len() > 256 {
+        if reason.len() > REASON_MAX_LEN {
             return Err(ContractError::BioTooLong);
         }
 
@@ -3889,7 +3920,7 @@ impl CreatorKeysContract {
         if notice_period_days == 0 || notice_period_days > MAX_DEPRECATION_NOTICE_DAYS {
             return Err(ContractError::InvalidNoticePeriod);
         }
-        if reason.len() > 256 {
+        if reason.len() > REASON_MAX_LEN {
             return Err(ContractError::BioTooLong);
         }
 
@@ -4119,7 +4150,7 @@ impl CreatorKeysContract {
         if buyback_price <= 0 {
             return Err(ContractError::NotPositiveAmount);
         }
-        if reason.len() > 256 {
+        if reason.len() > REASON_MAX_LEN {
             return Err(ContractError::BioTooLong);
         }
 
@@ -7798,7 +7829,34 @@ impl CreatorKeysContract {
             .persistent()
             .set(&constants::storage::LP_CONTRACT_ADDRESS, &lp_address);
         extend_key_ttl_to_full_window(&env, &constants::storage::LP_CONTRACT_ADDRESS);
+        env.events().publish(
+            (soroban_sdk::symbol_short!("addr_chg"), Symbol::new(&env, "lp_contract")),
+            lp_address,
+        );
         Ok(())
+    }
+
+    /// Read-only view: the LP contract address (#1407). `None` until configured.
+    pub fn get_lp_contract_address(env: Env) -> Option<Address> {
+        env.storage()
+            .persistent()
+            .get(&constants::storage::LP_CONTRACT_ADDRESS)
+    }
+
+    /// Read-only view: the XLM token address used for performance bonds (#1407).
+    pub fn get_xlm_token_address(env: Env) -> Option<Address> {
+        performance_bonds::get_xlm_token_address(&env)
+    }
+
+    /// Claims the caller's deferred payout in `token` (#1404). The transfer must succeed:
+    /// a recipient that still cannot receive it keeps the amount deferred.
+    pub fn claim_unpaid(env: Env, recipient: Address, token: Address) -> Result<i128, ContractError> {
+        payouts::claim_deferred(&env, recipient, token)
+    }
+
+    /// Read-only view: the amount deferred for `recipient` in `token` (#1404).
+    pub fn get_deferred_payout(env: Env, recipient: Address, token: Address) -> i128 {
+        payouts::get_deferred_payout(&env, &recipient, &token)
     }
 
     /// Sets the LP allocation percentage in basis points.
@@ -7823,8 +7881,8 @@ impl CreatorKeysContract {
         admin.require_auth();
         assert_is_admin(&env, &admin)?;
 
-        if allocation_bps > fee::BPS_MAX {
-            return Err(ContractError::InvalidFeeConfig);
+        if allocation_bps > bounds::LP_ALLOCATION_BPS_MAX {
+            return Err(ContractError::ParameterOutOfBounds);
         }
 
         env.storage()
@@ -7893,8 +7951,12 @@ impl CreatorKeysContract {
     ///
     /// Only callable by an authorized admin. Stores the treasury address used
     /// for protocol fee routing.
-    pub fn set_treasury_address(env: Env, admin: Address, treasury: Address) {
+    /// Admin only. Points protocol fees at `treasury` (#1407). Before this change
+    /// any caller who authorised itself could set it; the admin check is now enforced.
+    pub fn set_treasury_address(env: Env, admin: Address, treasury: Address) -> Result<(), ContractError> {
         admin.require_auth();
+        assert_is_admin(&env, &admin)?;
+        validate_non_zero_address(&env, &treasury)?;
         if env
             .storage()
             .persistent()
@@ -7902,12 +7964,17 @@ impl CreatorKeysContract {
             .as_ref()
             == Some(&treasury)
         {
-            return;
+            return Ok(());
         }
         env.storage()
             .persistent()
             .set(&constants::storage::TREASURY_ADDRESS, &treasury);
         extend_key_ttl_to_full_window(&env, &constants::storage::TREASURY_ADDRESS);
+        env.events().publish(
+            (soroban_sdk::symbol_short!("addr_chg"), Symbol::new(&env, "treasury")),
+            treasury,
+        );
+        Ok(())
     }
 
     /// Read-only view: returns the current protocol treasury address.
@@ -8120,8 +8187,8 @@ impl CreatorKeysContract {
         validate_non_zero_address(&env, &treasury)?;
 
         let resolved_bps = fee_bps.unwrap_or(DEFAULT_PROTOCOL_FEE_BPS);
-        if resolved_bps > fee::BPS_MAX {
-            return Err(ContractError::InvalidFeeConfig);
+        if resolved_bps > bounds::PROTOCOL_FEE_BPS_MAX {
+            return Err(ContractError::ParameterOutOfBounds);
         }
 
         env.storage()
@@ -8242,6 +8309,10 @@ impl CreatorKeysContract {
             .persistent()
             .set(&constants::storage::ADMIN_ADDRESS, &new_admin);
         extend_key_ttl_to_full_window(&env, &constants::storage::ADMIN_ADDRESS);
+        env.events().publish(
+            (soroban_sdk::symbol_short!("addr_chg"), Symbol::new(&env, "protocol_admin")),
+            new_admin,
+        );
         Ok(())
     }
 
@@ -9886,6 +9957,9 @@ impl CreatorKeysContract {
         assert_is_admin(&env, &admin)?;
         if duration_secs == 0 {
             return Err(ContractError::NotPositiveAmount);
+        }
+        if duration_secs > bounds::LOCKUP_DURATION_SECS_MAX {
+            return Err(ContractError::ParameterOutOfBounds);
         }
         env.storage()
             .persistent()
@@ -12502,8 +12576,8 @@ impl CreatorKeysContract {
     pub fn set_referral_fee_bps(env: Env, admin: Address, bps: u32) -> Result<(), ContractError> {
         admin.require_auth();
         assert_is_admin(&env, &admin)?;
-        if bps > fee::BPS_MAX {
-            return Err(ContractError::InvalidFeeConfig);
+        if bps > bounds::REFERRAL_FEE_BPS_MAX {
+            return Err(ContractError::ParameterOutOfBounds);
         }
         let key = constants::storage::referral_fee_bps();
         env.storage().persistent().set(&key, &bps);
@@ -13135,7 +13209,7 @@ impl CreatorKeysContract {
             return Err(PollError::Unauthorized);
         }
 
-        if quorum_bps > 5000 {
+        if quorum_bps > bounds::QUORUM_BPS_MAX {
             return Err(PollError::QuorumTooHigh);
         }
         if quorum_bps < 100 {
@@ -14277,6 +14351,27 @@ impl CreatorKeysContract {
             .map(|scaled| scaled / 10_000)
     }
 
+    fn read_merge_stake_positions(
+        env: &Env,
+        key_id: &Address,
+        holder: &Address,
+    ) -> Vec<StakePosition> {
+        let next_stake_id: u32 = env
+            .storage()
+            .persistent()
+            .get(&constants::storage::next_stake_id(key_id, holder))
+            .unwrap_or(0);
+        let mut positions = Vec::new(env);
+        for stake_id in 0..next_stake_id {
+            if let Some(position) = env.storage().persistent().get::<_, StakePosition>(
+                &constants::storage::staking_position(key_id, holder, stake_id),
+            ) {
+                positions.push_back(position);
+            }
+        }
+        positions
+    }
+
     fn scale_merge_stakes(
         env: &Env,
         source: &Address,
@@ -14386,6 +14481,13 @@ impl CreatorKeysContract {
         {
             return Err(ContractError::InvalidFeeConfig);
         }
+        if env.storage().persistent().has(
+            &key_ownership_transfer::OwnershipDataKey::ActiveProposal(key_a.clone()),
+        ) || env.storage().persistent().has(
+            &key_ownership_transfer::OwnershipDataKey::ActiveProposal(key_b.clone()),
+        ) {
+            return Err(ContractError::ActionNotPending);
+        }
         let profile_a = read_registered_creator_profile(&env, &key_a)?;
         let profile_b = read_registered_creator_profile(&env, &key_b)?;
         let total_supply = u64::from(profile_a.supply)
@@ -14416,6 +14518,11 @@ impl CreatorKeysContract {
                 holders.push_back(holder);
             }
         }
+        if vote_delegation::key_has_active_delegations(&env, &key_a)
+            || vote_delegation::key_has_active_delegations(&env, &key_b)
+        {
+            return Err(ContractError::ActionNotPending);
+        }
         let proposal = MergeProposal {
             proposal_id,
             key_a: key_a.clone(),
@@ -14428,6 +14535,30 @@ impl CreatorKeysContract {
             total_supply,
             executed: false,
         };
+        for key_id in [&key_a, &key_b] {
+            let reward_pool: StakingRewardsState = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::staking_rewards_pool(key_id))
+                .unwrap_or(StakingRewardsState {
+                    pool: 0,
+                    total_staked: 0,
+                    total_weight: 0,
+                });
+            let total_staked: u32 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::total_staked(key_id))
+                .unwrap_or(0);
+            env.storage().persistent().set(
+                &FeatureKey::MergeSnapshotRewardPool(proposal_id, key_id.clone()),
+                &reward_pool,
+            );
+            env.storage().persistent().set(
+                &FeatureKey::MergeSnapshotTotalStaked(proposal_id, key_id.clone()),
+                &total_staked,
+            );
+        }
         for holder in holders.iter() {
             let balance_a: u32 = env
                 .storage()
@@ -14443,9 +14574,58 @@ impl CreatorKeysContract {
                 .checked_add(u64::from(balance_b))
                 .ok_or(ContractError::Overflow)?;
             env.storage().persistent().set(
-                &FeatureKey::MergeSnapshotWeight(proposal_id, holder),
+                &FeatureKey::MergeSnapshotWeight(proposal_id, holder.clone()),
                 &weight,
             );
+            env.storage().persistent().set(
+                &FeatureKey::MergeSnapshotBalance(proposal_id, key_a.clone(), holder.clone()),
+                &balance_a,
+            );
+            env.storage().persistent().set(
+                &FeatureKey::MergeSnapshotBalance(proposal_id, key_b.clone(), holder.clone()),
+                &balance_b,
+            );
+            let staked_a: u32 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::staked_balance(&key_a, &holder))
+                .unwrap_or(0);
+            let staked_b: u32 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::staked_balance(&key_b, &holder))
+                .unwrap_or(0);
+            env.storage().persistent().set(
+                &FeatureKey::MergeSnapshotStakedBalance(proposal_id, key_a.clone(), holder.clone()),
+                &staked_a,
+            );
+            env.storage().persistent().set(
+                &FeatureKey::MergeSnapshotStakedBalance(proposal_id, key_b.clone(), holder.clone()),
+                &staked_b,
+            );
+            for key_id in [&key_a, &key_b] {
+                env.storage().persistent().set(
+                    &FeatureKey::MergeSnapshotStakePositions(
+                        proposal_id,
+                        key_id.clone(),
+                        holder.clone(),
+                    ),
+                    &Self::read_merge_stake_positions(&env, key_id, &holder),
+                );
+                let unlock_ledger: u32 = env
+                    .storage()
+                    .persistent()
+                    .get(&constants::storage::stake_unlock_ledger(key_id, &holder))
+                    .unwrap_or(0);
+                env.storage().persistent().set(
+                    &FeatureKey::MergeSnapshotStakeUnlock(
+                        proposal_id,
+                        key_id.clone(),
+                        holder.clone(),
+                    ),
+                    &unlock_ledger,
+                );
+            }
         }
         env.storage()
             .persistent()
@@ -14482,6 +14662,13 @@ impl CreatorKeysContract {
             .get(&proposal_key)
             .ok_or(ContractError::ProposalNotFound)?;
         if proposal.executed {
+            return Err(ContractError::ActionNotPending);
+        }
+        if env.storage().persistent().has(
+            &key_ownership_transfer::OwnershipDataKey::ActiveProposal(proposal.key_a.clone()),
+        ) || env.storage().persistent().has(
+            &key_ownership_transfer::OwnershipDataKey::ActiveProposal(proposal.key_b.clone()),
+        ) {
             return Err(ContractError::ActionNotPending);
         }
         let weight: u64 = env
@@ -14555,6 +14742,13 @@ impl CreatorKeysContract {
         if proposal.executed {
             return Err(ContractError::ActionNotPending);
         }
+        if env.storage().persistent().has(
+            &key_ownership_transfer::OwnershipDataKey::ActiveProposal(proposal.key_a.clone()),
+        ) || env.storage().persistent().has(
+            &key_ownership_transfer::OwnershipDataKey::ActiveProposal(proposal.key_b.clone()),
+        ) {
+            return Err(ContractError::ActionNotPending);
+        }
         if u128::from(proposal.votes_for) * 10_000 < u128::from(proposal.total_supply) * 6_600 {
             return Err(ContractError::Unauthorized);
         }
@@ -14565,6 +14759,167 @@ impl CreatorKeysContract {
             .persistent()
             .get(&FeatureKey::MergeHolders(proposal_id))
             .ok_or(ContractError::NoKeyHolders)?;
+        if vote_delegation::key_has_active_delegations(&env, &proposal.key_a)
+            || vote_delegation::key_has_active_delegations(&env, &proposal.key_b)
+        {
+            return Err(ContractError::ActionNotPending);
+        }
+        for key_id in [&proposal.key_a, &proposal.key_b] {
+            let reward_pool: StakingRewardsState = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::staking_rewards_pool(key_id))
+                .unwrap_or(StakingRewardsState {
+                    pool: 0,
+                    total_staked: 0,
+                    total_weight: 0,
+                });
+            let total_staked: u32 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::total_staked(key_id))
+                .unwrap_or(0);
+            let snapshot_reward_pool: Option<StakingRewardsState> =
+                env.storage()
+                    .persistent()
+                    .get(&FeatureKey::MergeSnapshotRewardPool(
+                        proposal_id,
+                        key_id.clone(),
+                    ));
+            let snapshot_total_staked: Option<u32> =
+                env.storage()
+                    .persistent()
+                    .get(&FeatureKey::MergeSnapshotTotalStaked(
+                        proposal_id,
+                        key_id.clone(),
+                    ));
+            if snapshot_reward_pool != Some(reward_pool)
+                || snapshot_total_staked != Some(total_staked)
+            {
+                return Err(ContractError::ActionNotPending);
+            }
+        }
+        // A vote authorizes the exact holder set and per-key balances observed
+        // at proposal time. Trading/transfers after the vote invalidate the
+        // proposal; a fresh proposal is required rather than silently merging
+        // balances that were never represented in the vote snapshot.
+        let current_supply = u64::from(profile_a.supply)
+            .checked_add(u64::from(profile_b.supply))
+            .ok_or(ContractError::Overflow)?;
+        if current_supply != proposal.total_supply {
+            return Err(ContractError::ActionNotPending);
+        }
+        let mut current_holders = env
+            .storage()
+            .persistent()
+            .get::<_, Vec<Address>>(&constants::storage::holder_registry(&proposal.key_a))
+            .unwrap_or(Vec::new(&env));
+        for holder in env
+            .storage()
+            .persistent()
+            .get::<_, Vec<Address>>(&constants::storage::holder_registry(&proposal.key_b))
+            .unwrap_or(Vec::new(&env))
+            .iter()
+        {
+            if !current_holders.contains(&holder) {
+                current_holders.push_back(holder);
+            }
+        }
+        if current_holders.len() != holders.len() {
+            return Err(ContractError::ActionNotPending);
+        }
+        for holder in holders.iter() {
+            if !current_holders.contains(&holder) {
+                return Err(ContractError::ActionNotPending);
+            }
+            let balance_a_key = constants::storage::holder_balance_key(&proposal.key_a, &holder);
+            let balance_b_key = constants::storage::holder_balance_key(&proposal.key_b, &holder);
+            let balance_a: u32 = env.storage().persistent().get(&balance_a_key).unwrap_or(0);
+            let balance_b: u32 = env.storage().persistent().get(&balance_b_key).unwrap_or(0);
+            let snapshot_a: Option<u32> =
+                env.storage()
+                    .persistent()
+                    .get(&FeatureKey::MergeSnapshotBalance(
+                        proposal_id,
+                        proposal.key_a.clone(),
+                        holder.clone(),
+                    ));
+            let snapshot_b: Option<u32> =
+                env.storage()
+                    .persistent()
+                    .get(&FeatureKey::MergeSnapshotBalance(
+                        proposal_id,
+                        proposal.key_b.clone(),
+                        holder.clone(),
+                    ));
+            if snapshot_a != Some(balance_a) || snapshot_b != Some(balance_b) {
+                return Err(ContractError::ActionNotPending);
+            }
+            let staked_a: u32 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::staked_balance(
+                    &proposal.key_a,
+                    &holder,
+                ))
+                .unwrap_or(0);
+            let staked_b: u32 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::staked_balance(
+                    &proposal.key_b,
+                    &holder,
+                ))
+                .unwrap_or(0);
+            let snapshot_staked_a: Option<u32> =
+                env.storage()
+                    .persistent()
+                    .get(&FeatureKey::MergeSnapshotStakedBalance(
+                        proposal_id,
+                        proposal.key_a.clone(),
+                        holder.clone(),
+                    ));
+            let snapshot_staked_b: Option<u32> =
+                env.storage()
+                    .persistent()
+                    .get(&FeatureKey::MergeSnapshotStakedBalance(
+                        proposal_id,
+                        proposal.key_b.clone(),
+                        holder.clone(),
+                    ));
+            if snapshot_staked_a != Some(staked_a) || snapshot_staked_b != Some(staked_b) {
+                return Err(ContractError::ActionNotPending);
+            }
+            for key_id in [&proposal.key_a, &proposal.key_b] {
+                let positions = Self::read_merge_stake_positions(&env, key_id, &holder);
+                let snapshot_positions: Option<Vec<StakePosition>> = env
+                    .storage()
+                    .persistent()
+                    .get(&FeatureKey::MergeSnapshotStakePositions(
+                        proposal_id,
+                        key_id.clone(),
+                        holder.clone(),
+                    ));
+                let unlock_ledger: u32 = env
+                    .storage()
+                    .persistent()
+                    .get(&constants::storage::stake_unlock_ledger(key_id, &holder))
+                    .unwrap_or(0);
+                let snapshot_unlock_ledger: Option<u32> =
+                    env.storage()
+                        .persistent()
+                        .get(&FeatureKey::MergeSnapshotStakeUnlock(
+                            proposal_id,
+                            key_id.clone(),
+                            holder.clone(),
+                        ));
+                if snapshot_positions != Some(positions)
+                    || snapshot_unlock_ledger != Some(unlock_ledger)
+                {
+                    return Err(ContractError::ActionNotPending);
+                }
+            }
+        }
         let mut merged_supply = 0u32;
         for holder in holders.iter() {
             let balance_a_key = constants::storage::holder_balance_key(&proposal.key_a, &holder);
@@ -14626,6 +14981,19 @@ impl CreatorKeysContract {
                 env.storage().persistent().remove(&staked_a_key);
             }
             env.storage().persistent().remove(&staked_b_key);
+            let unlock_a_key = constants::storage::stake_unlock_ledger(&proposal.key_a, &holder);
+            let unlock_b_key = constants::storage::stake_unlock_ledger(&proposal.key_b, &holder);
+            let unlock_a: u32 = env.storage().persistent().get(&unlock_a_key).unwrap_or(0);
+            let unlock_b: u32 = env.storage().persistent().get(&unlock_b_key).unwrap_or(0);
+            let merged_unlock = unlock_a.max(unlock_b);
+            if new_staked_a > 0 && merged_unlock > 0 {
+                env.storage()
+                    .persistent()
+                    .set(&unlock_a_key, &merged_unlock);
+            } else {
+                env.storage().persistent().remove(&unlock_a_key);
+            }
+            env.storage().persistent().remove(&unlock_b_key);
             Self::scale_merge_stakes(
                 &env,
                 &proposal.key_a,
@@ -14641,6 +15009,33 @@ impl CreatorKeysContract {
                 proposal.ratio_b_bps,
             )?;
         }
+
+        let total_staked_a_key = constants::storage::total_staked(&proposal.key_a);
+        let total_staked_b_key = constants::storage::total_staked(&proposal.key_b);
+        let simple_staked_a: u32 = env
+            .storage()
+            .persistent()
+            .get(&total_staked_a_key)
+            .unwrap_or(0);
+        let simple_staked_b: u32 = env
+            .storage()
+            .persistent()
+            .get(&total_staked_b_key)
+            .unwrap_or(0);
+        let merged_simple_staked = Self::scale_merge_u32(simple_staked_a, proposal.ratio_a_bps)?
+            .checked_add(Self::scale_merge_u32(
+                simple_staked_b,
+                proposal.ratio_b_bps,
+            )?)
+            .ok_or(ContractError::Overflow)?;
+        if merged_simple_staked > 0 {
+            env.storage()
+                .persistent()
+                .set(&total_staked_a_key, &merged_simple_staked);
+        } else {
+            env.storage().persistent().remove(&total_staked_a_key);
+        }
+        env.storage().persistent().remove(&total_staked_b_key);
 
         profile_a.supply = merged_supply;
         profile_a.holder_count = holders
@@ -15532,6 +15927,10 @@ impl CreatorKeysContract {
             .persistent()
             .set(&constants::storage::ORACLE_ADDRESS, &oracle);
         extend_key_ttl_to_full_window(&env, &constants::storage::ORACLE_ADDRESS);
+        env.events().publish(
+            (soroban_sdk::symbol_short!("addr_chg"), Symbol::new(&env, "oracle")),
+            oracle,
+        );
         Ok(())
     }
 
@@ -15558,6 +15957,9 @@ impl CreatorKeysContract {
 
         if threshold_secs == 0 {
             return Err(ContractError::NotPositiveAmount);
+        }
+        if threshold_secs > bounds::ORACLE_STALENESS_SECS_MAX {
+            return Err(ContractError::ParameterOutOfBounds);
         }
         env.storage()
             .persistent()
@@ -16611,6 +17013,10 @@ impl CreatorKeysContract {
         env.storage()
             .persistent()
             .set(&constants::storage::fee_router(), &router);
+        env.events().publish(
+            (soroban_sdk::symbol_short!("addr_chg"), Symbol::new(&env, "fee_router")),
+            router,
+        );
         Ok(())
     }
 
@@ -16895,6 +17301,567 @@ impl CreatorKeysContract {
             unique_traders,
             total_volume,
         })
+    }
+
+    // =========================================================================
+    // Hardened governance v2 — replay-safe, policy-gated, signer-versioned
+    //
+    // Additive layer: the #768 `TimelockProposal` and #904 `TimelockAction`
+    // entrypoints above keep their exact storage layout, errors and payload
+    // semantics. Everything below uses new `DataKey` variants and a versioned
+    // `GovernanceActionV2` structure, so no deployed state is reinterpreted.
+    // =========================================================================
+
+    /// Returns the v2 encoding schema version (currently `2`).
+    pub fn governance_schema_version(_env: Env) -> u32 {
+        governance_v2::GOVERNANCE_SCHEMA_VERSION
+    }
+
+    /// Compute the canonical 32-byte action id without writing state.
+    ///
+    /// Clients can use this to verify the id stored on-chain for a descriptor.
+    pub fn hash_governance_action_v2(env: Env, action: GovernanceActionV2) -> BytesN<32> {
+        governance_v2::hash_action(&env, &action)
+    }
+
+    /// Return the exact canonical preimage (domain-separated, fixed field
+    /// order, length-prefixed). Exposed for golden vectors and client audits.
+    pub fn encode_governance_action_v2(env: Env, action: GovernanceActionV2) -> Bytes {
+        governance_v2::canonical_encode(&env, &action)
+    }
+
+    /// Configure the versioned governance multisig (protocol admin only).
+    ///
+    /// Every update bumps `version`. Approvals cast under the previous version
+    /// or threshold become **stale** and are never migrated; affected admins
+    /// must approve again under the new configuration.
+    ///
+    /// # Errors
+    ///
+    /// - [`GovernanceError::UnauthorizedActor`] if `admin` is not the protocol admin.
+    /// - [`GovernanceError::InvalidMultisigConfig`] on empty/duplicate admins or bad threshold.
+    pub fn set_governance_multisig(
+        env: Env,
+        admin: Address,
+        admins: Vec<Address>,
+        threshold: u32,
+    ) -> Result<(), GovernanceError> {
+        admin.require_auth();
+        if !governance_v2::is_protocol_admin(&env, &admin) {
+            return Err(GovernanceError::UnauthorizedActor);
+        }
+
+        let current = governance_v2::read_multisig_config(&env);
+        let config = MultisigConfigV2 {
+            admins,
+            threshold,
+            version: current.version.saturating_add(1),
+        };
+        governance_v2::validate_multisig_config(&config)?;
+
+        let key = constants::storage::GOV_MULTISIG_CONFIG;
+        env.storage().persistent().set(&key, &config);
+        extend_key_ttl_to_full_window(&env, &key);
+
+        env.events().publish(
+            events::gov_address_topics(events::GOV_MULTISIG_UPDATED_EVENT_NAME, &admin),
+            events::MultisigConfigUpdatedEvent {
+                admin: admin.clone(),
+                version: config.version,
+                threshold: config.threshold,
+                admin_count: config.admins.len(),
+            },
+        );
+        Ok(())
+    }
+
+    /// Read the current versioned governance multisig configuration.
+    pub fn get_governance_multisig_v2(env: Env) -> Option<MultisigConfigV2> {
+        env.storage()
+            .persistent()
+            .get(&constants::storage::GOV_MULTISIG_CONFIG)
+    }
+
+    /// Queue a `(target, selector)` rule change. Policy updates use the same
+    /// timelock delay as actions and are applied by `execute_policy_update_v2`.
+    ///
+    /// # Errors
+    ///
+    /// - [`GovernanceError::UnauthorizedActor`] for a non-admin caller.
+    /// - [`GovernanceError::PolicyUpdatePending`] if another update is queued.
+    pub fn propose_policy_update_v2(
+        env: Env,
+        admin: Address,
+        target: Address,
+        selector: BytesN<4>,
+        allowed: bool,
+    ) -> Result<(), GovernanceError> {
+        admin.require_auth();
+        if !governance_v2::is_protocol_admin(&env, &admin) {
+            return Err(GovernanceError::UnauthorizedActor);
+        }
+        let key = constants::storage::GOV_POLICY_UPDATE;
+        if env.storage().persistent().has(&key) {
+            return Err(GovernanceError::PolicyUpdatePending);
+        }
+
+        let proposed_at = env.ledger().timestamp();
+        let execution_not_before = proposed_at
+            .checked_add(Self::get_timelock_delay(env.clone()))
+            .ok_or(GovernanceError::MalformedAction)?;
+        let update = PolicyUpdate {
+            rule: PolicyRule {
+                target: target.clone(),
+                selector: selector.clone(),
+            },
+            allowed,
+            proposer: admin.clone(),
+            proposed_at,
+            execution_not_before,
+        };
+        env.storage().persistent().set(&key, &update);
+        extend_key_ttl_to_full_window(&env, &key);
+
+        env.events().publish(
+            events::gov_address_topics(events::GOV_POLICY_PROPOSED_EVENT_NAME, &admin),
+            events::PolicyUpdateProposedEvent {
+                proposer: admin,
+                target,
+                selector,
+                allowed,
+                proposed_at,
+                execution_not_before,
+            },
+        );
+        Ok(())
+    }
+
+    /// Read the currently queued policy update, if any.
+    pub fn get_policy_update_v2(env: Env) -> Option<PolicyUpdate> {
+        env.storage()
+            .persistent()
+            .get(&constants::storage::GOV_POLICY_UPDATE)
+    }
+
+    /// Apply a matured policy update (protocol admin only). Revoking a rule
+    /// immediately affects every queued action targeting that pair.
+    pub fn execute_policy_update_v2(env: Env, admin: Address) -> Result<(), GovernanceError> {
+        admin.require_auth();
+        if !governance_v2::is_protocol_admin(&env, &admin) {
+            return Err(GovernanceError::UnauthorizedActor);
+        }
+        let key = constants::storage::GOV_POLICY_UPDATE;
+        let update: PolicyUpdate = env
+            .storage()
+            .persistent()
+            .get(&key)
+            .ok_or(GovernanceError::NoPolicyUpdate)?;
+        let now = env.ledger().timestamp();
+        if now < update.execution_not_before {
+            return Err(GovernanceError::TimelockNotElapsed);
+        }
+
+        let rule_key =
+            constants::storage::gov_policy_rule(&update.rule.target, &update.rule.selector);
+        env.storage().persistent().set(&rule_key, &update.allowed);
+        extend_key_ttl_to_full_window(&env, &rule_key);
+        env.storage()
+            .persistent()
+            .set(&constants::storage::GOV_POLICY_ENABLED, &true);
+        env.storage().persistent().remove(&key);
+
+        env.events().publish(
+            events::gov_address_topics(events::GOV_POLICY_EXECUTED_EVENT_NAME, &update.proposer),
+            events::PolicyUpdateExecutedEvent {
+                target: update.rule.target,
+                selector: update.rule.selector,
+                allowed: update.allowed,
+                executed_at: now,
+            },
+        );
+        Ok(())
+    }
+
+    /// Discard the queued policy update without applying it (protocol admin only).
+    pub fn cancel_policy_update_v2(env: Env, admin: Address) -> Result<(), GovernanceError> {
+        admin.require_auth();
+        if !governance_v2::is_protocol_admin(&env, &admin) {
+            return Err(GovernanceError::UnauthorizedActor);
+        }
+        let key = constants::storage::GOV_POLICY_UPDATE;
+        if !env.storage().persistent().has(&key) {
+            return Err(GovernanceError::NoPolicyUpdate);
+        }
+        env.storage().persistent().remove(&key);
+        Ok(())
+    }
+
+    /// Read-only rule lookup: `Some(true)` allowed, `Some(false)` revoked,
+    /// `None` no rule configured (execution is denied).
+    pub fn is_policy_allowed_v2(env: Env, target: Address, selector: BytesN<4>) -> Option<bool> {
+        env.storage()
+            .persistent()
+            .get(&constants::storage::gov_policy_rule(&target, &selector))
+    }
+
+    /// Propose a v2 action and return its canonical id.
+    ///
+    /// The action id is the SHA-256 of `encode_governance_action_v2`, so it is
+    /// impossible to replay the id against a different network, target,
+    /// selector, argument set, proposer or expiry. The proposer's `nonce` must
+    /// equal its next stored nonce, which prevents id collisions between
+    /// otherwise identical proposals.
+    ///
+    /// # Errors
+    ///
+    /// - [`GovernanceError::MalformedAction`] / [`GovernanceError::UnsupportedActionVersion`].
+    /// - [`GovernanceError::NonceMismatch`] / [`GovernanceError::ActionAlreadyExists`].
+    /// - [`GovernanceError::UnauthorizedActor`] if the proposer is not a governance actor.
+    pub fn propose_governance_action_v2(
+        env: Env,
+        proposer: Address,
+        action: GovernanceActionV2,
+    ) -> Result<BytesN<32>, GovernanceError> {
+        proposer.require_auth();
+        governance_v2::validate_action(&env, &action)?;
+        if action.proposer != proposer {
+            return Err(GovernanceError::UnauthorizedActor);
+        }
+
+        let config = governance_v2::read_multisig_config(&env);
+        if !governance_v2::is_governance_actor(&env, &proposer, &config) {
+            return Err(GovernanceError::UnauthorizedActor);
+        }
+
+        let nonce_key = constants::storage::gov_action_nonce(&proposer);
+        let expected_nonce: u64 = env.storage().persistent().get(&nonce_key).unwrap_or(1u64);
+        if action.nonce != expected_nonce {
+            return Err(GovernanceError::NonceMismatch);
+        }
+
+        let now = env.ledger().timestamp();
+        if now >= action.expiry {
+            return Err(GovernanceError::ActionExpired);
+        }
+
+        let hash = governance_v2::hash_action(&env, &action);
+        if env
+            .storage()
+            .persistent()
+            .has(&constants::storage::gov_action_record(&hash))
+        {
+            return Err(GovernanceError::ActionAlreadyExists);
+        }
+
+        let execution_not_before = now
+            .checked_add(Self::get_timelock_delay(env.clone()))
+            .ok_or(GovernanceError::MalformedAction)?;
+        let record = ActionRecordV2 {
+            action,
+            action_hash: hash.clone(),
+            proposed_at: now,
+            execution_not_before,
+            state: ActionState::Pending,
+            approval_count: 0,
+            reason: None,
+            actor: None,
+        };
+        governance_v2::write_record(&env, &hash, &record);
+
+        env.storage()
+            .persistent()
+            .set(&nonce_key, &expected_nonce.saturating_add(1));
+        extend_key_ttl_to_full_window(&env, &nonce_key);
+
+        env.events().publish(
+            events::gov_action_topics(events::GOV_ACTION_PROPOSED_EVENT_NAME, &hash),
+            events::GovernanceActionProposedEvent {
+                action_hash: hash.clone(),
+                proposer,
+                target: record.action.target.clone(),
+                selector: record.action.selector.clone(),
+                network_id: record.action.network_id.clone(),
+                nonce: record.action.nonce,
+                expiry: record.action.expiry,
+                proposed_at: now,
+                execution_not_before,
+            },
+        );
+        Ok(hash)
+    }
+
+    /// Approve a pending action (current multisig admins only).
+    ///
+    /// The approval is snapshotted with the current config `version` and
+    /// `threshold`. A signer-set change invalidates prior approvals; an admin
+    /// whose approval went stale may approve again under the new version.
+    ///
+    /// # Errors
+    ///
+    /// - [`GovernanceError::UnauthorizedActor`] if not a current multisig admin.
+    /// - [`GovernanceError::ActionNotPending`] / [`GovernanceError::DuplicateApproval`].
+    pub fn approve_governance_action_v2(
+        env: Env,
+        approver: Address,
+        action_hash: BytesN<32>,
+    ) -> Result<(), GovernanceError> {
+        approver.require_auth();
+        let config = governance_v2::read_multisig_config(&env);
+        if !config.admins.iter().any(|admin| admin == approver) {
+            return Err(GovernanceError::UnauthorizedActor);
+        }
+
+        let mut record = governance_v2::read_record(&env, &action_hash)?;
+        if record.state != ActionState::Pending {
+            return Err(GovernanceError::ActionNotPending);
+        }
+
+        let approval_key = constants::storage::gov_multisig_approval(&action_hash, &approver);
+        let fresh = MultisigApprovalV2 {
+            approver: approver.clone(),
+            config_version: config.version,
+            threshold: config.threshold,
+        };
+        if let Some(existing) = env
+            .storage()
+            .persistent()
+            .get::<_, MultisigApprovalV2>(&approval_key)
+        {
+            if existing.config_version == config.version && existing.threshold == config.threshold {
+                return Err(GovernanceError::DuplicateApproval);
+            }
+            // Stale approval from an older signer set: overwrite it.
+        }
+        env.storage().persistent().set(&approval_key, &fresh);
+        extend_key_ttl_to_full_window(&env, &approval_key);
+
+        let count = governance_v2::count_valid_approvals(&env, &action_hash, &config);
+        record.approval_count = count;
+        if count >= config.threshold {
+            record.state = ActionState::Ready;
+        }
+        governance_v2::write_record(&env, &action_hash, &record);
+
+        env.events().publish(
+            events::gov_action_topics(events::GOV_ACTION_APPROVED_EVENT_NAME, &action_hash),
+            events::GovernanceActionApprovedEvent {
+                action_hash: action_hash.clone(),
+                approver,
+                approval_count: count,
+                threshold: config.threshold,
+                config_version: config.version,
+            },
+        );
+        Ok(())
+    }
+
+    /// Execute a ready action. Execution is restricted to governance actors,
+    /// re-checks the target/selector policy at execution time, and is one-shot.
+    ///
+    /// All failure paths are non-mutating: a denied or expired action stays in
+    /// its prior state so it can be retried after the policy is restored (or
+    /// explicitly terminalised via `mark_policy_denied_v2` / `expire_governance_action_v2`).
+    ///
+    /// # Errors
+    ///
+    /// - [`GovernanceError::ThresholdNotReached`] while approvals are pending.
+    /// - [`GovernanceError::TimelockNotElapsed`] before `execution_not_before`.
+    /// - [`GovernanceError::ActionExpired`] / [`GovernanceError::TargetDenied`] /
+    ///   [`GovernanceError::PolicyNotConfigured`] on stale or denied actions.
+    pub fn execute_governance_action_v2(
+        env: Env,
+        caller: Address,
+        action_hash: BytesN<32>,
+    ) -> Result<(), GovernanceError> {
+        caller.require_auth();
+        let config = governance_v2::read_multisig_config(&env);
+        if !governance_v2::is_governance_actor(&env, &caller, &config) {
+            return Err(GovernanceError::UnauthorizedActor);
+        }
+
+        let record = governance_v2::read_record(&env, &action_hash)?;
+        match record.state {
+            ActionState::Ready => {}
+            ActionState::Pending => return Err(GovernanceError::ThresholdNotReached),
+            _ => return Err(GovernanceError::ActionNotPending),
+        }
+
+        let now = env.ledger().timestamp();
+        if now >= record.action.expiry {
+            return Err(GovernanceError::ActionExpired);
+        }
+        if now < record.execution_not_before {
+            return Err(GovernanceError::TimelockNotElapsed);
+        }
+        governance_v2::check_policy(&env, &record.action.target, &record.action.selector)?;
+
+        let mut record = record;
+        record.state = ActionState::Executed;
+        record.actor = Some(caller.clone());
+        governance_v2::write_record(&env, &action_hash, &record);
+
+        env.events().publish(
+            events::gov_action_topics(events::GOV_ACTION_EXECUTED_EVENT_NAME, &action_hash),
+            events::GovernanceActionExecutedEvent {
+                action_hash: action_hash.clone(),
+                caller,
+                executed_at: now,
+            },
+        );
+        Ok(())
+    }
+
+    /// Cancel a pending/ready action with a machine-readable reason.
+    ///
+    /// The protocol admin may use any reason; the original proposer may cancel
+    /// with [`CancellationReason::Admin`] or [`CancellationReason::Superseded`].
+    /// Cancellation is terminal and cannot be undone; a fresh action (new
+    /// nonce) is required to resubmit.
+    pub fn cancel_governance_action_v2(
+        env: Env,
+        caller: Address,
+        action_hash: BytesN<32>,
+        reason: CancellationReason,
+    ) -> Result<(), GovernanceError> {
+        caller.require_auth();
+        let mut record = governance_v2::read_record(&env, &action_hash)?;
+        if record.state != ActionState::Pending && record.state != ActionState::Ready {
+            return Err(GovernanceError::ActionNotPending);
+        }
+
+        let is_admin = governance_v2::is_protocol_admin(&env, &caller);
+        let is_proposer = record.action.proposer == caller;
+        if !is_admin && !is_proposer {
+            return Err(GovernanceError::UnauthorizedActor);
+        }
+        if !is_admin
+            && reason != CancellationReason::Admin
+            && reason != CancellationReason::Superseded
+        {
+            return Err(GovernanceError::UnauthorizedActor);
+        }
+
+        record.state = ActionState::Cancelled;
+        record.reason = Some(reason as u32);
+        record.actor = Some(caller.clone());
+        governance_v2::write_record(&env, &action_hash, &record);
+
+        env.events().publish(
+            events::gov_action_topics(events::GOV_ACTION_CANCELLED_EVENT_NAME, &action_hash),
+            events::GovernanceActionCancelledEvent {
+                action_hash: action_hash.clone(),
+                cancelled_by: caller,
+                reason: reason as u32,
+                cancelled_at: env.ledger().timestamp(),
+            },
+        );
+        Ok(())
+    }
+
+    /// Terminalise an action whose expiry timestamp has passed. Permissionless.
+    ///
+    /// # Errors
+    ///
+    /// - [`GovernanceError::NotExpiredYet`] if the expiry has not passed.
+    /// - [`GovernanceError::ActionNotPending`] if already terminal.
+    pub fn expire_governance_action_v2(
+        env: Env,
+        action_hash: BytesN<32>,
+    ) -> Result<(), GovernanceError> {
+        let mut record = governance_v2::read_record(&env, &action_hash)?;
+        if record.state != ActionState::Pending && record.state != ActionState::Ready {
+            return Err(GovernanceError::ActionNotPending);
+        }
+        let now = env.ledger().timestamp();
+        if now <= record.action.expiry {
+            return Err(GovernanceError::NotExpiredYet);
+        }
+
+        record.state = ActionState::Expired;
+        record.reason = Some(CancellationReason::Expired as u32);
+        record.actor = None;
+        governance_v2::write_record(&env, &action_hash, &record);
+
+        env.events().publish(
+            events::gov_action_topics(events::GOV_ACTION_EXPIRED_EVENT_NAME, &action_hash),
+            events::GovernanceActionExpiredEvent {
+                action_hash: action_hash.clone(),
+                expired_at: now,
+            },
+        );
+        Ok(())
+    }
+
+    /// Record a policy denial as a terminal state with an event.
+    ///
+    /// Succeeds only when the `(target, selector)` rule is absent or revoked.
+    /// If the rule currently allows execution the function returns
+    /// [`GovernanceError::TargetDenied`] — use `execute_governance_action_v2`
+    /// instead.
+    pub fn mark_policy_denied_v2(env: Env, action_hash: BytesN<32>) -> Result<(), GovernanceError> {
+        let mut record = governance_v2::read_record(&env, &action_hash)?;
+        if record.state != ActionState::Pending && record.state != ActionState::Ready {
+            return Err(GovernanceError::ActionNotPending);
+        }
+        // Only mark as Denied when the policy does NOT allow execution.
+        // `check_policy` returns Ok when allowed, Err when denied/absent.
+        if governance_v2::check_policy(&env, &record.action.target, &record.action.selector).is_ok()
+        {
+            return Err(GovernanceError::TargetDenied);
+        }
+
+        record.state = ActionState::Denied;
+        record.reason = Some(CancellationReason::PolicyRevoked as u32);
+        governance_v2::write_record(&env, &action_hash, &record);
+
+        let now = env.ledger().timestamp();
+        env.events().publish(
+            events::gov_action_topics(events::GOV_ACTION_DENIED_EVENT_NAME, &action_hash),
+            events::GovernanceActionDeniedEvent {
+                action_hash: action_hash.clone(),
+                target: record.action.target.clone(),
+                selector: record.action.selector.clone(),
+                denied_at: now,
+            },
+        );
+        Ok(())
+    }
+
+    /// Read-only view of a v2 action record by canonical id.
+    pub fn get_governance_action_v2(env: Env, action_hash: BytesN<32>) -> Option<ActionRecordV2> {
+        env.storage()
+            .persistent()
+            .get(&constants::storage::gov_action_record(&action_hash))
+    }
+
+    /// Read-only view of the next nonce for a proposer.
+    pub fn get_governance_action_nonce_v2(env: Env, proposer: Address) -> u64 {
+        env.storage()
+            .persistent()
+            .get(&constants::storage::gov_action_nonce(&proposer))
+            .unwrap_or(1u64)
+    }
+
+    /// Read-only view of an approval snapshot for `(action, approver)`.
+    pub fn get_governance_approval_v2(
+        env: Env,
+        action_hash: BytesN<32>,
+        approver: Address,
+    ) -> Option<MultisigApprovalV2> {
+        env.storage()
+            .persistent()
+            .get(&constants::storage::gov_multisig_approval(
+                &action_hash,
+                &approver,
+            ))
+    }
+
+    /// Whether any policy rule has been applied yet.
+    pub fn is_governance_policy_enabled_v2(env: Env) -> bool {
+        env.storage()
+            .persistent()
+            .get(&constants::storage::GOV_POLICY_ENABLED)
+            .unwrap_or(false)
     }
 
     /// Read-only view: returns how many distinct wallets have traded a
@@ -19728,6 +20695,12 @@ mod tests {
 mod test_issues;
 
 #[cfg(test)]
+mod test_parameter_bounds;
+
+#[cfg(test)]
+mod test_string_limits;
+
+#[cfg(test)]
 mod test;
 
 #[cfg(test)]
@@ -19833,3 +20806,5 @@ mod test_issue_1177;
 mod test_issue_1259;
 #[cfg(test)]
 mod test_issues_1072_1186_1250_1251;
+#[cfg(test)]
+mod test_issue_1394;
