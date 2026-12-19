@@ -1,0 +1,14 @@
+{
+  "$comment": "Expected cross-contract wiring for a creator-keys deployment (#1407). 'expected_env' names an environment variable holding the expected address for the deployment being checked, so no deployed addresses are committed here. 'required' entries must be set on-chain; an unset required address fails the check.",
+  "contract": "creator-keys",
+  "entries": [
+    { "getter": "get_protocol_admin", "required": true, "expected_env": "EXPECTED_PROTOCOL_ADMIN" },
+    { "getter": "get_protocol_fee_recipient", "required": true, "expected_env": "EXPECTED_PROTOCOL_FEE_RECIPIENT" },
+    { "getter": "get_treasury_address", "required": true, "expected_env": "EXPECTED_TREASURY" },
+    { "getter": "get_governance_address", "required": false, "expected_env": "EXPECTED_GOVERNANCE" },
+    { "getter": "get_oracle_address", "required": false, "expected_env": "EXPECTED_ORACLE" },
+    { "getter": "get_fee_router", "required": false, "expected_env": "EXPECTED_FEE_ROUTER" },
+    { "getter": "get_lp_contract_address", "required": false, "expected_env": "EXPECTED_LP_CONTRACT" },
+    { "getter": "get_xlm_token_address", "required": true, "expected_env": "EXPECTED_XLM_TOKEN" }
+  ]
+}
