@@ -135,6 +135,8 @@ export const Errors = {
   1: {message:"Reentrant"}
 }
 
+export type DataKey = {tag: "Admin", values: void} | {tag: "PendingAdmin", values: void} | {tag: "NextVestId", values: void} | {tag: "Vest", values: readonly [u64]} | {tag: "VestBumpedAt", values: readonly [u64]};
+
 export interface Client {
   /**
    * Construct and simulate a bump transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
