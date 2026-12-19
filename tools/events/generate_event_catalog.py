@@ -124,8 +124,8 @@ def scan_file(path: Path, rel: str) -> list[dict]:
                 "line": line,
                 "entrypoint": entrypoint,
                 "event": topic_name(parts[0]),
-                "topics": parts[0],
-                "data": " ".join(parts[1:]),
+                "topics": re.sub(r"\s+", " ", parts[0]).strip(),
+                "data": re.sub(r"\s+", " ", " ".join(parts[1:])).strip(),
             }
         )
     return entries
