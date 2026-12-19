@@ -46,6 +46,7 @@ members = [
     "key-reputation",
     "key-spotlight",
     "leaderboard-contract",
+    "protocol-config-snapshot",
     "protocol-fee-contract",
     "rating-contract",
     "reserve-contract",
@@ -61,6 +62,7 @@ resolver = "2"
 
 [workspace.package]
 edition = "2021"
+rust-version = "1.95.0"
 license = "MIT"
 publish = false
 

@@ -8,10 +8,10 @@ For prerequisites and health checks, see [`local-soroban-prerequisites.md`](./lo
 
 | Tool | Version | Install |
 |---|---|---|
-| Rust | stable (per `rust-toolchain.toml`) | [rustup.rs](https://rustup.rs) |
-| `rustfmt`, `clippy` | bundled with stable | `rustup component add rustfmt clippy` |
+| Rust | 1.95.0 (per `rust-toolchain.toml`) | [rustup.rs](https://rustup.rs) |
+| `rustfmt`, `clippy` | bundled with 1.95.0 | `rustup component add rustfmt clippy` |
 | `wasm32v1-none` target | — | `rustup target add wasm32v1-none` |
-| Stellar CLI | v22.x (`v22.0.1` recommended) | `cargo install --locked stellar-cli --version 22.0.1` |
+| Stellar CLI | `v30.0.1` (pinned) | `cargo install --locked stellar-cli --version 30.0.1` |
 
 Verify your setup:
 

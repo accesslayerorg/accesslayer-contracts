@@ -48,6 +48,9 @@ jobs:
       - name: Every invariant has a test
         run: node scripts/check-invariants.mjs
 
+      - name: Check test snapshot policy
+        run: python3 scripts/check-golden-snapshots.py
+
   clippy:
     name: Clippy
     runs-on: ubuntu-latest
@@ -56,7 +59,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           components: clippy
 
@@ -76,7 +79,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2

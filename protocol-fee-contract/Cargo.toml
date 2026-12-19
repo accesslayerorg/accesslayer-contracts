@@ -4,6 +4,7 @@
 name = "protocol-fee-contract"
 version = "0.1.0"
 edition = "2021"
+rust-version.workspace = true
 publish = false
 
 [lib]
