@@ -5,6 +5,7 @@
 )]
 
 use crate::ContractError;
+use crate::growing_storage::GrowingStorage;
 use common::math::{checked_mul_div, RoundingDirection};
 use soroban_sdk::{contracttype, symbol_short, Address, Env, Symbol};
 
@@ -57,7 +58,7 @@ pub fn set_max_price_impact_limit(
         is_enabled: true,
     };
 
-    env.storage().instance().set(
+    env.growing().set(
         &MeloballDataKey::PriceImpactConfig(creator.clone()),
         &config,
     );
@@ -75,9 +76,7 @@ pub fn assert_price_impact(
     current_price: i128,
     execution_price: i128,
 ) -> Result<(), ContractError> {
-    if let Some(config) = env
-        .storage()
-        .instance()
+    if let Some(config) = env.growing()
         .get::<_, PriceImpactConfig>(&MeloballDataKey::PriceImpactConfig(creator.clone()))
     {
         if config.is_enabled && current_price > 0 {
@@ -110,8 +109,7 @@ pub fn fund_pro_rata_pool(env: &Env, creator: &Address, amount: i128) -> Result<
 
     let key = MeloballDataKey::ProRataDividendPool(creator.clone());
     let mut pool: ProRataDividendPool =
-        env.storage()
-            .instance()
+        env.growing()
             .get(&key)
             .unwrap_or(ProRataDividendPool {
                 accumulated_funds: 0,
@@ -128,7 +126,7 @@ pub fn fund_pro_rata_pool(env: &Env, creator: &Address, amount: i128) -> Result<
         .checked_add(amount)
         .ok_or(ContractError::Overflow)?;
 
-    env.storage().instance().set(&key, &pool);
+    env.growing().set(&key, &pool);
 
     env.events().publish(
         (PRO_RATA_FUNDED_EVENT, creator.clone()),
@@ -150,13 +148,11 @@ pub fn claim_pro_rata_cycle_dividend(
     let pool_key = MeloballDataKey::ProRataDividendPool(creator.clone());
     let claim_key = MeloballDataKey::HolderCycleClaim(creator.clone(), holder.clone());
 
-    let pool: ProRataDividendPool = env
-        .storage()
-        .instance()
+    let pool: ProRataDividendPool = env.growing()
         .get(&pool_key)
         .ok_or(ContractError::NoDividendClaimable)?;
 
-    let last_claimed: u32 = env.storage().instance().get(&claim_key).unwrap_or(0);
+    let last_claimed: u32 = env.growing().get(&claim_key).unwrap_or(0);
     if last_claimed >= pool.current_cycle {
         return Err(ContractError::AlreadyClaimed);
     }
@@ -173,8 +169,7 @@ pub fn claim_pro_rata_cycle_dividend(
         return Err(ContractError::NoDividendClaimable);
     }
 
-    env.storage()
-        .instance()
+    env.growing()
         .set(&claim_key, &pool.current_cycle);
 
     env.events().publish(
@@ -192,8 +187,7 @@ pub fn set_tx_buy_cap(env: &Env, creator: &Address, cap: u32) -> Result<(), Cont
         return Err(ContractError::NotPositiveAmount);
     }
 
-    env.storage()
-        .instance()
+    env.growing()
         .set(&MeloballDataKey::TxBuyCap(creator.clone()), &cap);
 
     env.events()
@@ -208,9 +202,7 @@ pub fn enforce_tx_buy_cap(
     creator: &Address,
     quantity: u32,
 ) -> Result<(), ContractError> {
-    let cap: u32 = env
-        .storage()
-        .instance()
+    let cap: u32 = env.growing()
         .get(&MeloballDataKey::TxBuyCap(creator.clone()))
         .unwrap_or(u32::MAX);
 
@@ -232,7 +224,7 @@ pub fn set_secondary_transfer_royalty(
         return Err(ContractError::ParameterOutOfBounds);
     }
 
-    env.storage().instance().set(
+    env.growing().set(
         &MeloballDataKey::SecondaryRoyaltyBps(creator.clone()),
         &royalty_bps,
     );
@@ -247,9 +239,7 @@ pub fn route_secondary_royalty(
     sender: &Address,
     transfer_amount: i128,
 ) -> Result<(i128, i128), ContractError> {
-    let bps: u32 = env
-        .storage()
-        .instance()
+    let bps: u32 = env.growing()
         .get(&MeloballDataKey::SecondaryRoyaltyBps(creator.clone()))
         .unwrap_or(0);
 
@@ -308,7 +298,7 @@ mod tests {
     fn price_impact_result_overflow_returns_contract_error() {
         let env = Env::default();
         let creator = Address::generate(&env);
-        env.storage().instance().set(
+        env.growing().set(
             &MeloballDataKey::PriceImpactConfig(creator.clone()),
             &PriceImpactConfig {
                 max_price_impact_bps: 10_000,

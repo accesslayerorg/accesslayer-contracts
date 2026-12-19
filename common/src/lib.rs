@@ -56,6 +56,31 @@ pub trait KeyReceiver {
     ) -> Symbol;
 }
 
+/// Error returned when an amount is zero or negative.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct NonPositiveAmountError;
+
+/// Returns `Ok(amount)` when `amount > 0`, otherwise `Err(NonPositiveAmountError)`.
+///
+/// Zero is rejected: every fund-moving entrypoint in the workspace treats a
+/// zero amount as a caller error rather than a no-op.
+pub fn require_positive_amount(amount: i128) -> Result<i128, NonPositiveAmountError> {
+    if amount > 0 {
+        Ok(amount)
+    } else {
+        Err(NonPositiveAmountError)
+    }
+}
+
+/// Checks every element of a batch. The first invalid element rejects the
+/// whole batch, so callers must check before writing any state.
+pub fn require_all_positive(amounts: &[i128]) -> Result<(), NonPositiveAmountError> {
+    for amount in amounts {
+        require_positive_amount(*amount)?;
+    }
+    Ok(())
+}
+
 /// Canonical fee split configuration across protocol destinations (sum = 10,000 bps).
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]

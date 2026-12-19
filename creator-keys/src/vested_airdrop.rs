@@ -7,6 +7,7 @@
 //! right to revoke only the still-unvested portion.
 
 use soroban_sdk::{contracttype, Address, BytesN, Env, Symbol, Vec};
+use crate::growing_storage::GrowingStorage;
 
 use crate::{
     append_holder_to_registry, constants, extend_key_ttl_to_full_window,
@@ -129,9 +130,9 @@ pub fn create_vested_airdrop_with_revocability(
     }
 
     let key = VestedAirdropKey::NextAirdropId;
-    let id: u32 = env.storage().instance().get(&key).unwrap_or(1);
+    let id: u32 = env.growing().get(&key).unwrap_or(1);
     let next = id.checked_add(1).ok_or(ContractError::Overflow)?;
-    env.storage().instance().set(&key, &next);
+    env.growing().set(&key, &next);
     env.storage().persistent().set(
         &VestedAirdropKey::Airdrop(id),
         &VestedAirdrop {
@@ -226,8 +227,8 @@ pub fn claim_vested(
 
     let now = env.ledger().sequence();
     let position_key = VestedAirdropKey::NextPositionId;
-    let position_id: u32 = env.storage().instance().get(&position_key).unwrap_or(1);
-    env.storage().instance().set(
+    let position_id: u32 = env.growing().get(&position_key).unwrap_or(1);
+    env.growing().set(
         &position_key,
         &position_id.checked_add(1).ok_or(ContractError::Overflow)?,
     );
