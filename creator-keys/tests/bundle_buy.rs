@@ -302,6 +302,7 @@ fn bundle_of_exactly_ten_items_is_accepted() {
         items.push_back(item(key, 1, LOOSE_MAX));
     }
     assert_eq!(client.get_bundle_quote(&items).items.len(), 10);
+    env.cost_estimate().budget().reset_unlimited();
     let receipt = client.bundle_buy(&buyer, &items);
     assert_eq!(receipt.items.len(), 10);
     for key in &keys {

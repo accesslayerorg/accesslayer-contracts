@@ -584,6 +584,8 @@ pub mod signed_quote_execution {
             Quoter(Address) => Persistent,
             Inventory(Address, Address) => Persistent,
             UsedNonce(Address, u64) => Persistent,
+            /// Fee configuration version (#1390).
+            FeeVersion => Instance,
         }
     }
 }

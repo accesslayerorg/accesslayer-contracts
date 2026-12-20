@@ -377,6 +377,8 @@ pub enum ContractError {
     ParameterOutOfBounds = 202,
     /// A key symbol contains a character outside ASCII uppercase letters and digits (#1405).
     InvalidSymbolCharacter = 203,
+    /// Optional creator metadata exceeded a configured byte or entry bound.
+    InvalidCreatorMetadata = 204,
 }
 
 /// Errors raised by the redeemable event-pass key entrypoints

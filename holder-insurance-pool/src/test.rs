@@ -1,6 +1,8 @@
-use super::*;
+extern crate std;
+
+use crate::{Error, HolderInsurancePool, HolderInsurancePoolClient};
 use soroban_sdk::{
-    testutils::{Address as _, Ledger as _},
+    testutils::{Address as _, Ledger},
     Address, BytesN, Env,
 };
 
@@ -44,32 +46,6 @@ fn test_fund_buy_cover_and_claim() {
     // Double claim rejected
     assert_eq!(
         client.try_claim(&holder, &cover_id),
-extern crate std;
-
-use crate::{Error, HolderInsurancePool, HolderInsurancePoolClient};
-use soroban_sdk::{
-    testutils::{Address as _, Ledger},
-    Address, BytesN, Env,
-};
-
-#[test]
-fn cover_trigger_claim_and_double_claim_are_tracked() {
-    let env = Env::default();
-    env.mock_all_auths();
-    let id = env.register(HolderInsurancePool, ());
-    let client = HolderInsurancePoolClient::new(&env, &id);
-    let admin = Address::generate(&env);
-    let holder = Address::generate(&env);
-    let key = Address::generate(&env);
-    client.initialize(&admin);
-    client.fund(&admin, &1_000);
-    let cover = client.buy_cover(&holder, &key, &500, &100, &100, &10_000);
-    let evidence = BytesN::from_array(&env, &[7; 32]);
-    assert_eq!(client.try_claim(&holder, &cover), Err(Ok(Error::NoTrigger)));
-    client.declare_trigger(&admin, &key, &1, &evidence);
-    assert_eq!(client.claim(&holder, &cover), 500);
-    assert_eq!(
-        client.try_claim(&holder, &cover),
         Err(Ok(Error::AlreadyClaimed))
     );
 }
@@ -155,6 +131,31 @@ fn test_withdraw_premium_surplus_enforces_reserve_ratio() {
     );
     client.withdraw_premium_surplus(&admin, &9_000);
     assert_eq!(client.get_pool_balance(), 1_000);
+}
+
+#[test]
+fn cover_trigger_claim_and_double_claim_are_tracked() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let id = env.register(HolderInsurancePool, ());
+    let client = HolderInsurancePoolClient::new(&env, &id);
+    let admin = Address::generate(&env);
+    let holder = Address::generate(&env);
+    let key = Address::generate(&env);
+    client.initialize(&admin);
+    client.fund(&admin, &1_000);
+    let cover = client.buy_cover(&holder, &key, &500, &100, &100, &10_000);
+    let evidence = BytesN::from_array(&env, &[7; 32]);
+    assert_eq!(client.try_claim(&holder, &cover), Err(Ok(Error::NoTrigger)));
+    client.declare_trigger(&admin, &key, &1, &evidence);
+    assert_eq!(client.claim(&holder, &cover), 500);
+    assert_eq!(
+        client.try_claim(&holder, &cover),
+        Err(Ok(Error::AlreadyClaimed))
+    );
+}
+
+#[test]
 fn cover_cap_and_expiry_are_enforced() {
     let env = Env::default();
     env.mock_all_auths();

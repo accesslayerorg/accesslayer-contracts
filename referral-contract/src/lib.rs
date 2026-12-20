@@ -16,6 +16,30 @@ pub const REFERRAL_REWARD_DISTRIBUTED_EVENT_NAME: Symbol = symbol_short!("ref_di
 /// Event name emitted when referral rewards are claimed.
 pub const REFERRAL_REWARDS_CLAIMED_EVENT_NAME: Symbol = symbol_short!("ref_clm");
 
+/// Event name emitted when the contract is initialized with an admin.
+pub const REFERRAL_INIT_WITH_ADMIN_EVENT_NAME: Symbol = symbol_short!("init_adm");
+
+/// Event name emitted when the contract admin is set or updated.
+pub const REFERRAL_ADMIN_SET_EVENT_NAME: Symbol = symbol_short!("admin");
+
+/// Event name emitted when a wallet's direct referrer is registered.
+pub const REFERRAL_REGISTERED_EVENT_NAME: Symbol = symbol_short!("ref_reg");
+
+/// Event name emitted when a wallet's first trade is recorded.
+pub const REFERRAL_FIRST_TRADE_EVENT_NAME: Symbol = symbol_short!("first_tr");
+
+/// Event name emitted when a tier configuration is set.
+pub const REFERRAL_TIER_CONFIG_EVENT_NAME: Symbol = symbol_short!("tier_cfg");
+
+/// Event name emitted when referred trade volume is recorded.
+pub const REFERRAL_TRADE_RECORDED_EVENT_NAME: Symbol = symbol_short!("trade");
+
+/// Event name emitted when cumulative referred volume is adjusted.
+pub const REFERRAL_VOLUME_ADJUSTED_EVENT_NAME: Symbol = symbol_short!("vol_adj");
+
+/// Event name emitted when expired rewards are swept.
+pub const REFERRAL_SWEPT_EVENT_NAME: Symbol = symbol_short!("sweep");
+
 /// Basis points scale (10,000 bps = 100%).
 pub const BPS_SCALE: i128 = 10_000;
 
@@ -122,6 +146,44 @@ pub struct ReferralRewardsClaimed {
     pub amount: i128,
 }
 
+/// Event data payload emitted when a wallet's direct referrer is registered.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct ReferralRegistered {
+    pub wallet: Address,
+    pub referrer: Address,
+}
+
+/// Event data payload emitted when a tier configuration is set.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct ReferralTierConfigured {
+    pub tier: ReferralTier,
+    pub threshold: i128,
+    pub reward_rate_bps: u32,
+}
+
+/// Event data payload emitted when referred trade volume is recorded.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct ReferralTradeRecorded {
+    pub referrer: Address,
+    pub trade_volume: i128,
+    /// Cumulative volume after this trade.
+    pub volume: i128,
+    pub tier: ReferralTier,
+}
+
+/// Event data payload emitted when cumulative referred volume is adjusted.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct ReferralVolumeAdjusted {
+    pub referrer: Address,
+    pub delta: i128,
+    /// Cumulative volume after the adjustment.
+    pub volume: i128,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[contracttype]
 pub struct ReferralRewardEntry {
@@ -170,15 +232,20 @@ impl ReferralContract {
     pub fn init_with_admin(env: Env, admin: Address) -> Result<(), ContractError> {
         Self::init(env.clone())?;
         env.storage().instance().set(&DataKey::Admin, &admin);
+        env.events()
+            .publish((REFERRAL_INIT_WITH_ADMIN_EVENT_NAME, admin), ());
         Ok(())
     }
 
     /// Sets or updates the contract admin.
     pub fn set_admin(env: Env, new_admin: Address) -> Result<(), ContractError> {
-        if let Some(admin) = env.storage().instance().get::<_, Address>(&DataKey::Admin) {
+        let previous_admin = env.storage().instance().get::<_, Address>(&DataKey::Admin);
+        if let Some(admin) = &previous_admin {
             admin.require_auth();
         }
         env.storage().instance().set(&DataKey::Admin, &new_admin);
+        env.events()
+            .publish((REFERRAL_ADMIN_SET_EVENT_NAME, new_admin), previous_admin);
         Ok(())
     }
 
@@ -228,6 +295,14 @@ impl ReferralContract {
         }
 
         env.storage().persistent().set(&key, &referrer);
+        env.events().publish(
+            (
+                REFERRAL_REGISTERED_EVENT_NAME,
+                wallet.clone(),
+                referrer.clone(),
+            ),
+            ReferralRegistered { wallet, referrer },
+        );
         Ok(())
     }
 
@@ -420,11 +495,13 @@ impl ReferralContract {
 
     /// Returns true if it was indeed the first trade (and records it as true now).
     pub fn record_first_trade(env: Env, wallet: Address) -> bool {
-        let key = DataKey::FirstTradeStatus(wallet);
+        let key = DataKey::FirstTradeStatus(wallet.clone());
         if env.storage().persistent().has(&key) {
             false
         } else {
             env.storage().persistent().set(&key, &true);
+            env.events()
+                .publish((REFERRAL_FIRST_TRADE_EVENT_NAME, wallet), ());
             true
         }
     }
@@ -460,6 +537,14 @@ impl ReferralContract {
         env.storage()
             .instance()
             .set(&DataKey::TierConfig(tier), &config);
+        env.events().publish(
+            (REFERRAL_TIER_CONFIG_EVENT_NAME, admin),
+            ReferralTierConfigured {
+                tier,
+                threshold,
+                reward_rate_bps,
+            },
+        );
 
         Ok(())
     }
@@ -546,6 +631,15 @@ impl ReferralContract {
         env.storage().persistent().set(&volume_key, &new_volume);
 
         let active_tier = maybe_upgrade_tier(&env, &referrer, new_volume);
+        env.events().publish(
+            (REFERRAL_TRADE_RECORDED_EVENT_NAME, referrer.clone()),
+            ReferralTradeRecorded {
+                referrer,
+                trade_volume,
+                volume: new_volume,
+                tier: active_tier,
+            },
+        );
         Ok(active_tier)
     }
 
@@ -577,6 +671,14 @@ impl ReferralContract {
 
         env.storage().persistent().set(&volume_key, &new_volume);
         maybe_upgrade_tier(&env, &referrer, new_volume);
+        env.events().publish(
+            (REFERRAL_VOLUME_ADJUSTED_EVENT_NAME, referrer.clone()),
+            ReferralVolumeAdjusted {
+                referrer: referrer.clone(),
+                delta,
+                volume: new_volume,
+            },
+        );
 
         Ok(Self::get_referral_tier(env, referrer))
     }
@@ -711,7 +813,10 @@ impl ReferralContract {
             }
         }
         // Sweep-all requires an index, which this storage layout does not retain.
-        Ok(0)
+        let swept = 0i128;
+        env.events()
+            .publish((REFERRAL_SWEPT_EVENT_NAME, admin), swept);
+        Ok(swept)
     }
 }
 
@@ -1127,5 +1232,167 @@ mod test {
         assert_eq!(gold_event.new_tier, ReferralTier::Gold);
         assert_eq!(gold_event.volume, 1_000_000);
         assert_eq!(gold_event.reward_rate_bps, DEFAULT_GOLD_BPS);
+    }
+
+    fn event_topic_count(env: &Env, name: Symbol) -> u32 {
+        use soroban_sdk::TryFromVal;
+        let mut count = 0;
+        for (_, topics, _) in env.events().all().iter() {
+            if let Some(first) = topics.get(0) {
+                if Symbol::try_from_val(env, &first) == Ok(name.clone()) {
+                    count += 1;
+                }
+            }
+        }
+        count
+    }
+
+    #[test]
+    fn test_init_with_admin_and_set_admin_emit_events() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let contract_id = env.register(ReferralContract, ());
+        let client = ReferralContractClient::new(&env, &contract_id);
+        let admin = Address::generate(&env);
+        let new_admin = Address::generate(&env);
+
+        client.init_with_admin(&admin);
+        assert_eq!(
+            event_topic_count(&env, REFERRAL_INIT_WITH_ADMIN_EVENT_NAME),
+            1
+        );
+
+        client.set_admin(&new_admin);
+        assert_eq!(event_topic_count(&env, REFERRAL_ADMIN_SET_EVENT_NAME), 1);
+        let (_, _, data) = env
+            .events()
+            .all()
+            .get(env.events().all().len() - 1)
+            .unwrap();
+        use soroban_sdk::TryFromVal;
+        let previous = Option::<Address>::try_from_val(&env, &data).unwrap();
+        assert_eq!(previous, Some(admin));
+    }
+
+    #[test]
+    fn test_register_referral_emits_event_once_via_wrapper() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let contract_id = env.register(ReferralContract, ());
+        let client = ReferralContractClient::new(&env, &contract_id);
+        let wallet = Address::generate(&env);
+        let referrer = Address::generate(&env);
+
+        client.register_referrer(&wallet, &referrer);
+        assert_eq!(event_topic_count(&env, REFERRAL_REGISTERED_EVENT_NAME), 1);
+        let (_, _, data) = env
+            .events()
+            .all()
+            .get(env.events().all().len() - 1)
+            .unwrap();
+        use soroban_sdk::TryFromVal;
+        let event = ReferralRegistered::try_from_val(&env, &data).unwrap();
+        assert_eq!(event.wallet, wallet);
+        assert_eq!(event.referrer, referrer);
+    }
+
+    #[test]
+    fn test_record_first_trade_emits_event_only_once() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let contract_id = env.register(ReferralContract, ());
+        let client = ReferralContractClient::new(&env, &contract_id);
+        let wallet = Address::generate(&env);
+
+        assert!(client.record_first_trade(&wallet));
+        assert_eq!(event_topic_count(&env, REFERRAL_FIRST_TRADE_EVENT_NAME), 1);
+        assert!(!client.record_first_trade(&wallet));
+        assert_eq!(event_topic_count(&env, REFERRAL_FIRST_TRADE_EVENT_NAME), 0);
+    }
+
+    #[test]
+    fn test_tier_config_trade_adjust_and_sweep_emit_events() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let contract_id = env.register(ReferralContract, ());
+        let client = ReferralContractClient::new(&env, &contract_id);
+        let admin = Address::generate(&env);
+        let referrer = Address::generate(&env);
+
+        client.set_tier_config(&admin, &ReferralTier::Silver, &50_000, &2_000);
+        assert_eq!(event_topic_count(&env, REFERRAL_TIER_CONFIG_EVENT_NAME), 1);
+        let (_, _, data) = env
+            .events()
+            .all()
+            .get(env.events().all().len() - 1)
+            .unwrap();
+        use soroban_sdk::TryFromVal;
+        let event = ReferralTierConfigured::try_from_val(&env, &data).unwrap();
+        assert_eq!(event.threshold, 50_000);
+        assert_eq!(event.reward_rate_bps, 2_000);
+
+        // Sub-threshold trade: trade event, no tier upgrade event.
+        client.record_trade(&referrer, &10_000);
+        assert_eq!(
+            event_topic_count(&env, REFERRAL_TRADE_RECORDED_EVENT_NAME),
+            1
+        );
+        assert_eq!(
+            event_topic_count(&env, REFERRAL_TIER_UPGRADED_EVENT_NAME),
+            0
+        );
+        let (_, _, data) = env
+            .events()
+            .all()
+            .get(env.events().all().len() - 1)
+            .unwrap();
+        let event = ReferralTradeRecorded::try_from_val(&env, &data).unwrap();
+        assert_eq!((event.trade_volume, event.volume), (10_000, 10_000));
+
+        client.adjust_volume(&referrer, &-4_000);
+        assert_eq!(
+            event_topic_count(&env, REFERRAL_VOLUME_ADJUSTED_EVENT_NAME),
+            1
+        );
+        let (_, _, data) = env
+            .events()
+            .all()
+            .get(env.events().all().len() - 1)
+            .unwrap();
+        let event = ReferralVolumeAdjusted::try_from_val(&env, &data).unwrap();
+        assert_eq!((event.delta, event.volume), (-4_000, 6_000));
+
+        let swept = client.sweep_expired(&admin);
+        assert_eq!(swept, 0);
+        assert_eq!(event_topic_count(&env, REFERRAL_SWEPT_EVENT_NAME), 1);
+        let (_, _, data) = env
+            .events()
+            .all()
+            .get(env.events().all().len() - 1)
+            .unwrap();
+        assert_eq!(i128::try_from_val(&env, &data).unwrap(), 0);
+    }
+
+    #[test]
+    fn test_failed_calls_emit_no_event() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let contract_id = env.register(ReferralContract, ());
+        let client = ReferralContractClient::new(&env, &contract_id);
+        let wallet = Address::generate(&env);
+        let referrer = Address::generate(&env);
+
+        client.register_referral(&wallet, &referrer);
+        // Self-referral fails and must not emit a registration event.
+        let result = client.try_register_referral(&wallet, &wallet);
+        assert_eq!(result, Err(Ok(ContractError::SelfReferral)));
+        assert_eq!(event_topic_count(&env, REFERRAL_REGISTERED_EVENT_NAME), 0);
+
+        let result = client.try_record_trade(&referrer, &0);
+        assert_eq!(result, Err(Ok(ContractError::NotPositiveAmount)));
+        assert_eq!(
+            event_topic_count(&env, REFERRAL_TRADE_RECORDED_EVENT_NAME),
+            0
+        );
     }
 }

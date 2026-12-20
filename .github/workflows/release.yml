@@ -8,9 +8,15 @@ on:
 permissions:
   contents: write
 
+# A new push to the same branch or tag cancels the superseded release.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   release:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -18,6 +24,7 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
+          toolchain: 1.95.0
           targets: wasm32v1-none
 
       - name: Verify changelog entry

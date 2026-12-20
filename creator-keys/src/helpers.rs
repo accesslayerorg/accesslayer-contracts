@@ -128,6 +128,40 @@ pub fn validate_whitelist_config(config: &WhitelistConfig) -> Result<(), Contrac
     Ok(())
 }
 
+pub fn validate_creator_metadata(metadata: &CreatorMetadataV1) -> Result<(), ContractError> {
+    if metadata.display_name.len() > MAX_CREATOR_DISPLAY_NAME_BYTES
+        || metadata.bio.len() > MAX_CREATOR_BIO_BYTES
+        || metadata.avatar_url.len() > MAX_CREATOR_LINK_BYTES
+        || metadata.website_url.len() > MAX_CREATOR_LINK_BYTES
+        || metadata.social_links.len() > MAX_CREATOR_SOCIAL_LINKS
+    {
+        return Err(ContractError::InvalidCreatorMetadata);
+    }
+    for link in metadata.social_links.iter() {
+        if link.len() > MAX_CREATOR_LINK_BYTES {
+            return Err(ContractError::InvalidCreatorMetadata);
+        }
+    }
+    Ok(())
+}
+
+pub fn checked_whitelist_expiry(registered_at: u32, window_ledgers: u32) -> Result<u32, ContractError> {
+    registered_at
+        .checked_add(window_ledgers)
+        .ok_or(ContractError::Overflow)
+}
+
+pub fn empty_creator_metadata(env: &Env) -> CreatorMetadataView {
+    CreatorMetadataView {
+        schema_version: 0,
+        display_name: String::from_str(env, ""),
+        bio: String::from_str(env, ""),
+        avatar_url: String::from_str(env, ""),
+        social_links: Vec::new(env),
+        website_url: String::from_str(env, ""),
+    }
+}
+
 pub fn read_whitelist_config(env: &Env, creator: &Address) -> Option<WhitelistConfig> {
     env.storage()
         .persistent()
@@ -2166,25 +2200,295 @@ pub fn extend_key_ttl_to_full_window<K: soroban_sdk::IntoVal<Env, soroban_sdk::V
         .extend_ttl(key, CREATOR_TTL_LEDGERS, CREATOR_TTL_LEDGERS);
 }
 
-pub fn append_holder_to_registry(env: &Env, key_id: &Address, holder: &Address) {
-    let key = constants::storage::holder_registry(key_id);
-    let mut registry = if env.storage().persistent().has(&key) {
-        let registry: Vec<Address> = env
-            .storage()
-            .persistent()
-            .get(&key)
-            .unwrap_or(Vec::new(env));
-        extend_key_ttl_to_full_window(env, &key);
-        registry
+/// Migrates up to `max_entries` entries from a legacy `DataKey::HolderRegistry`
+/// vector into indexed per-holder entries (`HolderRegistryEntry`,
+/// `HolderRegistrySeen`, `HolderRegistryCount`) while preserving exact
+/// insertion order. Removes the legacy vector and cursor once complete.
+pub fn migrate_legacy_holder_registry_batch(env: &Env, key_id: &Address, max_entries: u32) -> u32 {
+    let legacy_key = constants::storage::holder_registry(key_id);
+    let cursor_key = constants::storage::holder_registry_migration_cursor(key_id);
+    if !env.storage().persistent().has(&legacy_key) {
+        if env.storage().persistent().has(&cursor_key) {
+            env.storage().persistent().remove(&cursor_key);
+        }
+        return 0;
+    }
+
+    let legacy: Vec<Address> = env
+        .storage()
+        .persistent()
+        .get(&legacy_key)
+        .unwrap_or_else(|| Vec::new(env));
+    let legacy_len = legacy.len();
+    let cursor: u32 = env.storage().persistent().get(&cursor_key).unwrap_or(0);
+    let count_key = constants::storage::holder_registry_count(key_id);
+    let mut count: u32 = env.storage().persistent().get(&count_key).unwrap_or(0);
+
+    let end = cursor.saturating_add(max_entries).min(legacy_len);
+    let mut processed: u32 = 0;
+
+    for i in cursor..end {
+        if let Some(holder) = legacy.get(i) {
+            let seen_key = constants::storage::holder_registry_seen(key_id, &holder);
+            if !env.storage().persistent().has(&seen_key) {
+                let entry_key = constants::storage::holder_registry_entry(key_id, count);
+                env.storage().persistent().set(&entry_key, &holder);
+                extend_key_ttl_to_full_window(env, &entry_key);
+                env.storage().persistent().set(&seen_key, &count);
+                extend_key_ttl_to_full_window(env, &seen_key);
+                count = count
+                    .checked_add(1)
+                    .expect("holder registry count overflow");
+            }
+            processed = processed.saturating_add(1);
+        }
+    }
+
+    if count > 0 || env.storage().persistent().has(&count_key) {
+        env.storage().persistent().set(&count_key, &count);
+        extend_key_ttl_to_full_window(env, &count_key);
+    }
+
+    if end >= legacy_len {
+        env.storage().persistent().remove(&legacy_key);
+        if env.storage().persistent().has(&cursor_key) {
+            env.storage().persistent().remove(&cursor_key);
+        }
     } else {
-        Vec::new(env)
+        env.storage().persistent().set(&cursor_key, &end);
+        extend_key_ttl_to_full_window(env, &cursor_key);
+        extend_key_ttl_to_full_window(env, &legacy_key);
+    }
+
+    processed
+}
+
+/// Ensures any pre-upgrade legacy `DataKey::HolderRegistry` vector for `key_id`
+/// has been migrated into indexed entries before appending a new holder.
+pub fn ensure_legacy_holder_registry_migrated(env: &Env, key_id: &Address) {
+    let legacy_key = constants::storage::holder_registry(key_id);
+    while env.storage().persistent().has(&legacy_key) {
+        let migrated =
+            migrate_legacy_holder_registry_batch(env, key_id, MAX_HOLDER_REGISTRY_BATCH_SIZE);
+        if migrated == 0 && env.storage().persistent().has(&legacy_key) {
+            env.storage().persistent().remove(&legacy_key);
+            break;
+        }
+    }
+}
+
+pub(crate) fn append_holder_to_registry(env: &Env, key_id: &Address, holder: &Address) {
+    let count_key = constants::storage::holder_registry_count(key_id);
+    let mut count_opt = env.storage().persistent().get::<DataKey, u32>(&count_key);
+
+    if env
+        .storage()
+        .persistent()
+        .has(&constants::storage::holder_registry(key_id))
+    {
+        ensure_legacy_holder_registry_migrated(env, key_id);
+        count_opt = env.storage().persistent().get::<DataKey, u32>(&count_key);
+    }
+
+    let seen_key = constants::storage::holder_registry_seen(key_id, holder);
+    let count = if let Some(existing_count) = count_opt {
+        let existing_index = env.storage().persistent().get::<DataKey, u32>(&seen_key);
+        if let Some(existing_index) = existing_index {
+            extend_key_ttl_to_full_window(env, &seen_key);
+            let entry_key = constants::storage::holder_registry_entry(key_id, existing_index);
+            if env.storage().persistent().has(&entry_key) {
+                extend_key_ttl_to_full_window(env, &entry_key);
+            }
+            extend_key_ttl_to_full_window(env, &count_key);
+            return;
+        }
+        existing_count
+    } else {
+        0
+    };
+    let entry_key = constants::storage::holder_registry_entry(key_id, count);
+    let next_count = count
+        .checked_add(1)
+        .expect("holder registry count overflow");
+
+    env.storage().persistent().set(&entry_key, holder);
+    extend_key_ttl_to_full_window(env, &entry_key);
+    env.storage().persistent().set(&seen_key, &count);
+    extend_key_ttl_to_full_window(env, &seen_key);
+    env.storage().persistent().set(&count_key, &next_count);
+    extend_key_ttl_to_full_window(env, &count_key);
+}
+
+/// Returns the total number of holders in `key_id`'s registry, transparently
+/// accounting for any unmigrated legacy `HolderRegistry` tail.
+pub(crate) fn holder_registry_count_internal(env: &Env, key_id: &Address, extend_ttl: bool) -> u32 {
+    let count_key = constants::storage::holder_registry_count(key_id);
+    let indexed_count: u32 = match env.storage().persistent().get::<DataKey, u32>(&count_key) {
+        Some(count) => {
+            if extend_ttl {
+                extend_key_ttl_to_full_window(env, &count_key);
+            }
+            count
+        }
+        None => 0,
     };
 
-    if !registry.contains(holder) {
-        registry.push_back(holder.clone());
-        env.storage().persistent().set(&key, &registry);
-        extend_key_ttl_to_full_window(env, &key);
+    let legacy_key = constants::storage::holder_registry(key_id);
+    if !env.storage().persistent().has(&legacy_key) {
+        return indexed_count;
     }
+
+    let legacy: Vec<Address> = env
+        .storage()
+        .persistent()
+        .get(&legacy_key)
+        .unwrap_or_else(|| Vec::new(env));
+    if extend_ttl {
+        extend_key_ttl_to_full_window(env, &legacy_key);
+    }
+    let cursor: u32 = env
+        .storage()
+        .persistent()
+        .get(&constants::storage::holder_registry_migration_cursor(
+            key_id,
+        ))
+        .unwrap_or(0);
+    indexed_count.saturating_add(legacy.len().saturating_sub(cursor))
+}
+
+/// Reads the single holder at 0-based insertion index `index` in O(1) for
+/// indexed registries, with transparent fallback to an unmigrated legacy tail.
+pub(crate) fn holder_registry_at_internal(
+    env: &Env,
+    key_id: &Address,
+    index: u32,
+    extend_ttl: bool,
+) -> Option<Address> {
+    let count_key = constants::storage::holder_registry_count(key_id);
+    let indexed_count: u32 = match env.storage().persistent().get::<DataKey, u32>(&count_key) {
+        Some(count) => {
+            if extend_ttl {
+                extend_key_ttl_to_full_window(env, &count_key);
+            }
+            count
+        }
+        None => 0,
+    };
+
+    if index < indexed_count {
+        let entry_key = constants::storage::holder_registry_entry(key_id, index);
+        let holder: Option<Address> = env.storage().persistent().get(&entry_key);
+        if let (true, Some(addr)) = (extend_ttl, holder.as_ref()) {
+            extend_key_ttl_to_full_window(env, &entry_key);
+            let seen_key = constants::storage::holder_registry_seen(key_id, addr);
+            if env.storage().persistent().has(&seen_key) {
+                extend_key_ttl_to_full_window(env, &seen_key);
+            }
+        }
+        return holder;
+    }
+
+    let legacy_key = constants::storage::holder_registry(key_id);
+    if !env.storage().persistent().has(&legacy_key) {
+        return None;
+    }
+
+    let legacy: Vec<Address> = env
+        .storage()
+        .persistent()
+        .get(&legacy_key)
+        .unwrap_or_else(|| Vec::new(env));
+    if extend_ttl {
+        extend_key_ttl_to_full_window(env, &legacy_key);
+    }
+    let cursor: u32 = env
+        .storage()
+        .persistent()
+        .get(&constants::storage::holder_registry_migration_cursor(
+            key_id,
+        ))
+        .unwrap_or(0);
+    let legacy_index = cursor.checked_add(index.saturating_sub(indexed_count))?;
+    legacy.get(legacy_index)
+}
+
+/// Reads up to `limit` holders starting at 0-based `start` in exact insertion
+/// order from indexed storage (falling back seamlessly to any unmigrated
+/// legacy tail).
+pub(crate) fn read_holder_registry_batch(
+    env: &Env,
+    key_id: &Address,
+    start: u32,
+    limit: u32,
+    extend_ttl: bool,
+) -> Vec<Address> {
+    let mut page = Vec::new(env);
+    if limit == 0 {
+        return page;
+    }
+
+    let count_key = constants::storage::holder_registry_count(key_id);
+    let indexed_count: u32 = match env.storage().persistent().get::<DataKey, u32>(&count_key) {
+        Some(count) => {
+            if extend_ttl {
+                extend_key_ttl_to_full_window(env, &count_key);
+            }
+            count
+        }
+        None => 0,
+    };
+
+    let requested_end = start.saturating_add(limit);
+    let indexed_end = requested_end.min(indexed_count);
+    for i in start..indexed_end {
+        let entry_key = constants::storage::holder_registry_entry(key_id, i);
+        if let Some(holder) = env
+            .storage()
+            .persistent()
+            .get::<DataKey, Address>(&entry_key)
+        {
+            if extend_ttl {
+                extend_key_ttl_to_full_window(env, &entry_key);
+                let seen_key = constants::storage::holder_registry_seen(key_id, &holder);
+                if env.storage().persistent().has(&seen_key) {
+                    extend_key_ttl_to_full_window(env, &seen_key);
+                }
+            }
+            page.push_back(holder);
+        }
+    }
+
+    if requested_end > indexed_count {
+        let legacy_key = constants::storage::holder_registry(key_id);
+        if env.storage().persistent().has(&legacy_key) {
+            let legacy: Vec<Address> = env
+                .storage()
+                .persistent()
+                .get(&legacy_key)
+                .unwrap_or_else(|| Vec::new(env));
+            if extend_ttl {
+                extend_key_ttl_to_full_window(env, &legacy_key);
+            }
+            let cursor: u32 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::holder_registry_migration_cursor(
+                    key_id,
+                ))
+                .unwrap_or(0);
+            let tail_start = start.saturating_sub(indexed_count);
+            let remaining = limit.saturating_sub(page.len());
+            let legacy_start = cursor.saturating_add(tail_start);
+            let legacy_end = legacy_start.saturating_add(remaining).min(legacy.len());
+            for i in legacy_start..legacy_end {
+                if let Some(holder) = legacy.get(i) {
+                    page.push_back(holder);
+                }
+            }
+        }
+    }
+
+    page
 }
 
 /// Extends the TTL of a persistent storage entry to at least
@@ -2865,16 +3169,27 @@ pub fn current_spot_price(env: &Env, creator: &Address) -> i128 {
     }
 }
 
-/// Reads every wallet that has ever held keys for `creator`.
+/// Reads every wallet that has ever held keys for `creator` in bounded batches.
 ///
-/// Returns an empty vector when no registry entry exists, mirroring
+/// Returns an empty vector when no registry entries exist, mirroring
 /// [`CreatorKeysContract::get_holder_registry`] without bumping TTLs on the
 /// internal unwind path.
 pub fn read_holder_registry(env: &Env, creator: &Address) -> Vec<Address> {
-    env.storage()
-        .persistent()
-        .get::<DataKey, Vec<Address>>(&constants::storage::holder_registry(creator))
-        .unwrap_or_else(|| Vec::new(env))
+    let total = holder_registry_count_internal(env, creator, false);
+    let mut out = Vec::new(env);
+    let mut offset: u32 = 0;
+    while offset < total {
+        let batch =
+            read_holder_registry_batch(env, creator, offset, HOLDER_REGISTRY_BATCH_SIZE, false);
+        if batch.is_empty() {
+            break;
+        }
+        for holder in batch.iter() {
+            out.push_back(holder);
+        }
+        offset = offset.saturating_add(HOLDER_REGISTRY_BATCH_SIZE);
+    }
+    out
 }
 
 /// Credits `amount` to a holder's internal payable (pending dividend) balance.

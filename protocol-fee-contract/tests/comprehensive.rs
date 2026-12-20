@@ -102,10 +102,7 @@ fn calls_before_initialization_are_rejected() {
     let collect_res = client.try_collect_fee(&caller, &key_id, &100);
     assert_eq!(collect_res, Err(Ok(FeeError::Unauthorized)));
 
-    assert_eq!(
-        client.try_withdraw(&dest),
-        Err(Ok(FeeError::Unauthorized))
-    );
+    assert_eq!(client.try_withdraw(&dest), Err(Ok(FeeError::Unauthorized)));
     assert_eq!(
         client.try_migrate_to_treasury(&caller, &dest),
         Err(Ok(FeeError::Unauthorized))
@@ -216,9 +213,6 @@ fn collect_fee_validates_amount_auth_overflow_and_emits_event() {
     env.mock_all_auths();
     #[allow(deprecated)]
     client.collect_fee(&swapper, &key_id, &1_000);
-    assert_eq!(client.get_balance(&treasury), 500);
-    assert_eq!(client.get_balance(&lp), 250);
-    assert_eq!(client.get_balance(&staking), 250);
 
     let events = env.events().all();
     let mut found = false;
@@ -233,6 +227,10 @@ fn collect_fee_validates_amount_auth_overflow_and_emits_event() {
         }
     }
     assert!(found);
+
+    assert_eq!(client.get_balance(&treasury), 500);
+    assert_eq!(client.get_balance(&lp), 250);
+    assert_eq!(client.get_balance(&staking), 250);
 }
 
 #[test]
@@ -292,13 +290,6 @@ fn migrate_to_treasury_requires_admin_transfers_exact_total_and_emits_event() {
 
     let migrated = client.migrate_to_treasury(&admin, &canonical);
     assert_eq!(migrated, 1_000);
-    assert_eq!(
-        TrackingReceiverClient::new(&env, &canonical).total_received(),
-        1_000
-    );
-    assert_eq!(client.get_balance(&treasury), 0);
-    assert_eq!(client.get_balance(&lp), 0);
-    assert_eq!(client.get_balance(&staking), 0);
 
     let events = env.events().all();
     let mut found = false;
@@ -313,4 +304,12 @@ fn migrate_to_treasury_requires_admin_transfers_exact_total_and_emits_event() {
         }
     }
     assert!(found);
+
+    assert_eq!(
+        TrackingReceiverClient::new(&env, &canonical).total_received(),
+        1_000
+    );
+    assert_eq!(client.get_balance(&treasury), 0);
+    assert_eq!(client.get_balance(&lp), 0);
+    assert_eq!(client.get_balance(&staking), 0);
 }

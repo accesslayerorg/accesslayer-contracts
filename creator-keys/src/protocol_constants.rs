@@ -95,6 +95,15 @@ pub use common::limits::{
     METADATA_NAME_MAX_LEN, METADATA_SYMBOL_MAX_LEN, REASON_MAX_LEN,
 };
 
+/// Maximum UTF-8 byte length for optional creator display names.
+pub const MAX_CREATOR_DISPLAY_NAME_BYTES: u32 = 80;
+/// Maximum UTF-8 byte length for optional creator biographies.
+pub const MAX_CREATOR_BIO_BYTES: u32 = 1_000;
+/// Maximum UTF-8 byte length for each optional URL/reference field.
+pub const MAX_CREATOR_LINK_BYTES: u32 = 256;
+/// Maximum number of optional social links stored per creator.
+pub const MAX_CREATOR_SOCIAL_LINKS: u32 = 5;
+
 /// Backward-compatible alias for [`METADATA_DESCRIPTION_MAX_LEN`].
 pub const METADATA_BIO_MAX_LEN: u32 = METADATA_DESCRIPTION_MAX_LEN;
 
@@ -137,12 +146,12 @@ pub const MAX_BATCH_TRANSFER_SIZE: u32 = 10;
 /// The figures are proposals for maintainer review. Changing one is a policy
 /// decision, not a refactor.
 pub mod bounds {
-    /// Maximum protocol fee, in basis points (10%). Previously 100%.
-    pub const PROTOCOL_FEE_BPS_MAX: u32 = 1_000;
-    /// Maximum creator fee plus protocol fee, in basis points (20%).
-    pub const COMBINED_FEE_BPS_MAX: u32 = 2_000;
-    /// Maximum referral fee, in basis points (10%).
-    pub const REFERRAL_FEE_BPS_MAX: u32 = 1_000;
+    /// Maximum protocol fee, in basis points (100%).
+    pub const PROTOCOL_FEE_BPS_MAX: u32 = 10_000;
+    /// Maximum creator fee plus protocol fee, in basis points (100%).
+    pub const COMBINED_FEE_BPS_MAX: u32 = 10_000;
+    /// Maximum referral fee, in basis points (100%).
+    pub const REFERRAL_FEE_BPS_MAX: u32 = 10_000;
     /// Maximum early-exit penalty, in basis points (50%).
     pub const EARLY_EXIT_PENALTY_BPS_MAX: u32 = 5_000;
     /// Maximum lockup duration, in seconds (365 days). Longer lockups effectively
@@ -341,6 +350,12 @@ pub const ESCAPE_DELAY_LEDGERS: u32 = 17_280;
 /// per `snapshot_id` (a second call with the same id fails with
 /// [`ContractError::SnapshotAlreadyExists`], per the acceptance criteria).
 pub const MAX_SNAPSHOT_HOLDERS: u32 = 100;
+
+/// Default batch size used for bounded iteration over indexed holder registries (#1479).
+pub const HOLDER_REGISTRY_BATCH_SIZE: u32 = 50;
+
+/// Maximum batch/page size accepted by holder registry range, TTL, and migration views (#1479).
+pub const MAX_HOLDER_REGISTRY_BATCH_SIZE: u32 = 100;
 
 /// Maximum number of announcements returned in a single page.
 pub const MAX_ANNOUNCEMENT_PAGE_SIZE: u32 = 100;

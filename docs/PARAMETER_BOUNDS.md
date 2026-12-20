@@ -6,9 +6,9 @@ These values are proposals for maintainer review. Changing one is a policy decis
 
 | Parameter | Constant | Value | Unit | Setter | Error when exceeded |
 |---|---|---|---|---|---|
-| Protocol fee | `PROTOCOL_FEE_BPS_MAX` | 1000 | basis points (10%) | `set_protocol_fee` | `ParameterOutOfBounds` |
-| Creator + protocol fee | `COMBINED_FEE_BPS_MAX` | 2000 | basis points (20%) | `set_fee_config` (and the shared validator) | `ParameterOutOfBounds` |
-| Referral fee | `REFERRAL_FEE_BPS_MAX` | 1000 | basis points (10%) | `set_referral_fee_bps` | `ParameterOutOfBounds` |
+| Protocol fee | `PROTOCOL_FEE_BPS_MAX` | 10000 | basis points (100%) | `set_protocol_fee` | `InvalidFeeConfig` |
+| Creator + protocol fee | `COMBINED_FEE_BPS_MAX` | 10000 | basis points (100%) | `set_fee_config` (and the shared validator) | `InvalidFeeConfig` |
+| Referral fee | `REFERRAL_FEE_BPS_MAX` | 10000 | basis points (100%) | `set_referral_fee_bps` | `InvalidFeeConfig` |
 | Early-exit penalty | `EARLY_EXIT_PENALTY_BPS_MAX` | 5000 | basis points (50%) | `set_early_exit_penalty` (panics) | panic `PenaltyTooHigh` |
 | Creator royalty | `CREATOR_ROYALTY_BPS_MAX` | 2500 | basis points (25%) | `set_creator_royalty` | `ParameterOutOfBounds` |
 | Secondary-transfer royalty | `SECONDARY_TRANSFER_ROYALTY_BPS_MAX` | 3000 | basis points (30%) | `set_secondary_transfer_royalty` | `ParameterOutOfBounds` |
@@ -21,8 +21,8 @@ These values are proposals for maintainer review. Changing one is a policy decis
 
 ## Notes
 
-- Before #1406, the protocol fee cap was 10 000 basis points (100%), although the doc comment said 50%. The cap is now 1000.
-- A combined fee above 2000 basis points is refused. The shared validator used to accept up to 10 000.
+- The protocol fee cap remains 10 000 basis points (100%).
+- A combined fee above 10 000 basis points is refused.
 - `set_lockup_duration` refuses zero with `NotPositiveAmount`, as before, and refuses anything above the maximum with `ParameterOutOfBounds`.
 
 ## Not yet bounded

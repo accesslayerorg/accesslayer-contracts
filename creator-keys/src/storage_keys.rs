@@ -34,8 +34,18 @@ pub enum DataKey {
     FeeConfig,
     KeyPrice,
     KeyBalance(Address, Address),
-    /// Append-only set of wallets that have held a creator's keys.
+    /// Legacy append-only vector of wallets that have held a creator's keys.
+    /// Kept only to migrate pre-upgrade registries into indexed entries (#1479).
     HolderRegistry(Address),
+    /// Total number of wallets recorded in a creator's indexed holder registry (#1479).
+    HolderRegistryCount(Address),
+    /// Indexed holder registry entry: `(creator, index) -> Address` (#1479).
+    HolderRegistryEntry(Address, u32),
+    /// O(1) membership index for the holder registry: `(creator, holder) -> index` (#1479).
+    HolderRegistrySeen(Address, Address),
+    /// Cursor tracking how many entries of a legacy `HolderRegistry` vector have
+    /// already been migrated into indexed storage (#1479).
+    HolderRegistryMigrationCursor(Address),
     TreasuryAddress,
     AdminAddress,
     CircuitBreakerAddress,
@@ -74,6 +84,7 @@ pub enum DataKey {
     ReferralFeeBps,
     DiscountTiers,
     CreatorVolume(Address),
+    CreatorMetadataV1(Address),
     ApprovedCallers,
     PriceHistory(Address),
     /// Absolute live-until ledger the contract last set for the creator key

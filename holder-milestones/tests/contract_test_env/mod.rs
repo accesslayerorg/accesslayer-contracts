@@ -2,7 +2,10 @@
 #![allow(dead_code)]
 
 use holder_milestones::{HolderMilestonesContract, HolderMilestonesContractClient};
-use soroban_sdk::{testutils::Address as _, Address, Env};
+use soroban_sdk::{
+    testutils::{Address as _, Ledger},
+    Address, Env,
+};
 
 /// Default reward amounts for each milestone tier.
 pub const REWARD_30D: i128 = 100;
@@ -13,6 +16,9 @@ pub const REWARD_365D: i128 = 1_200;
 /// Default [`Env`] with mocked authorisation.
 pub fn test_env_with_auths() -> Env {
     let env = Env::default();
+    // The contract treats entry_timestamp == 0 as "no active position", so
+    // start tests at a positive ledger timestamp.
+    env.ledger().set_timestamp(1);
     env.mock_all_auths();
     env
 }
@@ -36,7 +42,12 @@ pub fn setup_with_admin(env: &Env) -> (HolderMilestonesContractClient<'_>, Addre
 /// Returns (client, id, admin, key_id).
 pub fn setup_with_schedule(
     env: &Env,
-) -> (HolderMilestonesContractClient<'_>, Address, Address, Address) {
+) -> (
+    HolderMilestonesContractClient<'_>,
+    Address,
+    Address,
+    Address,
+) {
     let (client, id, admin) = setup_with_admin(env);
     let key_id = Address::generate(env);
     client.set_milestone_schedule(

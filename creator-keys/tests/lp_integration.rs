@@ -83,9 +83,9 @@ fn test_set_lp_allocation_bps_reverts_over_max() {
 
     client.set_protocol_admin(&admin, &admin);
 
-    // 10001 bps exceeds 10000 (100%)
-    let result = client.try_set_lp_allocation_bps(&admin, &10001u32);
-    assert!(result.is_err(), "allocation over 100% should revert");
+    let over_max = creator_keys::bounds::LP_ALLOCATION_BPS_MAX + 1;
+    let result = client.try_set_lp_allocation_bps(&admin, &over_max);
+    assert!(result.is_err(), "allocation over the cap should revert");
 }
 
 #[test]
@@ -113,9 +113,9 @@ fn test_set_lp_allocation_bps_accepts_max() {
     let admin = Address::generate(&env);
 
     client.set_protocol_admin(&admin, &admin);
-    client.set_lp_allocation_bps(&admin, &10000u32); // 100% should be valid
+    client.set_lp_allocation_bps(&admin, &creator_keys::bounds::LP_ALLOCATION_BPS_MAX);
 
-    // Call succeeding indicates 100% is accepted
+    // Call succeeding indicates the cap is accepted
 }
 
 #[test]

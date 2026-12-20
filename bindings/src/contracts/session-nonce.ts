@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: session-nonce
-// Interface SHA-256: 25de543bc9800efbd8de420765c323855134d4cfda2d3cf9a547b1c724500caf
+// Interface SHA-256: 4d3fb39216c30b422b9b0e7c4249a6c7b03f5441e636e32756e521e813dc1200
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -68,6 +68,32 @@ export const SessionNonceError = {
   2: {message:"NonceOverflow"}
 }
 
+
+/**
+ * Canonical fee split configuration across protocol destinations (sum = 10,000 bps).
+ */
+export interface FeeSplit {
+  lp_bps: u32;
+  staking_bps: u32;
+  treasury_bps: u32;
+}
+
+
+/**
+ * Monitoring summary for an entry nearing TTL expiry.
+ */
+export interface ExpiryEntry {
+  entry_id: u64;
+  entry_type: string;
+  estimated_expiry_ledger: u32;
+  last_bumped_ledger: u32;
+  owner: string;
+}
+
+export const Errors = {
+  1: {message:"Reentrant"}
+}
+
 export interface Client {
   /**
    * Construct and simulate a get_nonce transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
@@ -109,7 +135,10 @@ export class Client extends ContractClient {
       new ContractSpec([ "AAAAAAAAAERSZXR1cm5zIHRoZSBjdXJyZW50IChuZXh0IHVudXNlZCkgbm9uY2UgZm9yIGB3YWxsZXRgLiBTdGFydHMgYXQgYDBgLgAAAAlnZXRfbm9uY2UAAAAAAAABAAAAAAAAAAZ3YWxsZXQAAAAAABMAAAABAAAABg==",
         "AAAAAAAAAcJWYWxpZGF0ZXMgYW5kIGNvbnN1bWVzIGBub25jZWAgZm9yIGB3YWxsZXRgLgoKYG5vbmNlYCBtdXN0IGVxdWFsIFtgZ2V0X25vbmNlYF0oU2VsZjo6Z2V0X25vbmNlKTsgb24gc3VjY2VzcyB0aGUKc3RvcmVkIG5vbmNlIGlzIGluY3JlbWVudGVkLCBgQWN0aW9uRXhlY3V0ZWRgIGlzIGVtaXR0ZWQgd2l0aCB0aGUKY29uc3VtZWQgbm9uY2UsIGFuZCB0aGUgbmV3IGN1cnJlbnQgbm9uY2UgaXMgcmV0dXJuZWQuIEFueSBvdGhlciB2YWx1ZQppcyByZWplY3RlZCB3aXRoIFtgU2Vzc2lvbk5vbmNlRXJyb3I6Ok5vbmNlQWxyZWFkeVVzZWRgXSBhbmQgbGVhdmVzCnN0YXRlIHVudG91Y2hlZC4gUmVxdWlyZXMgdGhlIHdhbGxldCdzIGF1dGhvcml6YXRpb24gc28gYSB0aGlyZCBwYXJ0eQpjYW5ub3QgYWR2YW5jZSAoYW5kIHRoZXJlYnkgaW52YWxpZGF0ZSkgYW5vdGhlciB3YWxsZXQncyBub25jZS4AAAAAAA1jb25zdW1lX25vbmNlAAAAAAAAAgAAAAAAAAAGd2FsbGV0AAAAAAATAAAAAAAAAAVub25jZQAAAAAAAAYAAAABAAAD6QAAAAYAAAfQAAAAEVNlc3Npb25Ob25jZUVycm9yAAAA",
         "AAAAAQAAAHxQYXlsb2FkIG9mIHRoZSBgQWN0aW9uRXhlY3V0ZWRgIGV2ZW50LgoKRXZlbnQgc2hhcGU6Ci0gdG9waWNzOiBgKFN5bWJvbCgiQWN0aW9uRXhlY3V0ZWQiKSwgd2FsbGV0KWAKLSBkYXRhOiBgQWN0aW9uRXhlY3V0ZWRgAAAAAAAAAA5BY3Rpb25FeGVjdXRlZAAAAAAAAgAAACtUaGUgbm9uY2UgdGhhdCB3YXMgY29uc3VtZWQgYnkgdGhpcyBhY3Rpb24uAAAAAAVub25jZQAAAAAAAAYAAAAgV2FsbGV0IHdob3NlIG5vbmNlIHdhcyBjb25zdW1lZC4AAAAGd2FsbGV0AAAAAAAT",
-        "AAAABAAAAAAAAAAAAAAAEVNlc3Npb25Ob25jZUVycm9yAAAAAAAAAgAAAIFUaGUgc3VwcGxpZWQgbm9uY2UgaXMgbm90IHRoZSB3YWxsZXQncyBjdXJyZW50IG5vbmNlOiBpdCB3YXMgYWxyZWFkeQpjb25zdW1lZCAocmVwbGF5KSBvciBpcyBhaGVhZCBvZiB0aGUgY291bnRlciAob3V0IG9mIG9yZGVyKS4AAAAAAAAQTm9uY2VBbHJlYWR5VXNlZAAAAAEAAAA5VGhlIHdhbGxldCdzIG5vbmNlIGNvdW50ZXIgY2Fubm90IGJlIGluY3JlbWVudGVkIGZ1cnRoZXIuAAAAAAAADU5vbmNlT3ZlcmZsb3cAAAAAAAAC" ]),
+        "AAAABAAAAAAAAAAAAAAAEVNlc3Npb25Ob25jZUVycm9yAAAAAAAAAgAAAIFUaGUgc3VwcGxpZWQgbm9uY2UgaXMgbm90IHRoZSB3YWxsZXQncyBjdXJyZW50IG5vbmNlOiBpdCB3YXMgYWxyZWFkeQpjb25zdW1lZCAocmVwbGF5KSBvciBpcyBhaGVhZCBvZiB0aGUgY291bnRlciAob3V0IG9mIG9yZGVyKS4AAAAAAAAQTm9uY2VBbHJlYWR5VXNlZAAAAAEAAAA5VGhlIHdhbGxldCdzIG5vbmNlIGNvdW50ZXIgY2Fubm90IGJlIGluY3JlbWVudGVkIGZ1cnRoZXIuAAAAAAAADU5vbmNlT3ZlcmZsb3cAAAAAAAAC",
+        "AAAAAQAAAFJDYW5vbmljYWwgZmVlIHNwbGl0IGNvbmZpZ3VyYXRpb24gYWNyb3NzIHByb3RvY29sIGRlc3RpbmF0aW9ucyAoc3VtID0gMTAsMDAwIGJwcykuAAAAAAAAAAAACEZlZVNwbGl0AAAAAwAAAAAAAAAGbHBfYnBzAAAAAAAEAAAAAAAAAAtzdGFraW5nX2JwcwAAAAAEAAAAAAAAAAx0cmVhc3VyeV9icHMAAAAE",
+        "AAAAAQAAADNNb25pdG9yaW5nIHN1bW1hcnkgZm9yIGFuIGVudHJ5IG5lYXJpbmcgVFRMIGV4cGlyeS4AAAAAAAAAAAtFeHBpcnlFbnRyeQAAAAAFAAAAAAAAAAhlbnRyeV9pZAAAAAYAAAAAAAAACmVudHJ5X3R5cGUAAAAAABEAAAAAAAAAF2VzdGltYXRlZF9leHBpcnlfbGVkZ2VyAAAAAAQAAAAAAAAAEmxhc3RfYnVtcGVkX2xlZGdlcgAAAAAABAAAAAAAAAAFb3duZXIAAAAAAAAT",
+        "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAAAQAAAAAAAAAJUmVlbnRyYW50AAAAAAAAAQ==" ]),
       options
     )
   }

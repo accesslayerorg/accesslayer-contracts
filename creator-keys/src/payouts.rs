@@ -10,8 +10,8 @@
 
 use soroban_sdk::{symbol_short, token, Address, Env};
 
-use crate::ContractError;
 use crate::extend_key_ttl_to_full_window;
+use crate::ContractError;
 
 fn deferred_key(recipient: &Address, token: &Address) -> (soroban_sdk::Symbol, Address, Address) {
     (symbol_short!("defer"), recipient.clone(), token.clone())
@@ -58,13 +58,24 @@ pub fn pay_or_defer(
 
 /// Pays the caller's deferred amount in `token` and clears it. The transfer must succeed:
 /// if it fails, the call reverts and the amount stays deferred.
-pub fn claim_deferred(env: &Env, recipient: Address, token: Address) -> Result<i128, ContractError> {
+pub fn claim_deferred(
+    env: &Env,
+    recipient: Address,
+    token: Address,
+) -> Result<i128, ContractError> {
     recipient.require_auth();
     let owed = get_deferred_payout(env, &recipient, &token);
     if owed <= 0 {
         return Err(ContractError::NotPositiveAmount);
     }
-    token::Client::new(env, &token).transfer(&env.current_contract_address(), &recipient, &owed);
+    common::transfer_exact(
+        env,
+        &token,
+        &env.current_contract_address(),
+        &recipient,
+        owed,
+    )
+    .map_err(|_| ContractError::UnsupportedToken)?;
     env.storage()
         .persistent()
         .remove(&deferred_key(&recipient, &token));

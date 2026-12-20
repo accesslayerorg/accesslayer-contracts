@@ -13,6 +13,7 @@ members = [
     "session-nonce",
     "launch-auction",
     "key-liquidity-depth",
+    "key-liquidity-depth",
     "seasonal-rewards",
     "auto-invest-registry",
     "key-analytics",
@@ -53,8 +54,6 @@ members = [
     "timelock",
     "treasury-contract",
     "twap-oracle-contract",
-    "holder-rewards",
-    "holder-milestones",
     "examples/consumer-contract",
 ]
 exclude = ["kani"]
@@ -68,6 +67,7 @@ publish = false
 
 [workspace.dependencies]
 soroban-sdk = "22.0.11"
+ed25519-dalek = ">=2.0.0, <3.0.0"
 
 [profile.release]
 opt-level = "z"

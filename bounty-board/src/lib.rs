@@ -2,8 +2,7 @@
 
 use common::guard::ReentrancyGuard;
 use soroban_sdk::{
-    contract, contractclient, contracterror, contractimpl, contracttype, token::TokenClient,
-    Address, BytesN, Env,
+    contract, contractclient, contracterror, contractimpl, contracttype, Address, BytesN, Env,
 };
 
 pub mod events;
@@ -32,6 +31,7 @@ pub enum ContractError {
     MaxWinnersReached = 14,
     AlreadyReclaimed = 15,
     Overflow = 16,
+    UnsupportedToken = 17,
 }
 
 pub use common::keys::bounty_board::DataKey;
@@ -200,11 +200,14 @@ impl BountyBoard {
             .set(&DataKey::NextBountyId, &next_id);
         refresh_instance(&env);
 
-        TokenClient::new(&env, &config.reward_token).transfer(
+        common::transfer_exact(
+            &env,
+            &config.reward_token,
             &creator,
             &env.current_contract_address(),
-            &reward,
-        );
+            reward,
+        )
+        .map_err(|_| ContractError::UnsupportedToken)?;
 
         let bounty = Bounty {
             bounty_id,
@@ -331,11 +334,14 @@ impl BountyBoard {
         write_submission(&env, bounty_id, &submission);
 
         if amount > 0 {
-            TokenClient::new(&env, &bounty.reward_token).transfer(
+            common::transfer_exact(
+                &env,
+                &bounty.reward_token,
                 &env.current_contract_address(),
                 &worker,
-                &amount,
-            );
+                amount,
+            )
+            .map_err(|_| ContractError::UnsupportedToken)?;
         }
         env.events().publish(
             events::bounty_awarded_topics(&env, bounty_id, &worker),
@@ -396,11 +402,14 @@ impl BountyBoard {
         write_bounty(&env, &bounty);
 
         if amount > 0 {
-            TokenClient::new(&env, &bounty.reward_token).transfer(
+            common::transfer_exact(
+                &env,
+                &bounty.reward_token,
                 &env.current_contract_address(),
                 &creator,
-                &amount,
-            );
+                amount,
+            )
+            .map_err(|_| ContractError::UnsupportedToken)?;
         }
         env.events().publish(
             events::bounty_reclaimed_topics(&env, bounty_id),

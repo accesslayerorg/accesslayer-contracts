@@ -99,8 +99,8 @@ impl CreatorKeysContract {
         if profile.supply == 0 {
             return Err(ContractError::InsufficientSupply);
         }
-        let holders = Self::get_holder_registry(env.clone(), key_id.clone());
-        if holders.len() > MAX_POLL_HOLDERS {
+        let total_holders = crate::holder_registry_count_internal(&env, &key_id, true);
+        if total_holders > MAX_POLL_HOLDERS {
             return Err(ContractError::SnapshotHolderLimitExceeded);
         }
 
@@ -119,14 +119,32 @@ impl CreatorKeysContract {
         // Weights come from the ledger-indexed checkpoint, so the value is the
         // balance in force at the snapshot ledger rather than a later mutation.
         let snapshot_ledger = env.ledger().sequence();
-        for holder in holders.iter() {
-            let balance =
-                balance_checkpoints::balance_at_or_live(&env, &key_id, &holder, snapshot_ledger);
-            if balance > 0 {
-                let key = SnapshotPollKey::Weight(id, holder);
-                env.storage().persistent().set(&key, &balance);
-                extend_key_ttl_to_full_window(&env, &key);
+        let mut offset: u32 = 0;
+        while offset < total_holders {
+            let batch = crate::read_holder_registry_batch(
+                &env,
+                &key_id,
+                offset,
+                crate::HOLDER_REGISTRY_BATCH_SIZE,
+                true,
+            );
+            if batch.is_empty() {
+                break;
             }
+            for holder in batch.iter() {
+                let balance = balance_checkpoints::balance_at_or_live(
+                    &env,
+                    &key_id,
+                    &holder,
+                    snapshot_ledger,
+                );
+                if balance > 0 {
+                    let key = SnapshotPollKey::Weight(id, holder);
+                    env.storage().persistent().set(&key, &balance);
+                    extend_key_ttl_to_full_window(&env, &key);
+                }
+            }
+            offset = offset.saturating_add(crate::HOLDER_REGISTRY_BATCH_SIZE);
         }
 
         let mut option_weights: Vec<u64> = Vec::new(&env);

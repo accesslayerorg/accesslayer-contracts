@@ -422,6 +422,33 @@ pub struct CreatorProfile {
     pub registered_at: u32,
 }
 
+/// Optional creator metadata stored separately from the legacy `CreatorProfile` record.
+///
+/// The storage key and type are explicitly versioned so future additions can coexist
+/// with this schema without changing the registered-profile layout or its read ABI.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct CreatorMetadataV1 {
+    pub display_name: String,
+    pub bio: String,
+    pub avatar_url: String,
+    pub social_links: Vec<String>,
+    pub website_url: String,
+}
+
+/// Stable metadata view. `schema_version == 0` means no sidecar record exists and
+/// every optional field is returned as an empty value; version `1` is the V1 sidecar.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct CreatorMetadataView {
+    pub schema_version: u32,
+    pub display_name: String,
+    pub bio: String,
+    pub avatar_url: String,
+    pub social_links: Vec<String>,
+    pub website_url: String,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 #[contracttype]
 pub struct ClaimResult {
