@@ -47,7 +47,7 @@
       "name": "bounty-board",
       "crate": "bounty-board",
       "crateDir": "bounty-board",
-      "interfaceSha256": "8af58c17782fabc79d887dc37486481cb9df0c297b08adbe652ea294e93a2fa5",
+      "interfaceSha256": "1b07417b7bc1910ba26fd2860b2a6332e6a88ffdf1778465be0ddb4f7f23090e",
       "entrypoints": 8,
       "errorEnums": [
         "ContractError",
@@ -72,7 +72,7 @@
       "name": "creator-keys",
       "crate": "creator-keys",
       "crateDir": "creator-keys",
-      "interfaceSha256": "fe793f428411048b4c97b97f4d50b72d53b646f7a29896a8f7da5f322a372e28",
+      "interfaceSha256": "21eb296522ad53abcfdafe948aa85495bbdad65697528488e663f84e57a1c60a",
       "entrypoints": 575,
       "errorEnums": [
         "AllowanceError",
@@ -330,7 +330,7 @@
       "name": "creator-keys-factory",
       "crate": "creator-keys-factory",
       "crateDir": "creator-keys-factory",
-      "interfaceSha256": "2f9aeb4820fea4040cf6a17dfd17eaeb531f5fc73f7a95f5f35583bdbc4d3e81",
+      "interfaceSha256": "9ee546bbaf637b0c5311ad90a64971f39ee63bd5adecc0c281aad633f95d58db",
       "entrypoints": 584,
       "errorEnums": [
         "AllowanceError",
@@ -446,7 +446,7 @@
       "name": "keeper-registry",
       "crate": "keeper-registry",
       "crateDir": "keeper-registry",
-      "interfaceSha256": "4e5cb7e8aba4bbbe9a1d16de4ee3e642be64f314729202f1a1d48b2afb225d0a",
+      "interfaceSha256": "156736f8980c378d453042a7c24f2162c4603bccd437e62ee32161bae09ddd2f",
       "entrypoints": 11,
       "errorEnums": [
         "Error",
@@ -659,7 +659,7 @@
       "name": "presale-reservations",
       "crate": "presale-reservations",
       "crateDir": "presale-reservations",
-      "interfaceSha256": "de8cb502ad3d7fec7f2201e8a2d5b19ff80c58f66d37a12ec734dcb810a6b583",
+      "interfaceSha256": "22955b95add1ead646d55187bb978848861f45bd39f14aff7220cf1996e3c2a7",
       "entrypoints": 12,
       "errorEnums": [
         "Error",
@@ -780,13 +780,15 @@
       "name": "signed-quote-execution",
       "crate": "signed-quote-execution",
       "crateDir": "signed-quote-execution",
-      "interfaceSha256": "d9b4254211cd07dccf193f048ffef423913c0525bf94f0f3f2875653d952eb8b",
-      "entrypoints": 12,
+      "interfaceSha256": "2588c11ca8810e75cc903628044ba74d6ff0760304fc2f531d4df8f96137bf07",
+      "entrypoints": 14,
       "errorEnums": [
         "Error",
         "QuoteError"
       ],
-      "events": []
+      "events": [
+        "fees_set"
+      ]
     },
     {
       "name": "social-metadata-contract",

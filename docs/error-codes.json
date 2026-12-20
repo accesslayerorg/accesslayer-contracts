@@ -320,6 +320,14 @@
     "value": 16
   },
   {
+    "contract": "bounty-board",
+    "description": "",
+    "enum": "ContractError",
+    "name": "UnsupportedToken",
+    "source": "bounty-board/src/lib.rs",
+    "value": 17
+  },
+  {
     "contract": "circuit-breaker",
     "description": "",
     "enum": "CircuitBreakerError",
@@ -2217,6 +2225,14 @@
   },
   {
     "contract": "creator-keys",
+    "description": "The token transfer delivered a different amount than requested.",
+    "enum": "RescueError",
+    "name": "UnsupportedToken",
+    "source": "creator-keys/src/token_rescue.rs",
+    "value": 10
+  },
+  {
+    "contract": "creator-keys",
     "description": "The caller is not the protocol admin.",
     "enum": "RescueError",
     "name": "Unauthorized",
@@ -2286,6 +2302,14 @@
     "name": "TrackedBalanceViolated",
     "source": "creator-keys/src/token_rescue.rs",
     "value": 9
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The token transfer delivered a different amount than requested.",
+    "enum": "RescueError",
+    "name": "UnsupportedToken",
+    "source": "creator-keys/src/token_rescue.rs",
+    "value": 10
   },
   {
     "contract": "creator-keys-factory",
@@ -2846,6 +2870,14 @@
     "name": "InvalidConfiguration",
     "source": "keeper-registry/src/lib.rs",
     "value": 15
+  },
+  {
+    "contract": "keeper-registry",
+    "description": "",
+    "enum": "KeeperRegistryError",
+    "name": "UnsupportedToken",
+    "source": "keeper-registry/src/lib.rs",
+    "value": 16
   },
   {
     "contract": "key-analytics",
@@ -3920,6 +3952,14 @@
     "value": 17
   },
   {
+    "contract": "presale-reservations",
+    "description": "",
+    "enum": "ReservationError",
+    "name": "UnsupportedToken",
+    "source": "presale-reservations/src/lib.rs",
+    "value": 18
+  },
+  {
     "contract": "protocol-config-snapshot",
     "description": "",
     "enum": "SnapshotError",
@@ -4534,6 +4574,22 @@
     "name": "ArithmeticOverflow",
     "source": "signed-quote-execution/src/lib.rs",
     "value": 15
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "The fee configuration changed after this quote was signed (#1390).",
+    "enum": "QuoteError",
+    "name": "StaleFeeConfig",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 16
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "",
+    "enum": "QuoteError",
+    "name": "UnsupportedToken",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 17
   },
   {
     "contract": "social-metadata-contract",

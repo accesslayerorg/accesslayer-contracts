@@ -1,3 +1,7 @@
+#![cfg_attr(
+    not(test),
+    deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
+)]
 //! Presale reservations with refundable deposits and priority launch
 //! allocation (#1290).
 //!
@@ -46,6 +50,7 @@ pub enum ReservationError {
     ConversionWindowClosed = 15,
     InsufficientKeys = 16,
     ArithmeticOverflow = 17,
+    UnsupportedToken = 18,
 }
 
 pub use common::keys::presale_reservations::DataKey;
@@ -221,12 +226,19 @@ impl PresaleReservationsContract {
         if amount <= 0 {
             return Err(ReservationError::InvalidAmount);
         }
-        let key_token: Address = env.storage().instance().get(&DataKey::KeyToken).unwrap();
-        token::Client::new(&env, &key_token).transfer(
+        let key_token: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::KeyToken)
+            .ok_or(ReservationError::NotInitialized)?;
+        common::transfer_exact(
+            &env,
+            &key_token,
             &creator,
             &env.current_contract_address(),
-            &amount,
-        );
+            amount,
+        )
+        .map_err(|_| ReservationError::UnsupportedToken)?;
         sale.available_keys = sale
             .available_keys
             .checked_add(amount)
@@ -278,12 +290,15 @@ impl PresaleReservationsContract {
             .storage()
             .instance()
             .get(&DataKey::PaymentToken)
-            .unwrap();
-        token::Client::new(&env, &payment_token).transfer(
+            .ok_or(ReservationError::NotInitialized)?;
+        common::transfer_exact(
+            &env,
+            &payment_token,
             &buyer,
             &env.current_contract_address(),
-            &deposit,
-        );
+            deposit,
+        )
+        .map_err(|_| ReservationError::UnsupportedToken)?;
         env.storage()
             .persistent()
             .set(&reservation_key, &Reservation { quantity, deposit });
@@ -350,12 +365,18 @@ impl PresaleReservationsContract {
             .storage()
             .instance()
             .get(&DataKey::PaymentToken)
-            .unwrap();
+            .ok_or(ReservationError::NotInitialized)?;
         let contract = env.current_contract_address();
-        token::Client::new(&env, &payment_token).transfer(&contract, &buyer, &refund);
+        common::transfer_exact(&env, &payment_token, &contract, &buyer, refund)
+            .map_err(|_| ReservationError::UnsupportedToken)?;
         if fee > 0 {
-            let treasury: Address = env.storage().instance().get(&DataKey::Treasury).unwrap();
-            token::Client::new(&env, &payment_token).transfer(&contract, &treasury, &fee);
+            let treasury: Address = env
+                .storage()
+                .instance()
+                .get(&DataKey::Treasury)
+                .ok_or(ReservationError::NotInitialized)?;
+            common::transfer_exact(&env, &payment_token, &contract, &treasury, fee)
+                .map_err(|_| ReservationError::UnsupportedToken)?;
         }
 
         env.events().publish(
@@ -437,28 +458,41 @@ impl PresaleReservationsContract {
             .storage()
             .instance()
             .get(&DataKey::PaymentToken)
-            .unwrap();
-        let key_token: Address = env.storage().instance().get(&DataKey::KeyToken).unwrap();
+            .ok_or(ReservationError::NotInitialized)?;
+        let key_token: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::KeyToken)
+            .ok_or(ReservationError::NotInitialized)?;
         let contract = env.current_contract_address();
         if due > 0 {
-            token::Client::new(&env, &payment_token).transfer(&buyer, &contract, &due);
+            common::transfer_exact(&env, &payment_token, &buyer, &contract, due)
+                .map_err(|_| ReservationError::UnsupportedToken)?;
         }
         if excess > 0 {
-            token::Client::new(&env, &payment_token).transfer(&contract, &buyer, &excess);
+            common::transfer_exact(&env, &payment_token, &contract, &buyer, excess)
+                .map_err(|_| ReservationError::UnsupportedToken)?;
         }
         let key_amount = reservation.quantity as i128;
-        token::Client::new(&env, &key_token).transfer(&contract, &buyer, &key_amount);
+        common::transfer_exact(&env, &key_token, &contract, &buyer, key_amount)
+            .map_err(|_| ReservationError::UnsupportedToken)?;
         if protocol_fee > 0 {
-            let treasury: Address = env.storage().instance().get(&DataKey::Treasury).unwrap();
-            token::Client::new(&env, &payment_token).transfer(&contract, &treasury, &protocol_fee);
+            let treasury: Address = env
+                .storage()
+                .instance()
+                .get(&DataKey::Treasury)
+                .ok_or(ReservationError::NotInitialized)?;
+            common::transfer_exact(&env, &payment_token, &contract, &treasury, protocol_fee)
+                .map_err(|_| ReservationError::UnsupportedToken)?;
         }
         if royalty_fee > 0 {
             let recipient: Address = env
                 .storage()
                 .instance()
                 .get(&DataKey::RoyaltyRecipient)
-                .unwrap();
-            token::Client::new(&env, &payment_token).transfer(&contract, &recipient, &royalty_fee);
+                .ok_or(ReservationError::NotInitialized)?;
+            common::transfer_exact(&env, &payment_token, &contract, &recipient, royalty_fee)
+                .map_err(|_| ReservationError::UnsupportedToken)?;
         }
 
         env.events().publish(
@@ -511,12 +545,15 @@ impl PresaleReservationsContract {
             .storage()
             .instance()
             .get(&DataKey::PaymentToken)
-            .unwrap();
-        token::Client::new(&env, &payment_token).transfer(
+            .ok_or(ReservationError::NotInitialized)?;
+        common::transfer_exact(
+            &env,
+            &payment_token,
             &env.current_contract_address(),
             &buyer,
-            &reservation.deposit,
-        );
+            reservation.deposit,
+        )
+        .map_err(|_| ReservationError::UnsupportedToken)?;
 
         env.events().publish(
             (Symbol::new(&env, RESERVATION_REFUNDED_EVENT), buyer, key_id),
@@ -573,23 +610,35 @@ impl PresaleReservationsContract {
             .storage()
             .instance()
             .get(&DataKey::PaymentToken)
-            .unwrap();
-        let key_token: Address = env.storage().instance().get(&DataKey::KeyToken).unwrap();
+            .ok_or(ReservationError::NotInitialized)?;
+        let key_token: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::KeyToken)
+            .ok_or(ReservationError::NotInitialized)?;
         let contract = env.current_contract_address();
         let key_amount = quantity as i128;
-        token::Client::new(&env, &payment_token).transfer(&buyer, &contract, &gross);
-        token::Client::new(&env, &key_token).transfer(&contract, &buyer, &key_amount);
+        common::transfer_exact(&env, &payment_token, &buyer, &contract, gross)
+            .map_err(|_| ReservationError::UnsupportedToken)?;
+        common::transfer_exact(&env, &key_token, &contract, &buyer, key_amount)
+            .map_err(|_| ReservationError::UnsupportedToken)?;
         if protocol_fee > 0 {
-            let treasury: Address = env.storage().instance().get(&DataKey::Treasury).unwrap();
-            token::Client::new(&env, &payment_token).transfer(&contract, &treasury, &protocol_fee);
+            let treasury: Address = env
+                .storage()
+                .instance()
+                .get(&DataKey::Treasury)
+                .ok_or(ReservationError::NotInitialized)?;
+            common::transfer_exact(&env, &payment_token, &contract, &treasury, protocol_fee)
+                .map_err(|_| ReservationError::UnsupportedToken)?;
         }
         if royalty_fee > 0 {
             let recipient: Address = env
                 .storage()
                 .instance()
                 .get(&DataKey::RoyaltyRecipient)
-                .unwrap();
-            token::Client::new(&env, &payment_token).transfer(&contract, &recipient, &royalty_fee);
+                .ok_or(ReservationError::NotInitialized)?;
+            common::transfer_exact(&env, &payment_token, &contract, &recipient, royalty_fee)
+                .map_err(|_| ReservationError::UnsupportedToken)?;
         }
         Ok(gross)
     }
@@ -626,7 +675,7 @@ impl PresaleReservationsContract {
             .storage()
             .instance()
             .get(&DataKey::PaymentToken)
-            .unwrap();
+            .ok_or(ReservationError::NotInitialized)?;
 
         // Determine the maximum withdrawable amount: proceeds bounded by the
         // available balance after reserving the full outstanding-deposit
@@ -644,7 +693,8 @@ impl PresaleReservationsContract {
             .checked_sub(amount)
             .ok_or(ReservationError::ArithmeticOverflow)?;
         env.storage().persistent().set(&key, &sale);
-        token::Client::new(&env, &payment_token).transfer(&contract, &creator, &amount);
+        common::transfer_exact(&env, &payment_token, &contract, &creator, amount)
+            .map_err(|_| ReservationError::UnsupportedToken)?;
         Ok(amount)
     }
 

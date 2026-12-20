@@ -9,9 +9,7 @@
 //! Each feature is a standalone contract. Keys and payout assets are token
 //! contracts, so every transfer goes through the standard token interface.
 
-use soroban_sdk::{
-    contract, contractclient, contractimpl, contracttype, token, Address, Env, Symbol,
-};
+use soroban_sdk::{contract, contractclient, contractimpl, contracttype, Address, Env, Symbol};
 
 use crate::ContractError;
 use common::math::{checked_add, checked_mul_div, RoundingDirection};
@@ -154,11 +152,14 @@ pub mod swap_contract {
                 p.requested_amount,
             )
             .map_err(|_| ContractError::UnsupportedToken)?;
-            token::Client::new(&env, &p.offered_key).transfer(
+            common::transfer_exact(
+                &env,
+                &p.offered_key,
                 &env.current_contract_address(),
                 &p.counterparty,
-                &p.offered_amount,
-            );
+                p.offered_amount,
+            )
+            .map_err(|_| ContractError::UnsupportedToken)?;
 
             emit(
                 &env,
@@ -190,11 +191,14 @@ pub mod swap_contract {
             env.storage()
                 .persistent()
                 .remove(&SwapKey::Proposal(proposal_id));
-            token::Client::new(&env, &p.offered_key).transfer(
+            common::transfer_exact(
+                &env,
+                &p.offered_key,
                 &env.current_contract_address(),
                 &p.proposer,
-                &p.offered_amount,
-            );
+                p.offered_amount,
+            )
+            .map_err(|_| ContractError::UnsupportedToken)?;
 
             emit(
                 &env,
@@ -393,11 +397,14 @@ pub mod stream_contract {
                 .persistent()
                 .set(&StreamKey::Stream(stream_id), &s);
             let token: Address = env.storage().instance().get(&StreamKey::Token).unwrap();
-            token::Client::new(&env, &token).transfer(
+            common::transfer_exact(
+                &env,
+                &token,
                 &env.current_contract_address(),
                 &creator,
-                &amount,
-            );
+                amount,
+            )
+            .map_err(|_| ContractError::UnsupportedToken)?;
             emit(&env, "stream_withdrawn", stream_id, (creator, amount));
             Ok(())
         }

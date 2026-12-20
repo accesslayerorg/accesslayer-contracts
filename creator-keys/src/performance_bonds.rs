@@ -5,7 +5,7 @@ use crate::{
     token_rescue::{self, TrackedBucket},
     BondError, FeatureKey,
 };
-use soroban_sdk::{contracttype, token::TokenClient, Address, Env, String, Symbol};
+use soroban_sdk::{contracttype, Address, Env, String, Symbol};
 
 const BPS_DENOMINATOR: i128 = 10_000;
 
@@ -189,11 +189,14 @@ pub(crate) fn slash_after_governance(
         .get::<_, Address>(&constants::storage::TREASURY_ADDRESS)
         .ok_or(BondError::TreasuryNotConfigured)?;
     let token = xlm_token(env)?;
-    TokenClient::new(env, &token).transfer(
+    common::transfer_exact(
+        env,
+        &token,
         &env.current_contract_address(),
         &treasury,
-        &slash_amount,
-    );
+        slash_amount,
+    )
+    .map_err(|_| BondError::UnsupportedToken)?;
     token_rescue::track_debit(env, &token, TrackedBucket::Escrow, slash_amount)
         .map_err(|_| BondError::Overflow)?;
 
@@ -235,7 +238,8 @@ fn release_remaining(env: &Env, key_id: &Address) -> Result<i128, BondError> {
         return Ok(0);
     }
     let token = xlm_token(env)?;
-    TokenClient::new(env, &token).transfer(&env.current_contract_address(), key_id, &amount);
+    common::transfer_exact(env, &token, &env.current_contract_address(), key_id, amount)
+        .map_err(|_| BondError::UnsupportedToken)?;
     token_rescue::track_debit(env, &token, TrackedBucket::Escrow, amount)
         .map_err(|_| BondError::Overflow)?;
     let next_released = released(env, key_id)

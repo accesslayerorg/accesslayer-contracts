@@ -13,6 +13,7 @@ members = [
     "session-nonce",
     "launch-auction",
     "key-liquidity-depth",
+    "key-liquidity-depth",
     "seasonal-rewards",
     "auto-invest-registry",
     "key-analytics",

@@ -53,6 +53,9 @@ jobs:
       - name: Check test snapshot policy
         run: python3 scripts/check-golden-snapshots.py
 
+      - name: No unreviewed direct token transfers
+        run: node scripts/check-direct-transfers.mjs
+
   clippy:
     name: Clippy
     runs-on: ubuntu-latest

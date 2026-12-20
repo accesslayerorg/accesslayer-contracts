@@ -68,7 +68,14 @@ pub fn claim_deferred(
     if owed <= 0 {
         return Err(ContractError::NotPositiveAmount);
     }
-    token::Client::new(env, &token).transfer(&env.current_contract_address(), &recipient, &owed);
+    common::transfer_exact(
+        env,
+        &token,
+        &env.current_contract_address(),
+        &recipient,
+        owed,
+    )
+    .map_err(|_| ContractError::UnsupportedToken)?;
     env.storage()
         .persistent()
         .remove(&deferred_key(&recipient, &token));
