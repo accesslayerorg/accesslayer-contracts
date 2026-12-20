@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: signed-quote-execution
-// Interface SHA-256: 4a52b497325c3c74c293fe3fe74a060da2bd765f8f5a0bc07c7fbe031b1a15f8
+// Interface SHA-256: d9b4254211cd07dccf193f048ffef423913c0525bf94f0f3f2875653d952eb8b
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -43,12 +43,6 @@ export interface PriceQuote {
  * Last ledger at which the quote may be executed, inclusive.
  */
 expiry: u32;
-  /**
- * Fee configuration version the quote was priced under (#1390). Execution
- * rejects the quote if the current version differs, so the net amounts
- * settled are always the ones that were validated.
- */
-fee_config_version: u32;
   key_id: string;
   nonce: u64;
   /**
@@ -81,11 +75,7 @@ export const QuoteError = {
   12: {message:"PriceDeviationTooHigh"},
   13: {message:"InsufficientInventory"},
   14: {message:"QuoteMismatch"},
-  15: {message:"ArithmeticOverflow"},
-  /**
-   * The fee configuration changed after this quote was signed (#1390).
-   */
-  16: {message:"StaleFeeConfig"}
+  15: {message:"ArithmeticOverflow"}
 }
 
 
@@ -111,6 +101,59 @@ export interface QuoteExecutedEvent {
   quantity: i128;
   royalty_fee: i128;
   side: u32;
+}
+
+
+export interface QuoterRevokedEvent {
+  admin: string;
+  max_notional: i128;
+  new_approved: boolean;
+  old_approved: boolean;
+  quoter: string;
+}
+
+
+export interface QuoterApprovedEvent {
+  admin: string;
+  new_approved: boolean;
+  new_max_notional: i128;
+  new_public_key: Buffer;
+  old_approved: boolean;
+  old_max_notional: i128;
+  old_public_key: Option<Buffer>;
+  quoter: string;
+}
+
+
+export interface QuoterKeyUpdatedEvent {
+  admin: string;
+  new_public_key: Buffer;
+  old_public_key: Option<Buffer>;
+  quoter: string;
+}
+
+
+export interface QuoteInventoryUpdatedEvent {
+  key_id: string;
+  keys_delta: i128;
+  new_keys: i128;
+  new_payment: i128;
+  payment_delta: i128;
+  quoter: string;
+}
+
+
+export interface QuoteExecutionInitializedEvent {
+  admin: string;
+  curve_oracle: string;
+  key_token: string;
+  max_deviation_bps: u32;
+  payment_token: string;
+  protocol_fee_bps: u32;
+  royalty_bps: u32;
+  royalty_recipient: string;
+  treasury: string;
+  window_ledgers: u32;
 }
 
 
@@ -140,14 +183,6 @@ export const Errors = {
 }
 
 export interface Client {
-  /**
-   * Construct and simulate a set_fees transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Replaces the protocol and royalty fee rates and bumps the fee configuration
-   * version (#1390). Quotes signed before the change are rejected at execution.
-   * Returns the new version.
-   */
-  set_fees: ({admin, protocol_fee_bps, royalty_bps}: {admin: string, protocol_fee_bps: u32, royalty_bps: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<u32>>>
-
   /**
    * Construct and simulate a initialize transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    */
@@ -195,13 +230,6 @@ export interface Client {
   quote_inventory: ({quoter, key_id}: {quoter: string, key_id: string}, options?: MethodOptions) => Promise<AssembledTransaction<QuoteInventory>>
 
   /**
-   * Construct and simulate a fee_config_version transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * The current fee configuration version. Starts at 0 and increases on each
-   * `set_fees` call. Quotes must carry this value to execute (#1390).
-   */
-  fee_config_version: (options?: MethodOptions) => Promise<AssembledTransaction<u32>>
-
-  /**
    * Construct and simulate a set_quoter_public_key transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Registers the ed25519 key trusted to sign quotes for `quoter`.
    */
@@ -243,10 +271,9 @@ export class Client extends ContractClient {
   }
   constructor(public readonly options: ContractClientOptions) {
     super(
-      new ContractSpec([ "AAAAAAAAALBSZXBsYWNlcyB0aGUgcHJvdG9jb2wgYW5kIHJveWFsdHkgZmVlIHJhdGVzIGFuZCBidW1wcyB0aGUgZmVlIGNvbmZpZ3VyYXRpb24KdmVyc2lvbiAoIzEzOTApLiBRdW90ZXMgc2lnbmVkIGJlZm9yZSB0aGUgY2hhbmdlIGFyZSByZWplY3RlZCBhdCBleGVjdXRpb24uClJldHVybnMgdGhlIG5ldyB2ZXJzaW9uLgAAAAhzZXRfZmVlcwAAAAMAAAAAAAAABWFkbWluAAAAAAAAEwAAAAAAAAAQcHJvdG9jb2xfZmVlX2JwcwAAAAQAAAAAAAAAC3JveWFsdHlfYnBzAAAAAAQAAAABAAAD6QAAAAQAAAfQAAAAClF1b3RlRXJyb3IAAA==",
-        "AAAAAAAAAAAAAAAKaW5pdGlhbGl6ZQAAAAAACgAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAAAAAA1wYXltZW50X3Rva2VuAAAAAAAAEwAAAAAAAAAJa2V5X3Rva2VuAAAAAAAAEwAAAAAAAAAIdHJlYXN1cnkAAAATAAAAAAAAABFyb3lhbHR5X3JlY2lwaWVudAAAAAAAABMAAAAAAAAADGN1cnZlX29yYWNsZQAAABMAAAAAAAAAEHByb3RvY29sX2ZlZV9icHMAAAAEAAAAAAAAAAtyb3lhbHR5X2JwcwAAAAAEAAAAAAAAABFtYXhfZGV2aWF0aW9uX2JwcwAAAAAAAAQAAAAAAAAADndpbmRvd19sZWRnZXJzAAAAAAAEAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAAKUXVvdGVFcnJvcgAA",
-        "AAAAAQAAAAAAAAAAAAAAClByaWNlUXVvdGUAAAAAAAgAAAA6TGFzdCBsZWRnZXIgYXQgd2hpY2ggdGhlIHF1b3RlIG1heSBiZSBleGVjdXRlZCwgaW5jbHVzaXZlLgAAAAAABmV4cGlyeQAAAAAABAAAAL1GZWUgY29uZmlndXJhdGlvbiB2ZXJzaW9uIHRoZSBxdW90ZSB3YXMgcHJpY2VkIHVuZGVyICgjMTM5MCkuIEV4ZWN1dGlvbgpyZWplY3RzIHRoZSBxdW90ZSBpZiB0aGUgY3VycmVudCB2ZXJzaW9uIGRpZmZlcnMsIHNvIHRoZSBuZXQgYW1vdW50cwpzZXR0bGVkIGFyZSBhbHdheXMgdGhlIG9uZXMgdGhhdCB3ZXJlIHZhbGlkYXRlZC4AAAAAAAASZmVlX2NvbmZpZ192ZXJzaW9uAAAAAAAEAAAAAAAAAAZrZXlfaWQAAAAAABMAAAAAAAAABW5vbmNlAAAAAAAABgAAAC1RdW90ZWQgcHJpY2UgcGVyIGtleSwgaW4gcGF5bWVudC10b2tlbiB1bml0cy4AAAAAAAAFcHJpY2UAAAAAAAALAAAAGU51bWJlciBvZiBrZXlzIHRvIHNldHRsZS4AAAAAAAAIcXVhbnRpdHkAAAALAAAAAAAAAAZxdW90ZXIAAAAAABMAAAAeW2BTSURFX0JVWWBdIG9yIFtgU0lERV9TRUxMYF0uAAAAAAAEc2lkZQAAAAQ=",
-        "AAAABAAAAAAAAAAAAAAAClF1b3RlRXJyb3IAAAAAABAAAAAAAAAAEkFscmVhZHlJbml0aWFsaXplZAAAAAAAAQAAAAAAAAAOTm90SW5pdGlhbGl6ZWQAAAAAAAIAAAAAAAAADFVuYXV0aG9yaXplZAAAAAMAAAAAAAAAFEludmFsaWRDb25maWd1cmF0aW9uAAAABAAAAAAAAAANSW52YWxpZEFtb3VudAAAAAAAAAUAAAAAAAAAC0ludmFsaWRTaWRlAAAAAAYAAAAAAAAAE1F1b3Rlck5vdENvbmZpZ3VyZWQAAAAABwAAAAAAAAARUXVvdGVyTm90QXBwcm92ZWQAAAAAAAAIAAAAAAAAAAdFeHBpcmVkAAAAAAkAAAAAAAAACU5vbmNlVXNlZAAAAAAAAAoAAAAAAAAAFU5vdGlvbmFsTGltaXRFeGNlZWRlZAAAAAAAAAsAAAAAAAAAFVByaWNlRGV2aWF0aW9uVG9vSGlnaAAAAAAAAAwAAAAAAAAAFUluc3VmZmljaWVudEludmVudG9yeQAAAAAAAA0AAAAAAAAADVF1b3RlTWlzbWF0Y2gAAAAAAAAOAAAAAAAAABJBcml0aG1ldGljT3ZlcmZsb3cAAAAAAA8AAABCVGhlIGZlZSBjb25maWd1cmF0aW9uIGNoYW5nZWQgYWZ0ZXIgdGhpcyBxdW90ZSB3YXMgc2lnbmVkICgjMTM5MCkuAAAAAAAOU3RhbGVGZWVDb25maWcAAAAAABA=",
+      new ContractSpec([ "AAAAAAAAAAAAAAAKaW5pdGlhbGl6ZQAAAAAACgAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAAAAAA1wYXltZW50X3Rva2VuAAAAAAAAEwAAAAAAAAAJa2V5X3Rva2VuAAAAAAAAEwAAAAAAAAAIdHJlYXN1cnkAAAATAAAAAAAAABFyb3lhbHR5X3JlY2lwaWVudAAAAAAAABMAAAAAAAAADGN1cnZlX29yYWNsZQAAABMAAAAAAAAAEHByb3RvY29sX2ZlZV9icHMAAAAEAAAAAAAAAAtyb3lhbHR5X2JwcwAAAAAEAAAAAAAAABFtYXhfZGV2aWF0aW9uX2JwcwAAAAAAAAQAAAAAAAAADndpbmRvd19sZWRnZXJzAAAAAAAEAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAAKUXVvdGVFcnJvcgAA",
+        "AAAAAQAAAAAAAAAAAAAAClByaWNlUXVvdGUAAAAAAAcAAAA6TGFzdCBsZWRnZXIgYXQgd2hpY2ggdGhlIHF1b3RlIG1heSBiZSBleGVjdXRlZCwgaW5jbHVzaXZlLgAAAAAABmV4cGlyeQAAAAAABAAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAAAAAAVub25jZQAAAAAAAAYAAAAtUXVvdGVkIHByaWNlIHBlciBrZXksIGluIHBheW1lbnQtdG9rZW4gdW5pdHMuAAAAAAAABXByaWNlAAAAAAAACwAAABlOdW1iZXIgb2Yga2V5cyB0byBzZXR0bGUuAAAAAAAACHF1YW50aXR5AAAACwAAAAAAAAAGcXVvdGVyAAAAAAATAAAAHltgU0lERV9CVVlgXSBvciBbYFNJREVfU0VMTGBdLgAAAAAABHNpZGUAAAAE",
+        "AAAABAAAAAAAAAAAAAAAClF1b3RlRXJyb3IAAAAAAA8AAAAAAAAAEkFscmVhZHlJbml0aWFsaXplZAAAAAAAAQAAAAAAAAAOTm90SW5pdGlhbGl6ZWQAAAAAAAIAAAAAAAAADFVuYXV0aG9yaXplZAAAAAMAAAAAAAAAFEludmFsaWRDb25maWd1cmF0aW9uAAAABAAAAAAAAAANSW52YWxpZEFtb3VudAAAAAAAAAUAAAAAAAAAC0ludmFsaWRTaWRlAAAAAAYAAAAAAAAAE1F1b3Rlck5vdENvbmZpZ3VyZWQAAAAABwAAAAAAAAARUXVvdGVyTm90QXBwcm92ZWQAAAAAAAAIAAAAAAAAAAdFeHBpcmVkAAAAAAkAAAAAAAAACU5vbmNlVXNlZAAAAAAAAAoAAAAAAAAAFU5vdGlvbmFsTGltaXRFeGNlZWRlZAAAAAAAAAsAAAAAAAAAFVByaWNlRGV2aWF0aW9uVG9vSGlnaAAAAAAAAAwAAAAAAAAAFUluc3VmZmljaWVudEludmVudG9yeQAAAAAAAA0AAAAAAAAADVF1b3RlTWlzbWF0Y2gAAAAAAAAOAAAAAAAAABJBcml0aG1ldGljT3ZlcmZsb3cAAAAAAA8=",
         "AAAAAAAAAIhTZXR0bGVzIGEgc2lnbmVkIHF1b3RlIG9uY2UuIEJvdGggc2lkZXMgYXJlIGNvdmVyZWQgYnkgZXNjcm93LCBzbyB0aGUKdGFrZXIgY2FuIGV4ZWN1dGUgd2l0aG91dCB0aGUgcXVvdGVyIHNlbmRpbmcgYSBzZWNvbmQgdHJhbnNhY3Rpb24uAAAADWV4ZWN1dGVfcXVvdGUAAAAAAAADAAAAAAAAAAV0YWtlcgAAAAAAABMAAAAAAAAABXF1b3RlAAAAAAAH0AAAAApQcmljZVF1b3RlAAAAAAAAAAAACXNpZ25hdHVyZQAAAAAAA+4AAABAAAAAAQAAA+kAAAfQAAAAElF1b3RlRXhlY3V0ZWRFdmVudAAAAAAH0AAAAApRdW90ZUVycm9yAAA=",
         "AAAAAAAAAAAAAAANaXNfbm9uY2VfdXNlZAAAAAAAAAIAAAAAAAAABnF1b3RlcgAAAAAAEwAAAAAAAAAFbm9uY2UAAAAAAAAGAAAAAQAAAAE=",
         "AAAAAAAAAG9DYW5vbmljYWwgYnl0ZXMgc2lnbmVkIGJ5IHRoZSBxdW90ZXIuIEV4cG9zZWQgc28gb2ZmLWNoYWluIHNpZ25lcnMgYW5kCnRlc3RzIGNhbiByZXByb2R1Y2UgdGhlIHBheWxvYWQgZXhhY3RseS4AAAAADXF1b3RlX3BheWxvYWQAAAAAAAABAAAAAAAAAAVxdW90ZQAAAAAAB9AAAAAKUHJpY2VRdW90ZQAAAAAAAQAAAA4=",
@@ -256,12 +283,16 @@ export class Client extends ContractClient {
         "AAAAAAAAAAAAAAAPcXVvdGVfaW52ZW50b3J5AAAAAAIAAAAAAAAABnF1b3RlcgAAAAAAEwAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAQAAB9AAAAAOUXVvdGVJbnZlbnRvcnkAAA==",
         "AAAAAQAAAAAAAAAAAAAADVF1b3RlclByb2ZpbGUAAAAAAAAFAAAAAAAAAAhhcHByb3ZlZAAAAAEAAAAAAAAADG1heF9ub3Rpb25hbAAAAAsAAAAAAAAACnB1YmxpY19rZXkAAAAAA+4AAAAgAAAAAAAAAA93aW5kb3dfbm90aW9uYWwAAAAACwAAAAAAAAAMd2luZG93X3N0YXJ0AAAABA==",
         "AAAAAQAAAAAAAAAAAAAADlF1b3RlSW52ZW50b3J5AAAAAAACAAAAAAAAAARrZXlzAAAACwAAAAAAAAAHcGF5bWVudAAAAAAL",
-        "AAAAAAAAAIpUaGUgY3VycmVudCBmZWUgY29uZmlndXJhdGlvbiB2ZXJzaW9uLiBTdGFydHMgYXQgMCBhbmQgaW5jcmVhc2VzIG9uIGVhY2gKYHNldF9mZWVzYCBjYWxsLiBRdW90ZXMgbXVzdCBjYXJyeSB0aGlzIHZhbHVlIHRvIGV4ZWN1dGUgKCMxMzkwKS4AAAAAABJmZWVfY29uZmlnX3ZlcnNpb24AAAAAAAAAAAABAAAABA==",
         "AAAAAQAAAAAAAAAAAAAAElF1b3RlRXhlY3V0ZWRFdmVudAAAAAAABgAAAAAAAAAIbm90aW9uYWwAAAALAAAAAAAAAAVwcmljZQAAAAAAAAsAAAAAAAAADHByb3RvY29sX2ZlZQAAAAsAAAAAAAAACHF1YW50aXR5AAAACwAAAAAAAAALcm95YWx0eV9mZWUAAAAACwAAAAAAAAAEc2lkZQAAAAQ=",
+        "AAAAAQAAAAAAAAAAAAAAElF1b3RlclJldm9rZWRFdmVudAAAAAAABQAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAAAAAAxtYXhfbm90aW9uYWwAAAALAAAAAAAAAAxuZXdfYXBwcm92ZWQAAAABAAAAAAAAAAxvbGRfYXBwcm92ZWQAAAABAAAAAAAAAAZxdW90ZXIAAAAAABM=",
         "AAAAAAAAAD5SZWdpc3RlcnMgdGhlIGVkMjU1MTkga2V5IHRydXN0ZWQgdG8gc2lnbiBxdW90ZXMgZm9yIGBxdW90ZXJgLgAAAAAAFXNldF9xdW90ZXJfcHVibGljX2tleQAAAAAAAAMAAAAAAAAABWFkbWluAAAAAAAAEwAAAAAAAAAGcXVvdGVyAAAAAAATAAAAAAAAAApwdWJsaWNfa2V5AAAAAAPuAAAAIAAAAAEAAAPpAAAD7QAAAAAAAAfQAAAAClF1b3RlRXJyb3IAAA==",
+        "AAAAAQAAAAAAAAAAAAAAE1F1b3RlckFwcHJvdmVkRXZlbnQAAAAACAAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAAAAAAxuZXdfYXBwcm92ZWQAAAABAAAAAAAAABBuZXdfbWF4X25vdGlvbmFsAAAACwAAAAAAAAAObmV3X3B1YmxpY19rZXkAAAAAA+4AAAAgAAAAAAAAAAxvbGRfYXBwcm92ZWQAAAABAAAAAAAAABBvbGRfbWF4X25vdGlvbmFsAAAACwAAAAAAAAAOb2xkX3B1YmxpY19rZXkAAAAAA+gAAAPuAAAAIAAAAAAAAAAGcXVvdGVyAAAAAAAT",
         "AAAAAAAAADRDb25maWd1cmVzIHRoZSBzaWduaW5nIGtleSBhbmQgYXBwcm92YWwgaW4gb25lIGNhbGwuAAAAF2FwcHJvdmVfcXVvdGVyX3dpdGhfa2V5AAAAAAQAAAAAAAAABWFkbWluAAAAAAAAEwAAAAAAAAAGcXVvdGVyAAAAAAATAAAAAAAAAApwdWJsaWNfa2V5AAAAAAPuAAAAIAAAAAAAAAAMbWF4X25vdGlvbmFsAAAACwAAAAEAAAPpAAAD7QAAAAAAAAfQAAAAClF1b3RlRXJyb3IAAA==",
         "AAAAAAAAAIBFc2Nyb3dzIGtleXMgYW5kIHBheW1lbnQgaW52ZW50b3J5IHNvIGVpdGhlciBzaWRlIGNhbiBleGVjdXRlIHdpdGhvdXQKcmVxdWlyaW5nIHRoZSBxdW90ZXIncyBpbnRlcmFjdGl2ZSBvbi1jaGFpbiBhdXRob3JpemF0aW9uLgAAABdkZXBvc2l0X3F1b3RlX2ludmVudG9yeQAAAAAEAAAAAAAAAAZxdW90ZXIAAAAAABMAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAAEa2V5cwAAAAsAAAAAAAAAB3BheW1lbnQAAAAACwAAAAEAAAPpAAAD7QAAAAAAAAfQAAAAClF1b3RlRXJyb3IAAA==",
+        "AAAAAQAAAAAAAAAAAAAAFVF1b3RlcktleVVwZGF0ZWRFdmVudAAAAAAAAAQAAAAAAAAABWFkbWluAAAAAAAAEwAAAAAAAAAObmV3X3B1YmxpY19rZXkAAAAAA+4AAAAgAAAAAAAAAA5vbGRfcHVibGljX2tleQAAAAAD6AAAA+4AAAAgAAAAAAAAAAZxdW90ZXIAAAAAABM=",
         "AAAAAAAAAAAAAAAYd2l0aGRyYXdfcXVvdGVfaW52ZW50b3J5AAAABAAAAAAAAAAGcXVvdGVyAAAAAAATAAAAAAAAAAZrZXlfaWQAAAAAABMAAAAAAAAABGtleXMAAAALAAAAAAAAAAdwYXltZW50AAAAAAsAAAABAAAD6QAAA+0AAAAAAAAH0AAAAApRdW90ZUVycm9yAAA=",
+        "AAAAAQAAAAAAAAAAAAAAGlF1b3RlSW52ZW50b3J5VXBkYXRlZEV2ZW50AAAAAAAGAAAAAAAAAAZrZXlfaWQAAAAAABMAAAAAAAAACmtleXNfZGVsdGEAAAAAAAsAAAAAAAAACG5ld19rZXlzAAAACwAAAAAAAAALbmV3X3BheW1lbnQAAAAACwAAAAAAAAANcGF5bWVudF9kZWx0YQAAAAAAAAsAAAAAAAAABnF1b3RlcgAAAAAAEw==",
+        "AAAAAQAAAAAAAAAAAAAAHlF1b3RlRXhlY3V0aW9uSW5pdGlhbGl6ZWRFdmVudAAAAAAACgAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAAAAAAxjdXJ2ZV9vcmFjbGUAAAATAAAAAAAAAAlrZXlfdG9rZW4AAAAAAAATAAAAAAAAABFtYXhfZGV2aWF0aW9uX2JwcwAAAAAAAAQAAAAAAAAADXBheW1lbnRfdG9rZW4AAAAAAAATAAAAAAAAABBwcm90b2NvbF9mZWVfYnBzAAAABAAAAAAAAAALcm95YWx0eV9icHMAAAAABAAAAAAAAAARcm95YWx0eV9yZWNpcGllbnQAAAAAAAATAAAAAAAAAAh0cmVhc3VyeQAAABMAAAAAAAAADndpbmRvd19sZWRnZXJzAAAAAAAE",
         "AAAAAQAAAFJDYW5vbmljYWwgZmVlIHNwbGl0IGNvbmZpZ3VyYXRpb24gYWNyb3NzIHByb3RvY29sIGRlc3RpbmF0aW9ucyAoc3VtID0gMTAsMDAwIGJwcykuAAAAAAAAAAAACEZlZVNwbGl0AAAAAwAAAAAAAAAGbHBfYnBzAAAAAAAEAAAAAAAAAAtzdGFraW5nX2JwcwAAAAAEAAAAAAAAAAx0cmVhc3VyeV9icHMAAAAE",
         "AAAAAQAAADNNb25pdG9yaW5nIHN1bW1hcnkgZm9yIGFuIGVudHJ5IG5lYXJpbmcgVFRMIGV4cGlyeS4AAAAAAAAAAAtFeHBpcnlFbnRyeQAAAAAFAAAAAAAAAAhlbnRyeV9pZAAAAAYAAAAAAAAACmVudHJ5X3R5cGUAAAAAABEAAAAAAAAAF2VzdGltYXRlZF9leHBpcnlfbGVkZ2VyAAAAAAQAAAAAAAAAEmxhc3RfYnVtcGVkX2xlZGdlcgAAAAAABAAAAAAAAAAFb3duZXIAAAAAAAAT",
         "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAAAQAAAAAAAAAJUmVlbnRyYW50AAAAAAAAAQ==" ]),
@@ -269,8 +300,7 @@ export class Client extends ContractClient {
     )
   }
   public readonly fromJSON = {
-    set_fees: this.txFromJSON<Result<u32>>,
-        initialize: this.txFromJSON<Result<void>>,
+    initialize: this.txFromJSON<Result<void>>,
         execute_quote: this.txFromJSON<Result<QuoteExecutedEvent>>,
         is_nonce_used: this.txFromJSON<boolean>,
         quote_payload: this.txFromJSON<Buffer>,
@@ -278,7 +308,6 @@ export class Client extends ContractClient {
         approve_quoter: this.txFromJSON<Result<void>>,
         quoter_profile: this.txFromJSON<Option<QuoterProfile>>,
         quote_inventory: this.txFromJSON<QuoteInventory>,
-        fee_config_version: this.txFromJSON<u32>,
         set_quoter_public_key: this.txFromJSON<Result<void>>,
         approve_quoter_with_key: this.txFromJSON<Result<void>>,
         deposit_quote_inventory: this.txFromJSON<Result<void>>,

@@ -4536,14 +4536,6 @@
     "value": 15
   },
   {
-    "contract": "signed-quote-execution",
-    "description": "The fee configuration changed after this quote was signed (#1390).",
-    "enum": "QuoteError",
-    "name": "StaleFeeConfig",
-    "source": "signed-quote-execution/src/lib.rs",
-    "value": 16
-  },
-  {
     "contract": "social-metadata-contract",
     "description": "",
     "enum": "Error",

@@ -11,6 +11,7 @@ import type * as BatchTradeContract from "./contracts/batch-trade-contract.js";
 import type * as CircuitBreakerContract from "./contracts/circuit-breaker.js";
 import type * as CreatorKeysContract from "./contracts/creator-keys.js";
 import type * as CreatorPenaltyContract from "./contracts/creator-penalty.js";
+import type * as DividendContract from "./contracts/dividend-contract.js";
 import type * as FeeDiscountContract from "./contracts/fee-discount-contract.js";
 import type * as HolderInsurancePoolContract from "./contracts/holder-insurance-pool.js";
 import type * as KeyAnalyticsContract from "./contracts/key-analytics.js";
@@ -27,7 +28,6 @@ import type * as ProtocolFeeContract from "./contracts/protocol-fee-contract.js"
 import type * as ReferralContract from "./contracts/referral-contract.js";
 import type * as SafeModeContract from "./contracts/safe-mode-contract.js";
 import type * as SealedLaunchAuctionContract from "./contracts/sealed-launch-auction.js";
-import type * as SignedQuoteExecutionContract from "./contracts/signed-quote-execution.js";
 import type * as SocialMetadataContract from "./contracts/social-metadata-contract.js";
 import type * as SponsoredTransactionsContract from "./contracts/sponsored-transactions.js";
 import type * as SubscriptionContract from "./contracts/subscription-contract.js";
@@ -385,6 +385,33 @@ export function decodeCreatorPenaltyEvent(
   const decoded = decodeEvent(event);
   if (decoded === null || !creatorPenaltyEventNames.has(decoded.name)) return null;
   return decoded as unknown as CreatorPenaltyDecodedEvent;
+}
+
+/** Payload types for every documented `dividend-contract` event. */
+export interface DividendContractEventPayloads {
+  "div_claim": DividendContract.DividendClaimedEvent;
+  "div_fund": DividendContract.DividendFundedEvent;
+  "div_snap": DividendContract.DividendSnapshotCreatedEvent;
+}
+
+export type DividendContractEventName = keyof DividendContractEventPayloads;
+
+export interface DividendContractDecodedEvent<N extends DividendContractEventName = DividendContractEventName> {
+  name: N;
+  contract: "dividend-contract";
+  topics: readonly unknown[];
+  data: DividendContractEventPayloads[N];
+}
+
+const dividendContractEventNames: ReadonlySet<string> = new Set(["div_claim", "div_fund", "div_snap"]);
+
+/** Decodes a `dividend-contract` contract event, or returns `null` for events it does not know. */
+export function decodeDividendContractEvent(
+  event: RawContractEvent,
+): DividendContractDecodedEvent | null {
+  const decoded = decodeEvent(event);
+  if (decoded === null || !dividendContractEventNames.has(decoded.name)) return null;
+  return decoded as unknown as DividendContractDecodedEvent;
 }
 
 /** Payload types for every documented `fee-discount-contract` event. */
@@ -803,31 +830,6 @@ export function decodeSealedLaunchAuctionEvent(
   const decoded = decodeEvent(event);
   if (decoded === null || !sealedLaunchAuctionEventNames.has(decoded.name)) return null;
   return decoded as unknown as SealedLaunchAuctionDecodedEvent;
-}
-
-/** Payload types for every documented `signed-quote-execution` event. */
-export interface SignedQuoteExecutionEventPayloads {
-  "fees_set": readonly unknown[];
-}
-
-export type SignedQuoteExecutionEventName = keyof SignedQuoteExecutionEventPayloads;
-
-export interface SignedQuoteExecutionDecodedEvent<N extends SignedQuoteExecutionEventName = SignedQuoteExecutionEventName> {
-  name: N;
-  contract: "signed-quote-execution";
-  topics: readonly unknown[];
-  data: SignedQuoteExecutionEventPayloads[N];
-}
-
-const signedQuoteExecutionEventNames: ReadonlySet<string> = new Set(["fees_set"]);
-
-/** Decodes a `signed-quote-execution` contract event, or returns `null` for events it does not know. */
-export function decodeSignedQuoteExecutionEvent(
-  event: RawContractEvent,
-): SignedQuoteExecutionDecodedEvent | null {
-  const decoded = decodeEvent(event);
-  if (decoded === null || !signedQuoteExecutionEventNames.has(decoded.name)) return null;
-  return decoded as unknown as SignedQuoteExecutionDecodedEvent;
 }
 
 /** Payload types for every documented `social-metadata-contract` event. */
