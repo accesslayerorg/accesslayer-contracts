@@ -992,6 +992,8 @@ export interface TreasuryContractEventPayloads {
   "FeeCollected": readonly unknown[];
   "FeeDistributed": TreasuryContract.EpochDistribution;
   "FeeReceived": unknown;
+  "LiabilityReleased": unknown;
+  "LiabilityReserved": unknown;
 }
 
 export type TreasuryContractEventName = keyof TreasuryContractEventPayloads;
@@ -1003,7 +1005,7 @@ export interface TreasuryContractDecodedEvent<N extends TreasuryContractEventNam
   data: TreasuryContractEventPayloads[N];
 }
 
-const treasuryContractEventNames: ReadonlySet<string> = new Set(["BalanceMigrated", "FeeCollected", "FeeDistributed", "FeeReceived"]);
+const treasuryContractEventNames: ReadonlySet<string> = new Set(["BalanceMigrated", "FeeCollected", "FeeDistributed", "FeeReceived", "LiabilityReleased", "LiabilityReserved"]);
 
 /** Decodes a `treasury-contract` contract event, or returns `null` for events it does not know. */
 export function decodeTreasuryContractEvent(

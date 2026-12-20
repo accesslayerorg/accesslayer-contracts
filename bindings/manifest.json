@@ -853,8 +853,8 @@
       "name": "treasury-contract",
       "crate": "treasury-contract",
       "crateDir": "treasury-contract",
-      "interfaceSha256": "75b749fd1df9f2731ce5d057ef3f73f32a9f99dd4ee0c7e05614fc783df88d24",
-      "entrypoints": 15,
+      "interfaceSha256": "37522b772b982551596035a538741f3b1f031060e9184d6250fcebaf024469b5",
+      "entrypoints": 21,
       "errorEnums": [
         "Error",
         "TreasuryError"
@@ -863,7 +863,9 @@
         "BalanceMigrated",
         "FeeCollected",
         "FeeDistributed",
-        "FeeReceived"
+        "FeeReceived",
+        "LiabilityReleased",
+        "LiabilityReserved"
       ]
     },
     {
