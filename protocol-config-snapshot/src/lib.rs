@@ -9,6 +9,21 @@ use soroban_sdk::{
 /// Increment whenever an incompatible structural or semantic change is made.
 pub const SNAPSHOT_SCHEMA_VERSION: u32 = 1;
 
+fn extend_instance_ttl(env: &Env) {
+    env.storage().instance().extend_ttl(
+        common::ttl::INSTANCE_TTL_THRESHOLD,
+        common::ttl::INSTANCE_TTL_EXTEND_TO,
+    );
+}
+
+fn extend_snapshot_ttl(env: &Env, snapshot_id: u64) {
+    env.storage().persistent().extend_ttl(
+        &DataKey::Snapshot(snapshot_id),
+        common::ttl::PERSISTENT_TTL_THRESHOLD,
+        common::ttl::PERSISTENT_TTL_EXTEND_TO,
+    );
+}
+
 #[contracttype]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub enum SafeModeState {
@@ -96,8 +111,15 @@ pub struct SourceRecord {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PauseSnapshot {
     pub creator_keys_paused: Option<bool>,
-    pub safe_mode_state: Option<SafeModeState>,
+    pub safe_mode_state: SafeModeSnapshot,
     pub circuit_breaker_suspended: Option<bool>,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum SafeModeSnapshot {
+    Missing,
+    State(SafeModeState),
 }
 
 #[contracttype]
@@ -105,8 +127,15 @@ pub struct PauseSnapshot {
 pub struct FeeSnapshot {
     pub protocol_fee_bps: Option<u32>,
     pub protocol_fee_recipient: Option<Address>,
-    pub treasury_split: Option<FeeSplit>,
+    pub treasury_split: TreasurySplitSnapshot,
     pub treasury_balance: Option<i128>,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum TreasurySplitSnapshot {
+    Missing,
+    Split(FeeSplit),
 }
 
 #[contracttype]
@@ -120,7 +149,14 @@ pub struct RoleSnapshot {
 pub struct LimitSnapshot {
     pub target_key: Option<Address>,
     pub max_supply: Option<u32>,
-    pub trade_limits: Option<TradeLimit>,
+    pub trade_limits: TradeLimitSnapshot,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum TradeLimitSnapshot {
+    Missing,
+    Limit(TradeLimit),
 }
 
 #[contracttype]
@@ -448,13 +484,19 @@ fn build_snapshot(
         circuit_breaker_source,
         pause: PauseSnapshot {
             creator_keys_paused,
-            safe_mode_state,
+            safe_mode_state: match safe_mode_state {
+                Some(state) => SafeModeSnapshot::State(state),
+                None => SafeModeSnapshot::Missing,
+            },
             circuit_breaker_suspended,
         },
         fees: FeeSnapshot {
             protocol_fee_bps,
             protocol_fee_recipient,
-            treasury_split,
+            treasury_split: match treasury_split {
+                Some(split) => TreasurySplitSnapshot::Split(split),
+                None => TreasurySplitSnapshot::Missing,
+            },
             treasury_balance,
         },
         roles: RoleSnapshot {
@@ -463,7 +505,10 @@ fn build_snapshot(
         limits: LimitSnapshot {
             target_key,
             max_supply,
-            trade_limits,
+            trade_limits: match trade_limits {
+                Some(limits) => TradeLimitSnapshot::Limit(limits),
+                None => TradeLimitSnapshot::Missing,
+            },
         },
         complete,
     }
@@ -493,6 +538,7 @@ impl ProtocolConfigSnapshotContract {
         env.storage()
             .instance()
             .set(&DataKey::LastSnapshotLedger, &0u32);
+        extend_instance_ttl(&env);
         Ok(())
     }
 
@@ -504,6 +550,7 @@ impl ProtocolConfigSnapshotContract {
         require_admin(&env, &caller)?;
         validate_sources(&sources)?;
         env.storage().instance().set(&DataKey::Sources, &sources);
+        extend_instance_ttl(&env);
         env.events()
             .publish((Symbol::new(&env, "SourcesUpdated"), caller), ());
         Ok(())
@@ -556,6 +603,8 @@ impl ProtocolConfigSnapshotContract {
         env.storage()
             .instance()
             .set(&DataKey::LastSnapshotLedger, &current_ledger);
+        extend_instance_ttl(&env);
+        extend_snapshot_ttl(&env, snapshot_id);
 
         env.events().publish(
             (
@@ -574,6 +623,7 @@ impl ProtocolConfigSnapshotContract {
         env: Env,
         target_key: Option<Address>,
     ) -> Result<ProtocolConfigSnapshot, SnapshotError> {
+        extend_instance_ttl(&env);
         let sources: SourceConfig = env
             .storage()
             .instance()
@@ -583,13 +633,16 @@ impl ProtocolConfigSnapshotContract {
     }
 
     pub fn get_snapshot(env: Env, snapshot_id: u64) -> Option<ProtocolConfigSnapshot> {
+        extend_snapshot_ttl(&env, snapshot_id);
         env.storage()
             .persistent()
             .get(&DataKey::Snapshot(snapshot_id))
     }
 
     pub fn get_latest_snapshot(env: Env) -> Option<ProtocolConfigSnapshot> {
+        extend_instance_ttl(&env);
         let latest_id: u64 = env.storage().instance().get(&DataKey::LatestSnapshotId)?;
+        extend_snapshot_ttl(&env, latest_id);
         env.storage()
             .persistent()
             .get(&DataKey::Snapshot(latest_id))
