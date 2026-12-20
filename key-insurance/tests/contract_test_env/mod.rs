@@ -2,7 +2,10 @@
 #![allow(dead_code)]
 
 use key_insurance::{KeyInsuranceContract, KeyInsuranceContractClient};
-use soroban_sdk::{testutils::Address as _, Address, Env};
+use soroban_sdk::{
+    testutils::{Address as _, Ledger},
+    Address, Env,
+};
 
 /// Stable test key price used by helpers unless a test overrides it.
 pub const DEFAULT_KEY_PRICE: i128 = 1_000;

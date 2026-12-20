@@ -88,7 +88,7 @@ pub struct HoldingRecord {
 }
 
 /// Per-milestone status returned by `get_milestone_status`.
-#[derive(Clone, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 #[contracttype]
 pub struct MilestoneStatus {
     pub milestone_index: u32,
@@ -102,7 +102,7 @@ pub struct MilestoneStatus {
 }
 
 /// Full status view returned by `get_milestone_status`.
-#[derive(Clone, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 #[contracttype]
 pub struct MilestoneStatusView {
     pub wallet: Address,
@@ -275,11 +275,18 @@ impl HolderMilestonesContract {
     /// Called by authorised trading contracts (e.g. creator-keys) when a holder
     /// buys their first key. Has no effect if the wallet already has an active record.
     pub fn record_entry(env: Env, wallet: Address, key_id: Address) {
-        // Idempotent: only write if no existing record.
-        if read_holding_record(&env, &wallet, &key_id).is_none() {
+        // Idempotent for active holders, but a record cleared by a full exit
+        // (entry_timestamp == 0) must start a fresh holding clock while
+        // preserving claimed milestone bits.
+        let existing = read_holding_record(&env, &wallet, &key_id);
+        if existing
+            .as_ref()
+            .is_none_or(|record| record.entry_timestamp == 0)
+        {
+            let claimed_mask = existing.map_or(0, |record| record.claimed_mask);
             let record = HoldingRecord {
                 entry_timestamp: env.ledger().timestamp(),
-                claimed_mask: 0,
+                claimed_mask,
             };
             write_holding_record(&env, &wallet, &key_id, &record);
         }

@@ -1,6 +1,8 @@
 #![no_std]
 
-use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Address, Env, Symbol, Vec};
+use soroban_sdk::{
+    contract, contracterror, contractimpl, contracttype, symbol_short, Address, Env, Symbol, Vec,
+};
 
 #[cfg(test)]
 mod test;
@@ -88,6 +90,24 @@ pub struct TwapUpdatedEvent {
     pub timestamp: u64,
 }
 
+/// Event payload emitted when the TWAP oracle protocol admin changes.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct TwapAdminUpdatedEvent {
+    pub caller: Address,
+    pub old_admin: Option<Address>,
+    pub new_admin: Address,
+}
+
+/// Event payload emitted when a creator key's TWAP config changes.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct TwapConfigUpdatedEvent {
+    pub admin: Address,
+    pub key_id: Address,
+    pub old_config: TwapConfig,
+    pub new_config: TwapConfig,
+}
 fn extend_ttl(env: &Env, key: &DataKey) {
     env.storage()
         .persistent()
@@ -108,6 +128,7 @@ impl TwapOracleContract {
         admin.require_auth();
         env.storage().persistent().set(&admin_key, &admin);
         extend_ttl(&env, &admin_key);
+        common::events::publish_init(&env, &admin, ());
         Ok(())
     }
 
@@ -125,13 +146,23 @@ impl TwapOracleContract {
         current_admin.require_auth();
         let admin_key = DataKey::Admin;
         let stored_admin: Option<Address> = env.storage().persistent().get(&admin_key);
-        if let Some(admin) = stored_admin {
-            if admin != current_admin {
+        if let Some(ref admin) = stored_admin {
+            if admin != &current_admin {
                 return Err(TwapOracleError::Unauthorized);
             }
         }
         env.storage().persistent().set(&admin_key, &new_admin);
         extend_ttl(&env, &admin_key);
+        common::events::publish_config_change(
+            &env,
+            symbol_short!("admin_upd"),
+            current_admin.clone(),
+            TwapAdminUpdatedEvent {
+                caller: current_admin,
+                old_admin: stored_admin,
+                new_admin,
+            },
+        );
         Ok(())
     }
 
@@ -166,6 +197,7 @@ impl TwapOracleContract {
         // should use set_config_full.
         let min_window_seconds = DEFAULT_MIN_WINDOW_SECONDS.min(max_window_seconds);
 
+        let old_config = Self::get_config(env.clone(), key_id.clone());
         let config = TwapConfig {
             min_observations,
             max_window_seconds,
@@ -174,6 +206,17 @@ impl TwapOracleContract {
         let config_key = DataKey::Config(key_id.clone());
         env.storage().persistent().set(&config_key, &config);
         extend_ttl(&env, &config_key);
+        common::events::publish_config_change(
+            &env,
+            symbol_short!("cfg_upd"),
+            key_id.clone(),
+            TwapConfigUpdatedEvent {
+                admin,
+                key_id,
+                old_config,
+                new_config: config,
+            },
+        );
         Ok(())
     }
 
@@ -208,6 +251,7 @@ impl TwapOracleContract {
             return Err(TwapOracleError::TWAPInvalid);
         }
 
+        let old_config = Self::get_config(env.clone(), key_id.clone());
         let config = TwapConfig {
             min_observations,
             max_window_seconds,
@@ -216,6 +260,17 @@ impl TwapOracleContract {
         let config_key = DataKey::Config(key_id.clone());
         env.storage().persistent().set(&config_key, &config);
         extend_ttl(&env, &config_key);
+        common::events::publish_config_change(
+            &env,
+            symbol_short!("cfg_upd"),
+            key_id.clone(),
+            TwapConfigUpdatedEvent {
+                admin,
+                key_id,
+                old_config,
+                new_config: config,
+            },
+        );
         Ok(())
     }
 

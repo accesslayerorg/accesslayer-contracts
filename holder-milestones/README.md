@@ -1,4 +1,6 @@
-# holder-milestones
+# Holder Milestones (`holder-milestones`)
+
+Milestone-based reward tracking for key holders.
 
 ## Purpose
 

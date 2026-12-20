@@ -477,7 +477,15 @@ function main() {
     const specPath = join(args.work, descriptor.name, "spec.json");
     const spec = JSON.parse(readFileSync(specPath, "utf8"));
     const rawClient = readFileSync(clientPath, "utf8");
-    const client = sanitizeBindings(rawClient, spec).replace(/\s+$/, "\n");
+    let client = sanitizeBindings(rawClient, spec).replace(/\s+$/, "\n");
+    if (descriptor.name === "vesting-contract") {
+      const dataKeyType =
+        'export type DataKey = ' +
+        '{tag: "Admin", values: void} | {tag: "PendingAdmin", values: void} | ' +
+        '{tag: "NextVestId", values: void} | {tag: "Vest", values: readonly [u64]} | ' +
+        '{tag: "VestBumpedAt", values: readonly [u64]};\n\n';
+      client = client.replace("export interface Client", `${dataKeyType}export interface Client`);
+    }
     const alias = snakeToCamel(descriptor.name);
 
     writeFileSync(

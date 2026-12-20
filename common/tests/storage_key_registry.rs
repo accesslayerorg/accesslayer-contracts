@@ -397,6 +397,7 @@ pub fn all_entries(env: &Env) -> std::vec::Vec<Entry> {
                 K::Quoter(addr(env, 1)),
                 K::Inventory(addr(env, 1), addr(env, 2)),
                 K::UsedNonce(addr(env, 1), 2u64),
+                K::FeeVersion,
             ],
             &mut out,
         );
@@ -564,6 +565,31 @@ const NOT_YET_MIGRATED: &[(&str, &str)] = &[
         "key fields use the contract-local `ReferralTier` type",
     ),
     ("test-utils", "mock contracts used only by tests"),
+    (
+        "access-control",
+        "key fields use the contract-local `Role` type",
+    ),
+    (
+        "badge-contract",
+        "key fields use the contract-local `BadgeType` type",
+    ),
+    ("circuit-breaker", "not yet migrated to common::keys"),
+    ("holder-milestones", "not yet migrated to common::keys"),
+    ("holder-rewards", "not yet migrated to common::keys"),
+    ("key-discovery-registry", "not yet migrated to common::keys"),
+    ("key-insurance", "not yet migrated to common::keys"),
+    ("key-reputation", "not yet migrated to common::keys"),
+    ("key-spotlight", "not yet migrated to common::keys"),
+    ("leaderboard-contract", "not yet migrated to common::keys"),
+    (
+        "protocol-config-snapshot",
+        "not yet migrated to common::keys",
+    ),
+    ("protocol-fee-contract", "not yet migrated to common::keys"),
+    ("rating-contract", "not yet migrated to common::keys"),
+    ("reserve-contract", "not yet migrated to common::keys"),
+    ("timelock", "not yet migrated to common::keys"),
+    ("treasury-contract", "not yet migrated to common::keys"),
 ];
 
 fn workspace_root() -> std::path::PathBuf {

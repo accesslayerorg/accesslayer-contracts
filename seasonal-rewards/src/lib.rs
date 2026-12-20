@@ -92,6 +92,8 @@ pub enum SeasonalError {
     AlreadyClaimed = 8,
     InvalidCriteria = 9,
     ArithmeticOverflow = 10,
+    /// The pro-rata share rounds down to zero; no claim is recorded.
+    NoRewardClaimable = 11,
 }
 
 pub use common::keys::seasonal_rewards::DataKey;
@@ -289,6 +291,7 @@ impl SeasonalRewardsContract {
         campaign_id: u64,
         wallet: Address,
     ) -> Result<i128, SeasonalError> {
+        let _guard = common::guard::ReentrancyGuard::enter(&env);
         wallet.require_auth();
 
         let mut campaign: Campaign = env
@@ -326,7 +329,12 @@ impl SeasonalRewardsContract {
             .checked_mul(score)
             .ok_or(SeasonalError::ArithmeticOverflow)?;
         let payout = numerator / campaign.total_score;
+        if payout <= 0 {
+            return Err(SeasonalError::NoRewardClaimable);
+        }
 
+        // Marking the claim and updating the aggregate happen before the event;
+        // a failed invocation reverts both writes atomically.
         campaign.total_claimed = campaign
             .total_claimed
             .checked_add(payout)

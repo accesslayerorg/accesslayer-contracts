@@ -11,10 +11,16 @@ on:
 permissions:
   contents: write
 
+# A new push to the same branch or PR cancels the superseded build check.
+concurrency:
+  group: reproducible-builds-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   reproducibility-check:
     name: Verify reproducible WASM builds
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -27,14 +33,14 @@ jobs:
           mkdir -p /tmp/build1
           docker run --rm -v "$PWD:/workspace" accesslayer-release:ci --package creator-keys --out-dir /workspace/dist-1
           cp -r dist-1/* /tmp/build1/
-          rm -rf dist-1 target/wasm32v1-none/release
+          sudo rm -rf dist-1 target/wasm32v1-none/release
 
       - name: Second clean container build
         run: |
           mkdir -p /tmp/build2
           docker run --rm -v "$PWD:/workspace" accesslayer-release:ci --package creator-keys --out-dir /workspace/dist-2
           cp -r dist-2/* /tmp/build2/
-          rm -rf dist-2
+          sudo rm -rf dist-2
 
       - name: Compare WASM hashes across clean builds
         run: |
@@ -52,6 +58,7 @@ jobs:
     needs: reproducibility-check
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4

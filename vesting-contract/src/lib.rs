@@ -14,6 +14,9 @@ use soroban_sdk::{
 #[cfg(test)]
 mod test;
 
+#[cfg(test)]
+mod admin_rotation_tests;
+
 /// Event name for vesting schedule creation.
 pub const VEST_CREATED_EVENT_NAME: Symbol = symbol_short!("vest_new");
 
@@ -104,25 +107,15 @@ pub struct PendingAdmin {
     pub expiry_ledger: u32,
 }
 
-/// Storage keys for the vesting contract.
-///
-/// Defined locally (rather than re-exported from `common::keys`) so the
-/// generated TypeScript bindings include this type, which appears in the
-/// public `bump` entrypoint signature. Variant names and order match
-/// `common::keys::vesting_contract::DataKey`, so storage encoding is
-/// unchanged.
-#[derive(Clone, Debug, PartialEq)]
-#[contracttype]
-pub enum DataKey {
-    Admin,
-    PendingAdmin,
-    NextVestId,
-    Vest(u64),
-    VestBumpedAt(u64),
-}
+pub use common::keys::vesting_contract::DataKey;
 
 #[contract]
 pub struct VestingContract;
+
+/// Instance-storage key for the admin rotation counter (#1385).
+fn admin_version_key(env: &Env) -> Symbol {
+    Symbol::new(env, "admin_ver")
+}
 
 fn calculate_unlocked_amount(
     env: &Env,
@@ -260,10 +253,20 @@ impl VestingContract {
             .ok_or(ContractError::NotInitialized)?;
         env.storage().instance().set(&DataKey::Admin, &new_admin);
         env.storage().instance().remove(&DataKey::PendingAdmin);
+        // #1385: every rotation bumps a version so downstream automation can detect
+        // it by version rather than by diffing addresses.
+        let version = Self::admin_version_of(&env).saturating_add(1);
+        env.storage()
+            .instance()
+            .set(&admin_version_key(&env), &version);
         env.storage()
             .instance()
             .extend_ttl(VEST_TTL_THRESHOLD, VEST_TTL_EXTEND_TO);
 
+        env.events().publish(
+            (Symbol::new(&env, "admin_rotated"), version),
+            (old_admin.clone(), new_admin.clone()),
+        );
         env.events()
             .publish((Symbol::new(&env, "admin_accepted"), new_admin), old_admin);
         Ok(())
@@ -290,6 +293,19 @@ impl VestingContract {
     /// An expired proposal is still returned until it is replaced or cancelled.
     pub fn pending_admin(env: Env) -> Option<PendingAdmin> {
         env.storage().instance().get(&DataKey::PendingAdmin)
+    }
+
+    /// Number of completed admin rotations. Starts at 0 and increases by one on
+    /// every successful `accept_admin` (#1385).
+    pub fn get_admin_version(env: Env) -> u32 {
+        Self::admin_version_of(&env)
+    }
+
+    fn admin_version_of(env: &Env) -> u32 {
+        env.storage()
+            .instance()
+            .get(&admin_version_key(env))
+            .unwrap_or(0)
     }
 
     /// Creates a new vesting schedule for a creator key allocation. Admin-only.

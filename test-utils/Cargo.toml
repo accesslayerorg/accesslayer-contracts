@@ -2,6 +2,7 @@
 name = "test-utils"
 version = "0.1.0"
 edition = "2021"
+rust-version.workspace = true
 publish = false
 
 [lib]
@@ -9,6 +10,7 @@ crate-type = ["rlib"]
 
 [dependencies]
 soroban-sdk = { workspace = true, features = ["testutils"] }
+ed25519-dalek = { workspace = true }
 
 [dev-dependencies]
 soroban-sdk = { workspace = true, features = ["testutils"] }

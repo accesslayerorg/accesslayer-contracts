@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: vesting-contract
-// Interface SHA-256: a534d36028bf19edf242ebc57c1898cf2360afeb1c892280e19f4af8806a214d
+// Interface SHA-256: b76880ace3414d1bb238e3b96cf9a8253027530240256c65228c33b422210f4f
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -36,17 +36,6 @@ if (typeof window !== "undefined") {
 
 
 
-
-/**
- * Storage keys for the vesting contract.
- * 
- * Defined locally (rather than re-exported from `common::keys`) so the
- * generated TypeScript bindings include this type, which appears in the
- * public `bump` entrypoint signature. Variant names and order match
- * `common::keys::vesting_contract::DataKey`, so storage encoding is
- * unchanged.
- */
-export type DataKey = {tag: "Admin", values: void} | {tag: "PendingAdmin", values: void} | {tag: "NextVestId", values: void} | {tag: "Vest", values: readonly [u64]} | {tag: "VestBumpedAt", values: readonly [u64]};
 
 
 export interface VestClaimed {
@@ -146,6 +135,8 @@ export const Errors = {
   1: {message:"Reentrant"}
 }
 
+export type DataKey = {tag: "Admin", values: void} | {tag: "PendingAdmin", values: void} | {tag: "NextVestId", values: void} | {tag: "Vest", values: readonly [u64]} | {tag: "VestBumpedAt", values: readonly [u64]};
+
 export interface Client {
   /**
    * Construct and simulate a bump transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
@@ -207,6 +198,13 @@ export interface Client {
   propose_admin: ({admin, new_admin}: {admin: string, new_admin: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
+   * Construct and simulate a get_admin_version transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Number of completed admin rotations. Starts at 0 and increases by one on
+   * every successful `accept_admin` (#1385).
+   */
+  get_admin_version: (options?: MethodOptions) => Promise<AssembledTransaction<u32>>
+
+  /**
    * Construct and simulate a get_vested_amount transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Returns total, claimed, and currently claimable amounts for a vest ID.
    */
@@ -247,7 +245,6 @@ export class Client extends ContractClient {
         "AAAAAAAAAC9Jbml0aWFsaXplcyB0aGUgdmVzdGluZyBjb250cmFjdCB3aXRoIGFuIGFkbWluLgAAAAAEaW5pdAAAAAEAAAAAAAAABWFkbWluAAAAAAAAEwAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADUNvbnRyYWN0RXJyb3IAAAA=",
         "AAAAAAAAADBSZXR1cm5zIHRoZSBmdWxsIHZlc3Rpbmcgc2NoZWR1bGUgZm9yIGEgdmVzdCBJRC4AAAAIZ2V0X3Zlc3QAAAABAAAAAAAAAAd2ZXN0X2lkAAAAAAYAAAABAAAD6QAAB9AAAAAMVmVzdFNjaGVkdWxlAAAH0AAAAA1Db250cmFjdEVycm9yAAAA",
         "AAAAAAAAADNSZXR1cm5zIHRoZSBjb250cmFjdCBhZG1pbiBhZGRyZXNzLCBpZiBpbml0aWFsaXplZC4AAAAACWdldF9hZG1pbgAAAAAAAAAAAAABAAAD6AAAABM=",
-        "AAAAAgAAAUFTdG9yYWdlIGtleXMgZm9yIHRoZSB2ZXN0aW5nIGNvbnRyYWN0LgoKRGVmaW5lZCBsb2NhbGx5IChyYXRoZXIgdGhhbiByZS1leHBvcnRlZCBmcm9tIGBjb21tb246OmtleXNgKSBzbyB0aGUKZ2VuZXJhdGVkIFR5cGVTY3JpcHQgYmluZGluZ3MgaW5jbHVkZSB0aGlzIHR5cGUsIHdoaWNoIGFwcGVhcnMgaW4gdGhlCnB1YmxpYyBgYnVtcGAgZW50cnlwb2ludCBzaWduYXR1cmUuIFZhcmlhbnQgbmFtZXMgYW5kIG9yZGVyIG1hdGNoCmBjb21tb246OmtleXM6OnZlc3RpbmdfY29udHJhY3Q6OkRhdGFLZXlgLCBzbyBzdG9yYWdlIGVuY29kaW5nIGlzCnVuY2hhbmdlZC4AAAAAAAAAAAAAB0RhdGFLZXkAAAAABQAAAAAAAAAAAAAABUFkbWluAAAAAAAAAAAAAAAAAAAMUGVuZGluZ0FkbWluAAAAAAAAAAAAAAAKTmV4dFZlc3RJZAAAAAAAAQAAAAAAAAAEVmVzdAAAAAEAAAAGAAAAAQAAAAAAAAAMVmVzdEJ1bXBlZEF0AAAAAQAAAAY=",
         "AAAAAAAAAEhDcmVhdGVzIGEgbmV3IHZlc3Rpbmcgc2NoZWR1bGUgZm9yIGEgY3JlYXRvciBrZXkgYWxsb2NhdGlvbi4gQWRtaW4tb25seS4AAAALY3JlYXRlX3Zlc3QAAAAABQAAAAAAAAAGd2FsbGV0AAAAAAATAAAAAAAAAAZrZXlfaWQAAAAAABMAAAAAAAAABmFtb3VudAAAAAAACwAAAAAAAAANY2xpZmZfc2Vjb25kcwAAAAAAAAYAAAAAAAAAEGR1cmF0aW9uX3NlY29uZHMAAAAGAAAAAQAAA+kAAAAGAAAH0AAAAA1Db250cmFjdEVycm9yAAAA",
         "AAAAAAAAAG1GaW5hbGl6ZXMgdGhlIHRyYW5zZmVyLiBPbmx5IHRoZSBwZW5kaW5nIGFkbWluIGNhbiBjYWxsIHRoaXMsIGFuZCBvbmx5CnVwIHRvIGFuZCBpbmNsdWRpbmcgdGhlIGV4cGlyeSBsZWRnZXIuAAAAAAAADGFjY2VwdF9hZG1pbgAAAAEAAAAAAAAACW5ld19hZG1pbgAAAAAAABMAAAABAAAD6QAAA+0AAAAAAAAH0AAAAA1Db250cmFjdEVycm9yAAAA",
         "AAAAAAAAAEtDbGFpbXMgdW5sb2NrZWQgdmVzdGVkIHRva2VucyBmb3IgYSB2ZXN0IHNjaGVkdWxlLiBDYWxsYWJsZSBieSBiZW5lZmljaWFyeS4AAAAADGNsYWltX3Zlc3RlZAAAAAEAAAAAAAAAB3Zlc3RfaWQAAAAABgAAAAEAAAPpAAAACwAAB9AAAAANQ29udHJhY3RFcnJvcgAAAA==",
@@ -259,6 +256,7 @@ export class Client extends ContractClient {
         "AAAAAQAAAAAAAAAAAAAADFZlc3RlZEFtb3VudAAAAAMAAAAAAAAACWNsYWltYWJsZQAAAAAAAAsAAAAAAAAAB2NsYWltZWQAAAAACwAAAAAAAAAFdG90YWwAAAAAAAAL",
         "AAAAAQAAAAAAAAAAAAAADFZlc3RTY2hlZHVsZQAAAAgAAAAAAAAABmFtb3VudAAAAAAACwAAAAAAAAAOY2xhaW1lZF9hbW91bnQAAAAAAAsAAAAAAAAADWNsaWZmX3NlY29uZHMAAAAAAAAGAAAAAAAAABBkdXJhdGlvbl9zZWNvbmRzAAAABgAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAAAAAA9zdGFydF90aW1lc3RhbXAAAAAABgAAAAAAAAAHdmVzdF9pZAAAAAAGAAAAAAAAAAZ3YWxsZXQAAAAAABM=",
         "AAAABAAAAAAAAAAAAAAADUNvbnRyYWN0RXJyb3IAAAAAAAANAAAAAAAAABJBbHJlYWR5SW5pdGlhbGl6ZWQAAAAAAAEAAAAAAAAADk5vdEluaXRpYWxpemVkAAAAAAACAAAAAAAAAAxVbmF1dGhvcml6ZWQAAAADAAAAAAAAAAxWZXN0Tm90Rm91bmQAAAAEAAAAAAAAAA9DbGlmZk5vdFJlYWNoZWQAAAAABQAAAAAAAAARTm90UG9zaXRpdmVBbW91bnQAAAAAAAAGAAAAAAAAAA9JbnZhbGlkRHVyYXRpb24AAAAABwAAAAAAAAAMSW52YWxpZENsaWZmAAAACAAAAAAAAAAOTm9WZXN0ZWRUb2tlbnMAAAAAAAkAAAAAAAAAEkFyaXRobWV0aWNPdmVyZmxvdwAAAAAACgAAAEVUaGUgcHJvcG9zZWQgYWRtaW4gaXMgdGhlIGN1cnJlbnQgYWRtaW4gb3IgYSB6ZXJvLWVxdWl2YWxlbnQgYWRkcmVzcy4AAAAAAAAMSW52YWxpZEFkbWluAAAACwAAACNUaGVyZSBpcyBubyBwZW5kaW5nIGFkbWluIHRyYW5zZmVyLgAAAAAOTm9QZW5kaW5nQWRtaW4AAAAAAAwAAAA6VGhlIHBlbmRpbmcgYWRtaW4gdHJhbnNmZXIgZXhwaXJlZCBiZWZvcmUgaXQgd2FzIGFjY2VwdGVkLgAAAAAAFEFkbWluVHJhbnNmZXJFeHBpcmVkAAAADQ==",
+        "AAAAAAAAAHFOdW1iZXIgb2YgY29tcGxldGVkIGFkbWluIHJvdGF0aW9ucy4gU3RhcnRzIGF0IDAgYW5kIGluY3JlYXNlcyBieSBvbmUgb24KZXZlcnkgc3VjY2Vzc2Z1bCBgYWNjZXB0X2FkbWluYCAoIzEzODUpLgAAAAAAABFnZXRfYWRtaW5fdmVyc2lvbgAAAAAAAAAAAAABAAAABA==",
         "AAAAAAAAAEZSZXR1cm5zIHRvdGFsLCBjbGFpbWVkLCBhbmQgY3VycmVudGx5IGNsYWltYWJsZSBhbW91bnRzIGZvciBhIHZlc3QgSUQuAAAAAAARZ2V0X3Zlc3RlZF9hbW91bnQAAAAAAAABAAAAAAAAAAd2ZXN0X2lkAAAAAAYAAAABAAAD6QAAB9AAAAAMVmVzdGVkQW1vdW50AAAH0AAAAA1Db250cmFjdEVycm9yAAAA",
         "AAAAAAAAAChDbGVhcnMgdGhlIHBlbmRpbmcgcHJvcG9zYWwuIEFkbWluLW9ubHkuAAAAFWNhbmNlbF9hZG1pbl90cmFuc2ZlcgAAAAAAAAEAAAAAAAAABWFkbWluAAAAAAAAEwAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADUNvbnRyYWN0RXJyb3IAAAA=",
         "AAAAAAAAAIpNb25pdG9yaW5nIHZpZXcgcmV0dXJuaW5nIHZlc3RpbmcgZW50cmllcyBmb3IgYGFkZHJlc3NgIHdob3NlIGVzdGltYXRlZApleHBpcnkgbGVkZ2VyIGlzIHdpdGhpbiBgdGhyZXNob2xkYCBsZWRnZXJzIG9mIHRoZSBjdXJyZW50IGxlZGdlci4AAAAAABZlbnRyaWVzX25lYXJpbmdfZXhwaXJ5AAAAAAACAAAAAAAAAAdhZGRyZXNzAAAAABMAAAAAAAAACXRocmVzaG9sZAAAAAAAAAQAAAABAAAD6gAAB9AAAAALRXhwaXJ5RW50cnkA",
@@ -278,6 +276,7 @@ export class Client extends ContractClient {
         claim_vested: this.txFromJSON<Result<i128>>,
         pending_admin: this.txFromJSON<Option<PendingAdmin>>,
         propose_admin: this.txFromJSON<Result<void>>,
+        get_admin_version: this.txFromJSON<u32>,
         get_vested_amount: this.txFromJSON<Result<VestedAmount>>,
         cancel_admin_transfer: this.txFromJSON<Result<void>>,
         entries_nearing_expiry: this.txFromJSON<Array<ExpiryEntry>>

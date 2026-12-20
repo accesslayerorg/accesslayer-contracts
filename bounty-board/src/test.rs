@@ -5,6 +5,7 @@ use soroban_sdk::{
     Address, BytesN, Env, Symbol, TryFromVal, Vec as SdkVec,
 };
 use soroban_sdk::{token::StellarAssetClient, token::TokenClient};
+use test_utils::ShortDeliveringToken;
 
 const REWARD: i128 = 900;
 const MAX_WINNERS: u32 = 2;
@@ -258,4 +259,32 @@ fn lifecycle_events_are_emitted() {
     assert!(names.contains(Symbol::new(&env, events::SUBMISSION_MADE_EVENT_NAME)));
     assert!(names.contains(Symbol::new(&env, events::BOUNTY_AWARDED_EVENT_NAME)));
     assert!(names.contains(Symbol::new(&env, events::BOUNTY_RECLAIMED_EVENT_NAME)));
+}
+
+#[test]
+fn short_delivering_token_reverts_post_bounty_and_leaves_state_unchanged() {
+    let env = Env::default();
+    env.mock_all_auths();
+
+    let creator = Address::generate(&env);
+    let key_id = Address::generate(&env);
+    let contract_id = env.register(BountyBoard, ());
+    let client = BountyBoardClient::new(&env, &contract_id);
+    let (short_token, short_token_id) = ShortDeliveringToken::register(&env);
+    short_token.set_shortfall(&10);
+    let keys_id = env.register(MockCreatorKeys, ());
+    client.init(&short_token_id, &keys_id, &0);
+    short_token.mint(&creator, &REWARD);
+
+    let deadline_ledger = env.ledger().get().sequence_number + DEADLINE_OFFSET;
+    assert_eq!(
+        client.try_post_bounty(&creator, &key_id, &REWARD, &deadline_ledger, &MAX_WINNERS),
+        Err(Ok(ContractError::UnsupportedToken))
+    );
+    assert_eq!(short_token.balance(&creator), REWARD);
+    assert_eq!(short_token.balance(&contract_id), 0);
+    assert_eq!(
+        client.try_get_bounty(&1),
+        Err(Ok(ContractError::BountyNotFound))
+    );
 }

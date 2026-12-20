@@ -10,6 +10,7 @@ use holder_milestones::{
     ContractError, DEFAULT_DURATION_180D, DEFAULT_DURATION_30D, DEFAULT_DURATION_365D,
     DEFAULT_DURATION_90D,
 };
+use soroban_sdk::testutils::Address as _;
 
 #[test]
 fn test_claim_30d_milestone_succeeds_after_duration() {
@@ -87,7 +88,7 @@ fn test_double_claim_is_rejected() {
 fn test_claim_blocked_without_holding_record() {
     let env = test_env_with_auths();
     let (client, _, _, key_id) = setup_with_schedule(&env);
-    let stranger = soroban_sdk::testutils::Address::generate(&env);
+    let stranger = soroban_sdk::Address::generate(&env);
 
     advance_time(&env, DEFAULT_DURATION_365D);
     let result = client.try_claim_milestone_reward(&stranger, &key_id, &0u32);
@@ -123,8 +124,8 @@ fn test_claim_blocked_with_invalid_milestone_index() {
 fn test_claim_blocked_when_no_schedule_configured() {
     let env = test_env_with_auths();
     let (client, _, _admin) = contract_test_env::setup_with_admin(&env);
-    let key_id = soroban_sdk::testutils::Address::generate(&env);
-    let wallet = soroban_sdk::testutils::Address::generate(&env);
+    let key_id = soroban_sdk::Address::generate(&env);
+    let wallet = soroban_sdk::Address::generate(&env);
     client.record_entry(&wallet, &key_id);
 
     advance_time(&env, DEFAULT_DURATION_365D);

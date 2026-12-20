@@ -68,6 +68,10 @@ For the minimum test categories expected when adding a new contract function (ha
 
 For guidance on writing deterministic quote tests, see [docs/deterministic-quote-tests.md](./docs/deterministic-quote-tests.md).
 
+## Test snapshots
+
+Soroban's test runner writes disposable snapshots to `**/test_snapshots/`, which are ignored by `.gitignore` and must never be committed. Curated regression snapshots live under [`golden_snapshots/`](./golden_snapshots/) and are verified against [`golden_snapshots/MANIFEST.sha256`](./golden_snapshots/MANIFEST.sha256) in CI. See [docs/test-snapshot-policy.md](./docs/test-snapshot-policy.md) for the full policy and update workflow.
+
 ## Documentation for contributors
 
 - **[CI Contract Checks](./docs/ci-contract-checks.md)**: Understanding the CI pipeline, running checks locally, and troubleshooting failures

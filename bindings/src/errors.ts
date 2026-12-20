@@ -57,6 +57,8 @@ import { SubscriptionTierError as creatorKeysFactory_SubscriptionTierError } fro
 import { SwapError as creatorKeysFactory_SwapError } from "./contracts/creator-keys-factory.js";
 import { TradeLimitError as creatorKeysFactory_TradeLimitError } from "./contracts/creator-keys-factory.js";
 import { Errors as creatorPenalty_Error } from "./contracts/creator-penalty.js";
+import { DividendError as dividendContract_DividendError } from "./contracts/dividend-contract.js";
+import { Errors as dividendContract_Error } from "./contracts/dividend-contract.js";
 import { Errors as feeDiscountContract_Error } from "./contracts/fee-discount-contract.js";
 import { Errors_2 as feeDiscountContract_Error_2 } from "./contracts/fee-discount-contract.js";
 import { Errors as holderInsurancePool_Error } from "./contracts/holder-insurance-pool.js";
@@ -92,6 +94,8 @@ import { Errors as personhoodHook_Error } from "./contracts/personhood-hook.js";
 import { PersonhoodError as personhoodHook_PersonhoodError } from "./contracts/personhood-hook.js";
 import { Errors as presaleReservations_Error } from "./contracts/presale-reservations.js";
 import { ReservationError as presaleReservations_ReservationError } from "./contracts/presale-reservations.js";
+import { Errors as protocolConfigSnapshot_Error } from "./contracts/protocol-config-snapshot.js";
+import { SnapshotError as protocolConfigSnapshot_SnapshotError } from "./contracts/protocol-config-snapshot.js";
 import { Errors as protocolFeeContract_Error } from "./contracts/protocol-fee-contract.js";
 import { FeeError as protocolFeeContract_FeeError } from "./contracts/protocol-fee-contract.js";
 import { RatingError as ratingContract_RatingError } from "./contracts/rating-contract.js";
@@ -195,6 +199,10 @@ export const contractErrorEnums = {
   "creator-penalty": {
     "Error": creatorPenalty_Error,
   },
+  "dividend-contract": {
+    "DividendError": dividendContract_DividendError,
+    "Error": dividendContract_Error,
+  },
   "fee-discount-contract": {
     "Error": feeDiscountContract_Error,
     "Error_2": feeDiscountContract_Error_2,
@@ -271,6 +279,10 @@ export const contractErrorEnums = {
   "presale-reservations": {
     "Error": presaleReservations_Error,
     "ReservationError": presaleReservations_ReservationError,
+  },
+  "protocol-config-snapshot": {
+    "Error": protocolConfigSnapshot_Error,
+    "SnapshotError": protocolConfigSnapshot_SnapshotError,
   },
   "protocol-fee-contract": {
     "Error": protocolFeeContract_Error,

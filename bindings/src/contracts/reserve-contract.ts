@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: reserve-contract
-// Interface SHA-256: 19f9d6eee007db5c25ae1389545c35cff13fd33bfb215198c4a2fa94f50bb4ff
+// Interface SHA-256: 631b0d7188eb7abbd5e56b1f982714565c7a5cc6aa8a8175b7d90e75fcc97737
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -46,6 +46,33 @@ export const ReserveError = {
   4: {message:"ArithmeticOverflow"},
   5: {message:"InsufficientReserve"},
   6: {message:"ExceedsDeploymentCap"}
+}
+
+
+export interface LiabilitiesSetEvent {
+  admin: string;
+  amount: i128;
+  ledger: u32;
+}
+
+
+export interface ReserveAccruedEvent {
+  accrued: i128;
+  key_id: string;
+  new_balance: i128;
+}
+
+
+export interface ReserveDeployedEvent {
+  amount: i128;
+  key_id: string;
+  new_balance: i128;
+}
+
+
+export interface ReserveInitializedEvent {
+  admin: string;
+  ledger: u32;
 }
 
 export interface Client {
@@ -112,7 +139,11 @@ export class Client extends ContractClient {
         "AAAAAAAAAAAAAAAOdG90YWxfcmVzZXJ2ZXMAAAAAAAAAAAABAAAACw==",
         "AAAABAAAAAAAAAAAAAAADFJlc2VydmVFcnJvcgAAAAYAAAAAAAAAEkFscmVhZHlJbml0aWFsaXplZAAAAAAAAQAAAAAAAAAOTm90SW5pdGlhbGl6ZWQAAAAAAAIAAAAAAAAAEU5vdFBvc2l0aXZlQW1vdW50AAAAAAAAAwAAAAAAAAASQXJpdGhtZXRpY092ZXJmbG93AAAAAAAEAAAAAAAAABNJbnN1ZmZpY2llbnRSZXNlcnZlAAAAAAUAAAAAAAAAFEV4Y2VlZHNEZXBsb3ltZW50Q2FwAAAABg==",
         "AAAAAAAAAAAAAAATZ2V0X3Jlc2VydmVfYmFsYW5jZQAAAAABAAAAAAAAAAZrZXlfaWQAAAAAABMAAAABAAAACw==",
-        "AAAAAAAAAAAAAAAbc2V0X291dHN0YW5kaW5nX2xpYWJpbGl0aWVzAAAAAAEAAAAAAAAABmFtb3VudAAAAAAACwAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADFJlc2VydmVFcnJvcg==" ]),
+        "AAAAAAAAAAAAAAAbc2V0X291dHN0YW5kaW5nX2xpYWJpbGl0aWVzAAAAAAEAAAAAAAAABmFtb3VudAAAAAAACwAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADFJlc2VydmVFcnJvcg==",
+        "AAAAAQAAAAAAAAAAAAAAE0xpYWJpbGl0aWVzU2V0RXZlbnQAAAAAAwAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAAAAAAZhbW91bnQAAAAAAAsAAAAAAAAABmxlZGdlcgAAAAAABA==",
+        "AAAAAQAAAAAAAAAAAAAAE1Jlc2VydmVBY2NydWVkRXZlbnQAAAAAAwAAAAAAAAAHYWNjcnVlZAAAAAALAAAAAAAAAAZrZXlfaWQAAAAAABMAAAAAAAAAC25ld19iYWxhbmNlAAAAAAs=",
+        "AAAAAQAAAAAAAAAAAAAAFFJlc2VydmVEZXBsb3llZEV2ZW50AAAAAwAAAAAAAAAGYW1vdW50AAAAAAALAAAAAAAAAAZrZXlfaWQAAAAAABMAAAAAAAAAC25ld19iYWxhbmNlAAAAAAs=",
+        "AAAAAQAAAAAAAAAAAAAAF1Jlc2VydmVJbml0aWFsaXplZEV2ZW50AAAAAAIAAAAAAAAABWFkbWluAAAAAAAAEwAAAAAAAAAGbGVkZ2VyAAAAAAAE" ]),
       options
     )
   }

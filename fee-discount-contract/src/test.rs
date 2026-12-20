@@ -1,9 +1,13 @@
 extern crate std;
 
-use crate::{Error, FeeDiscountContract, FeeDiscountContractClient, Tier};
+use crate::{
+    Error, FeeDiscountContract, FeeDiscountContractClient, Tier, TiersUpdatedEvent,
+    VolumeRecordedEvent,
+};
 use soroban_sdk::{
-    testutils::{Address as _, Ledger},
-    Address, Env,
+    symbol_short,
+    testutils::{Address as _, Events, Ledger},
+    Address, Env, Symbol, TryFromVal,
 };
 
 #[test]
@@ -61,4 +65,101 @@ fn invalid_tiers_and_amounts_are_rejected() {
         client.try_record_volume(&Address::generate(&env), &-1),
         Err(Ok(Error::InvalidTier))
     );
+}
+
+#[test]
+fn emits_events_on_init_tiers_and_volume_and_none_on_failure() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let id = env.register(FeeDiscountContract, ());
+    let client = FeeDiscountContractClient::new(&env, &id);
+    let admin = Address::generate(&env);
+    let wallet = Address::generate(&env);
+
+    client.initialize(&admin);
+    let init_events = env.events().all();
+    assert_eq!(init_events.len(), 1);
+    let (_, topics, _) = init_events.get(0).unwrap();
+    assert_eq!(
+        Symbol::try_from_val(&env, &topics.get(0).unwrap()),
+        Ok(symbol_short!("init"))
+    );
+
+    // Failed re-init emits no event.
+    assert_eq!(
+        client.try_initialize(&admin),
+        Err(Ok(Error::AlreadyInitialized))
+    );
+    assert_eq!(env.events().all().len(), 0);
+
+    let tiers_v1 = soroban_sdk::vec![
+        &env,
+        Tier {
+            threshold: 100,
+            discount_bps: 100,
+        }
+    ];
+    client.set_tiers(&admin, &tiers_v1);
+    let tier_events = env.events().all();
+    assert_eq!(tier_events.len(), 1);
+    let (_, t1, d1) = tier_events.get(0).unwrap();
+    assert_eq!(
+        Symbol::try_from_val(&env, &t1.get(0).unwrap()),
+        Ok(symbol_short!("tiers_upd"))
+    );
+    let payload1 = TiersUpdatedEvent::try_from_val(&env, &d1).unwrap();
+    assert_eq!(payload1.old_tiers.len(), 0);
+    assert_eq!(payload1.new_tiers, tiers_v1);
+
+    let tiers_v2 = soroban_sdk::vec![
+        &env,
+        Tier {
+            threshold: 100,
+            discount_bps: 150,
+        },
+        Tier {
+            threshold: 500,
+            discount_bps: 300,
+        }
+    ];
+    client.set_tiers(&admin, &tiers_v2);
+    let (_, _, d2) = env.events().all().get(0).unwrap();
+    let payload2 = TiersUpdatedEvent::try_from_val(&env, &d2).unwrap();
+    assert_eq!(payload2.old_tiers, tiers_v1);
+    assert_eq!(payload2.new_tiers, tiers_v2);
+
+    // Failed set_tiers emits no event.
+    let rogue = Address::generate(&env);
+    assert_eq!(
+        client.try_set_tiers(&rogue, &tiers_v1),
+        Err(Ok(Error::Unauthorized))
+    );
+    assert_eq!(env.events().all().len(), 0);
+
+    // Volume below first threshold still emits vol_rec event.
+    client.record_volume(&wallet, &50);
+    let vol_events = env.events().all();
+    assert_eq!(vol_events.len(), 1);
+    let (_, tv, dv) = vol_events.get(0).unwrap();
+    assert_eq!(
+        Symbol::try_from_val(&env, &tv.get(0).unwrap()),
+        Ok(symbol_short!("vol_rec"))
+    );
+    let vol_payload = VolumeRecordedEvent::try_from_val(&env, &dv).unwrap();
+    assert_eq!(vol_payload.old_amount, 0);
+    assert_eq!(vol_payload.new_amount, 50);
+    assert_eq!(vol_payload.old_tier, 0);
+    assert_eq!(vol_payload.new_tier, 0);
+
+    // Crossing threshold emits both tier transition and vol_rec.
+    client.record_volume(&wallet, &60);
+    let crossed_events = env.events().all();
+    assert_eq!(crossed_events.len(), 2);
+
+    // Failed volume update emits no event.
+    assert_eq!(
+        client.try_record_volume(&wallet, &-5),
+        Err(Ok(Error::InvalidTier))
+    );
+    assert_eq!(env.events().all().len(), 0);
 }

@@ -6,6 +6,7 @@
 //! - Transfer-returns-without-moving / no-op tokens (`NoOpTransferTokenContract`)
 //! - Panicking-on-transfer tokens (`PanickingTokenContract`)
 //! - Unusual-decimal tokens (`UnusualDecimalTokenContract`)
+//! - Short-delivering tokens (`ShortDeliveringTokenContract`)
 
 pub mod fee_on_transfer {
     use soroban_sdk::{contract, contractimpl, contracttype, Address, Env, Symbol};
@@ -400,12 +401,91 @@ pub mod unusual_decimal {
     }
 }
 
+pub mod short_delivering {
+    use soroban_sdk::{contract, contractimpl, contracttype, Address, Env, Symbol};
+
+    #[contracttype]
+    #[derive(Clone)]
+    pub enum ShortDeliveringTokenDataKey {
+        Balance(Address),
+        Shortfall,
+    }
+
+    /// Mock token that credits the recipient less than the requested amount.
+    #[contract]
+    pub struct ShortDeliveringTokenContract;
+
+    #[contractimpl]
+    impl ShortDeliveringTokenContract {
+        /// Sets the amount subtracted from every transfer (default: 0).
+        pub fn set_shortfall(env: Env, shortfall: i128) {
+            env.storage()
+                .instance()
+                .set(&ShortDeliveringTokenDataKey::Shortfall, &shortfall);
+        }
+
+        pub fn mint(env: Env, to: Address, amount: i128) {
+            let key = ShortDeliveringTokenDataKey::Balance(to);
+            let balance: i128 = env.storage().instance().get(&key).unwrap_or(0);
+            env.storage().instance().set(&key, &(balance + amount));
+        }
+
+        pub fn balance(env: Env, id: Address) -> i128 {
+            env.storage()
+                .instance()
+                .get(&ShortDeliveringTokenDataKey::Balance(id))
+                .unwrap_or(0)
+        }
+
+        pub fn transfer(env: Env, from: Address, to: Address, amount: i128) {
+            let from_key = ShortDeliveringTokenDataKey::Balance(from.clone());
+            let to_key = ShortDeliveringTokenDataKey::Balance(to.clone());
+            let from_balance: i128 = env.storage().instance().get(&from_key).unwrap_or(0);
+            if amount > from_balance {
+                panic!("Insufficient balance");
+            }
+            let shortfall: i128 = env
+                .storage()
+                .instance()
+                .get(&ShortDeliveringTokenDataKey::Shortfall)
+                .unwrap_or(0);
+            let received = if amount > shortfall {
+                amount - shortfall
+            } else {
+                0
+            };
+            env.storage()
+                .instance()
+                .set(&from_key, &(from_balance - amount));
+            let to_balance: i128 = env.storage().instance().get(&to_key).unwrap_or(0);
+            env.storage()
+                .instance()
+                .set(&to_key, &(to_balance + received));
+            env.events()
+                .publish((Symbol::new(&env, "Transfer"), from, to), received);
+        }
+    }
+
+    pub struct ShortDeliveringToken;
+
+    impl ShortDeliveringToken {
+        pub fn register(env: &Env) -> (ShortDeliveringTokenContractClient<'_>, Address) {
+            let id = env.register(ShortDeliveringTokenContract, ());
+            let client = ShortDeliveringTokenContractClient::new(env, &id);
+            (client, id)
+        }
+    }
+}
+
 pub use fee_on_transfer::{
     FeeOnTransferToken, FeeOnTransferTokenContract, FeeOnTransferTokenContractClient,
 };
 pub use no_op::{NoOpTransferToken, NoOpTransferTokenContract, NoOpTransferTokenContractClient};
 pub use panicking::{PanickingToken, PanickingTokenContract, PanickingTokenContractClient};
 pub use rebasing::{RebasingToken, RebasingTokenContract, RebasingTokenContractClient};
+pub use short_delivering::{
+    ShortDeliveringToken, ShortDeliveringTokenContract, ShortDeliveringTokenContractClient,
+};
 pub use unusual_decimal::{
     UnusualDecimalToken, UnusualDecimalTokenContract, UnusualDecimalTokenContractClient,
 };
