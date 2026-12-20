@@ -254,13 +254,13 @@ impl DividendDistributionContract {
         let creator_keys_address = read_creator_keys_contract(&env)?;
         let keys_client = creator_keys::CreatorKeysContractClient::new(&env, &creator_keys_address);
 
-        // The registry is the canonical holder set maintained by `creator-keys`
-        // (every wallet that has ever held keys for this creator).
-        let holders: Vec<Address> = keys_client.get_holder_registry(&key_id);
-        if holders.is_empty() {
+        // The registry is the canonical indexed holder set maintained by
+        // `creator-keys`. Fail fast on count and read in bounded ranges (#1479).
+        let holder_count = keys_client.get_holder_registry_count(&key_id);
+        if holder_count == 0 {
             return Err(DividendError::NoKeyHolders);
         }
-        if holders.len() > MAX_SNAPSHOT_HOLDERS {
+        if holder_count > MAX_SNAPSHOT_HOLDERS {
             return Err(DividendError::HolderLimitExceeded);
         }
 
@@ -271,16 +271,28 @@ impl DividendDistributionContract {
             .unwrap_or(1);
 
         let snapshot_ledger = env.ledger().sequence();
+        let mut holders: Vec<Address> = Vec::new(&env);
         let mut total_supply: u32 = 0;
-        for holder in holders.iter() {
-            let balance: u32 = keys_client.get_balance(&key_id, &holder);
-            total_supply = total_supply
-                .checked_add(balance)
-                .ok_or(DividendError::Overflow)?;
+        let mut offset: u32 = 0;
+        while offset < holder_count {
+            let page_limit =
+                creator_keys::HOLDER_REGISTRY_BATCH_SIZE.min(holder_count.saturating_sub(offset));
+            let page = keys_client.get_holder_registry_range(&key_id, &offset, &page_limit);
+            if page.is_empty() {
+                break;
+            }
+            for holder in page.iter() {
+                let balance: u32 = keys_client.get_balance(&key_id, &holder);
+                total_supply = total_supply
+                    .checked_add(balance)
+                    .ok_or(DividendError::Overflow)?;
 
-            let balance_key = DataKey::HolderBalance(next_id, holder.clone());
-            env.storage().persistent().set(&balance_key, &balance);
-            extend_ttl(&env, &balance_key);
+                let balance_key = DataKey::HolderBalance(next_id, holder.clone());
+                env.storage().persistent().set(&balance_key, &balance);
+                extend_ttl(&env, &balance_key);
+                holders.push_back(holder);
+            }
+            offset = offset.saturating_add(page_limit);
         }
 
         if total_supply == 0 {

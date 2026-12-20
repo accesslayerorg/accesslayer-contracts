@@ -35,9 +35,8 @@
       "name": "creator-keys",
       "crate": "creator-keys",
       "crateDir": "creator-keys",
-      "interfaceSha256": "4b484aeb263b57aca78fbd7e20a771c12e7ab6c649cdab831baff4afdd006bb1",
-      "interfaceSha256": "807e3db3037451c431d1cefb4190c4e4c466257ee2415be1d51653c66953e499",
-      "entrypoints": 544,
+      "interfaceSha256": "7ab737777d65a91a367970b07c71cc6f78f9c949dafeb4dee7c60c3fa2bc2de6",
+      "entrypoints": 549,
       "errorEnums": [
         "AllowanceError",
         "AttestationError",
@@ -291,9 +290,8 @@
       "name": "creator-keys-factory",
       "crate": "creator-keys-factory",
       "crateDir": "creator-keys-factory",
-      "interfaceSha256": "703e6f6bb12624207db7b616aadb13af98d45722e8e86cf2a99160a846703cdf",
-      "interfaceSha256": "e9bf705ad76568590b1575aaec59913d8fb5fa339648b2c1bc7487abe468ba23",
-      "entrypoints": 553,
+      "interfaceSha256": "ce7c9aa5173c6b5a1bd1a77433290a9f8def7fa5b4d5a40fb44bb98b9e3420f4",
+      "entrypoints": 558,
       "errorEnums": [
         "AllowanceError",
         "AttestationError",
