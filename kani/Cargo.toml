@@ -12,7 +12,7 @@ path = "src/lib.rs"
 [workspace]
 
 [dependencies]
-common = { path = "../common" }
+common = { path = "../common", default-features = false }
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
