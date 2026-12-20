@@ -184,10 +184,11 @@ impl CreatorKeysContract {
                     compute_bonding_curve_price(&env, &item.key_id, base_price, supply_before)?;
                 let after = compute_bonding_curve_price(&env, &item.key_id, base_price, supply)?;
                 if before > 0 && after > before {
-                    let bps = ((after - before) as u128)
-                        .checked_mul(10_000)
-                        .ok_or(ContractError::Overflow)?
-                        / (before as u128);
+                    let bps = common::checked_ratio_to_bps_floor_u128(
+                        (after - before) as u128,
+                        before as u128,
+                    )
+                    .ok_or(ContractError::Overflow)?;
                     u32::try_from(bps).unwrap_or(u32::MAX)
                 } else {
                     0

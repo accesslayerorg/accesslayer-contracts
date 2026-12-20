@@ -15,7 +15,7 @@ use soroban_sdk::{contracttype, Address, Env, Symbol, Vec};
 pub const MAX_MILESTONE_TIERS: u32 = 5;
 
 /// Maximum fee in basis points (`10_000` bps = 100%).
-pub const MAX_FEE_BPS: u32 = 10_000;
+pub const MAX_FEE_BPS: u32 = common::BPS_DENOMINATOR;
 
 /// A single graduated milestone tier: a supply threshold and the fee bps that
 /// applies once that threshold is reached.

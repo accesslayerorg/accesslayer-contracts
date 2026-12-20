@@ -208,7 +208,7 @@ pub fn execute_atomic_swap(
     if key_a == key_b {
         return Err(ContractError::SelfTransfer);
     }
-    if fee_bps > 10_000 {
+    if !common::is_valid_bps(fee_bps) {
         return Err(ContractError::InvalidFeeConfig);
     }
 

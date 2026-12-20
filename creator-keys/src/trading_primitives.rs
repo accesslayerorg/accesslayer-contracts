@@ -38,9 +38,7 @@ pub fn order_fillable(is_buy: bool, curve_price: i128, target_price: i128) -> bo
 
 /// #1217: keeper fee, rounded down so it never exceeds `keeper_fee_bps` of proceeds.
 pub fn keeper_fee(proceeds: i128, keeper_fee_bps: u32) -> Option<i128> {
-    proceeds
-        .checked_mul(keeper_fee_bps as i128)
-        .map(|v| v / 10_000)
+    common::checked_mul_bps_floor_i128(proceeds, keeper_fee_bps)
 }
 
 /// #1219: shares minted when wrapping `quantity` keys.

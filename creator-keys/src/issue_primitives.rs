@@ -36,9 +36,7 @@ pub fn verify_merkle_proof(
 
 /// #1220: maximum borrow for `collateral_value` at `max_ltv_bps`.
 pub fn max_borrow(collateral_value: i128, max_ltv_bps: u32) -> Option<i128> {
-    collateral_value
-        .checked_mul(max_ltv_bps as i128)
-        .map(|v| v / 10_000)
+    common::checked_mul_bps_floor_i128(collateral_value, max_ltv_bps)
 }
 
 /// #1220: a position is healthy while `collateral * ltv >= debt`.

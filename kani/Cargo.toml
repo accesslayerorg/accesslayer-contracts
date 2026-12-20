@@ -11,5 +11,8 @@ path = "src/lib.rs"
 # graph. The production math source is included directly below.
 [workspace]
 
+[dependencies]
+common = { path = "../common" }
+
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }

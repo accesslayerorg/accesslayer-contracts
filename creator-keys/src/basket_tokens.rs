@@ -5,7 +5,7 @@ use crate::growing_storage::GrowingStorage;
 use crate::ContractError;
 
 pub const MAX_CONSTITUENTS: u32 = 20;
-pub const BPS_SCALE: i128 = 10_000;
+pub const BPS_SCALE: i128 = common::BPS_DENOMINATOR_I128;
 
 /// Per-depositor basket unit balances are kept in persistent storage (one entry
 /// per depositor per basket). Instance storage holds only the basket definitions.

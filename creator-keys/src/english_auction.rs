@@ -173,11 +173,9 @@ pub fn place_bid(
         auction.reserve_price
     } else {
         // Calculate minimum increment
-        let increment = auction
-            .highest_bid
-            .checked_mul(auction.min_increment_bps as i128)
-            .and_then(|v| v.checked_div(10000))
-            .ok_or(ContractError::Overflow)?;
+        let increment =
+            common::checked_mul_bps_floor_i128(auction.highest_bid, auction.min_increment_bps)
+                .ok_or(ContractError::Overflow)?;
         auction
             .highest_bid
             // A zero configured increment or integer rounding must not allow

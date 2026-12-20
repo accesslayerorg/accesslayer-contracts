@@ -7,7 +7,7 @@ use crate::{
 };
 use soroban_sdk::{contracttype, Address, Env, String, Symbol};
 
-const BPS_DENOMINATOR: i128 = 10_000;
+const BPS_DENOMINATOR: i128 = common::BPS_DENOMINATOR_I128;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[contracttype]
@@ -169,7 +169,7 @@ pub(crate) fn slash_after_governance(
     slash_bps: u32,
     reason: &String,
 ) -> Result<i128, BondError> {
-    if slash_bps == 0 || slash_bps > 10_000 {
+    if slash_bps == 0 || slash_bps > common::BPS_DENOMINATOR {
         return Err(BondError::InvalidSlashBps);
     }
     let remaining = releasable(env, key_id)?;

@@ -119,7 +119,8 @@ impl CreatorKeysContract {
         }
         if new_value < 0
             || (parameter == ProtocolParameter::KeyPrice && new_value == 0)
-            || (parameter == ProtocolParameter::BondSlash && (new_value == 0 || new_value > 10_000))
+            || (parameter == ProtocolParameter::BondSlash
+                && (new_value == 0 || new_value > common::BPS_DENOMINATOR_I128))
             || description.is_empty()
             || description.len() > 1_024
         {

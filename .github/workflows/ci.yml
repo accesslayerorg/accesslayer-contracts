@@ -86,7 +86,7 @@ jobs:
           import pathlib, re, sys
 
           pattern = re.compile(r"\b(?:10_000|10000)\b")
-          allow = re.compile(r"MAX_BUY_QUANTITY_LIMIT|MAX_AUCTION_SUPPLY|auction_supply|10_000_000")
+          allow = re.compile(r"MAX_BUY_QUANTITY_LIMIT|MAX_TRADE_LIMIT|MAX_AUCTION_SUPPLY|auction_supply|volume_threshold|10_000_000")
           roots = [
               pathlib.Path("creator-keys/src"),
               pathlib.Path("creator-keys-factory/src"),
