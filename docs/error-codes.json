@@ -3505,9 +3505,9 @@
   },
   {
     "contract": "launch-auction",
-    "description": "Settlement found no winning bid at the clearing index (#1416).",
+    "description": "A bid, escrow, auction counter, or settlement total overflowed.",
     "enum": "AuctionError",
-    "name": "NoWinningBids",
+    "name": "ArithmeticOverflow",
     "source": "launch-auction/src/lib.rs",
     "value": 10
   },
@@ -4288,6 +4288,30 @@
     "value": 5
   },
   {
+    "contract": "sealed-launch-auction",
+    "description": "",
+    "enum": "Error",
+    "name": "InvalidBid",
+    "source": "sealed-launch-auction/src/lib.rs",
+    "value": 6
+  },
+  {
+    "contract": "sealed-launch-auction",
+    "description": "",
+    "enum": "Error",
+    "name": "BidNotFound",
+    "source": "sealed-launch-auction/src/lib.rs",
+    "value": 7
+  },
+  {
+    "contract": "sealed-launch-auction",
+    "description": "",
+    "enum": "Error",
+    "name": "ArithmeticOverflow",
+    "source": "sealed-launch-auction/src/lib.rs",
+    "value": 8
+  },
+  {
     "contract": "seasonal-rewards",
     "description": "",
     "enum": "SeasonalError",
@@ -4510,6 +4534,14 @@
     "name": "ArithmeticOverflow",
     "source": "signed-quote-execution/src/lib.rs",
     "value": 15
+  },
+  {
+    "contract": "signed-quote-execution",
+    "description": "The fee configuration changed after this quote was signed (#1390).",
+    "enum": "QuoteError",
+    "name": "StaleFeeConfig",
+    "source": "signed-quote-execution/src/lib.rs",
+    "value": 16
   },
   {
     "contract": "social-metadata-contract",

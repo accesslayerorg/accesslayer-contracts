@@ -12,7 +12,7 @@ fn s(env: &Env, text: &str) -> String {
 
 /// A string of `n` lowercase `a`s, built without `format!` (the crate is no_std).
 fn repeat_a(env: &Env, n: usize) -> String {
-    let buf = [b'a'; 64];
+    let buf = [b'a'; 128];
     let text = core::str::from_utf8(&buf[..n]).unwrap_or("");
     s(env, text)
 }

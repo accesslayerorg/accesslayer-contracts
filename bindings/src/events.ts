@@ -27,6 +27,7 @@ import type * as ProtocolFeeContract from "./contracts/protocol-fee-contract.js"
 import type * as ReferralContract from "./contracts/referral-contract.js";
 import type * as SafeModeContract from "./contracts/safe-mode-contract.js";
 import type * as SealedLaunchAuctionContract from "./contracts/sealed-launch-auction.js";
+import type * as SignedQuoteExecutionContract from "./contracts/signed-quote-execution.js";
 import type * as SocialMetadataContract from "./contracts/social-metadata-contract.js";
 import type * as SponsoredTransactionsContract from "./contracts/sponsored-transactions.js";
 import type * as SubscriptionContract from "./contracts/subscription-contract.js";
@@ -802,6 +803,31 @@ export function decodeSealedLaunchAuctionEvent(
   const decoded = decodeEvent(event);
   if (decoded === null || !sealedLaunchAuctionEventNames.has(decoded.name)) return null;
   return decoded as unknown as SealedLaunchAuctionDecodedEvent;
+}
+
+/** Payload types for every documented `signed-quote-execution` event. */
+export interface SignedQuoteExecutionEventPayloads {
+  "fees_set": readonly unknown[];
+}
+
+export type SignedQuoteExecutionEventName = keyof SignedQuoteExecutionEventPayloads;
+
+export interface SignedQuoteExecutionDecodedEvent<N extends SignedQuoteExecutionEventName = SignedQuoteExecutionEventName> {
+  name: N;
+  contract: "signed-quote-execution";
+  topics: readonly unknown[];
+  data: SignedQuoteExecutionEventPayloads[N];
+}
+
+const signedQuoteExecutionEventNames: ReadonlySet<string> = new Set(["fees_set"]);
+
+/** Decodes a `signed-quote-execution` contract event, or returns `null` for events it does not know. */
+export function decodeSignedQuoteExecutionEvent(
+  event: RawContractEvent,
+): SignedQuoteExecutionDecodedEvent | null {
+  const decoded = decodeEvent(event);
+  if (decoded === null || !signedQuoteExecutionEventNames.has(decoded.name)) return null;
+  return decoded as unknown as SignedQuoteExecutionDecodedEvent;
 }
 
 /** Payload types for every documented `social-metadata-contract` event. */

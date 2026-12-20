@@ -84,10 +84,6 @@ impl BadgeRecord {
     }
 }
 
-/// Event payload emitted when a badge is minted.
-///
-/// Defined in [`events::BadgeMintedEvent`] and re-exported at the crate root.
-
 /// Persistent and instance storage keys.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -207,10 +203,6 @@ impl BadgeContract {
             .ok_or(BadgeError::NotInitialized)?;
         admin.require_auth();
 
-        let _had_previous = env
-            .storage()
-            .instance()
-            .has(&DataKey::PrimaryAuthorisedContract);
         env.storage()
             .instance()
             .set(&DataKey::PrimaryAuthorisedContract, &contract);
@@ -295,7 +287,7 @@ impl BadgeContract {
             .storage()
             .instance()
             .get::<_, Address>(&DataKey::PrimaryAuthorisedContract)
-            .map_or(false, |primary| primary == contract);
+            .is_some_and(|primary| primary == contract);
         env.events().publish(
             (AUTHORISED_ADDED_EVENT_NAME, contract.clone()),
             AuthorisedAddedEvent {
@@ -324,7 +316,7 @@ impl BadgeContract {
             .storage()
             .instance()
             .get::<_, Address>(&DataKey::PrimaryAuthorisedContract)
-            .map_or(false, |primary| primary == contract);
+            .is_some_and(|primary| primary == contract);
 
         env.storage()
             .instance()

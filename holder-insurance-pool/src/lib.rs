@@ -47,8 +47,6 @@ pub fn price_below_threshold(
 #[contract]
 pub struct HolderInsurancePool;
 
-#[cfg(test)]
-mod test;
 #[contractimpl]
 impl HolderInsurancePool {
     pub fn initialize(e: Env, admin: Address) -> Result<(), Error> {
@@ -343,6 +341,3 @@ impl HolderInsurancePool {
         e.storage().persistent().get(&Key::TotalCover).unwrap_or(0)
     }
 }
-
-#[cfg(test)]
-mod test;

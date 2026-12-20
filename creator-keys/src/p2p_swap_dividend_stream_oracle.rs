@@ -712,7 +712,7 @@ pub mod oracle_guard_contract {
                 (p, p_age)
             } else {
                 // `select_source` only chooses Fallback when a fresh fallback exists.
-                let (f, f_age) = fb.clone().ok_or(ContractError::StalePrice)?;
+                let (f, f_age) = fb.ok_or(ContractError::StalePrice)?;
                 (f, f_age)
             };
             // Never serve a stale committed source just because a switch was
@@ -722,7 +722,7 @@ pub mod oracle_guard_contract {
             }
 
             if source == PriceSource::Primary && fallback_fresh {
-                let f = fb.clone().ok_or(ContractError::StalePrice)?.0;
+                let f = fb.ok_or(ContractError::StalePrice)?.0;
                 let deviation_exceeded = if f == 0 {
                     p != 0
                 } else {

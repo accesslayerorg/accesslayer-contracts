@@ -264,13 +264,11 @@ impl VestingContract {
             .extend_ttl(VEST_TTL_THRESHOLD, VEST_TTL_EXTEND_TO);
 
         env.events().publish(
-            (Symbol::new(&env, "admin_accepted"), new_admin.clone()),
-            old_admin.clone(),
-        );
-        env.events().publish(
             (Symbol::new(&env, "admin_rotated"), version),
-            (old_admin, new_admin),
+            (old_admin.clone(), new_admin.clone()),
         );
+        env.events()
+            .publish((Symbol::new(&env, "admin_accepted"), new_admin), old_admin);
         Ok(())
     }
 

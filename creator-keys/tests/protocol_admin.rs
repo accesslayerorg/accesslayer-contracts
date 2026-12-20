@@ -53,11 +53,11 @@ fn test_get_protocol_admin_is_isolated_from_treasury() {
 
     let admin = Address::generate(&env);
     let treasury = Address::generate(&env);
-    // Only set treasury, not protocol admin
+    client.set_protocol_admin(&admin, &admin);
     client.set_treasury_address(&admin, &treasury);
 
     let result = client.get_protocol_admin();
-    assert_eq!(result, None); // admin storage must be untouched
+    assert_eq!(result, Some(admin)); // admin storage must be untouched by treasury writes
 }
 
 #[test]

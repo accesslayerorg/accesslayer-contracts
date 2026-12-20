@@ -251,14 +251,14 @@ While the general preference is for `struct` payloads (like `register`), some hi
 
 | Event Name | Topics (Index 0, 1, 2) | Data Fields | Data Type |
 | :--- | :--- | :--- | :--- |
-| `badge_init` | `(Symbol("badge_init"), admin)` | `admin`, `ledger` | `BadgeInitializedEvent` |
+| `bdg_init` | `(Symbol("bdg_init"), admin)` | `admin`, `ledger` | `BadgeInitializedEvent` |
 | `admin_upd` | `(Symbol("admin_upd"), new_admin, old_admin)` | `old_admin`, `new_admin`, `ledger` | `AdminUpdatedEvent` |
 | `prim_cfg` | `(Symbol("prim_cfg"), contract)` | `contract`, `ledger` | `PrimaryConfiguredEvent` |
 | `auth_add` | `(Symbol("auth_add"), contract)` | `contract`, `is_primary`, `ledger` | `AuthorisedAddedEvent` |
 | `auth_rem` | `(Symbol("auth_rem"), contract)` | `contract`, `was_primary`, `ledger` | `AuthorisedRemovedEvent` |
-| `badge_mint` | `(Symbol("badge_mint"), wallet)` | `wallet`, `badge_type` | `BadgeMintedEvent` |
+| `bdg_mint` | `(Symbol("bdg_mint"), wallet)` | `wallet`, `badge_type` | `BadgeMintedEvent` |
 
-`badge_mint` replaces the previous `BadgeMinted` event; the topic name is now lowercase per the naming convention and `badge_type` is carried in the payload. `admin_upd` reports the new admin at topic index 1 and the previous admin at topic index 2.
+`bdg_mint` replaces the previous `BadgeMinted` event; the topic name is now lowercase per the naming convention and `badge_type` is carried in the payload. `admin_upd` reports the new admin at topic index 1 and the previous admin at topic index 2.
 
 ### Creator Keys Factory Events (#1475)
 

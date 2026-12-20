@@ -3,6 +3,9 @@
     deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
 )]
 #![no_std]
+// Soroban's `contractimpl` generates client/args helpers that inherit the
+// argument count of configuration entrypoints.
+#![allow(clippy::too_many_arguments)]
 
 #[cfg(test)]
 mod test;

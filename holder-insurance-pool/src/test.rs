@@ -1,8 +1,6 @@
-extern crate std;
-
 use super::*;
 use soroban_sdk::{
-    testutils::{Address as _, Ledger},
+    testutils::{Address as _, Ledger as _},
     Address, BytesN, Env,
 };
 
@@ -14,6 +12,123 @@ fn setup(env: &Env) -> (HolderInsurancePoolClient<'_>, Address, Address) {
     let key_id = Address::generate(env);
     client.initialize(&admin);
     (client, admin, key_id)
+}
+
+#[test]
+fn test_fund_buy_cover_and_claim() {
+    let env = Env::default();
+    let (client, admin, key_id) = setup(&env);
+    let lp = Address::generate(&env);
+    let holder = Address::generate(&env);
+
+    client.fund(&lp, &10_000);
+    assert_eq!(client.get_pool_balance(), 10_000);
+
+    let cover_id = client.buy_cover(&holder, &key_id, &2_000, &100, &100, &5_000);
+    assert_eq!(cover_id, 1);
+    assert_eq!(client.get_total_cover(), 2_000);
+
+    let cover = client.get_cover(&cover_id).unwrap();
+    assert_eq!(cover.amount, 2_000);
+    assert_eq!(cover.premium, 20);
+    assert!(!cover.claimed);
+
+    let evidence = BytesN::from_array(&env, &[1u8; 32]);
+    client.declare_trigger(&admin, &key_id, &1, &evidence);
+
+    let payout = client.claim(&holder, &cover_id);
+    assert_eq!(payout, 2_000);
+    assert_eq!(client.get_pool_balance(), 8_000);
+    assert_eq!(client.get_total_cover(), 0);
+
+    // Double claim rejected
+    assert_eq!(
+        client.try_claim(&holder, &cover_id),
+        Err(Ok(Error::AlreadyClaimed))
+    );
+}
+
+#[test]
+fn test_cap_exceeded_and_expired_cover() {
+    let env = Env::default();
+    let (client, admin, key_id) = setup(&env);
+    let lp = Address::generate(&env);
+    let holder = Address::generate(&env);
+
+    client.fund(&lp, &1_000);
+    // Max cover ratio = 50% (5_000 bps) -> max 500
+    assert_eq!(
+        client.try_buy_cover(&holder, &key_id, &600, &10, &100, &5_000),
+        Err(Ok(Error::CapExceeded))
+    );
+
+    let cover_id = client.buy_cover(&holder, &key_id, &400, &10, &100, &5_000);
+    let evidence = BytesN::from_array(&env, &[2u8; 32]);
+    client.declare_trigger(&admin, &key_id, &1, &evidence);
+
+    env.ledger().with_mut(|l| l.sequence_number += 10);
+    assert_eq!(
+        client.try_claim(&holder, &cover_id),
+        Err(Ok(Error::Expired))
+    );
+}
+
+#[test]
+fn test_price_drop_trigger_safeguards_ported_from_key_insurance() {
+    let env = Env::default();
+    let (client, admin, key_id) = setup(&env);
+    let lp = Address::generate(&env);
+    let holder = Address::generate(&env);
+
+    client.fund(&lp, &10_000);
+    let cover_id = client.buy_cover(&holder, &key_id, &1_000, &100, &100, &5_000);
+
+    // Missing price fails
+    assert_eq!(
+        client.try_trigger_price_drop(&key_id, &1_000, &5_000),
+        Err(Ok(Error::KeyPriceNotSet))
+    );
+
+    // Invalid threshold_bps fails
+    client.set_key_price(&admin, &key_id, &500);
+    assert_eq!(client.get_key_price(&key_id), Some(500));
+    assert_eq!(
+        client.try_trigger_price_drop(&key_id, &1_000, &0),
+        Err(Ok(Error::InvalidThresholdBps))
+    );
+    assert_eq!(
+        client.try_trigger_price_drop(&key_id, &1_000, &10_000),
+        Err(Ok(Error::InvalidThresholdBps))
+    );
+
+    // Exact threshold boundary (500 == 1_000 * 5_000 / 10_000) does NOT trigger
+    assert_eq!(
+        client.try_trigger_price_drop(&key_id, &1_000, &5_000),
+        Err(Ok(Error::PriceAboveThreshold))
+    );
+
+    // Strictly below threshold triggers and allows claim
+    client.set_key_price(&admin, &key_id, &499);
+    client.trigger_price_drop(&key_id, &1_000, &5_000);
+    assert_eq!(client.claim(&holder, &cover_id), 1_000);
+}
+
+#[test]
+fn test_withdraw_premium_surplus_enforces_reserve_ratio() {
+    let env = Env::default();
+    let (client, admin, key_id) = setup(&env);
+    let lp = Address::generate(&env);
+    let holder = Address::generate(&env);
+
+    client.fund(&lp, &10_000);
+    client.buy_cover(&holder, &key_id, &5_000, &100, &100, &10_000);
+    // Min reserve = 20% of 5_000 = 1_000. Max withdrawable = 9_000.
+    assert_eq!(
+        client.try_withdraw_premium_surplus(&admin, &9_001),
+        Err(Ok(Error::ReserveViolation))
+    );
+    client.withdraw_premium_surplus(&admin, &9_000);
+    assert_eq!(client.get_pool_balance(), 1_000);
 }
 
 #[test]
@@ -57,48 +172,4 @@ fn cover_cap_and_expiry_are_enforced() {
     let cover = client.buy_cover(&holder, &key, &50, &1, &100, &10_000);
     env.ledger().set_sequence_number(2);
     assert_eq!(client.try_claim(&holder, &cover), Err(Ok(Error::Expired)));
-}
-
-#[test]
-fn price_drop_trigger_safeguards_ported_from_key_insurance() {
-    let env = Env::default();
-    let (client, admin, key_id) = setup(&env);
-    let holder = Address::generate(&env);
-
-    client.fund(&admin, &10_000);
-    let cover = client.buy_cover(&holder, &key_id, &1_000, &100, &100, &5_000);
-    assert_eq!(
-        client.try_trigger_price_drop(&key_id, &1_000, &5_000),
-        Err(Ok(Error::KeyPriceNotSet))
-    );
-    client.set_key_price(&admin, &key_id, &500);
-    assert_eq!(
-        client.try_trigger_price_drop(&key_id, &1_000, &0),
-        Err(Ok(Error::InvalidThresholdBps))
-    );
-    assert_eq!(
-        client.try_trigger_price_drop(&key_id, &1_000, &10_000),
-        Err(Ok(Error::InvalidThresholdBps))
-    );
-    assert_eq!(
-        client.try_trigger_price_drop(&key_id, &1_000, &5_000),
-        Err(Ok(Error::PriceAboveThreshold))
-    );
-    client.set_key_price(&admin, &key_id, &499);
-    client.trigger_price_drop(&key_id, &1_000, &5_000);
-    assert_eq!(client.claim(&holder, &cover), 1_000);
-}
-
-#[test]
-fn withdraw_premium_surplus_enforces_reserve_ratio() {
-    let env = Env::default();
-    let (client, admin, key_id) = setup(&env);
-    client.fund(&admin, &10_000);
-    client.buy_cover(&admin, &key_id, &5_000, &100, &100, &10_000);
-    assert_eq!(
-        client.try_withdraw_premium_surplus(&admin, &9_001),
-        Err(Ok(Error::ReserveViolation))
-    );
-    client.withdraw_premium_surplus(&admin, &9_000);
-    assert_eq!(client.get_pool_balance(), 1_000);
 }

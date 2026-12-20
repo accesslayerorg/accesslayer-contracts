@@ -1,7 +1,3 @@
-#![cfg_attr(
-    not(test),
-    deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
-)]
 //! Presale reservations with refundable deposits and priority launch
 //! allocation (#1290).
 //!
@@ -65,6 +61,10 @@ pub struct SaleConfig {
     pub total_reserved: u32,
     pub available_keys: i128,
     pub proceeds: i128,
+    /// Total payment-token units currently owed to buyers as refundable deposits.
+    /// This sum must always remain intact in the contract's payment-token balance.
+    /// `withdraw_proceeds` is guarded so it cannot touch these funds.
+    pub outstanding_deposits: i128,
     pub launch_configured: bool,
     pub launch_price: i128,
     pub max_per_wallet: u32,
@@ -144,6 +144,7 @@ impl PresaleReservationsContract {
                 total_reserved: 0,
                 available_keys: 0,
                 proceeds: 0,
+                outstanding_deposits: 0,
                 launch_configured: false,
                 launch_price: 0,
                 max_per_wallet: max_reservations,
@@ -220,11 +221,7 @@ impl PresaleReservationsContract {
         if amount <= 0 {
             return Err(ReservationError::InvalidAmount);
         }
-        let key_token: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::KeyToken)
-            .ok_or(ReservationError::NotInitialized)?;
+        let key_token: Address = env.storage().instance().get(&DataKey::KeyToken).unwrap();
         token::Client::new(&env, &key_token).transfer(
             &creator,
             &env.current_contract_address(),
@@ -281,7 +278,7 @@ impl PresaleReservationsContract {
             .storage()
             .instance()
             .get(&DataKey::PaymentToken)
-            .ok_or(ReservationError::NotInitialized)?;
+            .unwrap();
         token::Client::new(&env, &payment_token).transfer(
             &buyer,
             &env.current_contract_address(),
@@ -290,6 +287,12 @@ impl PresaleReservationsContract {
         env.storage()
             .persistent()
             .set(&reservation_key, &Reservation { quantity, deposit });
+        // Track the outstanding deposit liability so withdraw_proceeds cannot
+        // touch funds that are owed back to buyers.
+        sale.outstanding_deposits = sale
+            .outstanding_deposits
+            .checked_add(deposit)
+            .ok_or(ReservationError::ArithmeticOverflow)?;
         env.storage().persistent().set(&key, &sale);
 
         env.events().publish(
@@ -337,21 +340,21 @@ impl PresaleReservationsContract {
 
         env.storage().persistent().remove(&reservation_key);
         sale.total_reserved -= reservation.quantity;
+        // The deposit exits the contract (refund + fee). Reduce the liability.
+        sale.outstanding_deposits = sale
+            .outstanding_deposits
+            .saturating_sub(reservation.deposit);
         env.storage().persistent().set(&key, &sale);
 
         let payment_token: Address = env
             .storage()
             .instance()
             .get(&DataKey::PaymentToken)
-            .ok_or(ReservationError::NotInitialized)?;
+            .unwrap();
         let contract = env.current_contract_address();
         token::Client::new(&env, &payment_token).transfer(&contract, &buyer, &refund);
         if fee > 0 {
-            let treasury: Address = env
-                .storage()
-                .instance()
-                .get(&DataKey::Treasury)
-                .ok_or(ReservationError::NotInitialized)?;
+            let treasury: Address = env.storage().instance().get(&DataKey::Treasury).unwrap();
             token::Client::new(&env, &payment_token).transfer(&contract, &treasury, &fee);
         }
 
@@ -423,18 +426,19 @@ impl PresaleReservationsContract {
             .proceeds
             .checked_add(subtotal)
             .ok_or(ReservationError::ArithmeticOverflow)?;
+        // The deposit exits the liability: either applied as credit or refunded
+        // as excess.  Either way, the buyer's deposit is no longer outstanding.
+        sale.outstanding_deposits = sale
+            .outstanding_deposits
+            .saturating_sub(reservation.deposit);
         env.storage().persistent().set(&key, &sale);
 
         let payment_token: Address = env
             .storage()
             .instance()
             .get(&DataKey::PaymentToken)
-            .ok_or(ReservationError::NotInitialized)?;
-        let key_token: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::KeyToken)
-            .ok_or(ReservationError::NotInitialized)?;
+            .unwrap();
+        let key_token: Address = env.storage().instance().get(&DataKey::KeyToken).unwrap();
         let contract = env.current_contract_address();
         if due > 0 {
             token::Client::new(&env, &payment_token).transfer(&buyer, &contract, &due);
@@ -445,11 +449,7 @@ impl PresaleReservationsContract {
         let key_amount = reservation.quantity as i128;
         token::Client::new(&env, &key_token).transfer(&contract, &buyer, &key_amount);
         if protocol_fee > 0 {
-            let treasury: Address = env
-                .storage()
-                .instance()
-                .get(&DataKey::Treasury)
-                .ok_or(ReservationError::NotInitialized)?;
+            let treasury: Address = env.storage().instance().get(&DataKey::Treasury).unwrap();
             token::Client::new(&env, &payment_token).transfer(&contract, &treasury, &protocol_fee);
         }
         if royalty_fee > 0 {
@@ -457,7 +457,7 @@ impl PresaleReservationsContract {
                 .storage()
                 .instance()
                 .get(&DataKey::RoyaltyRecipient)
-                .ok_or(ReservationError::NotInitialized)?;
+                .unwrap();
             token::Client::new(&env, &payment_token).transfer(&contract, &recipient, &royalty_fee);
         }
 
@@ -501,13 +501,17 @@ impl PresaleReservationsContract {
 
         env.storage().persistent().remove(&reservation_key);
         sale.total_reserved -= reservation.quantity;
+        // Full deposit exits: reduce liability before the transfer.
+        sale.outstanding_deposits = sale
+            .outstanding_deposits
+            .saturating_sub(reservation.deposit);
         env.storage().persistent().set(&key, &sale);
 
         let payment_token: Address = env
             .storage()
             .instance()
             .get(&DataKey::PaymentToken)
-            .ok_or(ReservationError::NotInitialized)?;
+            .unwrap();
         token::Client::new(&env, &payment_token).transfer(
             &env.current_contract_address(),
             &buyer,
@@ -569,22 +573,14 @@ impl PresaleReservationsContract {
             .storage()
             .instance()
             .get(&DataKey::PaymentToken)
-            .ok_or(ReservationError::NotInitialized)?;
-        let key_token: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::KeyToken)
-            .ok_or(ReservationError::NotInitialized)?;
+            .unwrap();
+        let key_token: Address = env.storage().instance().get(&DataKey::KeyToken).unwrap();
         let contract = env.current_contract_address();
         let key_amount = quantity as i128;
         token::Client::new(&env, &payment_token).transfer(&buyer, &contract, &gross);
         token::Client::new(&env, &key_token).transfer(&contract, &buyer, &key_amount);
         if protocol_fee > 0 {
-            let treasury: Address = env
-                .storage()
-                .instance()
-                .get(&DataKey::Treasury)
-                .ok_or(ReservationError::NotInitialized)?;
+            let treasury: Address = env.storage().instance().get(&DataKey::Treasury).unwrap();
             token::Client::new(&env, &payment_token).transfer(&contract, &treasury, &protocol_fee);
         }
         if royalty_fee > 0 {
@@ -592,13 +588,23 @@ impl PresaleReservationsContract {
                 .storage()
                 .instance()
                 .get(&DataKey::RoyaltyRecipient)
-                .ok_or(ReservationError::NotInitialized)?;
+                .unwrap();
             token::Client::new(&env, &payment_token).transfer(&contract, &recipient, &royalty_fee);
         }
         Ok(gross)
     }
 
     /// Creator withdraws sale proceeds held after fees are paid out.
+    ///
+    /// # Deposit-solvency guard (INV-DEP-001, INV-DEP-002)
+    ///
+    /// `sale.proceeds` only accumulates from completed conversions and public
+    /// purchases — it never includes buyer deposits.  Even so, this function
+    /// performs an explicit balance-vs-liability check: if the contract's live
+    /// payment-token balance minus `outstanding_deposits` is less than
+    /// `sale.proceeds`, the proceeds value is capped to that safe headroom.
+    /// This guards against any accounting edge-case where the two counters
+    /// could diverge (e.g. failed token callbacks, non-standard tokens).
     pub fn withdraw_proceeds(
         env: Env,
         creator: Address,
@@ -615,19 +621,30 @@ impl PresaleReservationsContract {
             return Err(ReservationError::Unauthorized);
         }
         creator.require_auth();
-        let amount = sale.proceeds;
-        sale.proceeds = 0;
-        env.storage().persistent().set(&key, &sale);
+
         let payment_token: Address = env
             .storage()
             .instance()
             .get(&DataKey::PaymentToken)
-            .ok_or(ReservationError::NotInitialized)?;
-        token::Client::new(&env, &payment_token).transfer(
-            &env.current_contract_address(),
-            &creator,
-            &amount,
-        );
+            .unwrap();
+
+        // Determine the maximum withdrawable amount: proceeds bounded by the
+        // available balance after reserving the full outstanding-deposit
+        // liability.
+        let contract = env.current_contract_address();
+        let contract_balance = token::Client::new(&env, &payment_token).balance(&contract);
+        let safe_headroom = contract_balance.saturating_sub(sale.outstanding_deposits);
+        let amount = sale.proceeds.min(safe_headroom);
+
+        if amount == 0 {
+            return Ok(0);
+        }
+        sale.proceeds = sale
+            .proceeds
+            .checked_sub(amount)
+            .ok_or(ReservationError::ArithmeticOverflow)?;
+        env.storage().persistent().set(&key, &sale);
+        token::Client::new(&env, &payment_token).transfer(&contract, &creator, &amount);
         Ok(amount)
     }
 

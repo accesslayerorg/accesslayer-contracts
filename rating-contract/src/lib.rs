@@ -98,7 +98,7 @@ fn change_rating(
         .unwrap_or(0);
     let mut distribution = read_distribution(env, key_id);
     if let Some(previous_score) = previous {
-        let index = (previous_score - 1) as u32;
+        let index = previous_score - 1;
         let current = distribution.get(index).unwrap_or(0);
         distribution.set(
             index,
@@ -107,7 +107,7 @@ fn change_rating(
                 .ok_or(RatingError::ArithmeticOverflow)?,
         );
     }
-    let index = (score - 1) as u32;
+    let index = score - 1;
     let current = distribution.get(index).unwrap_or(0);
     distribution.set(
         index,

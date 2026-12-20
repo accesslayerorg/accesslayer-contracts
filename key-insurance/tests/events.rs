@@ -12,8 +12,21 @@ use key_insurance::events::{
 };
 use soroban_sdk::{
     testutils::{Address as _, Events as _},
-    IntoVal,
+    IntoVal, Symbol, TryFromVal,
 };
+
+fn event_count(env: &soroban_sdk::Env, name: Symbol) -> usize {
+    env.events()
+        .all()
+        .iter()
+        .filter(|(_, topics, _)| {
+            topics
+                .get(0)
+                .map(|t| Symbol::try_from_val(env, &t).ok() == Some(name.clone()))
+                .unwrap_or(false)
+        })
+        .count()
+}
 
 #[test]
 fn test_insurance_purchased_event_emitted() {
@@ -23,19 +36,8 @@ fn test_insurance_purchased_event_emitted() {
 
     client.purchase_insurance(&wallet, &key_id, &DEFAULT_COVERAGE, &DEFAULT_THRESHOLD_BPS);
 
-    let events = env.events().all();
-    let matching: soroban_sdk::Vec<_> = events
-        .iter()
-        .filter(|(_, topics, _)| {
-            topics
-                .get(0)
-                .map(|t| t == INSURANCE_PURCHASED_NAME.into_val(&env))
-                .unwrap_or(false)
-        })
-        .collect();
-
     assert!(
-        !matching.is_empty(),
+        event_count(&env, INSURANCE_PURCHASED_NAME) > 0,
         "InsurancePurchased event must be emitted"
     );
 }
@@ -68,19 +70,8 @@ fn test_insurance_payout_event_emitted() {
     client.set_key_price(&admin, &key_id, &100i128);
     client.trigger_payout(&key_id, &wallet);
 
-    let events = env.events().all();
-    let matching: soroban_sdk::Vec<_> = events
-        .iter()
-        .filter(|(_, topics, _)| {
-            topics
-                .get(0)
-                .map(|t| t == INSURANCE_PAYOUT_NAME.into_val(&env))
-                .unwrap_or(false)
-        })
-        .collect();
-
     assert!(
-        !matching.is_empty(),
+        event_count(&env, INSURANCE_PAYOUT_NAME) > 0,
         "InsurancePayoutTriggered event must be emitted"
     );
 }

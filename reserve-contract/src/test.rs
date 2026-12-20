@@ -1,7 +1,7 @@
 use super::*;
 use soroban_sdk::{
     testutils::{Address as _, Events},
-    Address, Env, Symbol, TryFromVal, TryIntoVal,
+    Address, Env, Symbol, TryFromVal,
 };
 
 fn setup() -> (Env, ReserveContractClient<'static>, Address, Address) {
@@ -19,28 +19,28 @@ fn event_count(env: &Env) -> u32 {
 }
 
 fn assert_single_event(env: &Env, name: Symbol) -> soroban_sdk::Val {
-    let mut data_out = soroban_sdk::Val::from_u32(env, 0);
+    let mut data_out: Option<soroban_sdk::Val> = None;
     let mut count = 0u32;
     for (_contract, topics, data) in env.events().all().iter() {
         if let Some(first) = topics.get(0) {
-            if Symbol::try_from_val(env, &first) == Ok(name) {
+            if Symbol::try_from_val(env, &first) == Ok(name.clone()) {
                 count += 1;
-                data_out = data.clone();
+                data_out = Some(data);
             }
         }
     }
     assert_eq!(count, 1, "expected exactly one event {name:?}");
-    data_out
+    data_out.unwrap()
 }
 
 fn topic_address(env: &Env, name: Symbol, index: usize) -> Address {
     let mut found = false;
-    let mut addr = Address::generate(&env);
+    let mut addr = Address::generate(env);
     for (_contract, topics, _data) in env.events().all().iter() {
         if let Some(first) = topics.get(0) {
-            if Symbol::try_from_val(env, &first) == Ok(name) {
+            if Symbol::try_from_val(env, &first) == Ok(name.clone()) {
                 found = true;
-                addr = Address::try_from_val(env, topics.get(index).unwrap()).unwrap();
+                addr = Address::try_from_val(env, &topics.get(index as u32).unwrap()).unwrap();
             }
         }
     }
@@ -54,11 +54,9 @@ fn initialize_emits_reserve_initialised_event() {
     let contract_id = env.register(ReserveContract, ());
     let client = ReserveContractClient::new(&env, &contract_id);
     let admin = Address::generate(&env);
-    let key_id = Address::generate(&env);
 
-    let before = event_count(&env);
     client.initialize(&admin);
-    assert_eq!(event_count(&env), before + 1);
+    assert_eq!(event_count(&env), 1);
 
     let data = assert_single_event(&env, RESERVE_INIT_EVENT_NAME);
     let ev = ReserveInitializedEvent::try_from_val(&env, &data).unwrap();
@@ -66,12 +64,11 @@ fn initialize_emits_reserve_initialised_event() {
     assert_eq!(topic_address(&env, RESERVE_INIT_EVENT_NAME, 1), admin);
 
     // Double init fails and emits nothing
-    let before = event_count(&env);
     assert_eq!(
         client.try_initialize(&admin),
         Err(Ok(ReserveError::AlreadyInitialized))
     );
-    assert_eq!(event_count(&env), before);
+    assert_eq!(event_count(&env), 0);
 }
 
 #[test]
@@ -92,9 +89,8 @@ fn accrues_five_percent_of_fee_for_each_key() {
 fn accrue_reserve_emits_event_with_key_and_amount() {
     let (env, client, _, key_id) = setup();
 
-    let before = event_count(&env);
     assert_eq!(client.accrue_reserve(&key_id, &2_000), 100);
-    assert_eq!(event_count(&env), before + 1);
+    assert_eq!(event_count(&env), 1);
 
     let data = assert_single_event(&env, RESERVE_ACCRUED_EVENT_NAME);
     let ev = ReserveAccruedEvent::try_from_val(&env, &data).unwrap();
@@ -107,13 +103,12 @@ fn accrue_reserve_emits_event_with_key_and_amount() {
 
 #[test]
 fn deploy_reserve_emits_event_with_key_and_amount() {
-    let (env, client, admin, key_id) = setup();
+    let (env, client, _admin, key_id) = setup();
     client.accrue_reserve(&key_id, &2_000);
     env.mock_all_auths();
 
-    let before = event_count(&env);
     client.deploy_reserve(&key_id, &50);
-    assert_eq!(event_count(&env), before + 1);
+    assert_eq!(event_count(&env), 1);
 
     let data = assert_single_event(&env, RESERVE_DEPLOYED_EVENT_NAME);
     let ev = ReserveDeployedEvent::try_from_val(&env, &data).unwrap();
@@ -130,9 +125,8 @@ fn set_outstanding_liabilities_emits_event() {
     let (env, client, admin, _key_id) = setup();
     env.mock_all_auths();
 
-    let before = event_count(&env);
     client.set_outstanding_liabilities(&100);
-    assert_eq!(event_count(&env), before + 1);
+    assert_eq!(event_count(&env), 1);
 
     let data = assert_single_event(&env, LIABILITIES_SET_EVENT_NAME);
     let ev = LiabilitiesSetEvent::try_from_val(&env, &data).unwrap();
@@ -144,28 +138,26 @@ fn set_outstanding_liabilities_emits_event() {
 
 #[test]
 fn failed_calls_emit_no_events() {
-    let (env, client, admin, key_id) = setup();
+    let (env, client, _admin, key_id) = setup();
 
     // Non-positive accrual fails and emits nothing
-    let before = event_count(&env);
     assert_eq!(
         client.try_accrue_reserve(&key_id, &0),
         Err(Ok(ReserveError::NotPositiveAmount))
     );
-    assert_eq!(event_count(&env), before);
+    assert_eq!(event_count(&env), 0);
 
     // Non-admin deployment fails and emits nothing
-    let before = event_count(&env);
     assert!(client.try_deploy_reserve(&key_id, &50).is_err());
-    assert_eq!(event_count(&env), before);
+    assert_eq!(event_count(&env), 0);
 
     // Negative liabilities fails and emits nothing
-    let before = event_count(&env);
+    env.mock_all_auths();
     assert_eq!(
         client.try_set_outstanding_liabilities(&-5),
         Err(Ok(ReserveError::NotPositiveAmount))
     );
-    assert_eq!(event_count(&env), before);
+    assert_eq!(event_count(&env), 0);
 }
 
 // Invariant: INV-RES-002 (deployment capped at 50% of reserve).

@@ -4,7 +4,7 @@ mod contract_test_env;
 
 use contract_test_env::{
     advance_time, future_start, place_default_bid, setup_full, test_env_with_auths,
-    DEFAULT_DURATION_DAYS, FUTURE_OFFSET_SECS,
+    DEFAULT_DURATION_DAYS,
 };
 use key_spotlight::{day_floor, ContractError, SECS_PER_DAY};
 use soroban_sdk::testutils::Address as _;

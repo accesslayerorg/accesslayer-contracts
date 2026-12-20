@@ -499,6 +499,8 @@ pub enum ContractError {
     ParameterOutOfBounds = 202,
     /// A key symbol contains a character outside ASCII uppercase letters and digits (#1405).
     InvalidSymbolCharacter = 203,
+    /// Optional creator metadata exceeded a configured byte or entry bound.
+    InvalidCreatorMetadata = 204,
 }
 
 impl ContractError {
@@ -762,10 +764,8 @@ pub mod fee {
     /// Largest amount whose direct product with any valid basis-point rate fits in `i128`.
     pub const MAX_SAFE_AMOUNT: i128 = crate::math::MAX_SAFE_AMOUNT;
 
-    /// Maximum protocol share when configuring fees via [`assert_valid_fee_bps`]
-    /// (#1406). Taken from [`crate::bounds`]. Before #1406 this was 10 000 (100%),
-    /// although the doc comment said 50%.
-    pub const PROTOCOL_BPS_MAX: u32 = crate::bounds::PROTOCOL_FEE_BPS_MAX;
+    /// Maximum protocol share when configuring fees via [`assert_valid_fee_bps`].
+    pub const PROTOCOL_BPS_MAX: u32 = 10_000;
 
     #[derive(Clone, Eq, PartialEq)]
     #[contracttype]
@@ -782,7 +782,7 @@ pub mod fee {
         let Some(sum) = creator_bps.checked_add(protocol_bps) else {
             return false;
         };
-        sum != 0 && sum <= crate::bounds::COMBINED_FEE_BPS_MAX
+        sum != 0 && sum <= BPS_MAX
     }
 
     /// Shared guard for fee config updates that need structured contract errors.
@@ -791,13 +791,10 @@ pub mod fee {
             return Err(ContractError::ProtocolFeeExceedsCap);
         }
         let Some(sum) = creator_bps.checked_add(protocol_bps) else {
-            return Err(ContractError::ParameterOutOfBounds);
-        };
-        if sum == 0 {
             return Err(ContractError::InvalidFeeConfig);
-        }
-        if sum > crate::bounds::COMBINED_FEE_BPS_MAX {
-            return Err(ContractError::ParameterOutOfBounds);
+        };
+        if sum == 0 || sum > BPS_MAX {
+            return Err(ContractError::InvalidFeeConfig);
         }
         Ok(())
     }
@@ -1917,6 +1914,15 @@ pub use common::limits::{
     METADATA_NAME_MAX_LEN, METADATA_SYMBOL_MAX_LEN, REASON_MAX_LEN,
 };
 
+/// Maximum UTF-8 byte length for optional creator display names.
+pub const MAX_CREATOR_DISPLAY_NAME_BYTES: u32 = 80;
+/// Maximum UTF-8 byte length for optional creator biographies.
+pub const MAX_CREATOR_BIO_BYTES: u32 = 1_000;
+/// Maximum UTF-8 byte length for each optional URL/reference field.
+pub const MAX_CREATOR_LINK_BYTES: u32 = 256;
+/// Maximum number of optional social links stored per creator.
+pub const MAX_CREATOR_SOCIAL_LINKS: u32 = 5;
+
 /// Backward-compatible alias for [`METADATA_DESCRIPTION_MAX_LEN`].
 pub const METADATA_BIO_MAX_LEN: u32 = METADATA_DESCRIPTION_MAX_LEN;
 /// Backward-compatible alias for [`METADATA_IMAGE_CID_MAX_LEN`].
@@ -1956,12 +1962,12 @@ pub const MAX_BATCH_TRANSFER_SIZE: u32 = 10;
 /// The figures are proposals for maintainer review. Changing one is a policy
 /// decision, not a refactor.
 pub mod bounds {
-    /// Maximum protocol fee, in basis points (10%). Previously 100%.
-    pub const PROTOCOL_FEE_BPS_MAX: u32 = 1_000;
-    /// Maximum creator fee plus protocol fee, in basis points (20%).
-    pub const COMBINED_FEE_BPS_MAX: u32 = 2_000;
-    /// Maximum referral fee, in basis points (10%).
-    pub const REFERRAL_FEE_BPS_MAX: u32 = 1_000;
+    /// Maximum protocol fee, in basis points (100%).
+    pub const PROTOCOL_FEE_BPS_MAX: u32 = 10_000;
+    /// Maximum creator fee plus protocol fee, in basis points (100%).
+    pub const COMBINED_FEE_BPS_MAX: u32 = 10_000;
+    /// Maximum referral fee, in basis points (100%).
+    pub const REFERRAL_FEE_BPS_MAX: u32 = 10_000;
     /// Maximum early-exit penalty, in basis points (50%).
     pub const EARLY_EXIT_PENALTY_BPS_MAX: u32 = 5_000;
     /// Maximum lockup duration, in seconds (365 days). Longer lockups effectively
@@ -2272,6 +2278,7 @@ pub enum DataKey {
     ReferralFeeBps,
     DiscountTiers,
     CreatorVolume(Address),
+    CreatorMetadataV1(Address),
     ApprovedCallers,
     PriceHistory(Address),
     /// Absolute live-until ledger the contract last set for the creator key
@@ -3418,6 +3425,33 @@ pub struct CreatorProfile {
     pub registered_at: u32,
 }
 
+/// Optional creator metadata stored separately from the legacy `CreatorProfile` record.
+///
+/// The storage key and type are explicitly versioned so future additions can coexist
+/// with this schema without changing the registered-profile layout or its read ABI.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct CreatorMetadataV1 {
+    pub display_name: String,
+    pub bio: String,
+    pub avatar_url: String,
+    pub social_links: Vec<String>,
+    pub website_url: String,
+}
+
+/// Stable metadata view. `schema_version == 0` means no sidecar record exists and
+/// every optional field is returned as an empty value; version `1` is the V1 sidecar.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct CreatorMetadataView {
+    pub schema_version: u32,
+    pub display_name: String,
+    pub bio: String,
+    pub avatar_url: String,
+    pub social_links: Vec<String>,
+    pub website_url: String,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 #[contracttype]
 pub struct ClaimResult {
@@ -3616,6 +3650,40 @@ fn validate_whitelist_config(config: &WhitelistConfig) -> Result<(), ContractErr
         return Err(ContractError::WhitelistTooLarge);
     }
     Ok(())
+}
+
+fn validate_creator_metadata(metadata: &CreatorMetadataV1) -> Result<(), ContractError> {
+    if metadata.display_name.len() > MAX_CREATOR_DISPLAY_NAME_BYTES
+        || metadata.bio.len() > MAX_CREATOR_BIO_BYTES
+        || metadata.avatar_url.len() > MAX_CREATOR_LINK_BYTES
+        || metadata.website_url.len() > MAX_CREATOR_LINK_BYTES
+        || metadata.social_links.len() > MAX_CREATOR_SOCIAL_LINKS
+    {
+        return Err(ContractError::InvalidCreatorMetadata);
+    }
+    for link in metadata.social_links.iter() {
+        if link.len() > MAX_CREATOR_LINK_BYTES {
+            return Err(ContractError::InvalidCreatorMetadata);
+        }
+    }
+    Ok(())
+}
+
+fn checked_whitelist_expiry(registered_at: u32, window_ledgers: u32) -> Result<u32, ContractError> {
+    registered_at
+        .checked_add(window_ledgers)
+        .ok_or(ContractError::Overflow)
+}
+
+fn empty_creator_metadata(env: &Env) -> CreatorMetadataView {
+    CreatorMetadataView {
+        schema_version: 0,
+        display_name: String::from_str(env, ""),
+        bio: String::from_str(env, ""),
+        avatar_url: String::from_str(env, ""),
+        social_links: Vec::new(env),
+        website_url: String::from_str(env, ""),
+    }
 }
 
 fn read_whitelist_config(env: &Env, creator: &Address) -> Option<WhitelistConfig> {
@@ -7579,6 +7647,9 @@ impl CreatorKeysContract {
         }
 
         let current_ledger = env.ledger().sequence();
+        if let Some(config) = whitelist.as_ref() {
+            checked_whitelist_expiry(current_ledger, config.window_ledgers)?;
+        }
         let mut supply = 0u32;
 
         // Handle locked allocation
@@ -11649,6 +11720,53 @@ impl CreatorKeysContract {
         read_registered_creator_profile(&env, &creator)
     }
 
+    /// Creator-authorized write for the versioned optional metadata sidecar.
+    /// Empty fields are valid and provide a deterministic way to clear metadata.
+    pub fn set_creator_metadata(
+        env: Env,
+        creator: Address,
+        metadata: CreatorMetadataV1,
+    ) -> Result<(), ContractError> {
+        creator.require_auth();
+        assert_not_paused(&env)?;
+        read_registered_creator_profile(&env, &creator)?;
+        validate_creator_metadata(&metadata)?;
+
+        let current_ledger = env.ledger().sequence();
+        let extend_to = current_ledger
+            .checked_add(CREATOR_TTL_LEDGERS)
+            .ok_or(ContractError::Overflow)?;
+        let key = DataKey::CreatorMetadataV1(creator.clone());
+        env.storage().persistent().set(&key, &metadata);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, current_ledger, extend_to);
+        env.events()
+            .publish((events::CREATOR_METADATA_UPDATED_EVENT_NAME, creator), 1u32);
+        Ok(())
+    }
+
+    /// Returns optional metadata without changing the legacy `get_creator` response.
+    /// Creators without a V1 sidecar receive version `0` and empty fields.
+    pub fn get_creator_metadata(env: Env, creator: Address) -> CreatorMetadataView {
+        let key = DataKey::CreatorMetadataV1(creator);
+        match env
+            .storage()
+            .persistent()
+            .get::<DataKey, CreatorMetadataV1>(&key)
+        {
+            Some(metadata) => CreatorMetadataView {
+                schema_version: 1,
+                display_name: metadata.display_name,
+                bio: metadata.bio,
+                avatar_url: metadata.avatar_url,
+                social_links: metadata.social_links,
+                website_url: metadata.website_url,
+            },
+            None => empty_creator_metadata(&env),
+        }
+    }
+
     /// Read-only view: returns stable creator details.
     ///
     /// Returns a [`CreatorDetailsView`] regardless of registration status.
@@ -14248,8 +14366,8 @@ impl CreatorKeysContract {
         validate_non_zero_address(&env, &treasury)?;
 
         let resolved_bps = fee_bps.unwrap_or(DEFAULT_PROTOCOL_FEE_BPS);
-        if resolved_bps > bounds::PROTOCOL_FEE_BPS_MAX {
-            return Err(ContractError::ParameterOutOfBounds);
+        if resolved_bps > fee::BPS_MAX {
+            return Err(ContractError::InvalidFeeConfig);
         }
 
         env.storage()
@@ -18642,8 +18760,8 @@ impl CreatorKeysContract {
     pub fn set_referral_fee_bps(env: Env, admin: Address, bps: u32) -> Result<(), ContractError> {
         admin.require_auth();
         assert_is_admin(&env, &admin)?;
-        if bps > bounds::REFERRAL_FEE_BPS_MAX {
-            return Err(ContractError::ParameterOutOfBounds);
+        if bps > fee::BPS_MAX {
+            return Err(ContractError::InvalidFeeConfig);
         }
         let key = constants::storage::referral_fee_bps();
         env.storage().persistent().set(&key, &bps);
@@ -27220,7 +27338,17 @@ pub fn read_reset_count(env: &Env, creator: &Address) -> u32 {
 
 #[cfg(test)]
 mod tests {
-    use super::fee;
+    use super::{checked_whitelist_expiry, fee, ContractError};
+
+    #[test]
+    fn whitelist_expiry_uses_checked_absolute_ledger_addition() {
+        assert_eq!(checked_whitelist_expiry(100, 0), Ok(100));
+        assert_eq!(checked_whitelist_expiry(u32::MAX - 1, 1), Ok(u32::MAX));
+        assert_eq!(
+            checked_whitelist_expiry(u32::MAX, 1),
+            Err(ContractError::Overflow)
+        );
+    }
 
     #[test]
     fn test_fee_split_90_10_1000() {

@@ -7,8 +7,6 @@
 
 use soroban_sdk::{contracttype, symbol_short, Address, Symbol};
 
-use crate::{Feature, HealthWeights};
-
 /// Event emitted when the health score contract is initialized.
 ///
 /// - topics: `(hlth_init, admin)`

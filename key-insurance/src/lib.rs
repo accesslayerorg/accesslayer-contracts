@@ -66,7 +66,7 @@ pub enum DataKey {
 // ── Data types ────────────────────────────────────────────────────────────────
 
 /// A holder's insurance policy for a specific key.
-#[derive(Clone, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 #[contracttype]
 pub struct InsurancePolicy {
     pub wallet: Address,
@@ -87,7 +87,7 @@ pub struct InsurancePolicy {
 }
 
 /// Read-only view returned by `get_insurance`.
-#[derive(Clone, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 #[contracttype]
 pub struct InsuranceView {
     pub wallet: Address,

@@ -14,7 +14,7 @@ use crate::BadgeType;
 ///
 /// - topics: `(badge_init, admin)`
 /// - data: `BadgeInitializedEvent`
-pub const BADGE_INIT_EVENT_NAME: Symbol = symbol_short!("badge_i");
+pub const BADGE_INIT_EVENT_NAME: Symbol = symbol_short!("bdg_init");
 pub const BADGE_INIT_DATA_FIELDS: [&str; 2] = ["admin", "ledger"];
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -87,7 +87,7 @@ pub struct AuthorisedRemovedEvent {
 ///
 /// - topics: `(badge_mint, wallet)`
 /// - data: `BadgeMintedEvent`
-pub const BADGE_MINTED_EVENT_NAME: Symbol = symbol_short!("badge_m");
+pub const BADGE_MINTED_EVENT_NAME: Symbol = symbol_short!("bdg_mint");
 pub const BADGE_MINTED_DATA_FIELDS: [&str; 2] = ["wallet", "badge_type"];
 
 #[derive(Clone, Debug, Eq, PartialEq)]

@@ -64,7 +64,7 @@ pub enum DataKey {
 // ── Data types ────────────────────────────────────────────────────────────────
 
 /// A single bid placed on a spotlight slot.
-#[derive(Clone, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 #[contracttype]
 pub struct SpotlightBid {
     pub bidder: Address,
@@ -77,7 +77,7 @@ pub struct SpotlightBid {
 ///
 /// Duplicates fields from `SpotlightBid` for efficient reads of the winner without
 /// scanning the full bids list.
-#[derive(Clone, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 #[contracttype]
 pub struct SlotLeader {
     pub slot_id: u64,
@@ -88,7 +88,7 @@ pub struct SlotLeader {
 }
 
 /// View returned by `get_active_spotlight`.
-#[derive(Clone, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 #[contracttype]
 pub struct ActiveSpotlightView {
     pub key_id: Address,

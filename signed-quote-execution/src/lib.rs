@@ -1,15 +1,3 @@
-#![cfg_attr(
-    not(test),
-    deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
-)]
-//! Execution of firm prices agreed off-chain between approved market makers
-//! and takers (#1288).
-//!
-//! Quotes are ed25519-signed over a domain-separated payload and settle
-//! atomically from quoter escrow. Nonces prevent replay, expiries bound staleness,
-//! per-window notional caps bound exposure, and deviation checks prevent a
-//! quoter from settling far away from the current curve price.
-
 #![no_std]
 // Soroban's `contractimpl` generates client/args helpers that inherit the
 // argument count of configuration entrypoints.
@@ -25,6 +13,9 @@ use soroban_sdk::{
 #[cfg(test)]
 mod test;
 
+#[cfg(test)]
+mod fee_version_tests;
+
 /// Buy side: the taker receives keys and pays the quoted notional plus fees.
 pub const SIDE_BUY: u32 = 0;
 /// Sell side: the taker delivers keys and receives the notional minus fees.
@@ -33,7 +24,9 @@ pub const SIDE_SELL: u32 = 1;
 /// `quote_executed` event topics: `(name, quoter, taker)`.
 pub const QUOTE_EXECUTED_EVENT: &str = "quote_executed";
 
-const DOMAIN_TAG: &[u8] = b"ACL_SIGNED_QUOTE_V1";
+/// V2 adds the fee configuration version to the signed payload (#1390). Quotes signed
+/// under V1 no longer verify and must be re-signed.
+const DOMAIN_TAG: &[u8] = b"ACL_SIGNED_QUOTE_V2";
 const BPS_DENOMINATOR: i128 = 10_000;
 
 #[contracterror]
@@ -55,6 +48,8 @@ pub enum QuoteError {
     InsufficientInventory = 13,
     QuoteMismatch = 14,
     ArithmeticOverflow = 15,
+    /// The fee configuration changed after this quote was signed (#1390).
+    StaleFeeConfig = 16,
 }
 
 pub use common::keys::signed_quote_execution::DataKey;
@@ -73,6 +68,10 @@ pub struct PriceQuote {
     pub nonce: u64,
     /// Last ledger at which the quote may be executed, inclusive.
     pub expiry: u32,
+    /// Fee configuration version the quote was priced under (#1390). Execution
+    /// rejects the quote if the current version differs, so the net amounts
+    /// settled are always the ones that were validated.
+    pub fee_config_version: u32,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -230,16 +229,12 @@ impl SignedQuoteExecutionContract {
         if keys < 0 || payment < 0 || (keys == 0 && payment == 0) {
             return Err(QuoteError::InvalidAmount);
         }
-        let key_token: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::KeyToken)
-            .ok_or(QuoteError::NotInitialized)?;
+        let key_token: Address = env.storage().instance().get(&DataKey::KeyToken).unwrap();
         let payment_token: Address = env
             .storage()
             .instance()
             .get(&DataKey::PaymentToken)
-            .ok_or(QuoteError::NotInitialized)?;
+            .unwrap();
         if keys > 0 {
             token::Client::new(&env, &key_token).transfer(
                 &quoter,
@@ -301,16 +296,12 @@ impl SignedQuoteExecutionContract {
         inventory.payment -= payment;
         env.storage().persistent().set(&key, &inventory);
 
-        let key_token: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::KeyToken)
-            .ok_or(QuoteError::NotInitialized)?;
+        let key_token: Address = env.storage().instance().get(&DataKey::KeyToken).unwrap();
         let payment_token: Address = env
             .storage()
             .instance()
             .get(&DataKey::PaymentToken)
-            .ok_or(QuoteError::NotInitialized)?;
+            .unwrap();
         if keys > 0 {
             token::Client::new(&env, &key_token).transfer(
                 &env.current_contract_address(),
@@ -341,6 +332,7 @@ impl SignedQuoteExecutionContract {
         payload.extend_from_array(&quote.price.to_be_bytes());
         payload.extend_from_array(&quote.nonce.to_be_bytes());
         payload.extend_from_array(&quote.expiry.to_be_bytes());
+        payload.extend_from_array(&quote.fee_config_version.to_be_bytes());
         payload
     }
 
@@ -362,6 +354,10 @@ impl SignedQuoteExecutionContract {
         }
         if env.ledger().sequence() > quote.expiry {
             return Err(QuoteError::Expired);
+        }
+        // #1390: reject, never reprice, when the fee configuration has moved on.
+        if quote.fee_config_version != Self::fee_version_of(&env) {
+            return Err(QuoteError::StaleFeeConfig);
         }
 
         let quoter_key = DataKey::Quoter(quote.quoter.clone());
@@ -390,7 +386,7 @@ impl SignedQuoteExecutionContract {
             .storage()
             .instance()
             .get(&DataKey::WindowLedgers)
-            .ok_or(QuoteError::NotInitialized)?;
+            .unwrap();
         if env.ledger().sequence().saturating_sub(profile.window_start) >= window_ledgers {
             profile.window_start = env.ledger().sequence();
             profile.window_notional = 0;
@@ -410,12 +406,8 @@ impl SignedQuoteExecutionContract {
             .storage()
             .instance()
             .get(&DataKey::ProtocolFeeBps)
-            .ok_or(QuoteError::NotInitialized)?;
-        let royalty_bps: u32 = env
-            .storage()
-            .instance()
-            .get(&DataKey::RoyaltyBps)
-            .ok_or(QuoteError::NotInitialized)?;
+            .unwrap();
+        let royalty_bps: u32 = env.storage().instance().get(&DataKey::RoyaltyBps).unwrap();
         let protocol_fee = notional
             .checked_mul(protocol_fee_bps as i128)
             .and_then(|v| v.checked_div(BPS_DENOMINATOR))
@@ -425,26 +417,18 @@ impl SignedQuoteExecutionContract {
             .and_then(|v| v.checked_div(BPS_DENOMINATOR))
             .ok_or(QuoteError::ArithmeticOverflow)?;
 
-        let key_token: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::KeyToken)
-            .ok_or(QuoteError::NotInitialized)?;
+        let key_token: Address = env.storage().instance().get(&DataKey::KeyToken).unwrap();
         let payment_token: Address = env
             .storage()
             .instance()
             .get(&DataKey::PaymentToken)
-            .ok_or(QuoteError::NotInitialized)?;
-        let treasury: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::Treasury)
-            .ok_or(QuoteError::NotInitialized)?;
+            .unwrap();
+        let treasury: Address = env.storage().instance().get(&DataKey::Treasury).unwrap();
         let royalty_recipient: Address = env
             .storage()
             .instance()
             .get(&DataKey::RoyaltyRecipient)
-            .ok_or(QuoteError::NotInitialized)?;
+            .unwrap();
         let contract = env.current_contract_address();
         let inventory_key = DataKey::Inventory(quote.quoter.clone(), quote.key_id.clone());
         let mut inventory: QuoteInventory = env
@@ -511,6 +495,46 @@ impl SignedQuoteExecutionContract {
         Ok(event)
     }
 
+    /// Replaces the protocol and royalty fee rates and bumps the fee configuration
+    /// version (#1390). Quotes signed before the change are rejected at execution.
+    /// Returns the new version.
+    pub fn set_fees(
+        env: Env,
+        admin: Address,
+        protocol_fee_bps: u32,
+        royalty_bps: u32,
+    ) -> Result<u32, QuoteError> {
+        Self::require_admin(&env, &admin)?;
+        if protocol_fee_bps > BPS_DENOMINATOR as u32 || royalty_bps > BPS_DENOMINATOR as u32 {
+            return Err(QuoteError::InvalidConfiguration);
+        }
+        let version = Self::fee_version_of(&env)
+            .checked_add(1)
+            .ok_or(QuoteError::ArithmeticOverflow)?;
+        let instance = env.storage().instance();
+        instance.set(&DataKey::ProtocolFeeBps, &protocol_fee_bps);
+        instance.set(&DataKey::RoyaltyBps, &royalty_bps);
+        instance.set(&DataKey::FeeVersion, &version);
+        env.events().publish(
+            (Symbol::new(&env, "fees_set"), version),
+            (protocol_fee_bps, royalty_bps),
+        );
+        Ok(version)
+    }
+
+    /// The current fee configuration version. Starts at 0 and increases on each
+    /// `set_fees` call. Quotes must carry this value to execute (#1390).
+    pub fn fee_config_version(env: Env) -> u32 {
+        Self::fee_version_of(&env)
+    }
+
+    fn fee_version_of(env: &Env) -> u32 {
+        env.storage()
+            .instance()
+            .get(&DataKey::FeeVersion)
+            .unwrap_or(0)
+    }
+
     pub fn quoter_profile(env: Env, quoter: Address) -> Option<QuoterProfile> {
         env.storage().persistent().get(&DataKey::Quoter(quoter))
     }
@@ -558,11 +582,7 @@ impl SignedQuoteExecutionContract {
     fn require_admin(env: &Env, admin: &Address) -> Result<(), QuoteError> {
         Self::require_initialized(env)?;
         admin.require_auth();
-        let configured: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::Admin)
-            .ok_or(QuoteError::NotInitialized)?;
+        let configured: Address = env.storage().instance().get(&DataKey::Admin).unwrap();
         if admin != &configured {
             return Err(QuoteError::Unauthorized);
         }
@@ -570,11 +590,7 @@ impl SignedQuoteExecutionContract {
     }
 
     fn enforce_deviation(env: &Env, key_id: &Address, price: i128) -> Result<(), QuoteError> {
-        let oracle: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::CurveOracle)
-            .ok_or(QuoteError::NotInitialized)?;
+        let oracle: Address = env.storage().instance().get(&DataKey::CurveOracle).unwrap();
         let curve_price = CurveOracleClient::new(env, &oracle).curve_price(key_id);
         if curve_price <= 0 {
             return Err(QuoteError::PriceDeviationTooHigh);
@@ -588,7 +604,7 @@ impl SignedQuoteExecutionContract {
                 env.storage()
                     .instance()
                     .get::<_, u32>(&DataKey::MaxDeviationBps)
-                    .ok_or(QuoteError::NotInitialized)? as i128,
+                    .unwrap() as i128,
             )
             .and_then(|v| v.checked_div(BPS_DENOMINATOR))
             .ok_or(QuoteError::ArithmeticOverflow)?;

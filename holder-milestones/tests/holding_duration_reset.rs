@@ -4,6 +4,7 @@ mod contract_test_env;
 
 use contract_test_env::{advance_time, enter_wallet, setup_with_schedule, test_env_with_auths};
 use holder_milestones::{ContractError, DEFAULT_DURATION_30D};
+use soroban_sdk::testutils::Address as _;
 
 #[test]
 fn test_reentry_after_exit_resets_clock() {
@@ -51,13 +52,13 @@ fn test_record_entry_is_idempotent_for_active_holder() {
     let (client, _, _, key_id) = setup_with_schedule(&env);
     let wallet = enter_wallet(&env, &client, &key_id);
 
-    let view_before = client.get_milestone_status(&wallet, &key_id).unwrap();
+    let view_before = client.get_milestone_status(&wallet, &key_id);
 
     // Calling record_entry again must not overwrite the existing timestamp.
     advance_time(&env, 1000);
     client.record_entry(&wallet, &key_id);
 
-    let view_after = client.get_milestone_status(&wallet, &key_id).unwrap();
+    let view_after = client.get_milestone_status(&wallet, &key_id);
     // held_secs grows normally — entry timestamp was not reset.
     assert!(
         view_after.held_secs > view_before.held_secs,
@@ -69,7 +70,7 @@ fn test_record_entry_is_idempotent_for_active_holder() {
 fn test_exit_without_prior_entry_is_safe() {
     let env = test_env_with_auths();
     let (client, _, _, key_id) = setup_with_schedule(&env);
-    let wallet = soroban_sdk::testutils::Address::generate(&env);
+    let wallet = soroban_sdk::Address::generate(&env);
 
     // record_exit with no prior entry must not panic.
     client.record_exit(&wallet, &key_id);

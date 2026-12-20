@@ -14,8 +14,8 @@ pub enum DataKey {
     Balance,
     Epoch,
     EpochHistory(u32),
-    Split,
     Collector(Address),
+    Split,
     TreasuryDest,
     LpPool,
     StakingPool,
@@ -223,9 +223,6 @@ impl TreasuryContract {
             return Err(TreasuryError::InvalidAmount);
         }
 
-        let current = balance(&env);
-        let updated = current.checked_add(amount).expect("Balance overflow");
-        env.storage().instance().set(&DataKey::Balance, &updated);
         let split = Self::get_split(env.clone());
         let treasury_amount = amount
             .checked_mul(split.treasury_bps as i128)
@@ -361,8 +358,8 @@ impl TreasuryContract {
         kind: LiabilityKind,
         reference: String,
         amount: i128,
-    ) {
-        require_admin(&env, &admin);
+    ) -> Result<(), TreasuryError> {
+        require_admin(&env, &admin)?;
         if amount <= 0 {
             panic!("Amount must be positive");
         }
@@ -397,6 +394,7 @@ impl TreasuryContract {
             (Symbol::new(&env, "LiabilityReserved"), kind, reference),
             amount,
         );
+        Ok(())
     }
 
     /// Releases a reservation only after the obligation has been settled from
@@ -408,8 +406,8 @@ impl TreasuryContract {
         kind: LiabilityKind,
         reference: String,
         amount: i128,
-    ) {
-        require_admin(&env, &admin);
+    ) -> Result<(), TreasuryError> {
+        require_admin(&env, &admin)?;
         if amount <= 0 {
             panic!("Amount must be positive");
         }
@@ -444,6 +442,7 @@ impl TreasuryContract {
             (Symbol::new(&env, "LiabilityReleased"), kind, reference),
             amount,
         );
+        Ok(())
     }
 
     pub fn get_liability(env: Env, kind: LiabilityKind, reference: String) -> i128 {
@@ -530,26 +529,21 @@ impl TreasuryContract {
             }
             total_amount = total_amount
                 .checked_add(amount)
-                .expect("Distribution overflow");
+                .ok_or(TreasuryError::ArithmeticOverflow)?;
         }
 
         let current_balance = balance(&env);
         if total_amount > current_balance {
-            panic!("Insufficient balance");
-        }
-
-        let mut balance: i128 = env.storage().instance().get(&DataKey::Balance).unwrap_or(0);
-        if total_amount > balance {
             return Err(TreasuryError::InsufficientBalance);
         }
         // INV-FEE-006: distributions may only spend unencumbered funds.
         if total_amount > spendable(&env) {
-            panic!("Insufficient spendable balance");
+            return Err(TreasuryError::InsufficientBalance);
         }
 
         let updated = current_balance
             .checked_sub(total_amount)
-            .expect("Insufficient balance");
+            .ok_or(TreasuryError::InsufficientBalance)?;
         env.storage().instance().set(&DataKey::Balance, &updated);
 
         let epoch: u32 = env.storage().instance().get(&DataKey::Epoch).unwrap_or(0);
