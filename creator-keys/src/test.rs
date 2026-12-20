@@ -1428,6 +1428,7 @@ fn test_get_treasury_address_persists_across_reads() {
 
     let admin = Address::generate(&env);
     let treasury = Address::generate(&env);
+    client.set_protocol_admin(&admin, &admin);
     client.set_treasury_address(&admin, &treasury);
 
     let first_read = client.get_treasury_address();
@@ -1447,6 +1448,7 @@ fn test_get_treasury_address_returns_updated_value_after_admin_update() {
     let treasury_old = Address::generate(&env);
     let treasury_new = Address::generate(&env);
 
+    client.set_protocol_admin(&admin, &admin);
     client.set_treasury_address(&admin, &treasury_old);
     assert_eq!(client.get_treasury_address(), Some(treasury_old.clone()));
 

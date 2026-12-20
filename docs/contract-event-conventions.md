@@ -330,3 +330,50 @@ All eight target crates reuse `common::events` (`publish_init`, `publish_config_
 
 ## Data Type Inconsistency
 While the general preference is for `struct` payloads (like `register`), some high-frequency events like `buy` and `sell` use `tuples` for gas efficiency. Indexers should check the `contracttype` encoding to distinguish between map-based structs and array-based tuples.
+
+### Badge Contract Events (#1475)
+
+| Event Name | Topics (Index 0, 1, 2) | Data Fields | Data Type |
+| :--- | :--- | :--- | :--- |
+| `bdg_init` | `(Symbol("bdg_init"), admin)` | `admin`, `ledger` | `BadgeInitializedEvent` |
+| `admin_upd` | `(Symbol("admin_upd"), new_admin, old_admin)` | `old_admin`, `new_admin`, `ledger` | `AdminUpdatedEvent` |
+| `prim_cfg` | `(Symbol("prim_cfg"), contract)` | `contract`, `ledger` | `PrimaryConfiguredEvent` |
+| `auth_add` | `(Symbol("auth_add"), contract)` | `contract`, `is_primary`, `ledger` | `AuthorisedAddedEvent` |
+| `auth_rem` | `(Symbol("auth_rem"), contract)` | `contract`, `was_primary`, `ledger` | `AuthorisedRemovedEvent` |
+| `bdg_mint` | `(Symbol("bdg_mint"), wallet)` | `wallet`, `badge_type` | `BadgeMintedEvent` |
+
+`bdg_mint` replaces the previous `BadgeMinted` event; the topic name is now lowercase per the naming convention and `badge_type` is carried in the payload. `admin_upd` reports the new admin at topic index 1 and the previous admin at topic index 2.
+
+### Creator Keys Factory Events (#1475)
+
+| Event Name | Topics (Index 0, 1, 2) | Data Fields | Data Type |
+| :--- | :--- | :--- | :--- |
+| `fct_init` | `(Symbol("fct_init"), admin)` | `admin`, `ledger` | `FactoryInitializedEvent` |
+| `allowed_set` | `(Symbol("allowed_set"), creator, admin)` | `creator`, `allowed`, `admin`, `ledger` | `CreatorAllowedEvent` |
+| `key_depl` | `(Symbol("key_depl"), creator)` | `key`, `creator` | `KeyDeployedEvent` |
+| `key_rem` | `(Symbol("key_rem"), key)` | `key`, `creator`, `ledger` | `KeyRemovedEvent` |
+
+`key_depl` is emitted by both `deploy_key` and `deploy_key_with_config`. `key_rem` is emitted by `remove_key` when a key is removed from the registry.
+
+### Reserve Contract Events (#1475)
+
+| Event Name | Topics (Index 0, 1, 2) | Data Fields | Data Type |
+| :--- | :--- | :--- | :--- |
+| `res_init` | `(Symbol("res_init"), admin)` | `admin`, `ledger` | `ReserveInitializedEvent` |
+| `res_accr` | `(Symbol("res_accr"), key_id)` | `key_id`, `accrued`, `new_balance` | `ReserveAccruedEvent` |
+| `res_depl` | `(Symbol("res_depl"), key_id)` | `key_id`, `amount`, `new_balance` | `ReserveDeployedEvent` |
+| `liab_set` | `(Symbol("liab_set"), admin)` | `admin`, `amount`, `ledger` | `LiabilitiesSetEvent` |
+
+`res_accr` and `res_depl` replace the previous `ReserveAccrued` / `ReserveDeployed` events; the payload is now a struct carrying the key identifier and the resulting balance instead of a raw amount. `liab_set` is emitted by `set_outstanding_liabilities`.
+
+### Key Health Score Events (#1475)
+
+| Event Name | Topics (Index 0, 1, 2) | Data Fields | Data Type |
+| :--- | :--- | :--- | :--- |
+| `hlth_init` | `(Symbol("hlth_init"), admin)` | `admin`, `ledger` | `HealthInitializedEvent` |
+| `wght_upd` | `(Symbol("wght_upd"), admin)` | `admin`, `reserve_coverage`, `concentration`, `trade_activity`, `age`, `ledger` | `WeightsUpdatedEvent` |
+| `min_hlth` | `(Symbol("min_hlth"), admin)` | `admin`, `feature`, `min_score`, `ledger` | `MinHealthUpdatedEvent` |
+| `hlth_upd` | `(Symbol("hlth_upd"), key_id)` | `key_id`, `reserve`, `top_holder_share_bps`, `volume_7d`, `created_at`, `score`, `ledger` | `HealthUpdatedEvent` |
+
+`hlth_upd` replaces the previous `health_updated` event; `feature` in `min_hlth` is encoded as a `u32` (`0` = `Borrowing`, `1` = `InsuranceCover`).
+

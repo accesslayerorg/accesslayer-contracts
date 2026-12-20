@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: holder-insurance-pool
-// Interface SHA-256: 623c6ce3b6c7084051811c4515737b91d1157f6468dd22feef405669a7b569c6
+// Interface SHA-256: bd04f15324ce6571622d72ba7fc876f0238df3d56ed7c63ba508aa20c5a55dd8
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";

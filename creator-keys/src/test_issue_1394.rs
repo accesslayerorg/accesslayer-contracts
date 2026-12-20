@@ -6,7 +6,7 @@ use crate::ContractError;
 use soroban_sdk::{
     contract, contractimpl,
     testutils::{Address as _, Events, Ledger},
-    Address, Env, Symbol, TryFromVal, Val,
+    Address, Env, Symbol, TryFromVal,
 };
 
 #[contract]
@@ -96,23 +96,35 @@ fn oracle_cooldown_prevents_immediate_return_to_primary() {
     f.fallback.set(&f.asset, &1_040, &1_000); // 4% deviation, within tolerance
 
     assert_eq!(f.guard.get_price(&f.asset), 1_040);
-    assert_eq!(f.guard.get_source_state(&f.asset).source, PriceSource::Fallback);
     assert!(has_event(f.env, "oracle_fallback_used"));
+    assert_eq!(
+        f.guard.get_source_state(&f.asset).source,
+        PriceSource::Fallback
+    );
 
     // Primary recovers while the cooldown is still running: keep the fallback.
     f.primary.set(&f.asset, &1_000, &1_000);
     assert_eq!(f.guard.get_price(&f.asset), 1_040);
-    assert_eq!(f.guard.get_source_state(&f.asset).source, PriceSource::Fallback);
+    assert_eq!(
+        f.guard.get_source_state(&f.asset).source,
+        PriceSource::Fallback
+    );
 
     f.env.ledger().with_mut(|l| l.sequence_number += 4);
     assert_eq!(f.guard.get_price(&f.asset), 1_040);
-    assert_eq!(f.guard.get_source_state(&f.asset).source, PriceSource::Fallback);
+    assert_eq!(
+        f.guard.get_source_state(&f.asset).source,
+        PriceSource::Fallback
+    );
 
     // Cooldown elapsed (5 ledgers) and primary age 4 is inside the recovery band.
     f.env.ledger().with_mut(|l| l.sequence_number += 1);
     assert_eq!(f.guard.get_price(&f.asset), 1_000);
-    assert_eq!(f.guard.get_source_state(&f.asset).source, PriceSource::Primary);
     assert!(has_event(f.env, "oracle_primary_resumed"));
+    assert_eq!(
+        f.guard.get_source_state(&f.asset).source,
+        PriceSource::Primary
+    );
     assert_eq!(f.guard.oracle_status(&f.asset).source, PriceSource::Primary);
 }
 
@@ -130,15 +142,24 @@ fn oracle_hysteresis_blocks_fallback_inside_the_band() {
         Err(Ok(ContractError::OracleTransitionBlocked))
     );
     assert_eq!(f.guard.oracle_status(&f.asset).source, PriceSource::Primary);
-    assert_eq!(f.guard.get_source_state(&f.asset).source, PriceSource::Primary);
+    assert_eq!(
+        f.guard.get_source_state(&f.asset).source,
+        PriceSource::Primary
+    );
 
     f.env.ledger().with_mut(|l| l.sequence_number += 1);
     // age 13 is outside the band: one switch, then stable fallback.
     assert_eq!(f.guard.get_price(&f.asset), 2_000);
-    assert_eq!(f.guard.get_source_state(&f.asset).source, PriceSource::Fallback);
+    assert_eq!(
+        f.guard.get_source_state(&f.asset).source,
+        PriceSource::Fallback
+    );
     f.env.ledger().with_mut(|l| l.sequence_number += 1);
     assert_eq!(f.guard.get_price(&f.asset), 2_000);
-    assert_eq!(f.guard.get_source_state(&f.asset).source, PriceSource::Fallback);
+    assert_eq!(
+        f.guard.get_source_state(&f.asset).source,
+        PriceSource::Fallback
+    );
 }
 
 #[test]
@@ -157,7 +178,10 @@ fn oracle_blocked_switch_never_serves_a_stale_committed_source() {
         f.guard.try_get_price(&f.asset),
         Err(Ok(ContractError::OracleTransitionBlocked))
     );
-    assert_eq!(f.guard.get_source_state(&f.asset).source, PriceSource::Fallback);
+    assert_eq!(
+        f.guard.get_source_state(&f.asset).source,
+        PriceSource::Fallback
+    );
 }
 
 #[test]

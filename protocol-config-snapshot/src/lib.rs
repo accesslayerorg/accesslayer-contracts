@@ -92,11 +92,35 @@ pub struct SourceRecord {
     pub status: SourceStatus,
 }
 
+/// Optional wrapper for [`SafeModeState`] fields inside Soroban structs.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum OptionalSafeModeState {
+    None,
+    Some(SafeModeState),
+}
+
+/// Optional wrapper for [`FeeSplit`] fields inside Soroban structs.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum OptionalFeeSplit {
+    None,
+    Some(FeeSplit),
+}
+
+/// Optional wrapper for [`TradeLimit`] fields inside Soroban structs.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum OptionalTradeLimit {
+    None,
+    Some(TradeLimit),
+}
+
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PauseSnapshot {
     pub creator_keys_paused: Option<bool>,
-    pub safe_mode_state: Option<SafeModeState>,
+    pub safe_mode_state: OptionalSafeModeState,
     pub circuit_breaker_suspended: Option<bool>,
 }
 
@@ -105,7 +129,7 @@ pub struct PauseSnapshot {
 pub struct FeeSnapshot {
     pub protocol_fee_bps: Option<u32>,
     pub protocol_fee_recipient: Option<Address>,
-    pub treasury_split: Option<FeeSplit>,
+    pub treasury_split: OptionalFeeSplit,
     pub treasury_balance: Option<i128>,
 }
 
@@ -120,7 +144,7 @@ pub struct RoleSnapshot {
 pub struct LimitSnapshot {
     pub target_key: Option<Address>,
     pub max_supply: Option<u32>,
-    pub trade_limits: Option<TradeLimit>,
+    pub trade_limits: OptionalTradeLimit,
 }
 
 #[contracttype]
@@ -448,13 +472,19 @@ fn build_snapshot(
         circuit_breaker_source,
         pause: PauseSnapshot {
             creator_keys_paused,
-            safe_mode_state,
+            safe_mode_state: match safe_mode_state {
+                Some(state) => OptionalSafeModeState::Some(state),
+                None => OptionalSafeModeState::None,
+            },
             circuit_breaker_suspended,
         },
         fees: FeeSnapshot {
             protocol_fee_bps,
             protocol_fee_recipient,
-            treasury_split,
+            treasury_split: match treasury_split {
+                Some(split) => OptionalFeeSplit::Some(split),
+                None => OptionalFeeSplit::None,
+            },
             treasury_balance,
         },
         roles: RoleSnapshot {
@@ -463,7 +493,10 @@ fn build_snapshot(
         limits: LimitSnapshot {
             target_key,
             max_supply,
-            trade_limits,
+            trade_limits: match trade_limits {
+                Some(limit) => OptionalTradeLimit::Some(limit),
+                None => OptionalTradeLimit::None,
+            },
         },
         complete,
     }
@@ -589,10 +622,7 @@ impl ProtocolConfigSnapshotContract {
     }
 
     pub fn get_latest_snapshot(env: Env) -> Option<ProtocolConfigSnapshot> {
-        let latest_id: u64 = env
-            .storage()
-            .instance()
-            .get(&DataKey::LatestSnapshotId)?;
+        let latest_id: u64 = env.storage().instance().get(&DataKey::LatestSnapshotId)?;
         env.storage()
             .persistent()
             .get(&DataKey::Snapshot(latest_id))

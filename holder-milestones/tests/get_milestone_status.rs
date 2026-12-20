@@ -6,9 +6,9 @@ use contract_test_env::{
     advance_time, enter_wallet, setup_with_schedule, test_env_with_auths, REWARD_30D,
 };
 use holder_milestones::{
-    ContractError, DEFAULT_DURATION_30D, DEFAULT_DURATION_90D, DEFAULT_DURATION_180D,
-    DEFAULT_DURATION_365D, MILESTONE_COUNT,
+    ContractError, DEFAULT_DURATION_30D, DEFAULT_DURATION_90D, MILESTONE_COUNT,
 };
+use soroban_sdk::testutils::Address as _;
 
 #[test]
 fn test_status_returns_all_not_claimable_for_fresh_holder() {
@@ -16,7 +16,7 @@ fn test_status_returns_all_not_claimable_for_fresh_holder() {
     let (client, _, _, key_id) = setup_with_schedule(&env);
     let wallet = enter_wallet(&env, &client, &key_id);
 
-    let view = client.get_milestone_status(&wallet, &key_id).unwrap();
+    let view = client.get_milestone_status(&wallet, &key_id);
     assert_eq!(view.milestones.len(), MILESTONE_COUNT);
     for i in 0..MILESTONE_COUNT {
         let ms = view.milestones.get(i).unwrap();
@@ -32,7 +32,7 @@ fn test_status_marks_claimable_after_30d() {
     let wallet = enter_wallet(&env, &client, &key_id);
 
     advance_time(&env, DEFAULT_DURATION_30D);
-    let view = client.get_milestone_status(&wallet, &key_id).unwrap();
+    let view = client.get_milestone_status(&wallet, &key_id);
 
     let ms0 = view.milestones.get(0).unwrap();
     assert!(!ms0.claimed);
@@ -54,10 +54,13 @@ fn test_status_reflects_claimed_after_claim() {
     advance_time(&env, DEFAULT_DURATION_30D);
     client.claim_milestone_reward(&wallet, &key_id, &0u32);
 
-    let view = client.get_milestone_status(&wallet, &key_id).unwrap();
+    let view = client.get_milestone_status(&wallet, &key_id);
     let ms0 = view.milestones.get(0).unwrap();
     assert!(ms0.claimed);
-    assert!(!ms0.claimable, "claimed milestone must not show as claimable");
+    assert!(
+        !ms0.claimable,
+        "claimed milestone must not show as claimable"
+    );
 }
 
 #[test]
@@ -67,7 +70,7 @@ fn test_status_held_secs_matches_elapsed_time() {
     let wallet = enter_wallet(&env, &client, &key_id);
 
     advance_time(&env, DEFAULT_DURATION_90D);
-    let view = client.get_milestone_status(&wallet, &key_id).unwrap();
+    let view = client.get_milestone_status(&wallet, &key_id);
     assert_eq!(view.held_secs, DEFAULT_DURATION_90D);
 }
 
@@ -80,11 +83,14 @@ fn test_status_shows_zero_held_secs_after_full_exit() {
     advance_time(&env, DEFAULT_DURATION_90D);
     client.record_exit(&wallet, &key_id);
 
-    let view = client.get_milestone_status(&wallet, &key_id).unwrap();
+    let view = client.get_milestone_status(&wallet, &key_id);
     assert_eq!(view.held_secs, 0, "held_secs must be 0 after exit");
     for i in 0..MILESTONE_COUNT {
         let ms = view.milestones.get(i).unwrap();
-        assert!(!ms.claimable, "no milestone should be claimable when not holding");
+        assert!(
+            !ms.claimable,
+            "no milestone should be claimable when not holding"
+        );
     }
 }
 
@@ -102,7 +108,7 @@ fn test_status_preserves_claimed_milestones_across_exit_and_reentry() {
     client.record_exit(&wallet, &key_id);
     client.record_entry(&wallet, &key_id);
 
-    let view = client.get_milestone_status(&wallet, &key_id).unwrap();
+    let view = client.get_milestone_status(&wallet, &key_id);
     // Milestone 0 still shows claimed even after re-entry.
     let ms0 = view.milestones.get(0).unwrap();
     assert!(ms0.claimed, "claimed flag must survive re-entry");
@@ -112,8 +118,8 @@ fn test_status_preserves_claimed_milestones_across_exit_and_reentry() {
 fn test_status_returns_error_when_no_schedule() {
     let env = test_env_with_auths();
     let (client, _, _admin) = contract_test_env::setup_with_admin(&env);
-    let key_id = soroban_sdk::testutils::Address::generate(&env);
-    let wallet = soroban_sdk::testutils::Address::generate(&env);
+    let key_id = soroban_sdk::Address::generate(&env);
+    let wallet = soroban_sdk::Address::generate(&env);
 
     let result = client.try_get_milestone_status(&wallet, &key_id);
     assert_eq!(result, Err(Ok(ContractError::ScheduleNotFound)));
@@ -125,6 +131,6 @@ fn test_status_reward_amounts_match_schedule() {
     let (client, _, _, key_id) = setup_with_schedule(&env);
     let wallet = enter_wallet(&env, &client, &key_id);
 
-    let view = client.get_milestone_status(&wallet, &key_id).unwrap();
+    let view = client.get_milestone_status(&wallet, &key_id);
     assert_eq!(view.milestones.get(0).unwrap().reward_amount, REWARD_30D);
 }

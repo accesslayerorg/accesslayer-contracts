@@ -77,7 +77,10 @@ fn acceptance_after_the_window_is_rejected() {
     let (env, client, admin) = setup();
     let candidate = Address::generate(&env);
     client.propose_admin(&admin, &candidate);
-    let expiry = client.pending_admin().expect("pending transfer").expiry_ledger;
+    let expiry = client
+        .pending_admin()
+        .expect("pending transfer")
+        .expiry_ledger;
 
     env.ledger().with_mut(|l| l.sequence_number = expiry + 1);
 

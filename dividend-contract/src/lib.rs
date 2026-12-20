@@ -43,13 +43,28 @@
 )]
 
 use common::math::{checked_add, checked_mul_div, MathError, RoundingDirection};
-use creator_keys::CREATOR_TTL_LEDGERS;
 use soroban_sdk::{
-    contract, contracterror, contractimpl, contracttype, symbol_short, Address, Env, Symbol, Vec,
+    contract, contractclient, contracterror, contractimpl, contracttype, symbol_short, Address,
+    Env, Symbol, Vec,
 };
 
 #[cfg(test)]
 mod test;
+
+const CREATOR_TTL_LEDGERS: u32 = 6_311_520;
+const HOLDER_REGISTRY_BATCH_SIZE: u32 = 50;
+
+#[contractclient(name = "CreatorKeysReaderClient")]
+pub trait CreatorKeysReaderInterface {
+    fn get_holder_registry_count(env: Env, key_id: Address) -> u32;
+    fn get_holder_registry_range(
+        env: Env,
+        key_id: Address,
+        offset: u32,
+        limit: u32,
+    ) -> Vec<Address>;
+    fn get_balance(env: Env, key_id: Address, wallet: Address) -> u32;
+}
 
 /// Event emitted when a creator snapshots their key holders (#1073).
 pub const DIVIDEND_SNAPSHOT_CREATED_EVENT: Symbol = symbol_short!("div_snap");
@@ -252,7 +267,7 @@ impl DividendDistributionContract {
         creator.require_auth();
 
         let creator_keys_address = read_creator_keys_contract(&env)?;
-        let keys_client = creator_keys::CreatorKeysContractClient::new(&env, &creator_keys_address);
+        let keys_client = CreatorKeysReaderClient::new(&env, &creator_keys_address);
 
         // The registry is the canonical indexed holder set maintained by
         // `creator-keys`. Fail fast on count and read in bounded ranges (#1479).
@@ -275,8 +290,7 @@ impl DividendDistributionContract {
         let mut total_supply: u32 = 0;
         let mut offset: u32 = 0;
         while offset < holder_count {
-            let page_limit =
-                creator_keys::HOLDER_REGISTRY_BATCH_SIZE.min(holder_count.saturating_sub(offset));
+            let page_limit = HOLDER_REGISTRY_BATCH_SIZE.min(holder_count.saturating_sub(offset));
             let page = keys_client.get_holder_registry_range(&key_id, &offset, &page_limit);
             if page.is_empty() {
                 break;

@@ -7,7 +7,23 @@ use key_reputation::{
     events::{KeyScoreUpdatedEvent, KEY_SCORE_UPDATED_NAME},
     METRIC_TRADE_VOLUME,
 };
-use soroban_sdk::{testutils::Address as _, testutils::Events as _, vec, IntoVal};
+use soroban_sdk::{
+    testutils::{Address as _, Events as _},
+    IntoVal, Symbol, TryFromVal,
+};
+
+fn event_count(env: &soroban_sdk::Env, name: Symbol) -> usize {
+    env.events()
+        .all()
+        .iter()
+        .filter(|(_, topics, _)| {
+            topics
+                .get(0)
+                .map(|t| Symbol::try_from_val(env, &t).ok() == Some(name.clone()))
+                .unwrap_or(false)
+        })
+        .count()
+}
 
 #[test]
 fn test_key_score_updated_event_emitted_on_update() {
@@ -22,19 +38,8 @@ fn test_key_score_updated_event_emitted_on_update() {
     assert!(!events.is_empty(), "expected at least one event");
 
     // Find our KeyScoreUpdated event.
-    let matching: soroban_sdk::Vec<_> = events
-        .iter()
-        .filter(|(_, topics, _)| {
-            if let Some(name) = topics.get(0) {
-                name == KEY_SCORE_UPDATED_NAME.into_val(&env)
-            } else {
-                false
-            }
-        })
-        .collect();
-
     assert!(
-        !matching.is_empty(),
+        event_count(&env, KEY_SCORE_UPDATED_NAME) > 0,
         "KeyScoreUpdated event must be emitted"
     );
 }

@@ -1,6 +1,9 @@
 //! #1390: a quote is executed only under the fee configuration it was priced with.
 
-use super::{PriceQuote, QuoteError, SignedQuoteExecutionContract, SignedQuoteExecutionContractClient, SIDE_BUY};
+use super::{
+    PriceQuote, QuoteError, SignedQuoteExecutionContract, SignedQuoteExecutionContractClient,
+    SIDE_BUY,
+};
 use soroban_sdk::testutils::{Address as _, Ledger};
 use soroban_sdk::{Address, BytesN, Env};
 
