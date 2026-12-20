@@ -82,7 +82,19 @@ pub fn set_xlm_token_address(
     }
     env.storage().persistent().set(&key, token_address);
     extend_key_ttl_to_full_window(env, &key);
+    env.events().publish(
+        (
+            soroban_sdk::symbol_short!("addr_chg"),
+            soroban_sdk::Symbol::new(env, "xlm_token"),
+        ),
+        token_address.clone(),
+    );
     Ok(())
+}
+
+/// The XLM token address used for performance bonds, once configured (#1407).
+pub fn get_xlm_token_address(env: &Env) -> Option<Address> {
+    env.storage().persistent().get(&FeatureKey::XlmTokenAddress)
 }
 
 pub fn set_minimum_bond(env: &Env, admin: &Address, amount: i128) -> Result<(), BondError> {

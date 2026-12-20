@@ -1,22 +1,18 @@
-//! Bonded keeper registry with performance tracking, slashing and rewards.
-//!
-//! Keepers lock a minimum bond before they may act during the exclusive
-//! keeper-only window. After that window selected entrypoints fall back to
-//! permissionless callers. Misbehaviour proven by evidence can slash a keeper,
-//! and protocol fees funded into the contract are shared pro-rata to successful
-//! actions each reward period.
-
+#![cfg_attr(
+    not(test),
+    deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
+)]
 #![no_std]
 // Soroban's `contractimpl` generates client/args helpers that inherit the
 // argument count of configuration entrypoints.
 #![allow(clippy::too_many_arguments)]
 
+#[cfg(test)]
+mod test;
+
 use soroban_sdk::{
     contract, contracterror, contractimpl, contracttype, token, Address, BytesN, Env, Symbol, Vec,
 };
-
-#[cfg(test)]
-mod test;
 
 /// `keeper_registered` event topics: `(name, keeper)`.
 pub const KEEPER_REGISTERED_EVENT: &str = "keeper_registered";
@@ -98,21 +94,6 @@ pub struct KeeperRewardedEvent {
 #[contract]
 pub struct KeeperRegistryContract;
 
-fn refresh_instance(env: &Env) {
-    env.storage().instance().extend_ttl(
-        common::ttl::INSTANCE_TTL_THRESHOLD,
-        common::ttl::INSTANCE_TTL_EXTEND_TO,
-    );
-}
-
-fn refresh_persistent(env: &Env, key: &DataKey) {
-    env.storage().persistent().extend_ttl(
-        key,
-        common::ttl::PERSISTENT_TTL_THRESHOLD,
-        common::ttl::PERSISTENT_TTL_EXTEND_TO,
-    );
-}
-
 #[contractimpl]
 impl KeeperRegistryContract {
     /// Configures the registry. `exclusive_delay` is counted from the
@@ -153,7 +134,6 @@ impl KeeperRegistryContract {
         instance.set(&DataKey::PeriodSuccesses, &0u64);
         instance.set(&DataKey::RewardPeriod, &0u64);
         instance.set(&DataKey::KeeperList, &Vec::<Address>::new(&env));
-        refresh_instance(&env);
         Ok(())
     }
 
@@ -168,7 +148,11 @@ impl KeeperRegistryContract {
         if bond <= 0 {
             return Err(KeeperRegistryError::InvalidAmount);
         }
-        let min_bond: i128 = env.storage().instance().get(&DataKey::MinBond).unwrap();
+        let min_bond: i128 = env
+            .storage()
+            .instance()
+            .get(&DataKey::MinBond)
+            .ok_or(KeeperRegistryError::NotInitialized)?;
         if bond < min_bond {
             return Err(KeeperRegistryError::BondTooLow);
         }
@@ -177,7 +161,11 @@ impl KeeperRegistryContract {
             return Err(KeeperRegistryError::AlreadyRegistered);
         }
 
-        let token_address: Address = env.storage().instance().get(&DataKey::BondToken).unwrap();
+        let token_address: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::BondToken)
+            .ok_or(KeeperRegistryError::NotInitialized)?;
         token::Client::new(&env, &token_address).transfer(
             &keeper,
             &env.current_contract_address(),
@@ -196,11 +184,13 @@ impl KeeperRegistryContract {
             deregister_at: None,
         };
         env.storage().persistent().set(&key, &record);
-        refresh_persistent(&env, &key);
-        let mut keepers: Vec<Address> = env.storage().instance().get(&DataKey::KeeperList).unwrap();
+        let mut keepers: Vec<Address> = env
+            .storage()
+            .instance()
+            .get(&DataKey::KeeperList)
+            .ok_or(KeeperRegistryError::NotInitialized)?;
         keepers.push_back(keeper.clone());
         env.storage().instance().set(&DataKey::KeeperList, &keepers);
-        refresh_instance(&env);
 
         env.events().publish(
             (Symbol::new(&env, KEEPER_REGISTERED_EVENT), keeper),
@@ -230,10 +220,9 @@ impl KeeperRegistryContract {
             .storage()
             .instance()
             .get(&DataKey::UnbondingDelay)
-            .unwrap();
+            .ok_or(KeeperRegistryError::NotInitialized)?;
         record.deregister_at = Some(env.ledger().sequence().saturating_add(delay));
         env.storage().persistent().set(&key, &record);
-        refresh_persistent(&env, &key);
         Ok(())
     }
 
@@ -254,7 +243,11 @@ impl KeeperRegistryContract {
             return Err(KeeperRegistryError::UnbondingNotReady);
         }
         let remaining = record.bond - record.slashed;
-        let token_address: Address = env.storage().instance().get(&DataKey::BondToken).unwrap();
+        let token_address: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::BondToken)
+            .ok_or(KeeperRegistryError::NotInitialized)?;
         if remaining > 0 {
             token::Client::new(&env, &token_address).transfer(
                 &env.current_contract_address(),
@@ -263,12 +256,15 @@ impl KeeperRegistryContract {
             );
         }
         env.storage().persistent().remove(&key);
-        let mut keepers: Vec<Address> = env.storage().instance().get(&DataKey::KeeperList).unwrap();
+        let mut keepers: Vec<Address> = env
+            .storage()
+            .instance()
+            .get(&DataKey::KeeperList)
+            .ok_or(KeeperRegistryError::NotInitialized)?;
         if let Some(index) = keepers.iter().position(|entry| entry == keeper) {
             keepers.remove(index as u32);
         }
         env.storage().instance().set(&DataKey::KeeperList, &keepers);
-        refresh_instance(&env);
         Ok(remaining)
     }
 
@@ -305,8 +301,12 @@ impl KeeperRegistryContract {
             .storage()
             .instance()
             .get(&DataKey::ExclusiveUntil)
-            .unwrap();
-        let keeper_only: bool = env.storage().instance().get(&DataKey::KeeperOnly).unwrap();
+            .ok_or(KeeperRegistryError::NotInitialized)?;
+        let keeper_only: bool = env
+            .storage()
+            .instance()
+            .get(&DataKey::KeeperOnly)
+            .ok_or(KeeperRegistryError::NotInitialized)?;
         if keeper_only && env.ledger().sequence() < exclusive_until {
             Self::require_active_keeper(&env, &caller)?;
         }
@@ -331,14 +331,13 @@ impl KeeperRegistryContract {
                     .storage()
                     .instance()
                     .get(&DataKey::PeriodSuccesses)
-                    .unwrap();
+                    .ok_or(KeeperRegistryError::NotInitialized)?;
                 env.storage().instance().set(
                     &DataKey::PeriodSuccesses,
                     &total
                         .checked_add(1)
                         .ok_or(KeeperRegistryError::ArithmeticOverflow)?,
                 );
-                refresh_instance(&env);
             } else {
                 record.failed_submissions = record
                     .failed_submissions
@@ -346,7 +345,6 @@ impl KeeperRegistryContract {
                     .ok_or(KeeperRegistryError::ArithmeticOverflow)?;
             }
             env.storage().persistent().set(&key, &record);
-            refresh_persistent(&env, &key);
         }
         Ok(())
     }
@@ -362,7 +360,11 @@ impl KeeperRegistryContract {
     ) -> Result<(), KeeperRegistryError> {
         Self::require_initialized(&env)?;
         governor.require_auth();
-        let configured: Address = env.storage().instance().get(&DataKey::Governor).unwrap();
+        let configured: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::Governor)
+            .ok_or(KeeperRegistryError::NotInitialized)?;
         if governor != configured {
             return Err(KeeperRegistryError::Unauthorized);
         }
@@ -388,16 +390,27 @@ impl KeeperRegistryContract {
             .checked_add(amount)
             .ok_or(KeeperRegistryError::ArithmeticOverflow)?;
 
-        let min_bond: i128 = env.storage().instance().get(&DataKey::MinBond).unwrap();
+        let min_bond: i128 = env
+            .storage()
+            .instance()
+            .get(&DataKey::MinBond)
+            .ok_or(KeeperRegistryError::NotInitialized)?;
         let removed = record.bond - record.slashed < min_bond;
         if removed && record.deregister_at.is_none() {
             record.deregister_at = Some(env.ledger().sequence());
         }
         env.storage().persistent().set(&key, &record);
-        refresh_persistent(&env, &key);
 
-        let token_address: Address = env.storage().instance().get(&DataKey::BondToken).unwrap();
-        let treasury: Address = env.storage().instance().get(&DataKey::Treasury).unwrap();
+        let token_address: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::BondToken)
+            .ok_or(KeeperRegistryError::NotInitialized)?;
+        let treasury: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::Treasury)
+            .ok_or(KeeperRegistryError::NotInitialized)?;
         token::Client::new(&env, &token_address).transfer(
             &env.current_contract_address(),
             &treasury,
@@ -426,17 +439,27 @@ impl KeeperRegistryContract {
         if amount <= 0 {
             return Err(KeeperRegistryError::InvalidAmount);
         }
-        let token_address: Address = env.storage().instance().get(&DataKey::BondToken).unwrap();
+        let token_address: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::BondToken)
+            .ok_or(KeeperRegistryError::NotInitialized)?;
         token::Client::new(&env, &token_address).transfer(
             &funder,
             &env.current_contract_address(),
             &amount,
         );
-        let pool: i128 = env.storage().instance().get(&DataKey::RewardPool).unwrap();
-        env.storage()
+        let pool: i128 = env
+            .storage()
             .instance()
-            .set(&DataKey::RewardPool, &pool.checked_add(amount).unwrap());
-        refresh_instance(&env);
+            .get(&DataKey::RewardPool)
+            .ok_or(KeeperRegistryError::NotInitialized)?;
+        env.storage().instance().set(
+            &DataKey::RewardPool,
+            &pool
+                .checked_add(amount)
+                .ok_or(KeeperRegistryError::ArithmeticOverflow)?,
+        );
         Ok(())
     }
 
@@ -445,7 +468,11 @@ impl KeeperRegistryContract {
     pub fn advance_period(env: Env, admin: Address) -> Result<u64, KeeperRegistryError> {
         Self::require_initialized(&env)?;
         admin.require_auth();
-        let configured: Address = env.storage().instance().get(&DataKey::Admin).unwrap();
+        let configured: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::Admin)
+            .ok_or(KeeperRegistryError::NotInitialized)?;
         if admin != configured {
             return Err(KeeperRegistryError::Unauthorized);
         }
@@ -458,7 +485,6 @@ impl KeeperRegistryContract {
         env.storage()
             .instance()
             .set(&DataKey::PeriodSuccesses, &0u64);
-        refresh_instance(&env);
         Ok(period)
     }
 
@@ -466,7 +492,11 @@ impl KeeperRegistryContract {
     /// Integer dust remains in the pool for the next period.
     pub fn distribute_rewards(env: Env) -> Result<i128, KeeperRegistryError> {
         Self::require_initialized(&env)?;
-        let pool: i128 = env.storage().instance().get(&DataKey::RewardPool).unwrap();
+        let pool: i128 = env
+            .storage()
+            .instance()
+            .get(&DataKey::RewardPool)
+            .ok_or(KeeperRegistryError::NotInitialized)?;
         if pool <= 0 {
             return Err(KeeperRegistryError::NoRewardPool);
         }
@@ -474,13 +504,21 @@ impl KeeperRegistryContract {
             .storage()
             .instance()
             .get(&DataKey::PeriodSuccesses)
-            .unwrap();
+            .ok_or(KeeperRegistryError::NotInitialized)?;
         if total == 0 {
             return Err(KeeperRegistryError::NoSuccessfulActions);
         }
         let period = Self::current_period(&env);
-        let keepers: Vec<Address> = env.storage().instance().get(&DataKey::KeeperList).unwrap();
-        let token_address: Address = env.storage().instance().get(&DataKey::BondToken).unwrap();
+        let keepers: Vec<Address> = env
+            .storage()
+            .instance()
+            .get(&DataKey::KeeperList)
+            .ok_or(KeeperRegistryError::NotInitialized)?;
+        let token_address: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::BondToken)
+            .ok_or(KeeperRegistryError::NotInitialized)?;
 
         let mut distributed = 0i128;
         for keeper in keepers.iter() {
@@ -492,7 +530,6 @@ impl KeeperRegistryContract {
                 record.period_successes = 0;
                 record.last_period = period;
                 env.storage().persistent().set(&key, &record);
-                refresh_persistent(&env, &key);
             }
             if record.period_successes == 0
                 || env
@@ -517,7 +554,6 @@ impl KeeperRegistryContract {
             env.storage()
                 .persistent()
                 .set(&DataKey::Rewarded(keeper.clone(), period), &true);
-            refresh_persistent(&env, &DataKey::Rewarded(keeper.clone(), period));
             distributed = distributed
                 .checked_add(share)
                 .ok_or(KeeperRegistryError::ArithmeticOverflow)?;
@@ -534,7 +570,6 @@ impl KeeperRegistryContract {
         env.storage()
             .instance()
             .set(&DataKey::RewardPool, &(pool - distributed));
-        refresh_instance(&env);
         Ok(distributed)
     }
 
@@ -547,7 +582,11 @@ impl KeeperRegistryContract {
     ) -> Result<(), KeeperRegistryError> {
         Self::require_initialized(&env)?;
         admin.require_auth();
-        let configured: Address = env.storage().instance().get(&DataKey::Admin).unwrap();
+        let configured: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::Admin)
+            .ok_or(KeeperRegistryError::NotInitialized)?;
         if admin != configured {
             return Err(KeeperRegistryError::Unauthorized);
         }
@@ -559,7 +598,6 @@ impl KeeperRegistryContract {
         env.storage()
             .instance()
             .set(&DataKey::ExclusiveUntil, &until);
-        refresh_instance(&env);
         Ok(())
     }
 
@@ -587,7 +625,11 @@ impl KeeperRegistryContract {
             .persistent()
             .get(&DataKey::Keeper(keeper.clone()))
             .ok_or(KeeperRegistryError::NotRegistered)?;
-        let min_bond: i128 = env.storage().instance().get(&DataKey::MinBond).unwrap();
+        let min_bond: i128 = env
+            .storage()
+            .instance()
+            .get(&DataKey::MinBond)
+            .ok_or(KeeperRegistryError::NotInitialized)?;
         if record.bond - record.slashed < min_bond {
             return Err(KeeperRegistryError::NotRegistered);
         }

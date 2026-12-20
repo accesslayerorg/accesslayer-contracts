@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: signed-quote-execution
-// Interface SHA-256: 27fb04cbaa877d8015d84b55287b31449704493ad67d34cbd9744485fcd85581
+// Interface SHA-256: e5fd9d02e0dca32ab2d91c5e07d3f16ca72c04291b575f9abd5d135623df21bd
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -101,6 +101,28 @@ export interface QuoteExecutedEvent {
   quantity: i128;
   royalty_fee: i128;
   side: u32;
+}
+
+
+/**
+ * Canonical fee split configuration across protocol destinations (sum = 10,000 bps).
+ */
+export interface FeeSplit {
+  lp_bps: u32;
+  staking_bps: u32;
+  treasury_bps: u32;
+}
+
+
+/**
+ * Monitoring summary for an entry nearing TTL expiry.
+ */
+export interface ExpiryEntry {
+  entry_id: u64;
+  entry_type: string;
+  estimated_expiry_ledger: u32;
+  last_bumped_ledger: u32;
+  owner: string;
 }
 
 export const Errors = {
@@ -213,6 +235,8 @@ export class Client extends ContractClient {
         "AAAAAAAAADRDb25maWd1cmVzIHRoZSBzaWduaW5nIGtleSBhbmQgYXBwcm92YWwgaW4gb25lIGNhbGwuAAAAF2FwcHJvdmVfcXVvdGVyX3dpdGhfa2V5AAAAAAQAAAAAAAAABWFkbWluAAAAAAAAEwAAAAAAAAAGcXVvdGVyAAAAAAATAAAAAAAAAApwdWJsaWNfa2V5AAAAAAPuAAAAIAAAAAAAAAAMbWF4X25vdGlvbmFsAAAACwAAAAEAAAPpAAAD7QAAAAAAAAfQAAAAClF1b3RlRXJyb3IAAA==",
         "AAAAAAAAAIBFc2Nyb3dzIGtleXMgYW5kIHBheW1lbnQgaW52ZW50b3J5IHNvIGVpdGhlciBzaWRlIGNhbiBleGVjdXRlIHdpdGhvdXQKcmVxdWlyaW5nIHRoZSBxdW90ZXIncyBpbnRlcmFjdGl2ZSBvbi1jaGFpbiBhdXRob3JpemF0aW9uLgAAABdkZXBvc2l0X3F1b3RlX2ludmVudG9yeQAAAAAEAAAAAAAAAAZxdW90ZXIAAAAAABMAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAAEa2V5cwAAAAsAAAAAAAAAB3BheW1lbnQAAAAACwAAAAEAAAPpAAAD7QAAAAAAAAfQAAAAClF1b3RlRXJyb3IAAA==",
         "AAAAAAAAAAAAAAAYd2l0aGRyYXdfcXVvdGVfaW52ZW50b3J5AAAABAAAAAAAAAAGcXVvdGVyAAAAAAATAAAAAAAAAAZrZXlfaWQAAAAAABMAAAAAAAAABGtleXMAAAALAAAAAAAAAAdwYXltZW50AAAAAAsAAAABAAAD6QAAA+0AAAAAAAAH0AAAAApRdW90ZUVycm9yAAA=",
+        "AAAAAQAAAFJDYW5vbmljYWwgZmVlIHNwbGl0IGNvbmZpZ3VyYXRpb24gYWNyb3NzIHByb3RvY29sIGRlc3RpbmF0aW9ucyAoc3VtID0gMTAsMDAwIGJwcykuAAAAAAAAAAAACEZlZVNwbGl0AAAAAwAAAAAAAAAGbHBfYnBzAAAAAAAEAAAAAAAAAAtzdGFraW5nX2JwcwAAAAAEAAAAAAAAAAx0cmVhc3VyeV9icHMAAAAE",
+        "AAAAAQAAADNNb25pdG9yaW5nIHN1bW1hcnkgZm9yIGFuIGVudHJ5IG5lYXJpbmcgVFRMIGV4cGlyeS4AAAAAAAAAAAtFeHBpcnlFbnRyeQAAAAAFAAAAAAAAAAhlbnRyeV9pZAAAAAYAAAAAAAAACmVudHJ5X3R5cGUAAAAAABEAAAAAAAAAF2VzdGltYXRlZF9leHBpcnlfbGVkZ2VyAAAAAAQAAAAAAAAAEmxhc3RfYnVtcGVkX2xlZGdlcgAAAAAABAAAAAAAAAAFb3duZXIAAAAAAAAT",
         "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAAAQAAAAAAAAAJUmVlbnRyYW50AAAAAAAAAQ==" ]),
       options
     )

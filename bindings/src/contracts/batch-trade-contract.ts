@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: batch-trade-contract
-// Interface SHA-256: ae5c42223c2de7120d557fb31c8054c7a5743449f39db4a6da6ba328d31d74ed
+// Interface SHA-256: 67ef8d82ad2c54d435589a2c88cddd3f9c207a6a60e605631c34ad863ac7782f
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -75,6 +75,32 @@ export interface SwapResult {
   price_impact_bps: u32;
 }
 
+
+/**
+ * Canonical fee split configuration across protocol destinations (sum = 10,000 bps).
+ */
+export interface FeeSplit {
+  lp_bps: u32;
+  staking_bps: u32;
+  treasury_bps: u32;
+}
+
+
+/**
+ * Monitoring summary for an entry nearing TTL expiry.
+ */
+export interface ExpiryEntry {
+  entry_id: u64;
+  entry_type: string;
+  estimated_expiry_ledger: u32;
+  last_bumped_ledger: u32;
+  owner: string;
+}
+
+export const Errors_2 = {
+  1: {message:"Reentrant"}
+}
+
 export interface Client {
   /**
    * Construct and simulate a batch_swap transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
@@ -116,7 +142,10 @@ export class Client extends ContractClient {
         "AAAAAwAAAAAAAAAAAAAACURpcmVjdGlvbgAAAAAAAAIAAAAAAAAAA0J1eQAAAAAAAAAAAAAAAARTZWxsAAAAAQ==",
         "AAAAAQAAAAAAAAAAAAAACUtleU1hcmtldAAAAAAAAAQAAAAAAAAACWJ1eV9wcmljZQAAAAAAAAsAAAAAAAAAB2ZlZV9icHMAAAAABAAAAAAAAAAJbGlxdWlkaXR5AAAAAAAACwAAAAAAAAAKc2VsbF9wcmljZQAAAAAACw==",
         "AAAAAQAAAAAAAAAAAAAAClN3YXBSZXN1bHQAAAAAAAUAAAAAAAAAA2ZlZQAAAAALAAAAAAAAAAVpbnB1dAAAAAAAAAsAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAAGb3V0cHV0AAAAAAALAAAAAAAAABBwcmljZV9pbXBhY3RfYnBzAAAABA==",
-        "AAAAAAAAAAAAAAAPZ2V0X2JhdGNoX3F1b3RlAAAAAAEAAAAAAAAABWl0ZW1zAAAAAAAD6gAAB9AAAAAIU3dhcEl0ZW0AAAABAAAD6QAAA+oAAAfQAAAAClN3YXBSZXN1bHQAAAAAAAM=" ]),
+        "AAAAAAAAAAAAAAAPZ2V0X2JhdGNoX3F1b3RlAAAAAAEAAAAAAAAABWl0ZW1zAAAAAAAD6gAAB9AAAAAIU3dhcEl0ZW0AAAABAAAD6QAAA+oAAAfQAAAAClN3YXBSZXN1bHQAAAAAAAM=",
+        "AAAAAQAAAFJDYW5vbmljYWwgZmVlIHNwbGl0IGNvbmZpZ3VyYXRpb24gYWNyb3NzIHByb3RvY29sIGRlc3RpbmF0aW9ucyAoc3VtID0gMTAsMDAwIGJwcykuAAAAAAAAAAAACEZlZVNwbGl0AAAAAwAAAAAAAAAGbHBfYnBzAAAAAAAEAAAAAAAAAAtzdGFraW5nX2JwcwAAAAAEAAAAAAAAAAx0cmVhc3VyeV9icHMAAAAE",
+        "AAAAAQAAADNNb25pdG9yaW5nIHN1bW1hcnkgZm9yIGFuIGVudHJ5IG5lYXJpbmcgVFRMIGV4cGlyeS4AAAAAAAAAAAtFeHBpcnlFbnRyeQAAAAAFAAAAAAAAAAhlbnRyeV9pZAAAAAYAAAAAAAAACmVudHJ5X3R5cGUAAAAAABEAAAAAAAAAF2VzdGltYXRlZF9leHBpcnlfbGVkZ2VyAAAAAAQAAAAAAAAAEmxhc3RfYnVtcGVkX2xlZGdlcgAAAAAABAAAAAAAAAAFb3duZXIAAAAAAAAT",
+        "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAAAQAAAAAAAAAJUmVlbnRyYW50AAAAAAAAAQ==" ]),
       options
     )
   }

@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: presale-reservations
-// Interface SHA-256: 54c3748bb6db7cc799b6277ffcdc4d116bd2bf623b193bdd8aee6ecb8cbcc6ce
+// Interface SHA-256: 14e78cb828dc00b29778428804496a30eec81e0aa1f7e1c9512e0ed8d29ffddc
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -86,6 +86,28 @@ export const ReservationError = {
 export interface ReservationEvent {
   amount: i128;
   quantity: u32;
+}
+
+
+/**
+ * Canonical fee split configuration across protocol destinations (sum = 10,000 bps).
+ */
+export interface FeeSplit {
+  lp_bps: u32;
+  staking_bps: u32;
+  treasury_bps: u32;
+}
+
+
+/**
+ * Monitoring summary for an entry nearing TTL expiry.
+ */
+export interface ExpiryEntry {
+  entry_id: u64;
+  entry_type: string;
+  estimated_expiry_ledger: u32;
+  last_bumped_ledger: u32;
+  owner: string;
 }
 
 export const Errors = {
@@ -198,6 +220,8 @@ export class Client extends ContractClient {
         "AAAAAAAAAD5SZWZ1bmRzIHVuY29udmVydGVkIGRlcG9zaXRzIGFmdGVyIHRoZSBwcmlvcml0eSB3aW5kb3cgY2xvc2VzLgAAAAAAEnJlZnVuZF91bmNvbnZlcnRlZAAAAAAAAgAAAAAAAAAFYnV5ZXIAAAAAAAATAAAAAAAAAAZrZXlfaWQAAAAAABMAAAABAAAD6QAAAAsAAAfQAAAAEFJlc2VydmF0aW9uRXJyb3I=",
         "AAAABAAAAAAAAAAAAAAAEFJlc2VydmF0aW9uRXJyb3IAAAARAAAAAAAAABJBbHJlYWR5SW5pdGlhbGl6ZWQAAAAAAAEAAAAAAAAADk5vdEluaXRpYWxpemVkAAAAAAACAAAAAAAAAAxVbmF1dGhvcml6ZWQAAAADAAAAAAAAAAtBbHJlYWR5T3BlbgAAAAAEAAAAAAAAAAxTYWxlTm90Rm91bmQAAAAFAAAAAAAAABRJbnZhbGlkQ29uZmlndXJhdGlvbgAAAAYAAAAAAAAADUludmFsaWRBbW91bnQAAAAAAAAHAAAAAAAAABFSZXNlcnZhdGlvbkNsb3NlZAAAAAAAAAgAAAAAAAAAEVJlc2VydmF0aW9uRXhpc3RzAAAAAAAACQAAAAAAAAANTm9SZXNlcnZhdGlvbgAAAAAAAAoAAAAAAAAAEENhcGFjaXR5RXhjZWVkZWQAAAALAAAAAAAAABFXYWxsZXRDYXBFeGNlZWRlZAAAAAAAAAwAAAAAAAAAE0xhdW5jaE5vdENvbmZpZ3VyZWQAAAAADQAAAAAAAAARQ29udmVyc2lvbk5vdE9wZW4AAAAAAAAOAAAAAAAAABZDb252ZXJzaW9uV2luZG93Q2xvc2VkAAAAAAAPAAAAAAAAABBJbnN1ZmZpY2llbnRLZXlzAAAAEAAAAAAAAAASQXJpdGhtZXRpY092ZXJmbG93AAAAAAAR",
         "AAAAAQAAAAAAAAAAAAAAEFJlc2VydmF0aW9uRXZlbnQAAAACAAAAAAAAAAZhbW91bnQAAAAAAAsAAAAAAAAACHF1YW50aXR5AAAABA==",
+        "AAAAAQAAAFJDYW5vbmljYWwgZmVlIHNwbGl0IGNvbmZpZ3VyYXRpb24gYWNyb3NzIHByb3RvY29sIGRlc3RpbmF0aW9ucyAoc3VtID0gMTAsMDAwIGJwcykuAAAAAAAAAAAACEZlZVNwbGl0AAAAAwAAAAAAAAAGbHBfYnBzAAAAAAAEAAAAAAAAAAtzdGFraW5nX2JwcwAAAAAEAAAAAAAAAAx0cmVhc3VyeV9icHMAAAAE",
+        "AAAAAQAAADNNb25pdG9yaW5nIHN1bW1hcnkgZm9yIGFuIGVudHJ5IG5lYXJpbmcgVFRMIGV4cGlyeS4AAAAAAAAAAAtFeHBpcnlFbnRyeQAAAAAFAAAAAAAAAAhlbnRyeV9pZAAAAAYAAAAAAAAACmVudHJ5X3R5cGUAAAAAABEAAAAAAAAAF2VzdGltYXRlZF9leHBpcnlfbGVkZ2VyAAAAAAQAAAAAAAAAEmxhc3RfYnVtcGVkX2xlZGdlcgAAAAAABAAAAAAAAAAFb3duZXIAAAAAAAAT",
         "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAAAQAAAAAAAAAJUmVlbnRyYW50AAAAAAAAAQ==" ]),
       options
     )
