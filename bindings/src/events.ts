@@ -444,6 +444,10 @@ export function decodeFeeDiscountContractEvent(
 export interface HolderInsurancePoolEventPayloads {
   "buy_cov": readonly unknown[];
   "claim": unknown;
+  "cover": readonly unknown[];
+  "fund": readonly unknown[];
+  "init": readonly unknown[];
+  "surplus": readonly unknown[];
   "trigger": unknown;
 }
 
@@ -456,7 +460,7 @@ export interface HolderInsurancePoolDecodedEvent<N extends HolderInsurancePoolEv
   data: HolderInsurancePoolEventPayloads[N];
 }
 
-const holderInsurancePoolEventNames: ReadonlySet<string> = new Set(["buy_cov", "claim", "trigger"]);
+const holderInsurancePoolEventNames: ReadonlySet<string> = new Set(["buy_cov", "claim", "cover", "fund", "init", "surplus", "trigger"]);
 
 /** Decodes a `holder-insurance-pool` contract event, or returns `null` for events it does not know. */
 export function decodeHolderInsurancePoolEvent(
@@ -756,11 +760,19 @@ export function decodeProtocolFeeContractEvent(
 
 /** Payload types for every documented `referral-contract` event. */
 export interface ReferralContractEventPayloads {
+  "admin": unknown;
+  "first_tr": readonly unknown[];
   "init": readonly unknown[];
+  "init_adm": readonly unknown[];
   "ref_clm": ReferralContract.ReferralRewardsClaimed;
   "ref_dist": ReferralContract.ReferralRewardDistributed;
+  "ref_reg": ReferralContract.ReferralRegistered;
   "ref_rwd": ReferralContract.ReferralRewardAccrued;
+  "sweep": unknown;
+  "tier_cfg": ReferralContract.ReferralTierConfigured;
   "tier_upg": ReferralContract.ReferralTierUpgraded;
+  "trade": ReferralContract.ReferralTradeRecorded;
+  "vol_adj": ReferralContract.ReferralVolumeAdjusted;
 }
 
 export type ReferralContractEventName = keyof ReferralContractEventPayloads;
@@ -772,7 +784,7 @@ export interface ReferralContractDecodedEvent<N extends ReferralContractEventNam
   data: ReferralContractEventPayloads[N];
 }
 
-const referralContractEventNames: ReadonlySet<string> = new Set(["init", "ref_clm", "ref_dist", "ref_rwd", "tier_upg"]);
+const referralContractEventNames: ReadonlySet<string> = new Set(["admin", "first_tr", "init", "init_adm", "ref_clm", "ref_dist", "ref_reg", "ref_rwd", "sweep", "tier_cfg", "tier_upg", "trade", "vol_adj"]);
 
 /** Decodes a `referral-contract` contract event, or returns `null` for events it does not know. */
 export function decodeReferralContractEvent(

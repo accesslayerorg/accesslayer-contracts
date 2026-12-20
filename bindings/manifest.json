@@ -415,6 +415,10 @@
       "events": [
         "buy_cov",
         "claim",
+        "cover",
+        "fund",
+        "init",
+        "surplus",
         "trigger"
       ]
     },
@@ -446,7 +450,7 @@
       "name": "keeper-registry",
       "crate": "keeper-registry",
       "crateDir": "keeper-registry",
-      "interfaceSha256": "156736f8980c378d453042a7c24f2162c4603bccd437e62ee32161bae09ddd2f",
+      "interfaceSha256": "bddef108ef92fd6e194a0bb9f88c5f68d117e01d7667c1e43ed61e2aa8730231",
       "entrypoints": 11,
       "errorEnums": [
         "Error",
@@ -659,7 +663,7 @@
       "name": "presale-reservations",
       "crate": "presale-reservations",
       "crateDir": "presale-reservations",
-      "interfaceSha256": "22955b95add1ead646d55187bb978848861f45bd39f14aff7220cf1996e3c2a7",
+      "interfaceSha256": "9a34e1a711064e113dd289452c0274d1366573ba48010f43c06417161970f28b",
       "entrypoints": 12,
       "errorEnums": [
         "Error",
@@ -712,17 +716,25 @@
       "name": "referral-contract",
       "crate": "referral-contract",
       "crateDir": "referral-contract",
-      "interfaceSha256": "8678498646ccd7bbe18e414da18c61d798c6fd4971c75190b6e91ba62417a11c",
+      "interfaceSha256": "59da21d2044f3671c4bd94e6bfc080adb6b63cda6adbd226519a9660e78ea39f",
       "entrypoints": 30,
       "errorEnums": [
         "ContractError"
       ],
       "events": [
+        "admin",
+        "first_tr",
         "init",
+        "init_adm",
         "ref_clm",
         "ref_dist",
+        "ref_reg",
         "ref_rwd",
-        "tier_upg"
+        "sweep",
+        "tier_cfg",
+        "tier_upg",
+        "trade",
+        "vol_adj"
       ]
     },
     {
