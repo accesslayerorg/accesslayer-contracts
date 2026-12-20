@@ -3544,14 +3544,6 @@
     "value": 10
   },
   {
-    "contract": "launch-auction",
-    "description": "Settlement found no winning bid at the clearing index (#1416).",
-    "enum": "AuctionError",
-    "name": "NoWinningBids",
-    "source": "launch-auction/src/lib.rs",
-    "value": 11
-  },
-  {
     "contract": "leaderboard-contract",
     "description": "",
     "enum": "Error",

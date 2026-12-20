@@ -6,7 +6,7 @@ use crate::ContractError;
 use soroban_sdk::{
     contract, contractimpl,
     testutils::{Address as _, Events, Ledger},
-    Address, Env, Symbol, TryFromVal, Val,
+    Address, Env, Symbol, TryFromVal,
 };
 
 #[contract]
@@ -96,11 +96,11 @@ fn oracle_cooldown_prevents_immediate_return_to_primary() {
     f.fallback.set(&f.asset, &1_040, &1_000); // 4% deviation, within tolerance
 
     assert_eq!(f.guard.get_price(&f.asset), 1_040);
+    assert!(has_event(f.env, "oracle_fallback_used"));
     assert_eq!(
         f.guard.get_source_state(&f.asset).source,
         PriceSource::Fallback
     );
-    assert!(has_event(f.env, "oracle_fallback_used"));
 
     // Primary recovers while the cooldown is still running: keep the fallback.
     f.primary.set(&f.asset, &1_000, &1_000);
@@ -120,11 +120,11 @@ fn oracle_cooldown_prevents_immediate_return_to_primary() {
     // Cooldown elapsed (5 ledgers) and primary age 4 is inside the recovery band.
     f.env.ledger().with_mut(|l| l.sequence_number += 1);
     assert_eq!(f.guard.get_price(&f.asset), 1_000);
+    assert!(has_event(f.env, "oracle_primary_resumed"));
     assert_eq!(
         f.guard.get_source_state(&f.asset).source,
         PriceSource::Primary
     );
-    assert!(has_event(f.env, "oracle_primary_resumed"));
     assert_eq!(f.guard.oracle_status(&f.asset).source, PriceSource::Primary);
 }
 

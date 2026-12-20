@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: treasury-contract
-// Interface SHA-256: 37522b772b982551596035a538741f3b1f031060e9184d6250fcebaf024469b5
+// Interface SHA-256: 2020e95e3ed2c0c3ff4220bdb0eda74aa76e690b88dda192fb6e0f6c74684368
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -37,7 +37,7 @@ if (typeof window !== "undefined") {
 
 
 
-export type DataKey = {tag: "Admin", values: void} | {tag: "Balance", values: void} | {tag: "Epoch", values: void} | {tag: "EpochHistory", values: readonly [u32]} | {tag: "Collector", values: readonly [string]} | {tag: "TreasuryDest", values: void} | {tag: "LpPool", values: void} | {tag: "StakingPool", values: void} | {tag: "Split", values: void} | {tag: "DestBalance", values: readonly [string]} | {tag: "MigratedBalance", values: readonly [string]} | {tag: "Liability", values: readonly [LiabilityKey]} | {tag: "TotalLiabilities", values: void};
+export type DataKey = {tag: "Admin", values: void} | {tag: "Balance", values: void} | {tag: "Epoch", values: void} | {tag: "EpochHistory", values: readonly [u32]} | {tag: "Collector", values: readonly [string]} | {tag: "Split", values: void} | {tag: "TreasuryDest", values: void} | {tag: "LpPool", values: void} | {tag: "StakingPool", values: void} | {tag: "DestBalance", values: readonly [string]} | {tag: "MigratedBalance", values: readonly [string]} | {tag: "Liability", values: readonly [LiabilityKey]} | {tag: "TotalLiabilities", values: void};
 
 
 export interface LiabilityKey {
@@ -173,14 +173,14 @@ export interface Client {
    * another account or cancelled. On a failed transfer the reservation must
    * be left in place so the funds remain protected for a retry.
    */
-  release_liability: ({admin, kind, reference, amount}: {admin: string, kind: LiabilityKind, reference: string, amount: i128}, options?: MethodOptions) => Promise<AssembledTransaction<null>>
+  release_liability: ({admin, kind, reference, amount}: {admin: string, kind: LiabilityKind, reference: string, amount: i128}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a reserve_liability transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Reserves `amount` against collected fees for an already-incurred
    * obligation. Reserved funds are excluded from `spendable` immediately.
    */
-  reserve_liability: ({admin, kind, reference, amount}: {admin: string, kind: LiabilityKind, reference: string, amount: i128}, options?: MethodOptions) => Promise<AssembledTransaction<null>>
+  reserve_liability: ({admin, kind, reference, amount}: {admin: string, kind: LiabilityKind, reference: string, amount: i128}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a get_migrated_balance transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
@@ -245,7 +245,7 @@ export class Client extends ContractClient {
       new ContractSpec([ "AAAAAAAAAAAAAAAId2l0aGRyYXcAAAABAAAAAAAAAAtkZXN0aW5hdGlvbgAAAAATAAAAAQAAA+kAAAALAAAH0AAAAA1UcmVhc3VyeUVycm9yAAAA",
         "AAAAAAAAAAAAAAAJZ2V0X3NwbGl0AAAAAAAAAAAAAAEAAAfQAAAACEZlZVNwbGl0",
         "AAAAAAAAAAAAAAAJc2V0X3NwbGl0AAAAAAAAAgAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAAAAAAVzcGxpdAAAAAAAB9AAAAAIRmVlU3BsaXQAAAABAAAD6QAAA+0AAAAAAAAH0AAAAA1UcmVhc3VyeUVycm9yAAAA",
-        "AAAAAgAAAAAAAAAAAAAAB0RhdGFLZXkAAAAADQAAAAAAAAAAAAAABUFkbWluAAAAAAAAAAAAAAAAAAAHQmFsYW5jZQAAAAAAAAAAAAAAAAVFcG9jaAAAAAAAAAEAAAAAAAAADEVwb2NoSGlzdG9yeQAAAAEAAAAEAAAAAQAAAAAAAAAJQ29sbGVjdG9yAAAAAAAAAQAAABMAAAAAAAAAAAAAAAxUcmVhc3VyeURlc3QAAAAAAAAAAAAAAAZMcFBvb2wAAAAAAAAAAAAAAAAAC1N0YWtpbmdQb29sAAAAAAAAAAAAAAAABVNwbGl0AAAAAAAAAQAAAAAAAAALRGVzdEJhbGFuY2UAAAAAAQAAABMAAAABAAAAAAAAAA9NaWdyYXRlZEJhbGFuY2UAAAAAAQAAABMAAAABAAAAAAAAAAlMaWFiaWxpdHkAAAAAAAABAAAH0AAAAAxMaWFiaWxpdHlLZXkAAAAAAAAAAAAAABBUb3RhbExpYWJpbGl0aWVz",
+        "AAAAAgAAAAAAAAAAAAAAB0RhdGFLZXkAAAAADQAAAAAAAAAAAAAABUFkbWluAAAAAAAAAAAAAAAAAAAHQmFsYW5jZQAAAAAAAAAAAAAAAAVFcG9jaAAAAAAAAAEAAAAAAAAADEVwb2NoSGlzdG9yeQAAAAEAAAAEAAAAAQAAAAAAAAAJQ29sbGVjdG9yAAAAAAAAAQAAABMAAAAAAAAAAAAAAAVTcGxpdAAAAAAAAAAAAAAAAAAADFRyZWFzdXJ5RGVzdAAAAAAAAAAAAAAABkxwUG9vbAAAAAAAAAAAAAAAAAALU3Rha2luZ1Bvb2wAAAAAAQAAAAAAAAALRGVzdEJhbGFuY2UAAAAAAQAAABMAAAABAAAAAAAAAA9NaWdyYXRlZEJhbGFuY2UAAAAAAQAAABMAAAABAAAAAAAAAAlMaWFiaWxpdHkAAAAAAAABAAAH0AAAAAxMaWFiaWxpdHlLZXkAAAAAAAAAAAAAABBUb3RhbExpYWJpbGl0aWVz",
         "AAAAAAAAAAAAAAAKZGlzdHJpYnV0ZQAAAAAAAgAAAAAAAAAKcmVjaXBpZW50cwAAAAAD6gAAABMAAAAAAAAAB2Ftb3VudHMAAAAD6gAAAAsAAAABAAAD6QAAA+0AAAAAAAAH0AAAAA1UcmVhc3VyeUVycm9yAAAA",
         "AAAAAAAAAAAAAAAKaW5pdGlhbGl6ZQAAAAAAAQAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAANVHJlYXN1cnlFcnJvcgAAAA==",
         "AAAAAAAAAQZDYW5vbmljYWwgZmVlIGNvbGxlY3Rpb24gZW50cnlwb2ludC4KClJlcXVpcmVzIGBjYWxsZXJgIHRvIGJlIGFuIGF1dGhvcml6ZWQgY29sbGVjdG9yLCBzcGxpdHMgYGFtb3VudGAgYWNjb3JkaW5nCnRvIHRoZSBjb25maWd1cmVkIGBGZWVTcGxpdGAsIGFuZCBjcmVkaXRzIGVpdGhlciB0aGUgY29uZmlndXJlZCBkZXN0aW5hdGlvbnMKKGZvciBwdXNoLXBheW1lbnQgYHdpdGhkcmF3YCkgb3IgdGhlIHRyZWFzdXJ5J3MgZGlzdHJpYnV0YWJsZSBgQmFsYW5jZWAuAAAAAAALY29sbGVjdF9mZWUAAAAAAwAAAAAAAAAGY2FsbGVyAAAAAAATAAAAAAAAAAZrZXlfaWQAAAAAABMAAAAAAAAABmFtb3VudAAAAAAACwAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADVRyZWFzdXJ5RXJyb3IAAAA=",
@@ -257,8 +257,8 @@ export class Client extends ContractClient {
         "AAAAAAAAAEVBY2NvdW50cyBmb3IgbGVnYWN5IGJhbGFuY2VzIG1pZ3JhdGVkIGZyb20gYSBkZXByZWNhdGVkIGZlZSBjb250cmFjdC4AAAAAAAAPbWlncmF0ZV9iYWxhbmNlAAAAAAMAAAAAAAAABWFkbWluAAAAAAAAEwAAAAAAAAAPc291cmNlX2NvbnRyYWN0AAAAABMAAAAAAAAABmFtb3VudAAAAAAACwAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADVRyZWFzdXJ5RXJyb3IAAAA=",
         "AAAAAgAAAENTb3VyY2VzIG9mIGZ1bmRzIHRoYXQgYXJlIGFscmVhZHkgb3dlZCBhbmQgdGhlcmVmb3JlIG5vdCBzcGVuZGFibGUuAAAAAAAAAAANTGlhYmlsaXR5S2luZAAAAAAAAAQAAAAAAAAAAAAAAA1DcmVhdG9yUGF5b3V0AAAAAAAAAAAAAAAAAAAOSG9sZGVyRGl2aWRlbmQAAAAAAAAAAAAAAAAACENsYWltYW50AAAAAAAAAAAAAAANUGVuZGluZ1JlZnVuZAAAAA==",
         "AAAABAAAAAAAAAAAAAAADVRyZWFzdXJ5RXJyb3IAAAAAAAAIAAAAAAAAABJBbHJlYWR5SW5pdGlhbGl6ZWQAAAAAAAEAAAAAAAAADk5vdEluaXRpYWxpemVkAAAAAAACAAAAAAAAAAxVbmF1dGhvcml6ZWQAAAADAAAAAAAAAA1JbnZhbGlkQW1vdW50AAAAAAAABAAAAAAAAAAMSW52YWxpZFNwbGl0AAAABQAAAAAAAAASQXJpdGhtZXRpY092ZXJmbG93AAAAAAAGAAAAAAAAABNJbnN1ZmZpY2llbnRCYWxhbmNlAAAAAAcAAAAAAAAADkxlbmd0aE1pc21hdGNoAAAAAAAI",
-        "AAAAAAAAAMpSZWxlYXNlcyBhIHJlc2VydmF0aW9uIG9ubHkgYWZ0ZXIgdGhlIG9ibGlnYXRpb24gaGFzIGJlZW4gc2V0dGxlZCBmcm9tCmFub3RoZXIgYWNjb3VudCBvciBjYW5jZWxsZWQuIE9uIGEgZmFpbGVkIHRyYW5zZmVyIHRoZSByZXNlcnZhdGlvbiBtdXN0CmJlIGxlZnQgaW4gcGxhY2Ugc28gdGhlIGZ1bmRzIHJlbWFpbiBwcm90ZWN0ZWQgZm9yIGEgcmV0cnkuAAAAAAARcmVsZWFzZV9saWFiaWxpdHkAAAAAAAAEAAAAAAAAAAVhZG1pbgAAAAAAABMAAAAAAAAABGtpbmQAAAfQAAAADUxpYWJpbGl0eUtpbmQAAAAAAAAAAAAACXJlZmVyZW5jZQAAAAAAABAAAAAAAAAABmFtb3VudAAAAAAACwAAAAA=",
-        "AAAAAAAAAIZSZXNlcnZlcyBgYW1vdW50YCBhZ2FpbnN0IGNvbGxlY3RlZCBmZWVzIGZvciBhbiBhbHJlYWR5LWluY3VycmVkCm9ibGlnYXRpb24uIFJlc2VydmVkIGZ1bmRzIGFyZSBleGNsdWRlZCBmcm9tIGBzcGVuZGFibGVgIGltbWVkaWF0ZWx5LgAAAAAAEXJlc2VydmVfbGlhYmlsaXR5AAAAAAAABAAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAAAAAARraW5kAAAH0AAAAA1MaWFiaWxpdHlLaW5kAAAAAAAAAAAAAAlyZWZlcmVuY2UAAAAAAAAQAAAAAAAAAAZhbW91bnQAAAAAAAsAAAAA",
+        "AAAAAAAAAMpSZWxlYXNlcyBhIHJlc2VydmF0aW9uIG9ubHkgYWZ0ZXIgdGhlIG9ibGlnYXRpb24gaGFzIGJlZW4gc2V0dGxlZCBmcm9tCmFub3RoZXIgYWNjb3VudCBvciBjYW5jZWxsZWQuIE9uIGEgZmFpbGVkIHRyYW5zZmVyIHRoZSByZXNlcnZhdGlvbiBtdXN0CmJlIGxlZnQgaW4gcGxhY2Ugc28gdGhlIGZ1bmRzIHJlbWFpbiBwcm90ZWN0ZWQgZm9yIGEgcmV0cnkuAAAAAAARcmVsZWFzZV9saWFiaWxpdHkAAAAAAAAEAAAAAAAAAAVhZG1pbgAAAAAAABMAAAAAAAAABGtpbmQAAAfQAAAADUxpYWJpbGl0eUtpbmQAAAAAAAAAAAAACXJlZmVyZW5jZQAAAAAAABAAAAAAAAAABmFtb3VudAAAAAAACwAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADVRyZWFzdXJ5RXJyb3IAAAA=",
+        "AAAAAAAAAIZSZXNlcnZlcyBgYW1vdW50YCBhZ2FpbnN0IGNvbGxlY3RlZCBmZWVzIGZvciBhbiBhbHJlYWR5LWluY3VycmVkCm9ibGlnYXRpb24uIFJlc2VydmVkIGZ1bmRzIGFyZSBleGNsdWRlZCBmcm9tIGBzcGVuZGFibGVgIGltbWVkaWF0ZWx5LgAAAAAAEXJlc2VydmVfbGlhYmlsaXR5AAAAAAAABAAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAAAAAARraW5kAAAH0AAAAA1MaWFiaWxpdHlLaW5kAAAAAAAAAAAAAAlyZWZlcmVuY2UAAAAAAAAQAAAAAAAAAAZhbW91bnQAAAAAAAsAAAABAAAD6QAAA+0AAAAAAAAH0AAAAA1UcmVhc3VyeUVycm9yAAAA",
         "AAAAAQAAAEJDb25zZXJ2YXRpdmUgcmVjb25jaWxpYXRpb24gdmlldy4gQWxsIGFtb3VudHMgYXJlIGludGVnZXIgc3Ryb29wcy4AAAAAAAAAAAAQVHJlYXN1cnlQb3NpdGlvbgAAAAMAAAAAAAAAB2JhbGFuY2UAAAAACwAAAAAAAAALbGlhYmlsaXRpZXMAAAAACwAAAAAAAAAJc3BlbmRhYmxlAAAAAAAACw==",
         "AAAAAQAAAAAAAAAAAAAAEUVwb2NoRGlzdHJpYnV0aW9uAAAAAAAAAwAAAAAAAAAHYW1vdW50cwAAAAPqAAAACwAAAAAAAAAFZXBvY2gAAAAAAAAEAAAAAAAAAApyZWNpcGllbnRzAAAAAAPqAAAAEw==",
         "AAAAAAAAAAAAAAAUZ2V0X21pZ3JhdGVkX2JhbGFuY2UAAAABAAAAAAAAAA9zb3VyY2VfY29udHJhY3QAAAAAEwAAAAEAAAAL",
@@ -287,8 +287,8 @@ export class Client extends ContractClient {
         get_liability: this.txFromJSON<i128>,
         set_collector: this.txFromJSON<Result<void>>,
         migrate_balance: this.txFromJSON<Result<void>>,
-        release_liability: this.txFromJSON<null>,
-        reserve_liability: this.txFromJSON<null>,
+        release_liability: this.txFromJSON<Result<void>>,
+        reserve_liability: this.txFromJSON<Result<void>>,
         get_migrated_balance: this.txFromJSON<i128>,
         get_treasury_balance: this.txFromJSON<i128>,
         get_spendable_balance: this.txFromJSON<i128>,

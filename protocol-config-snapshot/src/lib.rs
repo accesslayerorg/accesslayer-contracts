@@ -17,80 +17,11 @@ pub enum SafeModeState {
     Paused = 2,
 }
 
-/// Optional wrapper for [`SafeModeState`] used inside contract types.
-#[contracttype]
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct OptionalSafeModeState {
-    pub present: bool,
-    pub value: SafeModeState,
-}
-
-impl From<Option<SafeModeState>> for OptionalSafeModeState {
-    fn from(value: Option<SafeModeState>) -> Self {
-        match value {
-            Some(value) => Self {
-                present: true,
-                value,
-            },
-            None => Self {
-                present: false,
-                value: SafeModeState::Normal,
-            },
-        }
-    }
-}
-
-impl PartialEq<Option<SafeModeState>> for OptionalSafeModeState {
-    fn eq(&self, other: &Option<SafeModeState>) -> bool {
-        match other {
-            Some(value) if self.present => self.value == *value,
-            None => !self.present,
-            _ => false,
-        }
-    }
-}
-
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TradeLimit {
     pub max_buy: u32,
     pub max_sell: u32,
-}
-
-/// Optional wrapper for [`TradeLimit`] used inside contract types.
-#[contracttype]
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct OptionalTradeLimit {
-    pub present: bool,
-    pub value: TradeLimit,
-}
-
-impl From<Option<TradeLimit>> for OptionalTradeLimit {
-    fn from(value: Option<TradeLimit>) -> Self {
-        match value {
-            Some(value) => Self {
-                present: true,
-                value,
-            },
-            None => Self {
-                present: false,
-                value: TradeLimit {
-                    max_buy: 0,
-                    max_sell: 0,
-                },
-            },
-        }
-    }
-}
-
-impl PartialEq<Option<TradeLimit>> for OptionalTradeLimit {
-    fn eq(&self, other: &Option<TradeLimit>) -> bool {
-        match other {
-            Some(value) if self.present => self.value == *value,
-            None => !self.present,
-            _ => false,
-        }
-    }
 }
 
 #[contractclient(name = "CreatorKeysReaderClient")]
@@ -161,49 +92,36 @@ pub struct SourceRecord {
     pub status: SourceStatus,
 }
 
+/// Optional wrapper for [`SafeModeState`] fields inside Soroban structs.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum OptionalSafeModeState {
+    None,
+    Some(SafeModeState),
+}
+
+/// Optional wrapper for [`FeeSplit`] fields inside Soroban structs.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum OptionalFeeSplit {
+    None,
+    Some(FeeSplit),
+}
+
+/// Optional wrapper for [`TradeLimit`] fields inside Soroban structs.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum OptionalTradeLimit {
+    None,
+    Some(TradeLimit),
+}
+
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PauseSnapshot {
     pub creator_keys_paused: Option<bool>,
     pub safe_mode_state: OptionalSafeModeState,
     pub circuit_breaker_suspended: Option<bool>,
-}
-
-/// Optional wrapper for [`FeeSplit`] used inside contract types.
-#[contracttype]
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct OptionalFeeSplit {
-    pub present: bool,
-    pub value: FeeSplit,
-}
-
-impl From<Option<FeeSplit>> for OptionalFeeSplit {
-    fn from(value: Option<FeeSplit>) -> Self {
-        match value {
-            Some(value) => Self {
-                present: true,
-                value,
-            },
-            None => Self {
-                present: false,
-                value: FeeSplit {
-                    treasury_bps: 0,
-                    lp_bps: 0,
-                    staking_bps: 0,
-                },
-            },
-        }
-    }
-}
-
-impl PartialEq<Option<FeeSplit>> for OptionalFeeSplit {
-    fn eq(&self, other: &Option<FeeSplit>) -> bool {
-        match other {
-            Some(value) if self.present => self.value == *value,
-            None => !self.present,
-            _ => false,
-        }
-    }
 }
 
 #[contracttype]
@@ -554,13 +472,19 @@ fn build_snapshot(
         circuit_breaker_source,
         pause: PauseSnapshot {
             creator_keys_paused,
-            safe_mode_state: OptionalSafeModeState::from(safe_mode_state),
+            safe_mode_state: match safe_mode_state {
+                Some(state) => OptionalSafeModeState::Some(state),
+                None => OptionalSafeModeState::None,
+            },
             circuit_breaker_suspended,
         },
         fees: FeeSnapshot {
             protocol_fee_bps,
             protocol_fee_recipient,
-            treasury_split: OptionalFeeSplit::from(treasury_split),
+            treasury_split: match treasury_split {
+                Some(split) => OptionalFeeSplit::Some(split),
+                None => OptionalFeeSplit::None,
+            },
             treasury_balance,
         },
         roles: RoleSnapshot {
@@ -569,7 +493,10 @@ fn build_snapshot(
         limits: LimitSnapshot {
             target_key,
             max_supply,
-            trade_limits: OptionalTradeLimit::from(trade_limits),
+            trade_limits: match trade_limits {
+                Some(limit) => OptionalTradeLimit::Some(limit),
+                None => OptionalTradeLimit::None,
+            },
         },
         complete,
     }

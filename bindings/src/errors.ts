@@ -57,6 +57,8 @@ import { SubscriptionTierError as creatorKeysFactory_SubscriptionTierError } fro
 import { SwapError as creatorKeysFactory_SwapError } from "./contracts/creator-keys-factory.js";
 import { TradeLimitError as creatorKeysFactory_TradeLimitError } from "./contracts/creator-keys-factory.js";
 import { Errors as creatorPenalty_Error } from "./contracts/creator-penalty.js";
+import { DividendError as dividendContract_DividendError } from "./contracts/dividend-contract.js";
+import { Errors as dividendContract_Error } from "./contracts/dividend-contract.js";
 import { Errors as feeDiscountContract_Error } from "./contracts/fee-discount-contract.js";
 import { Errors_2 as feeDiscountContract_Error_2 } from "./contracts/fee-discount-contract.js";
 import { Errors as holderInsurancePool_Error } from "./contracts/holder-insurance-pool.js";
@@ -196,6 +198,10 @@ export const contractErrorEnums = {
   },
   "creator-penalty": {
     "Error": creatorPenalty_Error,
+  },
+  "dividend-contract": {
+    "DividendError": dividendContract_DividendError,
+    "Error": dividendContract_Error,
   },
   "fee-discount-contract": {
     "Error": feeDiscountContract_Error,

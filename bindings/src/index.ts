@@ -9,6 +9,7 @@ export * as circuitBreaker from "./contracts/circuit-breaker.js";
 export * as creatorKeys from "./contracts/creator-keys.js";
 export * as creatorKeysFactory from "./contracts/creator-keys-factory.js";
 export * as creatorPenalty from "./contracts/creator-penalty.js";
+export * as dividendContract from "./contracts/dividend-contract.js";
 export * as feeDiscountContract from "./contracts/fee-discount-contract.js";
 export * as holderInsurancePool from "./contracts/holder-insurance-pool.js";
 export * as holderMilestones from "./contracts/holder-milestones.js";

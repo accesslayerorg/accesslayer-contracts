@@ -15,10 +15,10 @@ pub enum DataKey {
     Epoch,
     EpochHistory(u32),
     Collector(Address),
+    Split,
     TreasuryDest,
     LpPool,
     StakingPool,
-    Split,
     DestBalance(Address),
     MigratedBalance(Address),
     // Appended so existing Admin/Balance/Epoch entries keep their layout.
@@ -101,18 +101,6 @@ fn require_admin(env: &Env, caller: &Address) -> Result<(), TreasuryError> {
 #[contract]
 pub struct TreasuryContract;
 
-fn require_admin_or_panic(env: &Env, admin: &Address) {
-    admin.require_auth();
-    let stored: Address = env
-        .storage()
-        .instance()
-        .get(&DataKey::Admin)
-        .expect("Not initialized");
-    if &stored != admin {
-        panic!("Unauthorized");
-    }
-}
-
 fn balance(env: &Env) -> i128 {
     env.storage().instance().get(&DataKey::Balance).unwrap_or(0)
 }
@@ -139,6 +127,9 @@ impl TreasuryContract {
         env.storage().instance().set(&DataKey::Admin, &admin);
         env.storage().instance().set(&DataKey::Balance, &0i128);
         env.storage().instance().set(&DataKey::Epoch, &0u32);
+        env.storage()
+            .instance()
+            .set(&DataKey::TotalLiabilities, &0i128);
         env.storage().instance().set(
             &DataKey::Split,
             &FeeSplit {
@@ -147,9 +138,6 @@ impl TreasuryContract {
                 staking_bps: 0,
             },
         );
-        env.storage()
-            .instance()
-            .set(&DataKey::TotalLiabilities, &0i128);
         Ok(())
     }
 
@@ -370,8 +358,8 @@ impl TreasuryContract {
         kind: LiabilityKind,
         reference: String,
         amount: i128,
-    ) {
-        require_admin_or_panic(&env, &admin);
+    ) -> Result<(), TreasuryError> {
+        require_admin(&env, &admin)?;
         if amount <= 0 {
             panic!("Amount must be positive");
         }
@@ -406,6 +394,7 @@ impl TreasuryContract {
             (Symbol::new(&env, "LiabilityReserved"), kind, reference),
             amount,
         );
+        Ok(())
     }
 
     /// Releases a reservation only after the obligation has been settled from
@@ -417,8 +406,8 @@ impl TreasuryContract {
         kind: LiabilityKind,
         reference: String,
         amount: i128,
-    ) {
-        require_admin_or_panic(&env, &admin);
+    ) -> Result<(), TreasuryError> {
+        require_admin(&env, &admin)?;
         if amount <= 0 {
             panic!("Amount must be positive");
         }
@@ -453,6 +442,7 @@ impl TreasuryContract {
             (Symbol::new(&env, "LiabilityReleased"), kind, reference),
             amount,
         );
+        Ok(())
     }
 
     pub fn get_liability(env: Env, kind: LiabilityKind, reference: String) -> i128 {
@@ -543,13 +533,17 @@ impl TreasuryContract {
         }
 
         let current_balance = balance(&env);
-        if total_amount > current_balance || total_amount > spendable(&env) {
+        if total_amount > current_balance {
             return Err(TreasuryError::InsufficientBalance);
         }
         // INV-FEE-006: distributions may only spend unencumbered funds.
+        if total_amount > spendable(&env) {
+            return Err(TreasuryError::InsufficientBalance);
+        }
+
         let updated = current_balance
             .checked_sub(total_amount)
-            .expect("Insufficient balance");
+            .ok_or(TreasuryError::InsufficientBalance)?;
         env.storage().instance().set(&DataKey::Balance, &updated);
 
         let epoch: u32 = env.storage().instance().get(&DataKey::Epoch).unwrap_or(0);

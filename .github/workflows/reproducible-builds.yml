@@ -33,14 +33,14 @@ jobs:
           mkdir -p /tmp/build1
           docker run --rm -v "$PWD:/workspace" accesslayer-release:ci --package creator-keys --out-dir /workspace/dist-1
           cp -r dist-1/* /tmp/build1/
-          rm -rf dist-1 target/wasm32v1-none/release
+          sudo rm -rf dist-1 target/wasm32v1-none/release
 
       - name: Second clean container build
         run: |
           mkdir -p /tmp/build2
           docker run --rm -v "$PWD:/workspace" accesslayer-release:ci --package creator-keys --out-dir /workspace/dist-2
           cp -r dist-2/* /tmp/build2/
-          rm -rf dist-2
+          sudo rm -rf dist-2
 
       - name: Compare WASM hashes across clean builds
         run: |

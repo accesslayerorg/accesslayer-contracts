@@ -65,7 +65,6 @@ fn failed_later_quote_leaves_no_batch_event_or_contract_state() {
             },
         );
     }
-    let existing_events = env.events().all().len();
     let legs = Vec::from_array(
         &env,
         [item(&env, &first, 1, 10_000), item(&env, &second, 100, 0)],
@@ -75,7 +74,7 @@ fn failed_later_quote_leaves_no_batch_event_or_contract_state() {
         client.try_batch_swap(&caller, &legs),
         Err(Ok(Error::SlippageExceeded))
     );
-    assert_eq!(env.events().all().len(), existing_events);
+    assert_eq!(env.events().all().len(), 0);
     assert_eq!(client.get_batch_quote(&legs).len(), 2);
 }
 
@@ -134,4 +133,55 @@ fn maximum_supported_batch_size_is_quoteable() {
 
     assert_eq!(client.batch_swap(&caller, &legs).len(), 15);
     assert_eq!(env.events().all().len(), 1);
+}
+
+#[test]
+fn quotes_match_batch_execution_and_market_overrides() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let id = env.register(BatchTradeContract, ());
+    let client = BatchTradeContractClient::new(&env, &id);
+    let caller = Address::generate(&env);
+    let key = Address::generate(&env);
+    client.set_market(
+        &key,
+        &KeyMarket {
+            buy_price: 2_000_000,
+            sell_price: 1_000_000,
+            liquidity: 1_000_000,
+            fee_bps: 100,
+        },
+    );
+    let items = soroban_sdk::vec![&env, item(&env, &key, 100_000, 1_000)];
+    let quote = client.get_batch_quote(&items).get(0).unwrap();
+    assert_eq!(quote.output, 199_000);
+    assert_eq!(client.batch_swap(&caller, &items).get(0).unwrap(), quote);
+}
+
+#[test]
+fn invalid_amounts_and_slippage_are_rejected() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let id = env.register(BatchTradeContract, ());
+    let client = BatchTradeContractClient::new(&env, &id);
+    let key = Address::generate(&env);
+    client.set_market(
+        &key,
+        &KeyMarket {
+            buy_price: 1_000_000,
+            sell_price: 1_000_000,
+            liquidity: 1_000,
+            fee_bps: 0,
+        },
+    );
+    let zero = soroban_sdk::vec![&env, item(&env, &key, 0, 10_000)];
+    assert_eq!(
+        client.try_get_batch_quote(&zero),
+        Err(Ok(Error::InvalidAmount))
+    );
+    let too_slippy = soroban_sdk::vec![&env, item(&env, &key, 100_000, 0)];
+    assert_eq!(
+        client.try_batch_swap(&Address::generate(&env), &too_slippy),
+        Err(Ok(Error::SlippageExceeded))
+    );
 }

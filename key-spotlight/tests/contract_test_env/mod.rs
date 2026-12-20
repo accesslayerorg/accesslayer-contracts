@@ -2,7 +2,10 @@
 #![allow(dead_code)]
 
 use key_spotlight::{KeySpotlightContract, KeySpotlightContractClient, SECS_PER_DAY};
-use soroban_sdk::{testutils::Address as _, Address, Env};
+use soroban_sdk::{
+    testutils::{Address as _, Ledger},
+    Address, Env,
+};
 
 /// Stable future offset used when constructing bid start times.
 /// Far enough ahead that `start_time > now` always holds at test setup.

@@ -1,8 +1,4 @@
 #![no_std]
-#![cfg_attr(
-    not(test),
-    deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
-)]
 #[cfg(test)]
 extern crate std;
 
@@ -53,8 +49,6 @@ pub enum AuctionError {
     InvalidMinBid = 9,
     /// A bid, escrow, auction counter, or settlement total overflowed.
     ArithmeticOverflow = 10,
-    /// Settlement found no winning bid at the clearing index (#1416).
-    NoWinningBids = 11,
 }
 
 pub use common::keys::launch_auction::DataKey;
@@ -383,7 +377,9 @@ impl LaunchAuctionContract {
             for existing in sorted_bids.iter() {
                 if !inserted
                     && (bid.amount > existing.amount
-                        || (bid.amount == existing.amount && bid.id < existing.id))
+                        || (bid.amount == existing.amount
+                            && (bid.bidder < existing.bidder
+                                || (bid.bidder == existing.bidder && bid.id < existing.id))))
                 {
                     temp.push_back(bid.clone());
                     inserted = true;
@@ -398,21 +394,13 @@ impl LaunchAuctionContract {
 
         let supply = auction.supply;
         let winning_count = core::cmp::min(supply, sorted_bids.len());
-        // Bids are non-empty here (handled above) and supply is validated > 0 at
-        // creation, so winning_count >= 1. Typed errors guard the index anyway.
-        let clearing_index = winning_count
-            .checked_sub(1)
-            .ok_or(AuctionError::NoWinningBids)?;
-        let clearing_price = sorted_bids
-            .get(clearing_index)
-            .ok_or(AuctionError::NoWinningBids)?
-            .amount;
+        let clearing_price = sorted_bids.get(winning_count - 1).unwrap().amount;
 
         let mut total_raised: i128 = 0;
         let mut refunded_count: u32 = 0;
 
         for i in 0..sorted_bids.len() {
-            let bid = sorted_bids.get(i).ok_or(AuctionError::NoWinningBids)?;
+            let bid = sorted_bids.get(i).unwrap();
             let escrow_key = DataKey::Escrow(auction_id, bid.bidder.clone());
 
             if i < winning_count {

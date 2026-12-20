@@ -1,6 +1,6 @@
 #![no_std]
 
-use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Address, Env, Symbol};
+use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Address, Env};
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
@@ -13,6 +13,9 @@ pub enum ReserveError {
     InsufficientReserve = 5,
     ExceedsDeploymentCap = 6,
 }
+
+pub mod events;
+pub use events::*;
 
 #[derive(Clone)]
 #[contracttype]
@@ -34,6 +37,13 @@ impl ReserveContract {
         }
 
         env.storage().instance().set(&DataKey::Admin, &admin);
+        env.events().publish(
+            (RESERVE_INIT_EVENT_NAME, admin.clone()),
+            ReserveInitializedEvent {
+                admin,
+                ledger: env.ledger().sequence(),
+            },
+        );
         Ok(())
     }
 
@@ -63,8 +73,14 @@ impl ReserveContract {
         env.storage()
             .instance()
             .set(&DataKey::TotalReserve, &(total + accrued));
-        env.events()
-            .publish((Symbol::new(&env, "ReserveAccrued"), key_id), accrued);
+        env.events().publish(
+            (RESERVE_ACCRUED_EVENT_NAME, key_id.clone()),
+            ReserveAccruedEvent {
+                key_id,
+                accrued,
+                new_balance: balance,
+            },
+        );
 
         Ok(accrued)
     }
@@ -101,8 +117,14 @@ impl ReserveContract {
         env.storage()
             .instance()
             .set(&DataKey::TotalReserve, &(total - amount));
-        env.events()
-            .publish((Symbol::new(&env, "ReserveDeployed"), key_id), amount);
+        env.events().publish(
+            (RESERVE_DEPLOYED_EVENT_NAME, key_id.clone()),
+            ReserveDeployedEvent {
+                key_id,
+                amount,
+                new_balance: balance - amount,
+            },
+        );
 
         Ok(())
     }
@@ -122,6 +144,14 @@ impl ReserveContract {
             return Err(ReserveError::NotPositiveAmount);
         }
         env.storage().instance().set(&DataKey::Liabilities, &amount);
+        env.events().publish(
+            (LIABILITIES_SET_EVENT_NAME, admin.clone()),
+            LiabilitiesSetEvent {
+                admin,
+                amount,
+                ledger: env.ledger().sequence(),
+            },
+        );
         Ok(())
     }
 

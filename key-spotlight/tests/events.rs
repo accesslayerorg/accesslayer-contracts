@@ -4,7 +4,7 @@ mod contract_test_env;
 
 use contract_test_env::{
     advance_time, future_start, place_default_bid, setup_full, test_env_with_auths, DEFAULT_BID,
-    DEFAULT_DURATION_DAYS, FUTURE_OFFSET_SECS,
+    DEFAULT_DURATION_DAYS,
 };
 use key_spotlight::{
     day_floor,
@@ -12,12 +12,24 @@ use key_spotlight::{
         SpotlightAwardedEvent, SpotlightBidPlacedEvent, SPOTLIGHT_AWARDED_NAME,
         SPOTLIGHT_BID_PLACED_NAME,
     },
-    SECS_PER_DAY,
 };
 use soroban_sdk::{
     testutils::{Address as _, Events as _},
-    IntoVal,
+    IntoVal, Symbol, TryFromVal,
 };
+
+fn event_count(env: &soroban_sdk::Env, name: Symbol) -> usize {
+    env.events()
+        .all()
+        .iter()
+        .filter(|(_, topics, _)| {
+            topics
+                .get(0)
+                .map(|t| Symbol::try_from_val(env, &t).ok() == Some(name.clone()))
+                .unwrap_or(false)
+        })
+        .count()
+}
 
 fn jump_to_slot(env: &soroban_sdk::Env, slot_id: u64) {
     let now = env.ledger().timestamp();
@@ -32,18 +44,10 @@ fn test_spotlight_bid_placed_event_emitted() {
     let (client, _, _, _) = setup_full(&env);
     let (_, _slot_id) = place_default_bid(&env, &client);
 
-    let events = env.events().all();
-    let matching: soroban_sdk::Vec<_> = events
-        .iter()
-        .filter(|(_, topics, _)| {
-            topics
-                .get(0)
-                .map(|t| t == SPOTLIGHT_BID_PLACED_NAME.into_val(&env))
-                .unwrap_or(false)
-        })
-        .collect();
-
-    assert!(!matching.is_empty(), "SpotlightBidPlaced must be emitted");
+    assert!(
+        event_count(&env, SPOTLIGHT_BID_PLACED_NAME) > 0,
+        "SpotlightBidPlaced must be emitted"
+    );
 }
 
 #[test]
@@ -81,18 +85,10 @@ fn test_spotlight_awarded_event_emitted_on_finalise() {
     jump_to_slot(&env, slot_id);
     client.finalise_slot(&slot_id);
 
-    let events = env.events().all();
-    let matching: soroban_sdk::Vec<_> = events
-        .iter()
-        .filter(|(_, topics, _)| {
-            topics
-                .get(0)
-                .map(|t| t == SPOTLIGHT_AWARDED_NAME.into_val(&env))
-                .unwrap_or(false)
-        })
-        .collect();
-
-    assert!(!matching.is_empty(), "SpotlightAwarded must be emitted");
+    assert!(
+        event_count(&env, SPOTLIGHT_AWARDED_NAME) > 0,
+        "SpotlightAwarded must be emitted"
+    );
 }
 
 #[test]
@@ -123,34 +119,17 @@ fn test_spotlight_awarded_not_emitted_twice_on_idempotent_finalise() {
     jump_to_slot(&env, slot_id);
     client.finalise_slot(&slot_id);
 
-    let count_after_first = env
-        .events()
-        .all()
-        .iter()
-        .filter(|(_, topics, _)| {
-            topics
-                .get(0)
-                .map(|t| t == SPOTLIGHT_AWARDED_NAME.into_val(&env))
-                .unwrap_or(false)
-        })
-        .count();
+    assert_eq!(
+        event_count(&env, SPOTLIGHT_AWARDED_NAME),
+        1,
+        "SpotlightAwarded must be emitted on finalise"
+    );
 
     client.finalise_slot(&slot_id); // idempotent second call
 
-    let count_after_second = env
-        .events()
-        .all()
-        .iter()
-        .filter(|(_, topics, _)| {
-            topics
-                .get(0)
-                .map(|t| t == SPOTLIGHT_AWARDED_NAME.into_val(&env))
-                .unwrap_or(false)
-        })
-        .count();
-
     assert_eq!(
-        count_after_first, count_after_second,
+        event_count(&env, SPOTLIGHT_AWARDED_NAME),
+        0,
         "SpotlightAwarded must not be emitted again on idempotent finalise"
     );
 }
