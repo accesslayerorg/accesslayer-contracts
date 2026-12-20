@@ -188,11 +188,30 @@ Returns the number of keys `wallet` holds for `creator`.
 
 ### `get_holder_registry(key_id: Address) → Vec<Address>`
 
-Returns the append-only list of wallet addresses that have held keys for `key_id`.
-An address remains in the list after its balance reaches zero, and subsequent
-purchases or transfers do not add duplicate entries. Keys without a registry
-return an empty vector. Reads of an existing registry extend its persistent
-storage TTL.
+Returns the append-only list of wallet addresses that have held keys for `key_id`
+in exact insertion order. An address remains in the registry after its balance
+reaches zero, and subsequent purchases or transfers do not add duplicate entries.
+Keys without recorded holders return an empty vector. Reads of existing entries
+extend their persistent storage TTL.
+
+For large registries, prefer the indexed O(1) and bounded-range views below.
+
+### `get_holder_registry_count(key_id: Address) → u32`
+
+Returns the total number of wallets recorded in `key_id`'s append-only holder
+registry in O(1).
+
+### `get_holder_registry_at(key_id: Address, index: u32) → Option<Address>`
+
+Returns the wallet address at 0-based insertion `index` in `key_id`'s holder
+registry in O(1), or `None` if `index` is out of bounds.
+
+### `get_holder_registry_range(key_id: Address, start: u32, limit: u32) → Result<Vec<Address>, ContractError>`
+
+Returns up to `limit` wallet addresses starting at 0-based `start` in exact
+insertion order (`1 <= limit <= MAX_HOLDER_REGISTRY_BATCH_SIZE`, returning
+`BatchSizeExceeded` otherwise). Intended for paginated views, dividend snapshots,
+and bounded-batch maintenance.
 
 ---
 

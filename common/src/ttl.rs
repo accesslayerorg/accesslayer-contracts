@@ -1,8 +1,4 @@
-//! Centralized Soroban storage TTL policies and bump helpers.
-//!
-//! Defines threshold, extension window, and maximum bump limits per storage
-//! class and critical entry type, plus a shared `ExpiryEntry` view struct
-//! for monitoring entries nearing expiry.
+//! Shared storage-retention policy for contract records.
 
 /// Refresh records before they approach archival.
 pub const PERSISTENT_TTL_THRESHOLD: u32 = 100_000;
@@ -12,6 +8,11 @@ pub const PERSISTENT_TTL_EXTEND_TO: u32 = 518_400;
 pub const INSTANCE_TTL_THRESHOLD: u32 = 100_000;
 /// Target lifetime for instance configuration.
 pub const INSTANCE_TTL_EXTEND_TO: u32 = 518_400;
+// Centralized Soroban storage TTL policies and bump helpers.
+//
+// Defines threshold, extension window, and maximum bump limits per storage
+// class and critical entry type, plus a shared `ExpiryEntry` view struct
+// for monitoring entries nearing expiry.
 
 use soroban_sdk::{contracttype, Address, Env, IntoVal, Symbol, Val};
 

@@ -1,7 +1,9 @@
 #![no_std]
 
 use common::{FeeReceiverClient, FeeSplit};
-use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Address, Env, Symbol};
+use soroban_sdk::{
+    contract, contracterror, contractimpl, contracttype, symbol_short, Address, Env, Symbol,
+};
 
 #[contracttype]
 #[derive(Clone)]
@@ -26,6 +28,25 @@ pub enum FeeError {
     InvalidAmount = 4,
     ArithmeticOverflow = 5,
     Deprecated = 6,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProtocolFeeInitializedEvent {
+    pub admin: Address,
+    pub swap_contract: Address,
+    pub treasury: Address,
+    pub lp_pool: Address,
+    pub staking_pool: Address,
+    pub default_split: FeeSplit,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FeeSplitUpdatedEvent {
+    pub caller: Address,
+    pub old_split: FeeSplit,
+    pub new_split: FeeSplit,
 }
 
 #[contract]
@@ -73,12 +94,24 @@ impl ProtocolFeeContract {
         env.storage()
             .instance()
             .set(&DataKey::StakingPool, &staking_pool);
-        env.storage().instance().set(
-            &DataKey::Split,
-            &FeeSplit {
-                treasury_bps: 5_000,
-                lp_bps: 2_500,
-                staking_bps: 2_500,
+        let default_split = FeeSplit {
+            treasury_bps: 5_000,
+            lp_bps: 2_500,
+            staking_bps: 2_500,
+        };
+        env.storage()
+            .instance()
+            .set(&DataKey::Split, &default_split);
+        common::events::publish_init(
+            &env,
+            &admin,
+            ProtocolFeeInitializedEvent {
+                admin: admin.clone(),
+                swap_contract,
+                treasury,
+                lp_pool,
+                staking_pool,
+                default_split,
             },
         );
         Ok(())
@@ -89,7 +122,26 @@ impl ProtocolFeeContract {
         if !validate_split(&split) {
             return Err(FeeError::InvalidSplit);
         }
+        let old_split: FeeSplit =
+            env.storage()
+                .instance()
+                .get(&DataKey::Split)
+                .unwrap_or(FeeSplit {
+                    treasury_bps: 5_000,
+                    lp_bps: 2_500,
+                    staking_bps: 2_500,
+                });
         env.storage().instance().set(&DataKey::Split, &split);
+        common::events::publish_config_change(
+            &env,
+            symbol_short!("split_upd"),
+            caller.clone(),
+            FeeSplitUpdatedEvent {
+                caller,
+                old_split,
+                new_split: split,
+            },
+        );
         Ok(())
     }
 
@@ -190,6 +242,12 @@ impl ProtocolFeeContract {
         if amount > 0 {
             env.storage().persistent().remove(&key);
             FeeReceiverClient::new(&env, &destination).receive_fee(&amount);
+            common::events::publish_event(
+                &env,
+                symbol_short!("withdrawn"),
+                destination.clone(),
+                amount,
+            );
         }
         Ok(amount)
     }
@@ -353,5 +411,93 @@ mod test {
         #[allow(deprecated)]
         let post_migration = client.try_collect_fee(&swapper, &key_id, &100);
         assert_eq!(post_migration, Err(Ok(FeeError::Deprecated)));
+    }
+
+    #[test]
+    fn emits_events_on_init_split_update_and_withdraw_and_none_on_failure() {
+        use super::{FeeSplitUpdatedEvent, ProtocolFeeInitializedEvent};
+        use soroban_sdk::{symbol_short, testutils::Events, Symbol, TryFromVal};
+
+        let env = Env::default();
+        env.mock_all_auths();
+        let admin = Address::generate(&env);
+        let swapper = Address::generate(&env);
+        let rogue = Address::generate(&env);
+        let treasury = env.register(MockReceiver, ());
+        let lp = env.register(MockReceiver, ());
+        let staking = env.register(MockReceiver, ());
+
+        let contract_id = env.register(ProtocolFeeContract, ());
+        let client = ProtocolFeeContractClient::new(&env, &contract_id);
+        client.initialize(&admin, &swapper, &treasury, &lp, &staking);
+
+        let init_events = env.events().all();
+        assert_eq!(init_events.len(), 1);
+        let (_, ti, di) = init_events.get(0).unwrap();
+        assert_eq!(
+            Symbol::try_from_val(&env, &ti.get(0).unwrap()),
+            Ok(symbol_short!("init"))
+        );
+        let init_payload = ProtocolFeeInitializedEvent::try_from_val(&env, &di).unwrap();
+        assert_eq!(init_payload.admin, admin);
+        assert_eq!(init_payload.default_split.treasury_bps, 5_000);
+
+        // Failed re-initialize emits no event.
+        assert_eq!(
+            client.try_initialize(&admin, &swapper, &treasury, &lp, &staking),
+            Err(Ok(FeeError::AlreadyInitialized))
+        );
+        assert_eq!(env.events().all().len(), 0);
+
+        // Valid set_split emits old & new split.
+        let new_split = FeeSplit {
+            treasury_bps: 6_000,
+            lp_bps: 2_000,
+            staking_bps: 2_000,
+        };
+        client.set_split(&admin, &new_split);
+        let split_events = env.events().all();
+        assert_eq!(split_events.len(), 1);
+        let (_, ts, ds) = split_events.get(0).unwrap();
+        assert_eq!(
+            Symbol::try_from_val(&env, &ts.get(0).unwrap()),
+            Ok(symbol_short!("split_upd"))
+        );
+        let split_payload = FeeSplitUpdatedEvent::try_from_val(&env, &ds).unwrap();
+        assert_eq!(split_payload.old_split, init_payload.default_split);
+        assert_eq!(split_payload.new_split, new_split);
+
+        // Invalid split emits no event.
+        let bad_split = FeeSplit {
+            treasury_bps: 9_000,
+            lp_bps: 2_000,
+            staking_bps: 0,
+        };
+        assert_eq!(
+            client.try_set_split(&admin, &bad_split),
+            Err(Ok(FeeError::InvalidSplit))
+        );
+        assert_eq!(env.events().all().len(), 0);
+
+        // Collect fee then withdraw emits FeeCollected & withdrawn.
+        let key_id = Address::generate(&env);
+        #[allow(deprecated)]
+        client.collect_fee(&swapper, &key_id, &100);
+        let collect_events = env.events().all();
+        assert_eq!(collect_events.len(), 1);
+
+        assert_eq!(client.withdraw(&treasury), 60);
+        let withdraw_events = env.events().all();
+        assert_eq!(withdraw_events.len(), 1);
+        let (_, tw, dw) = withdraw_events.get(0).unwrap();
+        assert_eq!(
+            Symbol::try_from_val(&env, &tw.get(0).unwrap()),
+            Ok(symbol_short!("withdrawn"))
+        );
+        assert_eq!(i128::try_from_val(&env, &dw), Ok(60));
+
+        // Unauthorized withdraw emits no event.
+        assert_eq!(client.try_withdraw(&rogue), Err(Ok(FeeError::Unauthorized)));
+        assert_eq!(env.events().all().len(), 0);
     }
 }

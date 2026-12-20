@@ -244,6 +244,90 @@ Notes for indexers:
 - `reason` is the admin-supplied text stored in the freeze audit log; it is empty on the unfreeze event.
 - `timestamp` is the ledger timestamp in seconds, `ledger` the ledger sequence number.
 
+### Shared State-Change Helpers and Lifecycle Events (#1477)
+
+All eight target crates reuse `common::events` (`publish_init`, `publish_config_change`, `publish_mode_change`, `publish_pause_change`, `publish_event`, `publish_event_2`) with canonical symbols (`init`, `cfg_upd`, `mode_chg`, `pau_chg`). All state-changing entrypoints emit their event only after authorization, validation, storage writes, and token transfers succeed; failing invocations emit zero events. Configuration updates include both previous (`old_*`) and updated (`new_*`) values.
+
+#### `fee-discount-contract`
+
+| Event Name | Topics | Data Fields | Data Type |
+| :--- | :--- | :--- | :--- |
+| `init` | `(Symbol("init"), admin)` | `()` | `()` |
+| `tiers_upd` | `(Symbol("tiers_upd"), caller)` | `caller`, `old_tiers`, `new_tiers` | `struct TiersUpdatedEvent` |
+| `vol_rec` | `(Symbol("vol_rec"), wallet)` | `wallet`, `amount_added`, `old_amount`, `new_amount`, `old_tier`, `new_tier`, `discount_bps` | `struct VolumeRecordedEvent` |
+| `tier` | `(Symbol("tier"), wallet)` | `tier`, `discount_bps` | `struct Discount` |
+
+#### `protocol-fee-contract`
+
+| Event Name | Topics | Data Fields | Data Type |
+| :--- | :--- | :--- | :--- |
+| `init` | `(Symbol("init"), admin)` | `admin`, `swap_contract`, `treasury`, `lp_pool`, `staking_pool`, `default_split` | `struct ProtocolFeeInitializedEvent` |
+| `split_upd` | `(Symbol("split_upd"), caller)` | `caller`, `old_split`, `new_split` | `struct FeeSplitUpdatedEvent` |
+| `FeeCollected` | `(Symbol("FeeCollected"), key_id)` | `(amount, treasury_amount, lp_amount, staking_amount)` | tuple |
+| `withdrawn` | `(Symbol("withdrawn"), destination)` | `amount` | `i128` |
+| `MigratedToTreasury` | `(Symbol("MigratedToTreasury"), treasury_contract)` | `total` | `i128` |
+
+#### `safe-mode-contract`
+
+| Event Name | Topics | Data Fields | Data Type |
+| :--- | :--- | :--- | :--- |
+| `init` | `(Symbol("init"), admin)` | `Mode::Normal` | `enum Mode` |
+| `mode` | `(Symbol("mode"), admin)` | `(mode, reason)` | `(Mode, String)` |
+| `mode_chg` | `(Symbol("mode_chg"), admin)` | `admin`, `old_mode`, `new_mode`, `reason` | `struct ModeChangedEvent` |
+
+#### `sealed-launch-auction`
+
+| Event Name | Topics | Data Fields | Data Type |
+| :--- | :--- | :--- | :--- |
+| `auc_new` | `(Symbol("auc_new"), auction_id, creator)` | `auction_id`, `creator`, `key_id`, `supply`, `min_price`, `bid_end`, `reveal_end` | `struct AuctionCreatedEvent` |
+| `auc_bid` | `(Symbol("auc_bid"), auction_id, bidder)` | `auction_id`, `bidder`, `commitment`, `deposit` | `struct BidCommittedEvent` |
+| `auc_rev` | `(Symbol("auc_rev"), auction_id, bidder)` | `auction_id`, `bidder`, `price`, `quantity` | `struct BidRevealedEvent` |
+| `settled` | `(Symbol("settled"), auction_id)` | `(price, filled)` | `(i128, u32)` |
+
+#### `signed-quote-execution`
+
+| Event Name | Topics | Data Fields | Data Type |
+| :--- | :--- | :--- | :--- |
+| `init` | `(Symbol("init"), admin)` | `admin`, `payment_token`, `key_token`, `treasury`, `royalty_recipient`, `curve_oracle`, `protocol_fee_bps`, `royalty_bps`, `max_deviation_bps`, `window_ledgers` | `struct QuoteExecutionInitializedEvent` |
+| `qkey_upd` | `(Symbol("qkey_upd"), quoter)` | `admin`, `quoter`, `old_public_key`, `new_public_key` | `struct QuoterKeyUpdatedEvent` |
+| `q_appr` | `(Symbol("q_appr"), quoter)` | `admin`, `quoter`, `old_approved`, `old_max_notional`, `old_public_key`, `new_approved`, `new_max_notional`, `new_public_key` | `struct QuoterApprovedEvent` |
+| `q_rev` | `(Symbol("q_rev"), quoter)` | `admin`, `quoter`, `old_approved`, `new_approved`, `max_notional` | `struct QuoterRevokedEvent` |
+| `inv_dep` | `(Symbol("inv_dep"), quoter, key_id)` | `quoter`, `key_id`, `keys_delta`, `payment_delta`, `new_keys`, `new_payment` | `struct QuoteInventoryUpdatedEvent` |
+| `inv_wdr` | `(Symbol("inv_wdr"), quoter, key_id)` | `quoter`, `key_id`, `keys_delta`, `payment_delta`, `new_keys`, `new_payment` | `struct QuoteInventoryUpdatedEvent` |
+| `quote_executed` | `(Symbol("quote_executed"), quoter, taker)` | `side`, `price`, `quantity`, `notional`, `protocol_fee`, `royalty_fee` | `struct QuoteExecutedEvent` |
+
+#### `treasury-diversification`
+
+| Event Name | Topics | Data Fields | Data Type |
+| :--- | :--- | :--- | :--- |
+| `init` | `(Symbol("init"), governor)` | `governor`, `keeper`, `timelock_delay` | `struct DiversificationInitializedEvent` |
+| `targets_set` | `("targets_set",)` | `targets` | `Vec<Target>` |
+| `tgt_prop` | `(Symbol("tgt_prop"), governor)` | `governor`, `old_targets`, `old_pending_targets`, `new_targets`, `execute_after` | `struct TargetsProposedEvent` |
+| `tgt_app` | `(Symbol("tgt_app"), Symbol("targets"))` | `old_targets`, `new_targets` | `struct TargetsAppliedEvent` |
+| `rte_upd` | `(Symbol("rte_upd"), governor)` | `governor`, `old_routes`, `new_routes` | `struct RoutesUpdatedEvent` |
+| `cap_upd` | `(Symbol("cap_upd"), governor)` | `governor`, `old_caps`, `new_caps` | `struct CapsUpdatedEvent` |
+| `swaps_paused` | `("swaps_paused",)` | `()` | `()` |
+| `pau_chg` | `(Symbol("pau_chg"), governor)` | `(old_paused, new_paused)` | `(bool, bool)` |
+| `swap_executed` | `("swap_executed", from_asset, to_asset, amount_in)` | `amount_out` | `i128` |
+
+#### `twap-oracle-contract`
+
+| Event Name | Topics | Data Fields | Data Type |
+| :--- | :--- | :--- | :--- |
+| `init` | `(Symbol("init"), admin)` | `()` | `()` |
+| `admin_upd` | `(Symbol("admin_upd"), caller)` | `caller`, `old_admin`, `new_admin` | `struct TwapAdminUpdatedEvent` |
+| `cfg_upd` | `(Symbol("cfg_upd"), key_id)` | `admin`, `key_id`, `old_config`, `new_config` | `struct TwapConfigUpdatedEvent` |
+| `TWAPUpdated` | `(Symbol("TWAPUpdated"), key_id)` | `key_id`, `price`, `cumulative_price_time`, `timestamp` | `struct TwapUpdatedEvent` |
+
+#### `dividend-contract`
+
+| Event Name | Topics | Data Fields | Data Type |
+| :--- | :--- | :--- | :--- |
+| `init` | `(Symbol("init"), admin)` | `admin`, `creator_keys_contract` | `struct DividendInitializedEvent` |
+| `div_snap` | `(Symbol("div_snap"), key_id, snapshot_id)` | `snapshot_id`, `key_id`, `creator`, `total_supply`, `holder_count`, `snapshot_ledger` | `struct DividendSnapshotCreatedEvent` |
+| `div_fund` | `(Symbol("div_fund"), key_id, snapshot_id)` | `snapshot_id`, `key_id`, `funder`, `amount`, `total_funded` | `struct DividendFundedEvent` |
+| `div_claim` | `(Symbol("div_claim"), snapshot_id, holder)` | `snapshot_id`, `holder`, `amount` | `struct DividendClaimedEvent` |
+
 ## Data Type Inconsistency
 While the general preference is for `struct` payloads (like `register`), some high-frequency events like `buy` and `sell` use `tuples` for gas efficiency. Indexers should check the `contracttype` encoding to distinguish between map-based structs and array-based tuples.
 

@@ -662,3 +662,31 @@ fn test_views_return_defaults_for_unknown_snapshot() {
         Err(Ok(DividendError::SnapshotNotFound))
     );
 }
+
+#[test]
+fn test_initialize_emits_event_and_failures_emit_none() {
+    use soroban_sdk::symbol_short;
+
+    let f = setup();
+    // Attempt duplicate initialization -> AlreadyInitialized, emits no events.
+    assert_eq!(
+        f.dividend.try_initialize(&f.admin, &f.keys.address),
+        Err(Ok(DividendError::AlreadyInitialized))
+    );
+    assert_eq!(f.env.events().all().len(), 0);
+
+    // Fresh contract initialization emits `init` with DividendInitializedEvent.
+    let fresh_id = f.env.register(DividendDistributionContract, ());
+    let fresh = DividendDistributionContractClient::new(&f.env, &fresh_id);
+    fresh.initialize(&f.admin, &f.keys.address);
+    let events = f.env.events().all();
+    assert_eq!(events.len(), 1);
+    let (_, topics, data) = events.get(0).unwrap();
+    assert_eq!(
+        Symbol::try_from_val(&f.env, &topics.get(0).unwrap()),
+        Ok(symbol_short!("init"))
+    );
+    let payload = crate::DividendInitializedEvent::try_from_val(&f.env, &data).unwrap();
+    assert_eq!(payload.admin, f.admin);
+    assert_eq!(payload.creator_keys_contract, f.keys.address);
+}

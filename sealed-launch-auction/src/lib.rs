@@ -1,5 +1,7 @@
 #![no_std]
-use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Address, Bytes, Env, Vec};
+use soroban_sdk::{
+    contract, contracterror, contractimpl, contracttype, symbol_short, Address, Bytes, Env, Vec,
+};
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 #[repr(u32)]
@@ -40,6 +42,36 @@ use common::keys::sealed_launch_auction::Key;
 
 /// Version of sealed-auction ordering, allocation, and clearing-price rules.
 pub const AUCTION_RULE_VERSION: u32 = 2;
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AuctionCreatedEvent {
+    pub auction_id: u32,
+    pub creator: Address,
+    pub key_id: Address,
+    pub supply: u32,
+    pub min_price: i128,
+    pub bid_end: u32,
+    pub reveal_end: u32,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BidCommittedEvent {
+    pub auction_id: u32,
+    pub bidder: Address,
+    pub commitment: Bytes,
+    pub deposit: i128,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BidRevealedEvent {
+    pub auction_id: u32,
+    pub bidder: Address,
+    pub price: i128,
+    pub quantity: u32,
+}
 
 #[contract]
 pub struct SealedLaunchAuction;
@@ -96,8 +128,8 @@ impl SealedLaunchAuction {
         e.storage().persistent().set(
             &Key::Auction(id),
             &Auction {
-                creator,
-                key_id,
+                creator: creator.clone(),
+                key_id: key_id.clone(),
                 supply,
                 min_price,
                 bid_end,
@@ -110,6 +142,21 @@ impl SealedLaunchAuction {
         e.storage()
             .persistent()
             .set(&Key::Bids(id), &Vec::<Bid>::new(&e));
+        common::events::publish_event_2(
+            &e,
+            symbol_short!("auc_new"),
+            id,
+            creator.clone(),
+            AuctionCreatedEvent {
+                auction_id: id,
+                creator,
+                key_id,
+                supply,
+                min_price,
+                bid_end,
+                reveal_end,
+            },
+        );
         Ok(id)
     }
     pub fn bid(
@@ -134,14 +181,26 @@ impl SealedLaunchAuction {
             .get::<Key, Vec<Bid>>(&Key::Bids(auction_id))
             .unwrap_or_else(|| Vec::new(&e));
         bids.push_back(Bid {
-            bidder,
-            commitment,
+            bidder: bidder.clone(),
+            commitment: commitment.clone(),
             deposit,
             price: 0,
             quantity: 0,
             revealed: false,
         });
         e.storage().persistent().set(&Key::Bids(auction_id), &bids);
+        common::events::publish_event_2(
+            &e,
+            symbol_short!("auc_bid"),
+            auction_id,
+            bidder.clone(),
+            BidCommittedEvent {
+                auction_id,
+                bidder,
+                commitment,
+                deposit,
+            },
+        );
         Ok(())
     }
     pub fn reveal(
@@ -198,6 +257,18 @@ impl SealedLaunchAuction {
             return Err(Error::BidNotFound);
         }
         e.storage().persistent().set(&Key::Bids(auction_id), &bids);
+        common::events::publish_event_2(
+            &e,
+            symbol_short!("auc_rev"),
+            auction_id,
+            bidder.clone(),
+            BidRevealedEvent {
+                auction_id,
+                bidder,
+                price,
+                quantity,
+            },
+        );
         Ok(())
     }
     pub fn settle(e: Env, auction_id: u32) -> Result<i128, Error> {

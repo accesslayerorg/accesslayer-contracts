@@ -1,5 +1,7 @@
 #![no_std]
-use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Address, Env, Vec};
+use soroban_sdk::{
+    contract, contracterror, contractimpl, contracttype, symbol_short, Address, Env, Vec,
+};
 
 const WINDOW: u64 = 30 * 24 * 60 * 60;
 #[contracterror]
@@ -31,6 +33,24 @@ struct Volume {
     started_at: u64,
     tier: u32,
 }
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TiersUpdatedEvent {
+    pub caller: Address,
+    pub old_tiers: Vec<Tier>,
+    pub new_tiers: Vec<Tier>,
+}
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct VolumeRecordedEvent {
+    pub wallet: Address,
+    pub amount_added: i128,
+    pub old_amount: i128,
+    pub new_amount: i128,
+    pub old_tier: u32,
+    pub new_tier: u32,
+    pub discount_bps: u32,
+}
 #[contract]
 pub struct FeeDiscountContract;
 
@@ -47,6 +67,7 @@ impl FeeDiscountContract {
         e.storage()
             .instance()
             .set(&Key::Tiers, &Vec::<Tier>::new(&e));
+        common::events::publish_init(&e, &admin, ());
         Ok(())
     }
     pub fn set_tiers(e: Env, caller: Address, tiers: Vec<Tier>) -> Result<(), Error> {
@@ -66,7 +87,22 @@ impl FeeDiscountContract {
             }
             last = t.threshold;
         }
+        let old_tiers = e
+            .storage()
+            .instance()
+            .get::<Key, Vec<Tier>>(&Key::Tiers)
+            .unwrap_or_else(|| Vec::new(&e));
         e.storage().instance().set(&Key::Tiers, &tiers);
+        common::events::publish_config_change(
+            &e,
+            symbol_short!("tiers_upd"),
+            caller.clone(),
+            TiersUpdatedEvent {
+                caller,
+                old_tiers,
+                new_tiers: tiers,
+            },
+        );
         Ok(())
     }
     pub fn record_volume(e: Env, wallet: Address, amount: i128) -> Result<Discount, Error> {
@@ -84,6 +120,8 @@ impl FeeDiscountContract {
             started_at: now,
             tier: 0,
         });
+        let old_amount = v.amount;
+        let old_tier = v.tier;
         if now.saturating_sub(v.started_at) >= WINDOW {
             v = Volume {
                 amount: 0,
@@ -115,7 +153,23 @@ impl FeeDiscountContract {
             );
             v.tier = tier;
         }
-        e.storage().persistent().set(&Key::Volume(wallet), &v);
+        e.storage()
+            .persistent()
+            .set(&Key::Volume(wallet.clone()), &v);
+        common::events::publish_event(
+            &e,
+            symbol_short!("vol_rec"),
+            wallet.clone(),
+            VolumeRecordedEvent {
+                wallet,
+                amount_added: amount,
+                old_amount,
+                new_amount: v.amount,
+                old_tier,
+                new_tier: tier,
+                discount_bps: bps,
+            },
+        );
         Ok(Discount {
             tier,
             discount_bps: bps,
