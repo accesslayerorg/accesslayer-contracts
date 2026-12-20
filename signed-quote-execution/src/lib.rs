@@ -35,8 +35,6 @@ pub const QUOTE_EXECUTED_EVENT: &str = "quote_executed";
 /// V2 adds the fee configuration version to the signed payload (#1390). Quotes signed
 /// under V1 no longer verify and must be re-signed.
 const DOMAIN_TAG: &[u8] = b"ACL_SIGNED_QUOTE_V2";
-/// Instance-storage key for the fee configuration version (#1390).
-const FEE_VERSION_KEY: &str = "fee_ver";
 const BPS_DENOMINATOR: i128 = 10_000;
 
 #[contracterror]
@@ -683,7 +681,7 @@ impl SignedQuoteExecutionContract {
         let instance = env.storage().instance();
         instance.set(&DataKey::ProtocolFeeBps, &protocol_fee_bps);
         instance.set(&DataKey::RoyaltyBps, &royalty_bps);
-        instance.set(&Symbol::new(&env, FEE_VERSION_KEY), &version);
+        instance.set(&DataKey::FeeVersion, &version);
         env.events().publish(
             (Symbol::new(&env, "fees_set"), version),
             (protocol_fee_bps, royalty_bps),
@@ -700,7 +698,7 @@ impl SignedQuoteExecutionContract {
     fn fee_version_of(env: &Env) -> u32 {
         env.storage()
             .instance()
-            .get(&Symbol::new(env, FEE_VERSION_KEY))
+            .get(&DataKey::FeeVersion)
             .unwrap_or(0)
     }
 
