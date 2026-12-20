@@ -2,6 +2,11 @@
 
 use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Address, Env, Symbol};
 
+/// Persistent role entries are kept alive for about 30 days at 5s ledgers and
+/// extended whenever they are read or written.
+pub const ROLE_TTL_THRESHOLD: u32 = 100_000;
+pub const ROLE_TTL_EXTEND_TO: u32 = 518_400;
+
 #[contracttype]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Role {
@@ -31,14 +36,38 @@ pub enum AccessControlError {
 #[contract]
 pub struct AccessControlContract;
 
+/// Role grants are per-account, so they live in persistent storage. Instance
+/// storage only holds the bounded admin address.
+///
+/// Reads prefer the persistent entry and fall back to a legacy instance entry
+/// written before this migration, so existing grants keep working.
+fn role_granted(env: &Env, key: &DataKey) -> bool {
+    if let Some(granted) = env.storage().persistent().get::<_, bool>(key) {
+        env.storage()
+            .persistent()
+            .extend_ttl(key, ROLE_TTL_THRESHOLD, ROLE_TTL_EXTEND_TO);
+        return granted;
+    }
+    env.storage().instance().get(key).unwrap_or(false)
+}
+
+fn set_role(env: &Env, key: &DataKey) {
+    env.storage().persistent().set(key, &true);
+    env.storage()
+        .persistent()
+        .extend_ttl(key, ROLE_TTL_THRESHOLD, ROLE_TTL_EXTEND_TO);
+    // Drop any legacy instance copy so the entry is stored in one place.
+    env.storage().instance().remove(key);
+}
+
+fn clear_role(env: &Env, key: &DataKey) {
+    env.storage().persistent().remove(key);
+    env.storage().instance().remove(key);
+}
+
 fn require_admin(env: &Env, caller: &Address) -> Result<(), AccessControlError> {
     caller.require_auth();
-    if !env
-        .storage()
-        .instance()
-        .get(&DataKey::Role(caller.clone(), Role::Admin))
-        .unwrap_or(false)
-    {
+    if !role_granted(env, &DataKey::Role(caller.clone(), Role::Admin)) {
         return Err(AccessControlError::Unauthorized);
     }
     Ok(())
@@ -54,9 +83,7 @@ impl AccessControlContract {
         }
         admin.require_auth();
         env.storage().instance().set(&DataKey::Admin, &admin);
-        env.storage()
-            .instance()
-            .set(&DataKey::Role(admin.clone(), Role::Admin), &true);
+        set_role(&env, &DataKey::Role(admin.clone(), Role::Admin));
         env.events().publish(
             (Symbol::new(&env, "RoleGranted"), admin.clone()),
             Role::Admin,
@@ -72,8 +99,8 @@ impl AccessControlContract {
     ) -> Result<(), AccessControlError> {
         require_admin(&env, &caller)?;
         let key = DataKey::Role(account.clone(), role);
-        if !env.storage().instance().get(&key).unwrap_or(false) {
-            env.storage().instance().set(&key, &true);
+        if !role_granted(&env, &key) {
+            set_role(&env, &key);
             env.events()
                 .publish((Symbol::new(&env, "RoleGranted"), account), role);
         }
@@ -88,8 +115,8 @@ impl AccessControlContract {
     ) -> Result<(), AccessControlError> {
         require_admin(&env, &caller)?;
         let key = DataKey::Role(account.clone(), role);
-        if env.storage().instance().get(&key).unwrap_or(false) {
-            env.storage().instance().remove(&key);
+        if role_granted(&env, &key) {
+            clear_role(&env, &key);
             env.events()
                 .publish((Symbol::new(&env, "RoleRevoked"), account), role);
         }
@@ -97,10 +124,7 @@ impl AccessControlContract {
     }
 
     pub fn has_role(env: Env, account: Address, role: Role) -> bool {
-        env.storage()
-            .instance()
-            .get(&DataKey::Role(account, role))
-            .unwrap_or(false)
+        role_granted(&env, &DataKey::Role(account, role))
     }
 
     pub fn get_admin(env: Env) -> Result<Address, AccessControlError> {
@@ -156,5 +180,45 @@ mod test {
             client.try_grant_role(&user, &target, &Role::Pauser),
             Err(Ok(AccessControlError::Unauthorized))
         );
+    }
+
+    #[test]
+    fn many_grants_leave_admin_role_readable_from_instance() {
+        let env = Env::default();
+        let admin = Address::generate(&env);
+        let contract_id = env.register(AccessControlContract, ());
+        let client = AccessControlContractClient::new(&env, &contract_id);
+        env.mock_all_auths();
+        client.initialize(&admin);
+        for _ in 0..50 {
+            let user = Address::generate(&env);
+            client.grant_role(&admin, &user, &Role::Operator);
+            assert!(client.has_role(&user, &Role::Operator));
+        }
+        // The admin role entry was written by initialize and is still in instance storage.
+        let instance_entries = env.as_contract(&contract_id, || {
+            env.storage().instance().get::<_, bool>(&super::DataKey::Role(admin.clone(), Role::Admin))
+        });
+        assert_eq!(instance_entries, Some(true));
+    }
+
+    #[test]
+    fn legacy_instance_grant_is_readable_and_revocable() {
+        let env = Env::default();
+        let admin = Address::generate(&env);
+        let user = Address::generate(&env);
+        let contract_id = env.register(AccessControlContract, ());
+        let client = AccessControlContractClient::new(&env, &contract_id);
+        env.mock_all_auths();
+        client.initialize(&admin);
+        // Simulate a grant written before the migration.
+        env.as_contract(&contract_id, || {
+            env.storage()
+                .instance()
+                .set(&super::DataKey::Role(user.clone(), Role::Pauser), &true);
+        });
+        assert!(client.has_role(&user, &Role::Pauser));
+        client.revoke_role(&admin, &user, &Role::Pauser);
+        assert!(!client.has_role(&user, &Role::Pauser));
     }
 }

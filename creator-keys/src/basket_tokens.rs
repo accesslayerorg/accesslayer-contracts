@@ -1,9 +1,36 @@
 use soroban_sdk::{contracttype, Address, Env, Symbol, Vec};
 
+use crate::growing_storage::GrowingStorage;
+
 use crate::ContractError;
 
 pub const MAX_CONSTITUENTS: u32 = 20;
 pub const BPS_SCALE: i128 = 10_000;
+
+/// Per-depositor basket unit balances are kept in persistent storage (one entry
+/// per depositor per basket). Instance storage holds only the basket definitions.
+pub const UNITS_TTL_THRESHOLD: u32 = 100_000;
+pub const UNITS_TTL_EXTEND_TO: u32 = 518_400;
+
+/// Reads the unit balance, falling back to a legacy instance entry written
+/// before units moved to persistent storage.
+fn read_units(env: &Env, key: &BasketKey) -> i128 {
+    if let Some(units) = env.storage().persistent().get::<_, i128>(key) {
+        env.storage()
+            .persistent()
+            .extend_ttl(key, UNITS_TTL_THRESHOLD, UNITS_TTL_EXTEND_TO);
+        return units;
+    }
+    env.growing().get(key).unwrap_or(0)
+}
+
+fn write_units(env: &Env, key: &BasketKey, units: i128) {
+    env.storage().persistent().set(key, &units);
+    env.storage()
+        .persistent()
+        .extend_ttl(key, UNITS_TTL_THRESHOLD, UNITS_TTL_EXTEND_TO);
+    env.growing().remove(key);
+}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[contracttype]
@@ -44,9 +71,7 @@ pub fn create_basket(
     if sum != BPS_SCALE {
         return Err(ContractError::InvalidWeights);
     }
-    let basket_id: u32 = env
-        .storage()
-        .instance()
+    let basket_id: u32 = env.growing()
         .get(&Symbol::new(env, "basket_next"))
         .unwrap_or(1);
     let basket = Basket {
@@ -60,11 +85,9 @@ pub fn create_basket(
         last_rebalance_ledger: env.ledger().sequence(),
         total_units: 0,
     };
-    env.storage()
-        .instance()
+    env.growing()
         .set(&BasketKey::Basket(basket_id), &basket);
-    env.storage()
-        .instance()
+    env.growing()
         .set(&Symbol::new(env, "basket_next"), &(basket_id + 1));
     env.events()
         .publish((Symbol::new(env, "basket_created"), basket_id), ());
@@ -81,9 +104,7 @@ pub fn mint(
     if units <= 0 {
         return Err(ContractError::NotPositiveAmount);
     }
-    let mut basket: Basket = env
-        .storage()
-        .instance()
+    let mut basket: Basket = env.growing()
         .get(&BasketKey::Basket(basket_id))
         .ok_or(ContractError::BasketNotFound)?;
     for i in 0..basket.keys.len() {
@@ -111,14 +132,13 @@ pub fn mint(
             .set(&balance_key, &(balance - amount as u32));
     }
     let units_key = BasketKey::Units(basket_id, depositor.clone());
-    let old: i128 = env.storage().instance().get(&units_key).unwrap_or(0);
-    env.storage().instance().set(&units_key, &(old + units));
+    let old = read_units(env, &units_key);
+    write_units(env, &units_key, old + units);
     basket.total_units = basket
         .total_units
         .checked_add(units)
         .ok_or(ContractError::Overflow)?;
-    env.storage()
-        .instance()
+    env.growing()
         .set(&BasketKey::Basket(basket_id), &basket);
     env.events().publish(
         (Symbol::new(env, "basket_minted"), basket_id),
@@ -138,13 +158,11 @@ pub fn redeem(
         return Err(ContractError::NotPositiveAmount);
     }
     let units_key = BasketKey::Units(basket_id, holder.clone());
-    let held: i128 = env.storage().instance().get(&units_key).unwrap_or(0);
+    let held = read_units(env, &units_key);
     if held < units {
         return Err(ContractError::InsufficientSupply);
     }
-    let mut basket: Basket = env
-        .storage()
-        .instance()
+    let mut basket: Basket = env.growing()
         .get(&BasketKey::Basket(basket_id))
         .ok_or(ContractError::BasketNotFound)?;
     for i in 0..basket.keys.len() {
@@ -156,10 +174,9 @@ pub fn redeem(
             .persistent()
             .set(&balance_key, &(balance.saturating_add(amount as u32)));
     }
-    env.storage().instance().set(&units_key, &(held - units));
+    write_units(env, &units_key, held - units);
     basket.total_units = basket.total_units.saturating_sub(units);
-    env.storage()
-        .instance()
+    env.growing()
         .set(&BasketKey::Basket(basket_id), &basket);
     env.events().publish(
         (Symbol::new(env, "basket_redeemed"), basket_id),

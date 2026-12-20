@@ -2,6 +2,8 @@ use soroban_sdk::{
     contract, contractimpl, contracttype, symbol_short, Address, Env, String, Symbol, Vec,
 };
 
+use crate::growing_storage::GrowingStorage;
+
 use crate::ContractError;
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -44,9 +46,7 @@ pub fn add_to_acl(
     let key = AclDataKey::Acl(contract_addr.clone());
     let list_key = AclDataKey::AclAddressList;
 
-    let mut address_list: Vec<Address> = env
-        .storage()
-        .instance()
+    let mut address_list: Vec<Address> = env.growing()
         .get(&list_key)
         .unwrap_or(Vec::new(env));
 
@@ -59,10 +59,10 @@ pub fn add_to_acl(
     }
     if !exists {
         address_list.push_back(contract_addr.clone());
-        env.storage().instance().set(&list_key, &address_list);
+        env.growing().set(&list_key, &address_list);
     }
 
-    env.storage().instance().set(&key, &entry);
+    env.growing().set(&key, &entry);
 
     env.events().publish(
         (ACL_UPDATED_EVENT, contract_addr.clone()),
@@ -88,7 +88,7 @@ pub fn remove_from_acl(
         is_active: false,
     };
 
-    env.storage().instance().set(&key, &entry);
+    env.growing().set(&key, &entry);
 
     env.events().publish(
         (ACL_UPDATED_EVENT, contract_addr.clone()),
@@ -102,7 +102,7 @@ pub fn remove_from_acl(
 /// Handles both exact selector matches and wildcard entries (`wildcard` or `all`).
 pub fn is_permitted(env: &Env, contract_addr: &Address, function_selector: &Symbol) -> bool {
     let key = AclDataKey::Acl(contract_addr.clone());
-    let entry_opt: Option<AclEntry> = env.storage().instance().get(&key);
+    let entry_opt: Option<AclEntry> = env.growing().get(&key);
 
     if let Some(entry) = entry_opt {
         if !entry.is_active {
@@ -125,16 +125,14 @@ pub fn is_permitted(env: &Env, contract_addr: &Address, function_selector: &Symb
 /// Returns full whitelist with function sets.
 pub fn get_acl(env: &Env) -> Vec<AclEntry> {
     let list_key = AclDataKey::AclAddressList;
-    let address_list: Vec<Address> = env
-        .storage()
-        .instance()
+    let address_list: Vec<Address> = env.growing()
         .get(&list_key)
         .unwrap_or(Vec::new(env));
 
     let mut result = Vec::new(env);
     for addr in address_list.iter() {
         let key = AclDataKey::Acl(addr.clone());
-        if let Some(entry) = env.storage().instance().get::<_, AclEntry>(&key) {
+        if let Some(entry) = env.growing().get::<_, AclEntry>(&key) {
             if entry.is_active {
                 result.push_back(entry);
             }
@@ -257,13 +255,13 @@ pub fn snapshot_holdings(
     }
 
     let epoch_key = DividendDataKey::CurrentEpoch(key_id.clone());
-    let current_epoch: u32 = env.storage().instance().get(&epoch_key).unwrap_or(0);
+    let current_epoch: u32 = env.growing().get(&epoch_key).unwrap_or(0);
     let next_epoch = current_epoch + 1;
 
     for record in holder_records.iter() {
         let holder_key =
             DividendDataKey::HolderSnapshot(key_id.clone(), next_epoch, record.holder.clone());
-        env.storage().instance().set(&holder_key, &record.balance);
+        env.growing().set(&holder_key, &record.balance);
     }
 
     let snapshot = DividendSnapshot {
@@ -273,11 +271,11 @@ pub fn snapshot_holdings(
         timestamp: env.ledger().timestamp(),
     };
 
-    env.storage().instance().set(
+    env.growing().set(
         &DividendDataKey::EpochDistribution(key_id.clone(), next_epoch),
         &snapshot,
     );
-    env.storage().instance().set(&epoch_key, &next_epoch);
+    env.growing().set(&epoch_key, &next_epoch);
 
     Ok(next_epoch)
 }
@@ -295,17 +293,16 @@ pub fn deposit_dividends(
     }
 
     let epoch_key = DividendDataKey::CurrentEpoch(key_id.clone());
-    let mut epoch: u32 = env.storage().instance().get(&epoch_key).unwrap_or(0);
+    let mut epoch: u32 = env.growing().get(&epoch_key).unwrap_or(0);
 
     if epoch == 0 {
         epoch = 1;
-        env.storage().instance().set(&epoch_key, &epoch);
+        env.growing().set(&epoch_key, &epoch);
     }
 
     let dist_key = DividendDataKey::EpochDistribution(key_id.clone(), epoch);
     let mut snapshot: DividendSnapshot =
-        env.storage()
-            .instance()
+        env.growing()
             .get(&dist_key)
             .unwrap_or(DividendSnapshot {
                 epoch,
@@ -316,17 +313,15 @@ pub fn deposit_dividends(
 
     snapshot.total_amount += amount;
     snapshot.timestamp = env.ledger().timestamp();
-    env.storage().instance().set(&dist_key, &snapshot);
+    env.growing().set(&dist_key, &snapshot);
 
     // Update distribution history
     let hist_key = DividendDataKey::DistributionHistory(key_id.clone());
-    let mut history: Vec<DividendSnapshot> = env
-        .storage()
-        .instance()
+    let mut history: Vec<DividendSnapshot> = env.growing()
         .get(&hist_key)
         .unwrap_or(Vec::new(env));
     history.push_back(snapshot.clone());
-    env.storage().instance().set(&hist_key, &history);
+    env.growing().set(&hist_key, &history);
 
     env.events()
         .publish((DIVIDEND_DEPOSITED_EVENT, key_id.clone()), (epoch, amount));
@@ -337,7 +332,7 @@ pub fn deposit_dividends(
 /// View pending unclaimed dividend amount for a holder across all epochs.
 pub fn get_pending_dividends(env: &Env, key_id: &Address, holder: &Address) -> i128 {
     let epoch_key = DividendDataKey::CurrentEpoch(key_id.clone());
-    let current_epoch: u32 = env.storage().instance().get(&epoch_key).unwrap_or(0);
+    let current_epoch: u32 = env.growing().get(&epoch_key).unwrap_or(0);
 
     if current_epoch == 0 {
         return 0;
@@ -347,15 +342,13 @@ pub fn get_pending_dividends(env: &Env, key_id: &Address, holder: &Address) -> i
 
     for epoch in 1..=current_epoch {
         let claimed_key = DividendDataKey::EpochClaimed(key_id.clone(), epoch, holder.clone());
-        let is_claimed: bool = env.storage().instance().get(&claimed_key).unwrap_or(false);
+        let is_claimed: bool = env.growing().get(&claimed_key).unwrap_or(false);
         if is_claimed {
             continue;
         }
 
         let dist_key = DividendDataKey::EpochDistribution(key_id.clone(), epoch);
-        if let Some(snapshot) = env
-            .storage()
-            .instance()
+        if let Some(snapshot) = env.growing()
             .get::<_, DividendSnapshot>(&dist_key)
         {
             if snapshot.total_amount <= 0 || snapshot.total_supply_snapshot <= 0 {
@@ -363,7 +356,7 @@ pub fn get_pending_dividends(env: &Env, key_id: &Address, holder: &Address) -> i
             }
 
             let holder_key = DividendDataKey::HolderSnapshot(key_id.clone(), epoch, holder.clone());
-            let holder_balance: i128 = env.storage().instance().get(&holder_key).unwrap_or(0);
+            let holder_balance: i128 = env.growing().get(&holder_key).unwrap_or(0);
 
             if holder_balance > 0 {
                 let share =
@@ -385,7 +378,7 @@ pub fn claim_dividends(
     holder.require_auth();
 
     let epoch_key = DividendDataKey::CurrentEpoch(key_id.clone());
-    let current_epoch: u32 = env.storage().instance().get(&epoch_key).unwrap_or(0);
+    let current_epoch: u32 = env.growing().get(&epoch_key).unwrap_or(0);
 
     if current_epoch == 0 {
         return Err(ContractError::NoDividendClaimable);
@@ -395,15 +388,13 @@ pub fn claim_dividends(
 
     for epoch in 1..=current_epoch {
         let claimed_key = DividendDataKey::EpochClaimed(key_id.clone(), epoch, holder.clone());
-        let is_claimed: bool = env.storage().instance().get(&claimed_key).unwrap_or(false);
+        let is_claimed: bool = env.growing().get(&claimed_key).unwrap_or(false);
         if is_claimed {
             continue;
         }
 
         let dist_key = DividendDataKey::EpochDistribution(key_id.clone(), epoch);
-        if let Some(snapshot) = env
-            .storage()
-            .instance()
+        if let Some(snapshot) = env.growing()
             .get::<_, DividendSnapshot>(&dist_key)
         {
             if snapshot.total_amount <= 0 || snapshot.total_supply_snapshot <= 0 {
@@ -411,14 +402,14 @@ pub fn claim_dividends(
             }
 
             let holder_key = DividendDataKey::HolderSnapshot(key_id.clone(), epoch, holder.clone());
-            let holder_balance: i128 = env.storage().instance().get(&holder_key).unwrap_or(0);
+            let holder_balance: i128 = env.growing().get(&holder_key).unwrap_or(0);
 
             if holder_balance > 0 {
                 let share =
                     (snapshot.total_amount * holder_balance) / snapshot.total_supply_snapshot;
                 if share > 0 {
                     total_claimed += share;
-                    env.storage().instance().set(&claimed_key, &true);
+                    env.growing().set(&claimed_key, &true);
 
                     env.events().publish(
                         (DIVIDEND_CLAIMED_EVENT, key_id.clone(), holder.clone()),
@@ -439,8 +430,7 @@ pub fn claim_dividends(
 /// Retrieve distribution history for a key.
 pub fn get_distribution_history(env: &Env, key_id: &Address) -> Vec<DividendSnapshot> {
     let hist_key = DividendDataKey::DistributionHistory(key_id.clone());
-    env.storage()
-        .instance()
+    env.growing()
         .get(&hist_key)
         .unwrap_or(Vec::new(env))
 }
@@ -539,7 +529,7 @@ pub fn record_twap_trade(
 
     let key = TwapDataKey::TwapObservations(key_id.clone());
     let mut observations: Vec<TwapObservation> =
-        env.storage().instance().get(&key).unwrap_or(Vec::new(env));
+        env.growing().get(&key).unwrap_or(Vec::new(env));
 
     let now = env.ledger().timestamp();
     let config = get_twap_config(env, key_id);
@@ -606,7 +596,7 @@ pub fn record_twap_trade(
         }
     }
 
-    env.storage().instance().set(&key, &observations);
+    env.growing().set(&key, &observations);
 
     env.events().publish(
         (TWAP_UPDATED_EVENT, key_id.clone()),
@@ -623,9 +613,7 @@ pub fn get_twap(env: &Env, key_id: &Address, window_seconds: u64) -> Result<i128
     }
 
     let key = TwapDataKey::TwapObservations(key_id.clone());
-    let observations: Vec<TwapObservation> = env
-        .storage()
-        .instance()
+    let observations: Vec<TwapObservation> = env.growing()
         .get(&key)
         .ok_or(ContractError::OraclePriceNotSet)?;
 
@@ -745,7 +733,7 @@ pub mod twap_contract {
 
         pub fn get_observations(env: Env, key_id: Address) -> Vec<TwapObservation> {
             let key = TwapDataKey::TwapObservations(key_id);
-            env.storage().instance().get(&key).unwrap_or(Vec::new(&env))
+            env.growing().get(&key).unwrap_or(Vec::new(&env))
         }
     }
 }
@@ -824,7 +812,7 @@ pub fn create_proposal(
     }
 
     let count_key = GovDataKey::ProposalCount;
-    let count: u32 = env.storage().instance().get(&count_key).unwrap_or(0);
+    let count: u32 = env.growing().get(&count_key).unwrap_or(0);
     let proposal_id = count + 1;
 
     let start_ledger = env.ledger().sequence();
@@ -845,10 +833,9 @@ pub fn create_proposal(
         status: ProposalStatus::Active,
     };
 
-    env.storage()
-        .instance()
+    env.growing()
         .set(&GovDataKey::Proposal(proposal_id), &proposal);
-    env.storage().instance().set(&count_key, &proposal_id);
+    env.growing().set(&count_key, &proposal_id);
 
     env.events().publish(
         (
@@ -877,9 +864,7 @@ pub fn vote(
     }
 
     let prop_key = GovDataKey::Proposal(proposal_id);
-    let mut proposal: Proposal = env
-        .storage()
-        .instance()
+    let mut proposal: Proposal = env.growing()
         .get(&prop_key)
         .ok_or(ContractError::ProposalNotFound)?;
 
@@ -892,7 +877,7 @@ pub fn vote(
     }
 
     let voter_key = GovDataKey::VoterRecord(proposal_id, voter.clone());
-    let has_voted: bool = env.storage().instance().get(&voter_key).unwrap_or(false);
+    let has_voted: bool = env.growing().get(&voter_key).unwrap_or(false);
     if has_voted {
         return Err(ContractError::AlreadyApproved);
     }
@@ -904,8 +889,8 @@ pub fn vote(
     }
     proposal.total_voted_weight += voter_weight;
 
-    env.storage().instance().set(&prop_key, &proposal);
-    env.storage().instance().set(&voter_key, &true);
+    env.growing().set(&prop_key, &proposal);
+    env.growing().set(&voter_key, &true);
 
     env.events().publish(
         (PROPOSAL_VOTED_EVENT, proposal.key_id.clone(), voter.clone()),
@@ -924,9 +909,7 @@ pub fn execute_proposal(
     caller.require_auth();
 
     let prop_key = GovDataKey::Proposal(proposal_id);
-    let mut proposal: Proposal = env
-        .storage()
-        .instance()
+    let mut proposal: Proposal = env.growing()
         .get(&prop_key)
         .ok_or(ContractError::ProposalNotFound)?;
 
@@ -949,7 +932,7 @@ pub fn execute_proposal(
 
     if is_quorum_met && is_approval_met {
         proposal.status = ProposalStatus::Executed;
-        env.storage().instance().set(&prop_key, &proposal);
+        env.growing().set(&prop_key, &proposal);
 
         env.events().publish(
             (PROPOSAL_EXECUTED_EVENT, proposal.key_id.clone()),
@@ -959,7 +942,7 @@ pub fn execute_proposal(
         Ok(ProposalStatus::Executed)
     } else {
         proposal.status = ProposalStatus::Failed;
-        env.storage().instance().set(&prop_key, &proposal);
+        env.growing().set(&prop_key, &proposal);
         Err(ContractError::Unauthorized)
     }
 }
@@ -967,9 +950,7 @@ pub fn execute_proposal(
 /// Read proposal status and full vote tally.
 pub fn get_proposal(env: &Env, proposal_id: u32) -> Result<Proposal, ContractError> {
     let prop_key = GovDataKey::Proposal(proposal_id);
-    let mut proposal: Proposal = env
-        .storage()
-        .instance()
+    let mut proposal: Proposal = env.growing()
         .get(&prop_key)
         .ok_or(ContractError::ProposalNotFound)?;
 

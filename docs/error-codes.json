@@ -546,6 +546,1334 @@
   {
     "contract": "creator-keys",
     "description": "",
+    "enum": "CircuitBreakerRemoteError",
+    "name": "AlreadyInitialized",
+    "source": "creator-keys/src/errors.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "CircuitBreakerRemoteError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/errors.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "CircuitBreakerRemoteError",
+    "name": "InvalidThreshold",
+    "source": "creator-keys/src/errors.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "CircuitBreakerRemoteError",
+    "name": "CircuitBreakerActive",
+    "source": "creator-keys/src/errors.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
+    "enum": "CircuitBreakerRemoteError",
+    "name": "ArithmeticOverflow",
+    "source": "creator-keys/src/errors.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The event does not exist.",
+    "enum": "EventError",
+    "name": "EventNotFound",
+    "source": "creator-keys/src/errors.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The current ledger is outside `[start_ledger, end_ledger]`.",
+    "enum": "EventError",
+    "name": "EventNotActive",
+    "source": "creator-keys/src/errors.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "`close_event` was called on an already closed event.",
+    "enum": "EventError",
+    "name": "EventClosed",
+    "source": "creator-keys/src/errors.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The holder's available balance is below `min_balance`.",
+    "enum": "EventError",
+    "name": "InsufficientBalance",
+    "source": "creator-keys/src/errors.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The event has reached `max_redemptions`.",
+    "enum": "EventError",
+    "name": "CapacityExceeded",
+    "source": "creator-keys/src/errors.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The holder has already redeemed this event.",
+    "enum": "EventError",
+    "name": "AlreadyRedeemed",
+    "source": "creator-keys/src/errors.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The caller is not the key's creator.",
+    "enum": "EventError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/errors.rs",
+    "value": 7
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow.",
+    "enum": "EventError",
+    "name": "Overflow",
+    "source": "creator-keys/src/errors.rs",
+    "value": 8
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The event does not exist.",
+    "enum": "EventError",
+    "name": "EventNotFound",
+    "source": "creator-keys/src/errors.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The current ledger is outside `[start_ledger, end_ledger]`.",
+    "enum": "EventError",
+    "name": "EventNotActive",
+    "source": "creator-keys/src/errors.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "`close_event` was called on an already closed event.",
+    "enum": "EventError",
+    "name": "EventClosed",
+    "source": "creator-keys/src/errors.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The holder's available balance is below `min_balance`.",
+    "enum": "EventError",
+    "name": "InsufficientBalance",
+    "source": "creator-keys/src/errors.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The event has reached `max_redemptions`.",
+    "enum": "EventError",
+    "name": "CapacityExceeded",
+    "source": "creator-keys/src/errors.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The holder has already redeemed this event.",
+    "enum": "EventError",
+    "name": "AlreadyRedeemed",
+    "source": "creator-keys/src/errors.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The caller is not the key's creator.",
+    "enum": "EventError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/errors.rs",
+    "value": 7
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow.",
+    "enum": "EventError",
+    "name": "Overflow",
+    "source": "creator-keys/src/errors.rs",
+    "value": 8
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow.",
+    "enum": "StakingError",
+    "name": "Overflow",
+    "source": "creator-keys/src/errors.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The requested amount (or lock period) was zero.",
+    "enum": "StakingError",
+    "name": "NotPositiveAmount",
+    "source": "creator-keys/src/errors.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The holder's liquid (non-staked) balance is smaller than the staked amount.",
+    "enum": "StakingError",
+    "name": "InsufficientBalance",
+    "source": "creator-keys/src/errors.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "No staking position exists for the given `(creator, holder, stake_id)`.",
+    "enum": "StakingError",
+    "name": "PositionNotFound",
+    "source": "creator-keys/src/errors.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The position is no longer locked, so `early_unstake` cannot be used.",
+    "enum": "StakingError",
+    "name": "PositionNotLocked",
+    "source": "creator-keys/src/errors.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The position is still locked, so `claim_stake_reward` cannot be used yet.",
+    "enum": "StakingError",
+    "name": "PositionLocked",
+    "source": "creator-keys/src/errors.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator is not registered.",
+    "enum": "StakingError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/errors.rs",
+    "value": 7
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The contract is paused.",
+    "enum": "StakingError",
+    "name": "ProtocolPaused",
+    "source": "creator-keys/src/errors.rs",
+    "value": 8
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow.",
+    "enum": "StakingError",
+    "name": "Overflow",
+    "source": "creator-keys/src/errors.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The requested amount (or lock period) was zero.",
+    "enum": "StakingError",
+    "name": "NotPositiveAmount",
+    "source": "creator-keys/src/errors.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The holder's liquid (non-staked) balance is smaller than the staked amount.",
+    "enum": "StakingError",
+    "name": "InsufficientBalance",
+    "source": "creator-keys/src/errors.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "No staking position exists for the given `(creator, holder, stake_id)`.",
+    "enum": "StakingError",
+    "name": "PositionNotFound",
+    "source": "creator-keys/src/errors.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The position is no longer locked, so `early_unstake` cannot be used.",
+    "enum": "StakingError",
+    "name": "PositionNotLocked",
+    "source": "creator-keys/src/errors.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The position is still locked, so `claim_stake_reward` cannot be used yet.",
+    "enum": "StakingError",
+    "name": "PositionLocked",
+    "source": "creator-keys/src/errors.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator is not registered.",
+    "enum": "StakingError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/errors.rs",
+    "value": 7
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The contract is paused.",
+    "enum": "StakingError",
+    "name": "ProtocolPaused",
+    "source": "creator-keys/src/errors.rs",
+    "value": 8
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The `caller` is not the `creator` owning the key.",
+    "enum": "FeatureError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/errors.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "`remove_co_creator` was called but no co-creator is configured.",
+    "enum": "FeatureError",
+    "name": "NoCoCreatorSet",
+    "source": "creator-keys/src/errors.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator is not registered.",
+    "enum": "FeatureError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/errors.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "An auction is already in progress (supply > 0) and cannot be configured or cancelled.",
+    "enum": "FeatureError",
+    "name": "AuctionAlreadyStarted",
+    "source": "creator-keys/src/errors.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "A price or quantity was zero when a positive value was required.",
+    "enum": "FeatureError",
+    "name": "NotPositiveAmount",
+    "source": "creator-keys/src/errors.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The auction supply was outside the valid range (1..=10_000).",
+    "enum": "FeatureError",
+    "name": "InvalidAuctionConfig",
+    "source": "creator-keys/src/errors.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "`cancel_auction` or `buy_key` (auction path) but no auction is configured.",
+    "enum": "FeatureError",
+    "name": "NoAuctionConfigured",
+    "source": "creator-keys/src/errors.rs",
+    "value": 7
+  },
+  {
+    "contract": "creator-keys",
+    "description": "A one-time key configuration has already been stored.",
+    "enum": "FeatureError",
+    "name": "AlreadyConfigured",
+    "source": "creator-keys/src/errors.rs",
+    "value": 8
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Supply slope tiers are empty, too numerous, unsorted, or negative.",
+    "enum": "FeatureError",
+    "name": "InvalidCurveMilestones",
+    "source": "creator-keys/src/errors.rs",
+    "value": 9
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The buyer's last purchase was too recent; the per-key cooldown period has not yet elapsed.",
+    "enum": "CooldownError",
+    "name": "CooldownActive",
+    "source": "creator-keys/src/errors.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The requested cooldown exceeds the maximum of 720 ledgers (~1 hour).",
+    "enum": "CooldownError",
+    "name": "CooldownTooLong",
+    "source": "creator-keys/src/errors.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator address is not registered.",
+    "enum": "CooldownError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/errors.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "A trade (buy or sell) was blocked because the per-wallet trade cooldown window has not yet elapsed since the last trade. The number of seconds remaining is emitted in the accompanying `CooldownViolationEvent`.",
+    "enum": "CooldownError",
+    "name": "CooldownViolation",
+    "source": "creator-keys/src/errors.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The requested cooldown duration exceeds the allowed maximum of [`MAX_TRADE_COOLDOWN_SECS`].",
+    "enum": "CooldownError",
+    "name": "DurationTooLong",
+    "source": "creator-keys/src/errors.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The buyer's last purchase was too recent; the per-key cooldown period has not yet elapsed.",
+    "enum": "CooldownError",
+    "name": "CooldownActive",
+    "source": "creator-keys/src/errors.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The requested cooldown exceeds the maximum of 720 ledgers (~1 hour).",
+    "enum": "CooldownError",
+    "name": "CooldownTooLong",
+    "source": "creator-keys/src/errors.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator address is not registered.",
+    "enum": "CooldownError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/errors.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "A trade (buy or sell) was blocked because the per-wallet trade cooldown window has not yet elapsed since the last trade. The number of seconds remaining is emitted in the accompanying `CooldownViolationEvent`.",
+    "enum": "CooldownError",
+    "name": "CooldownViolation",
+    "source": "creator-keys/src/errors.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The requested cooldown duration exceeds the allowed maximum of [`MAX_TRADE_COOLDOWN_SECS`].",
+    "enum": "CooldownError",
+    "name": "DurationTooLong",
+    "source": "creator-keys/src/errors.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow while accumulating a reputation delta.",
+    "enum": "ReputationError",
+    "name": "Overflow",
+    "source": "creator-keys/src/errors.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator address is not registered.",
+    "enum": "ReputationError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/errors.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The caller is not the protocol admin.",
+    "enum": "ReputationError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/errors.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The supplied violation penalty is not positive.",
+    "enum": "ReputationError",
+    "name": "NotPositiveAmount",
+    "source": "creator-keys/src/errors.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow while accumulating a reputation delta.",
+    "enum": "ReputationError",
+    "name": "Overflow",
+    "source": "creator-keys/src/errors.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator address is not registered.",
+    "enum": "ReputationError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/errors.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The caller is not the protocol admin.",
+    "enum": "ReputationError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/errors.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The supplied violation penalty is not positive.",
+    "enum": "ReputationError",
+    "name": "NotPositiveAmount",
+    "source": "creator-keys/src/errors.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow while decrementing a balance or allowance.",
+    "enum": "AllowanceError",
+    "name": "Overflow",
+    "source": "creator-keys/src/errors.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The requested transfer amount was zero.",
+    "enum": "AllowanceError",
+    "name": "ZeroAmount",
+    "source": "creator-keys/src/errors.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The spender attempted to transfer to itself.",
+    "enum": "AllowanceError",
+    "name": "SelfTransfer",
+    "source": "creator-keys/src/errors.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The owner's live (non-frozen) key balance is smaller than the amount.",
+    "enum": "AllowanceError",
+    "name": "InsufficientBalance",
+    "source": "creator-keys/src/errors.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The spender's approved allowance is smaller than the amount.",
+    "enum": "AllowanceError",
+    "name": "InsufficientAllowance",
+    "source": "creator-keys/src/errors.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator address is not registered.",
+    "enum": "AllowanceError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/errors.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The contract is paused.",
+    "enum": "AllowanceError",
+    "name": "ProtocolPaused",
+    "source": "creator-keys/src/errors.rs",
+    "value": 7
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The sender's keys are frozen and cannot be transferred.",
+    "enum": "AllowanceError",
+    "name": "FrozenPosition",
+    "source": "creator-keys/src/errors.rs",
+    "value": 8
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The recipient would exceed the creator's per-wallet holding cap.",
+    "enum": "AllowanceError",
+    "name": "HoldingCapExceeded",
+    "source": "creator-keys/src/errors.rs",
+    "value": 9
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The spender address was the zero address.",
+    "enum": "AllowanceError",
+    "name": "ZeroAddress",
+    "source": "creator-keys/src/errors.rs",
+    "value": 10
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The sender is still inside the creator's post-buy cooldown window.",
+    "enum": "AllowanceError",
+    "name": "CooldownActive",
+    "source": "creator-keys/src/errors.rs",
+    "value": 11
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The key is frozen, so the transfer is rejected.",
+    "enum": "AllowanceError",
+    "name": "KeyFrozen",
+    "source": "creator-keys/src/errors.rs",
+    "value": 12
+  },
+  {
+    "contract": "creator-keys",
+    "description": "A receiver callback is in progress, so a nested transfer is rejected.",
+    "enum": "AllowanceError",
+    "name": "CallbackInProgress",
+    "source": "creator-keys/src/errors.rs",
+    "value": 13
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow while decrementing a balance or allowance.",
+    "enum": "AllowanceError",
+    "name": "Overflow",
+    "source": "creator-keys/src/errors.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The requested transfer amount was zero.",
+    "enum": "AllowanceError",
+    "name": "ZeroAmount",
+    "source": "creator-keys/src/errors.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The spender attempted to transfer to itself.",
+    "enum": "AllowanceError",
+    "name": "SelfTransfer",
+    "source": "creator-keys/src/errors.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The owner's live (non-frozen) key balance is smaller than the amount.",
+    "enum": "AllowanceError",
+    "name": "InsufficientBalance",
+    "source": "creator-keys/src/errors.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The spender's approved allowance is smaller than the amount.",
+    "enum": "AllowanceError",
+    "name": "InsufficientAllowance",
+    "source": "creator-keys/src/errors.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator address is not registered.",
+    "enum": "AllowanceError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/errors.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The contract is paused.",
+    "enum": "AllowanceError",
+    "name": "ProtocolPaused",
+    "source": "creator-keys/src/errors.rs",
+    "value": 7
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The sender's keys are frozen and cannot be transferred.",
+    "enum": "AllowanceError",
+    "name": "FrozenPosition",
+    "source": "creator-keys/src/errors.rs",
+    "value": 8
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The recipient would exceed the creator's per-wallet holding cap.",
+    "enum": "AllowanceError",
+    "name": "HoldingCapExceeded",
+    "source": "creator-keys/src/errors.rs",
+    "value": 9
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The spender address was the zero address.",
+    "enum": "AllowanceError",
+    "name": "ZeroAddress",
+    "source": "creator-keys/src/errors.rs",
+    "value": 10
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The sender is still inside the creator's post-buy cooldown window.",
+    "enum": "AllowanceError",
+    "name": "CooldownActive",
+    "source": "creator-keys/src/errors.rs",
+    "value": 11
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The key is frozen, so the transfer is rejected.",
+    "enum": "AllowanceError",
+    "name": "KeyFrozen",
+    "source": "creator-keys/src/errors.rs",
+    "value": 12
+  },
+  {
+    "contract": "creator-keys",
+    "description": "A receiver callback is in progress, so a nested transfer is rejected.",
+    "enum": "AllowanceError",
+    "name": "CallbackInProgress",
+    "source": "creator-keys/src/errors.rs",
+    "value": 13
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The caller is not the creator owning the key.",
+    "enum": "SellTaxError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/errors.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator address is not registered.",
+    "enum": "SellTaxError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/errors.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The requested tax exceeds the protocol ceiling (`MAX_SELL_TAX_BPS`).",
+    "enum": "SellTaxError",
+    "name": "TaxExceedsMax",
+    "source": "creator-keys/src/errors.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow while accruing the tax into the buyback pool.",
+    "enum": "SellTaxError",
+    "name": "Overflow",
+    "source": "creator-keys/src/errors.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The caller is not the creator owning the key.",
+    "enum": "SellTaxError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/errors.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator address is not registered.",
+    "enum": "SellTaxError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/errors.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The requested tax exceeds the protocol ceiling (`MAX_SELL_TAX_BPS`).",
+    "enum": "SellTaxError",
+    "name": "TaxExceedsMax",
+    "source": "creator-keys/src/errors.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow while accruing the tax into the buyback pool.",
+    "enum": "SellTaxError",
+    "name": "Overflow",
+    "source": "creator-keys/src/errors.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The caller is not the protocol admin.",
+    "enum": "EscalationError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/errors.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The poll does not exist for the creator.",
+    "enum": "EscalationError",
+    "name": "PollNotFound",
+    "source": "creator-keys/src/errors.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The poll has already been closed.",
+    "enum": "EscalationError",
+    "name": "AlreadyClosed",
+    "source": "creator-keys/src/errors.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow while extending a deadline.",
+    "enum": "EscalationError",
+    "name": "Overflow",
+    "source": "creator-keys/src/errors.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The proposal is not close enough to its deadline to be evaluated.",
+    "enum": "EscalationError",
+    "name": "TooEarlyToEscalate",
+    "source": "creator-keys/src/errors.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Participation is not within the escalation threshold of quorum.",
+    "enum": "EscalationError",
+    "name": "BelowEscalationThreshold",
+    "source": "creator-keys/src/errors.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The proposal already consumed its maximum number of extensions.",
+    "enum": "EscalationError",
+    "name": "MaxExtensionsReached",
+    "source": "creator-keys/src/errors.rs",
+    "value": 7
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Quorum escalation is disabled because no config is set.",
+    "enum": "EscalationError",
+    "name": "EscalationDisabled",
+    "source": "creator-keys/src/errors.rs",
+    "value": 8
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The supplied escalation configuration is invalid.",
+    "enum": "EscalationError",
+    "name": "InvalidEscalationConfig",
+    "source": "creator-keys/src/errors.rs",
+    "value": 9
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator address is not registered.",
+    "enum": "EscalationError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/errors.rs",
+    "value": 10
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The caller is not the protocol admin.",
+    "enum": "EscalationError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/errors.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The poll does not exist for the creator.",
+    "enum": "EscalationError",
+    "name": "PollNotFound",
+    "source": "creator-keys/src/errors.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The poll has already been closed.",
+    "enum": "EscalationError",
+    "name": "AlreadyClosed",
+    "source": "creator-keys/src/errors.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow while extending a deadline.",
+    "enum": "EscalationError",
+    "name": "Overflow",
+    "source": "creator-keys/src/errors.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The proposal is not close enough to its deadline to be evaluated.",
+    "enum": "EscalationError",
+    "name": "TooEarlyToEscalate",
+    "source": "creator-keys/src/errors.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Participation is not within the escalation threshold of quorum.",
+    "enum": "EscalationError",
+    "name": "BelowEscalationThreshold",
+    "source": "creator-keys/src/errors.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The proposal already consumed its maximum number of extensions.",
+    "enum": "EscalationError",
+    "name": "MaxExtensionsReached",
+    "source": "creator-keys/src/errors.rs",
+    "value": 7
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Quorum escalation is disabled because no config is set.",
+    "enum": "EscalationError",
+    "name": "EscalationDisabled",
+    "source": "creator-keys/src/errors.rs",
+    "value": 8
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The supplied escalation configuration is invalid.",
+    "enum": "EscalationError",
+    "name": "InvalidEscalationConfig",
+    "source": "creator-keys/src/errors.rs",
+    "value": 9
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator address is not registered.",
+    "enum": "EscalationError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/errors.rs",
+    "value": 10
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Milestones vector is empty or exceeds the maximum of 5.",
+    "enum": "CurveConfigError",
+    "name": "InvalidMilestoneCount",
+    "source": "creator-keys/src/errors.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Supply thresholds must be strictly ascending.",
+    "enum": "CurveConfigError",
+    "name": "ThresholdNotAscending",
+    "source": "creator-keys/src/errors.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Exponent must be in the range 1..=5.",
+    "enum": "CurveConfigError",
+    "name": "InvalidExponent",
+    "source": "creator-keys/src/errors.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator address is not registered.",
+    "enum": "CurveConfigError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/errors.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow occurred during curve calculation.",
+    "enum": "CurveConfigError",
+    "name": "Overflow",
+    "source": "creator-keys/src/errors.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The curve is already in use: keys have been sold, so the configuration can no longer change and would reprice existing holdings.",
+    "enum": "CurveConfigError",
+    "name": "CurveAlreadyActive",
+    "source": "creator-keys/src/errors.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator is not registered.",
+    "enum": "RatingError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/errors.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The score is outside the accepted range (1\u00e2\u20ac\u201c5).",
+    "enum": "RatingError",
+    "name": "InvalidScore",
+    "source": "creator-keys/src/errors.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The rater holds zero keys for this creator.",
+    "enum": "RatingError",
+    "name": "NotAHolder",
+    "source": "creator-keys/src/errors.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The wallet has already rated during the current settlement epoch.",
+    "enum": "RatingError",
+    "name": "AlreadyRated",
+    "source": "creator-keys/src/errors.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "No live key balance is held by the rater.",
+    "enum": "RatingError",
+    "name": "InsufficientBalance",
+    "source": "creator-keys/src/errors.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The score must be between zero and one hundred.",
+    "enum": "RatingError",
+    "name": "InvalidScoreRange",
+    "source": "creator-keys/src/errors.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "A rating accumulator exceeded its representable range.",
+    "enum": "RatingError",
+    "name": "Overflow",
+    "source": "creator-keys/src/errors.rs",
+    "value": 7
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator is not registered.",
+    "enum": "BundleError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/errors.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The discounted price is below the minimum price floor.",
+    "enum": "BundleError",
+    "name": "BelowPriceFloor",
+    "source": "creator-keys/src/errors.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The bundle has expired.",
+    "enum": "BundleError",
+    "name": "BundleExpired",
+    "source": "creator-keys/src/errors.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The bundle was not found.",
+    "enum": "BundleError",
+    "name": "BundleNotFound",
+    "source": "creator-keys/src/errors.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The bundle entry list is empty.",
+    "enum": "BundleError",
+    "name": "EmptyBundle",
+    "source": "creator-keys/src/errors.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The buyer has insufficient balance.",
+    "enum": "BundleError",
+    "name": "InsufficientBalance",
+    "source": "creator-keys/src/errors.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow.",
+    "enum": "BundleError",
+    "name": "Overflow",
+    "source": "creator-keys/src/errors.rs",
+    "value": 7
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The caller is not the bundle creator.",
+    "enum": "BundleError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/errors.rs",
+    "value": 8
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The protocol is paused.",
+    "enum": "BundleError",
+    "name": "ProtocolPaused",
+    "source": "creator-keys/src/errors.rs",
+    "value": 9
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator is not registered.",
+    "enum": "BondError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/errors.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The bond amount is below the configured minimum.",
+    "enum": "BondError",
+    "name": "BelowMinimumBond",
+    "source": "creator-keys/src/errors.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "No bond has been staked for this creator.",
+    "enum": "BondError",
+    "name": "BondNotFound",
+    "source": "creator-keys/src/errors.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The caller is not the protocol admin.",
+    "enum": "BondError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/errors.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow.",
+    "enum": "BondError",
+    "name": "Overflow",
+    "source": "creator-keys/src/errors.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The bond amount is not positive.",
+    "enum": "BondError",
+    "name": "NotPositiveAmount",
+    "source": "creator-keys/src/errors.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "No XLM Stellar Asset Contract has been configured.",
+    "enum": "BondError",
+    "name": "TokenNotConfigured",
+    "source": "creator-keys/src/errors.rs",
+    "value": 7
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The XLM token address can only be configured once.",
+    "enum": "BondError",
+    "name": "TokenAlreadyConfigured",
+    "source": "creator-keys/src/errors.rs",
+    "value": 8
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator has already deposited a bond.",
+    "enum": "BondError",
+    "name": "AlreadyDeposited",
+    "source": "creator-keys/src/errors.rs",
+    "value": 9
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The slash basis points are outside `1..=10_000`.",
+    "enum": "BondError",
+    "name": "InvalidSlashBps",
+    "source": "creator-keys/src/errors.rs",
+    "value": 10
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The key has not completed deprecation.",
+    "enum": "BondError",
+    "name": "NotDeprecated",
+    "source": "creator-keys/src/errors.rs",
+    "value": 11
+  },
+  {
+    "contract": "creator-keys",
+    "description": "No treasury address has been configured for slashed XLM.",
+    "enum": "BondError",
+    "name": "TreasuryNotConfigured",
+    "source": "creator-keys/src/errors.rs",
+    "value": 12
+  },
+  {
+    "contract": "creator-keys",
+    "description": "A key has already traded and can no longer make its initial bond deposit.",
+    "enum": "BondError",
+    "name": "AlreadyTrading",
+    "source": "creator-keys/src/errors.rs",
+    "value": 13
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Token transfer received an unexpected amount or token is not allowlisted.",
+    "enum": "BondError",
+    "name": "UnsupportedToken",
+    "source": "creator-keys/src/errors.rs",
+    "value": 14
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The creator is not registered.",
+    "enum": "SwapError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/errors.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "One side has insufficient liquid balance.",
+    "enum": "SwapError",
+    "name": "InsufficientBalance",
+    "source": "creator-keys/src/errors.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "One wallet's position is frozen.",
+    "enum": "SwapError",
+    "name": "FrozenPosition",
+    "source": "creator-keys/src/errors.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Arithmetic overflow in fee calculation.",
+    "enum": "SwapError",
+    "name": "Overflow",
+    "source": "creator-keys/src/errors.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The protocol is paused.",
+    "enum": "SwapError",
+    "name": "ProtocolPaused",
+    "source": "creator-keys/src/errors.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Swap amount is zero.",
+    "enum": "SwapError",
+    "name": "ZeroAmount",
+    "source": "creator-keys/src/errors.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The swap amount exceeded the configured per-key buy or sell limit.",
+    "enum": "TradeLimitError",
+    "name": "TradeLimitExceeded",
+    "source": "creator-keys/src/errors.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The requested trade limit is above the allowed ceiling ([`MAX_TRADE_LIMIT`]).",
+    "enum": "TradeLimitError",
+    "name": "LimitTooHigh",
+    "source": "creator-keys/src/errors.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The caller is not the protocol admin.",
+    "enum": "TradeLimitError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/errors.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The swap amount exceeded the configured per-key buy or sell limit.",
+    "enum": "TradeLimitError",
+    "name": "TradeLimitExceeded",
+    "source": "creator-keys/src/errors.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The requested trade limit is above the allowed ceiling ([`MAX_TRADE_LIMIT`]).",
+    "enum": "TradeLimitError",
+    "name": "LimitTooHigh",
+    "source": "creator-keys/src/errors.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The caller is not the protocol admin.",
+    "enum": "TradeLimitError",
+    "name": "Unauthorized",
+    "source": "creator-keys/src/errors.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "",
     "enum": "PollError",
     "name": "NotRegistered",
     "source": "creator-keys/src/events.rs",
@@ -654,1334 +1982,6 @@
     "name": "AlreadyClosed",
     "source": "creator-keys/src/events.rs",
     "value": 33
-  },
-  {
-    "contract": "creator-keys",
-    "description": "",
-    "enum": "CircuitBreakerRemoteError",
-    "name": "AlreadyInitialized",
-    "source": "creator-keys/src/lib.rs",
-    "value": 1
-  },
-  {
-    "contract": "creator-keys",
-    "description": "",
-    "enum": "CircuitBreakerRemoteError",
-    "name": "Unauthorized",
-    "source": "creator-keys/src/lib.rs",
-    "value": 2
-  },
-  {
-    "contract": "creator-keys",
-    "description": "",
-    "enum": "CircuitBreakerRemoteError",
-    "name": "InvalidThreshold",
-    "source": "creator-keys/src/lib.rs",
-    "value": 3
-  },
-  {
-    "contract": "creator-keys",
-    "description": "",
-    "enum": "CircuitBreakerRemoteError",
-    "name": "CircuitBreakerActive",
-    "source": "creator-keys/src/lib.rs",
-    "value": 4
-  },
-  {
-    "contract": "creator-keys",
-    "description": "",
-    "enum": "CircuitBreakerRemoteError",
-    "name": "ArithmeticOverflow",
-    "source": "creator-keys/src/lib.rs",
-    "value": 5
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The event does not exist.",
-    "enum": "EventError",
-    "name": "EventNotFound",
-    "source": "creator-keys/src/lib.rs",
-    "value": 1
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The current ledger is outside `[start_ledger, end_ledger]`.",
-    "enum": "EventError",
-    "name": "EventNotActive",
-    "source": "creator-keys/src/lib.rs",
-    "value": 2
-  },
-  {
-    "contract": "creator-keys",
-    "description": "`close_event` was called on an already closed event.",
-    "enum": "EventError",
-    "name": "EventClosed",
-    "source": "creator-keys/src/lib.rs",
-    "value": 3
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The holder's available balance is below `min_balance`.",
-    "enum": "EventError",
-    "name": "InsufficientBalance",
-    "source": "creator-keys/src/lib.rs",
-    "value": 4
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The event has reached `max_redemptions`.",
-    "enum": "EventError",
-    "name": "CapacityExceeded",
-    "source": "creator-keys/src/lib.rs",
-    "value": 5
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The holder has already redeemed this event.",
-    "enum": "EventError",
-    "name": "AlreadyRedeemed",
-    "source": "creator-keys/src/lib.rs",
-    "value": 6
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The caller is not the key's creator.",
-    "enum": "EventError",
-    "name": "Unauthorized",
-    "source": "creator-keys/src/lib.rs",
-    "value": 7
-  },
-  {
-    "contract": "creator-keys",
-    "description": "Arithmetic overflow.",
-    "enum": "EventError",
-    "name": "Overflow",
-    "source": "creator-keys/src/lib.rs",
-    "value": 8
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The event does not exist.",
-    "enum": "EventError",
-    "name": "EventNotFound",
-    "source": "creator-keys/src/lib.rs",
-    "value": 1
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The current ledger is outside `[start_ledger, end_ledger]`.",
-    "enum": "EventError",
-    "name": "EventNotActive",
-    "source": "creator-keys/src/lib.rs",
-    "value": 2
-  },
-  {
-    "contract": "creator-keys",
-    "description": "`close_event` was called on an already closed event.",
-    "enum": "EventError",
-    "name": "EventClosed",
-    "source": "creator-keys/src/lib.rs",
-    "value": 3
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The holder's available balance is below `min_balance`.",
-    "enum": "EventError",
-    "name": "InsufficientBalance",
-    "source": "creator-keys/src/lib.rs",
-    "value": 4
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The event has reached `max_redemptions`.",
-    "enum": "EventError",
-    "name": "CapacityExceeded",
-    "source": "creator-keys/src/lib.rs",
-    "value": 5
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The holder has already redeemed this event.",
-    "enum": "EventError",
-    "name": "AlreadyRedeemed",
-    "source": "creator-keys/src/lib.rs",
-    "value": 6
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The caller is not the key's creator.",
-    "enum": "EventError",
-    "name": "Unauthorized",
-    "source": "creator-keys/src/lib.rs",
-    "value": 7
-  },
-  {
-    "contract": "creator-keys",
-    "description": "Arithmetic overflow.",
-    "enum": "EventError",
-    "name": "Overflow",
-    "source": "creator-keys/src/lib.rs",
-    "value": 8
-  },
-  {
-    "contract": "creator-keys",
-    "description": "Arithmetic overflow.",
-    "enum": "StakingError",
-    "name": "Overflow",
-    "source": "creator-keys/src/lib.rs",
-    "value": 1
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The requested amount (or lock period) was zero.",
-    "enum": "StakingError",
-    "name": "NotPositiveAmount",
-    "source": "creator-keys/src/lib.rs",
-    "value": 2
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The holder's liquid (non-staked) balance is smaller than the staked amount.",
-    "enum": "StakingError",
-    "name": "InsufficientBalance",
-    "source": "creator-keys/src/lib.rs",
-    "value": 3
-  },
-  {
-    "contract": "creator-keys",
-    "description": "No staking position exists for the given `(creator, holder, stake_id)`.",
-    "enum": "StakingError",
-    "name": "PositionNotFound",
-    "source": "creator-keys/src/lib.rs",
-    "value": 4
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The position is no longer locked, so `early_unstake` cannot be used.",
-    "enum": "StakingError",
-    "name": "PositionNotLocked",
-    "source": "creator-keys/src/lib.rs",
-    "value": 5
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The position is still locked, so `claim_stake_reward` cannot be used yet.",
-    "enum": "StakingError",
-    "name": "PositionLocked",
-    "source": "creator-keys/src/lib.rs",
-    "value": 6
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The creator is not registered.",
-    "enum": "StakingError",
-    "name": "NotRegistered",
-    "source": "creator-keys/src/lib.rs",
-    "value": 7
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The contract is paused.",
-    "enum": "StakingError",
-    "name": "ProtocolPaused",
-    "source": "creator-keys/src/lib.rs",
-    "value": 8
-  },
-  {
-    "contract": "creator-keys",
-    "description": "Arithmetic overflow.",
-    "enum": "StakingError",
-    "name": "Overflow",
-    "source": "creator-keys/src/lib.rs",
-    "value": 1
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The requested amount (or lock period) was zero.",
-    "enum": "StakingError",
-    "name": "NotPositiveAmount",
-    "source": "creator-keys/src/lib.rs",
-    "value": 2
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The holder's liquid (non-staked) balance is smaller than the staked amount.",
-    "enum": "StakingError",
-    "name": "InsufficientBalance",
-    "source": "creator-keys/src/lib.rs",
-    "value": 3
-  },
-  {
-    "contract": "creator-keys",
-    "description": "No staking position exists for the given `(creator, holder, stake_id)`.",
-    "enum": "StakingError",
-    "name": "PositionNotFound",
-    "source": "creator-keys/src/lib.rs",
-    "value": 4
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The position is no longer locked, so `early_unstake` cannot be used.",
-    "enum": "StakingError",
-    "name": "PositionNotLocked",
-    "source": "creator-keys/src/lib.rs",
-    "value": 5
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The position is still locked, so `claim_stake_reward` cannot be used yet.",
-    "enum": "StakingError",
-    "name": "PositionLocked",
-    "source": "creator-keys/src/lib.rs",
-    "value": 6
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The creator is not registered.",
-    "enum": "StakingError",
-    "name": "NotRegistered",
-    "source": "creator-keys/src/lib.rs",
-    "value": 7
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The contract is paused.",
-    "enum": "StakingError",
-    "name": "ProtocolPaused",
-    "source": "creator-keys/src/lib.rs",
-    "value": 8
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The `caller` is not the `creator` owning the key.",
-    "enum": "FeatureError",
-    "name": "Unauthorized",
-    "source": "creator-keys/src/lib.rs",
-    "value": 1
-  },
-  {
-    "contract": "creator-keys",
-    "description": "`remove_co_creator` was called but no co-creator is configured.",
-    "enum": "FeatureError",
-    "name": "NoCoCreatorSet",
-    "source": "creator-keys/src/lib.rs",
-    "value": 2
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The creator is not registered.",
-    "enum": "FeatureError",
-    "name": "NotRegistered",
-    "source": "creator-keys/src/lib.rs",
-    "value": 3
-  },
-  {
-    "contract": "creator-keys",
-    "description": "An auction is already in progress (supply > 0) and cannot be configured or cancelled.",
-    "enum": "FeatureError",
-    "name": "AuctionAlreadyStarted",
-    "source": "creator-keys/src/lib.rs",
-    "value": 4
-  },
-  {
-    "contract": "creator-keys",
-    "description": "A price or quantity was zero when a positive value was required.",
-    "enum": "FeatureError",
-    "name": "NotPositiveAmount",
-    "source": "creator-keys/src/lib.rs",
-    "value": 5
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The auction supply was outside the valid range (1..=10_000).",
-    "enum": "FeatureError",
-    "name": "InvalidAuctionConfig",
-    "source": "creator-keys/src/lib.rs",
-    "value": 6
-  },
-  {
-    "contract": "creator-keys",
-    "description": "`cancel_auction` or `buy_key` (auction path) but no auction is configured.",
-    "enum": "FeatureError",
-    "name": "NoAuctionConfigured",
-    "source": "creator-keys/src/lib.rs",
-    "value": 7
-  },
-  {
-    "contract": "creator-keys",
-    "description": "A one-time key configuration has already been stored.",
-    "enum": "FeatureError",
-    "name": "AlreadyConfigured",
-    "source": "creator-keys/src/lib.rs",
-    "value": 8
-  },
-  {
-    "contract": "creator-keys",
-    "description": "Supply slope tiers are empty, too numerous, unsorted, or negative.",
-    "enum": "FeatureError",
-    "name": "InvalidCurveMilestones",
-    "source": "creator-keys/src/lib.rs",
-    "value": 9
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The buyer's last purchase was too recent; the per-key cooldown period has not yet elapsed.",
-    "enum": "CooldownError",
-    "name": "CooldownActive",
-    "source": "creator-keys/src/lib.rs",
-    "value": 1
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The requested cooldown exceeds the maximum of 720 ledgers (~1 hour).",
-    "enum": "CooldownError",
-    "name": "CooldownTooLong",
-    "source": "creator-keys/src/lib.rs",
-    "value": 2
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The creator address is not registered.",
-    "enum": "CooldownError",
-    "name": "NotRegistered",
-    "source": "creator-keys/src/lib.rs",
-    "value": 3
-  },
-  {
-    "contract": "creator-keys",
-    "description": "A trade (buy or sell) was blocked because the per-wallet trade cooldown window has not yet elapsed since the last trade. The number of seconds remaining is emitted in the accompanying `CooldownViolationEvent`.",
-    "enum": "CooldownError",
-    "name": "CooldownViolation",
-    "source": "creator-keys/src/lib.rs",
-    "value": 4
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The requested cooldown duration exceeds the allowed maximum of [`MAX_TRADE_COOLDOWN_SECS`].",
-    "enum": "CooldownError",
-    "name": "DurationTooLong",
-    "source": "creator-keys/src/lib.rs",
-    "value": 5
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The buyer's last purchase was too recent; the per-key cooldown period has not yet elapsed.",
-    "enum": "CooldownError",
-    "name": "CooldownActive",
-    "source": "creator-keys/src/lib.rs",
-    "value": 1
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The requested cooldown exceeds the maximum of 720 ledgers (~1 hour).",
-    "enum": "CooldownError",
-    "name": "CooldownTooLong",
-    "source": "creator-keys/src/lib.rs",
-    "value": 2
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The creator address is not registered.",
-    "enum": "CooldownError",
-    "name": "NotRegistered",
-    "source": "creator-keys/src/lib.rs",
-    "value": 3
-  },
-  {
-    "contract": "creator-keys",
-    "description": "A trade (buy or sell) was blocked because the per-wallet trade cooldown window has not yet elapsed since the last trade. The number of seconds remaining is emitted in the accompanying `CooldownViolationEvent`.",
-    "enum": "CooldownError",
-    "name": "CooldownViolation",
-    "source": "creator-keys/src/lib.rs",
-    "value": 4
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The requested cooldown duration exceeds the allowed maximum of [`MAX_TRADE_COOLDOWN_SECS`].",
-    "enum": "CooldownError",
-    "name": "DurationTooLong",
-    "source": "creator-keys/src/lib.rs",
-    "value": 5
-  },
-  {
-    "contract": "creator-keys",
-    "description": "Arithmetic overflow while accumulating a reputation delta.",
-    "enum": "ReputationError",
-    "name": "Overflow",
-    "source": "creator-keys/src/lib.rs",
-    "value": 1
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The creator address is not registered.",
-    "enum": "ReputationError",
-    "name": "NotRegistered",
-    "source": "creator-keys/src/lib.rs",
-    "value": 2
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The caller is not the protocol admin.",
-    "enum": "ReputationError",
-    "name": "Unauthorized",
-    "source": "creator-keys/src/lib.rs",
-    "value": 3
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The supplied violation penalty is not positive.",
-    "enum": "ReputationError",
-    "name": "NotPositiveAmount",
-    "source": "creator-keys/src/lib.rs",
-    "value": 4
-  },
-  {
-    "contract": "creator-keys",
-    "description": "Arithmetic overflow while accumulating a reputation delta.",
-    "enum": "ReputationError",
-    "name": "Overflow",
-    "source": "creator-keys/src/lib.rs",
-    "value": 1
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The creator address is not registered.",
-    "enum": "ReputationError",
-    "name": "NotRegistered",
-    "source": "creator-keys/src/lib.rs",
-    "value": 2
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The caller is not the protocol admin.",
-    "enum": "ReputationError",
-    "name": "Unauthorized",
-    "source": "creator-keys/src/lib.rs",
-    "value": 3
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The supplied violation penalty is not positive.",
-    "enum": "ReputationError",
-    "name": "NotPositiveAmount",
-    "source": "creator-keys/src/lib.rs",
-    "value": 4
-  },
-  {
-    "contract": "creator-keys",
-    "description": "Arithmetic overflow while decrementing a balance or allowance.",
-    "enum": "AllowanceError",
-    "name": "Overflow",
-    "source": "creator-keys/src/lib.rs",
-    "value": 1
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The requested transfer amount was zero.",
-    "enum": "AllowanceError",
-    "name": "ZeroAmount",
-    "source": "creator-keys/src/lib.rs",
-    "value": 2
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The spender attempted to transfer to itself.",
-    "enum": "AllowanceError",
-    "name": "SelfTransfer",
-    "source": "creator-keys/src/lib.rs",
-    "value": 3
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The owner's live (non-frozen) key balance is smaller than the amount.",
-    "enum": "AllowanceError",
-    "name": "InsufficientBalance",
-    "source": "creator-keys/src/lib.rs",
-    "value": 4
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The spender's approved allowance is smaller than the amount.",
-    "enum": "AllowanceError",
-    "name": "InsufficientAllowance",
-    "source": "creator-keys/src/lib.rs",
-    "value": 5
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The creator address is not registered.",
-    "enum": "AllowanceError",
-    "name": "NotRegistered",
-    "source": "creator-keys/src/lib.rs",
-    "value": 6
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The contract is paused.",
-    "enum": "AllowanceError",
-    "name": "ProtocolPaused",
-    "source": "creator-keys/src/lib.rs",
-    "value": 7
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The sender's keys are frozen and cannot be transferred.",
-    "enum": "AllowanceError",
-    "name": "FrozenPosition",
-    "source": "creator-keys/src/lib.rs",
-    "value": 8
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The recipient would exceed the creator's per-wallet holding cap.",
-    "enum": "AllowanceError",
-    "name": "HoldingCapExceeded",
-    "source": "creator-keys/src/lib.rs",
-    "value": 9
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The spender address was the zero address.",
-    "enum": "AllowanceError",
-    "name": "ZeroAddress",
-    "source": "creator-keys/src/lib.rs",
-    "value": 10
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The sender is still inside the creator's post-buy cooldown window.",
-    "enum": "AllowanceError",
-    "name": "CooldownActive",
-    "source": "creator-keys/src/lib.rs",
-    "value": 11
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The key is frozen, so the transfer is rejected.",
-    "enum": "AllowanceError",
-    "name": "KeyFrozen",
-    "source": "creator-keys/src/lib.rs",
-    "value": 12
-  },
-  {
-    "contract": "creator-keys",
-    "description": "A receiver callback is in progress, so a nested transfer is rejected.",
-    "enum": "AllowanceError",
-    "name": "CallbackInProgress",
-    "source": "creator-keys/src/lib.rs",
-    "value": 13
-  },
-  {
-    "contract": "creator-keys",
-    "description": "Arithmetic overflow while decrementing a balance or allowance.",
-    "enum": "AllowanceError",
-    "name": "Overflow",
-    "source": "creator-keys/src/lib.rs",
-    "value": 1
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The requested transfer amount was zero.",
-    "enum": "AllowanceError",
-    "name": "ZeroAmount",
-    "source": "creator-keys/src/lib.rs",
-    "value": 2
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The spender attempted to transfer to itself.",
-    "enum": "AllowanceError",
-    "name": "SelfTransfer",
-    "source": "creator-keys/src/lib.rs",
-    "value": 3
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The owner's live (non-frozen) key balance is smaller than the amount.",
-    "enum": "AllowanceError",
-    "name": "InsufficientBalance",
-    "source": "creator-keys/src/lib.rs",
-    "value": 4
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The spender's approved allowance is smaller than the amount.",
-    "enum": "AllowanceError",
-    "name": "InsufficientAllowance",
-    "source": "creator-keys/src/lib.rs",
-    "value": 5
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The creator address is not registered.",
-    "enum": "AllowanceError",
-    "name": "NotRegistered",
-    "source": "creator-keys/src/lib.rs",
-    "value": 6
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The contract is paused.",
-    "enum": "AllowanceError",
-    "name": "ProtocolPaused",
-    "source": "creator-keys/src/lib.rs",
-    "value": 7
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The sender's keys are frozen and cannot be transferred.",
-    "enum": "AllowanceError",
-    "name": "FrozenPosition",
-    "source": "creator-keys/src/lib.rs",
-    "value": 8
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The recipient would exceed the creator's per-wallet holding cap.",
-    "enum": "AllowanceError",
-    "name": "HoldingCapExceeded",
-    "source": "creator-keys/src/lib.rs",
-    "value": 9
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The spender address was the zero address.",
-    "enum": "AllowanceError",
-    "name": "ZeroAddress",
-    "source": "creator-keys/src/lib.rs",
-    "value": 10
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The sender is still inside the creator's post-buy cooldown window.",
-    "enum": "AllowanceError",
-    "name": "CooldownActive",
-    "source": "creator-keys/src/lib.rs",
-    "value": 11
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The key is frozen, so the transfer is rejected.",
-    "enum": "AllowanceError",
-    "name": "KeyFrozen",
-    "source": "creator-keys/src/lib.rs",
-    "value": 12
-  },
-  {
-    "contract": "creator-keys",
-    "description": "A receiver callback is in progress, so a nested transfer is rejected.",
-    "enum": "AllowanceError",
-    "name": "CallbackInProgress",
-    "source": "creator-keys/src/lib.rs",
-    "value": 13
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The caller is not the creator owning the key.",
-    "enum": "SellTaxError",
-    "name": "Unauthorized",
-    "source": "creator-keys/src/lib.rs",
-    "value": 1
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The creator address is not registered.",
-    "enum": "SellTaxError",
-    "name": "NotRegistered",
-    "source": "creator-keys/src/lib.rs",
-    "value": 2
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The requested tax exceeds the protocol ceiling (`MAX_SELL_TAX_BPS`).",
-    "enum": "SellTaxError",
-    "name": "TaxExceedsMax",
-    "source": "creator-keys/src/lib.rs",
-    "value": 3
-  },
-  {
-    "contract": "creator-keys",
-    "description": "Arithmetic overflow while accruing the tax into the buyback pool.",
-    "enum": "SellTaxError",
-    "name": "Overflow",
-    "source": "creator-keys/src/lib.rs",
-    "value": 4
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The caller is not the creator owning the key.",
-    "enum": "SellTaxError",
-    "name": "Unauthorized",
-    "source": "creator-keys/src/lib.rs",
-    "value": 1
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The creator address is not registered.",
-    "enum": "SellTaxError",
-    "name": "NotRegistered",
-    "source": "creator-keys/src/lib.rs",
-    "value": 2
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The requested tax exceeds the protocol ceiling (`MAX_SELL_TAX_BPS`).",
-    "enum": "SellTaxError",
-    "name": "TaxExceedsMax",
-    "source": "creator-keys/src/lib.rs",
-    "value": 3
-  },
-  {
-    "contract": "creator-keys",
-    "description": "Arithmetic overflow while accruing the tax into the buyback pool.",
-    "enum": "SellTaxError",
-    "name": "Overflow",
-    "source": "creator-keys/src/lib.rs",
-    "value": 4
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The caller is not the protocol admin.",
-    "enum": "EscalationError",
-    "name": "Unauthorized",
-    "source": "creator-keys/src/lib.rs",
-    "value": 1
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The poll does not exist for the creator.",
-    "enum": "EscalationError",
-    "name": "PollNotFound",
-    "source": "creator-keys/src/lib.rs",
-    "value": 2
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The poll has already been closed.",
-    "enum": "EscalationError",
-    "name": "AlreadyClosed",
-    "source": "creator-keys/src/lib.rs",
-    "value": 3
-  },
-  {
-    "contract": "creator-keys",
-    "description": "Arithmetic overflow while extending a deadline.",
-    "enum": "EscalationError",
-    "name": "Overflow",
-    "source": "creator-keys/src/lib.rs",
-    "value": 4
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The proposal is not close enough to its deadline to be evaluated.",
-    "enum": "EscalationError",
-    "name": "TooEarlyToEscalate",
-    "source": "creator-keys/src/lib.rs",
-    "value": 5
-  },
-  {
-    "contract": "creator-keys",
-    "description": "Participation is not within the escalation threshold of quorum.",
-    "enum": "EscalationError",
-    "name": "BelowEscalationThreshold",
-    "source": "creator-keys/src/lib.rs",
-    "value": 6
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The proposal already consumed its maximum number of extensions.",
-    "enum": "EscalationError",
-    "name": "MaxExtensionsReached",
-    "source": "creator-keys/src/lib.rs",
-    "value": 7
-  },
-  {
-    "contract": "creator-keys",
-    "description": "Quorum escalation is disabled because no config is set.",
-    "enum": "EscalationError",
-    "name": "EscalationDisabled",
-    "source": "creator-keys/src/lib.rs",
-    "value": 8
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The supplied escalation configuration is invalid.",
-    "enum": "EscalationError",
-    "name": "InvalidEscalationConfig",
-    "source": "creator-keys/src/lib.rs",
-    "value": 9
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The creator address is not registered.",
-    "enum": "EscalationError",
-    "name": "NotRegistered",
-    "source": "creator-keys/src/lib.rs",
-    "value": 10
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The caller is not the protocol admin.",
-    "enum": "EscalationError",
-    "name": "Unauthorized",
-    "source": "creator-keys/src/lib.rs",
-    "value": 1
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The poll does not exist for the creator.",
-    "enum": "EscalationError",
-    "name": "PollNotFound",
-    "source": "creator-keys/src/lib.rs",
-    "value": 2
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The poll has already been closed.",
-    "enum": "EscalationError",
-    "name": "AlreadyClosed",
-    "source": "creator-keys/src/lib.rs",
-    "value": 3
-  },
-  {
-    "contract": "creator-keys",
-    "description": "Arithmetic overflow while extending a deadline.",
-    "enum": "EscalationError",
-    "name": "Overflow",
-    "source": "creator-keys/src/lib.rs",
-    "value": 4
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The proposal is not close enough to its deadline to be evaluated.",
-    "enum": "EscalationError",
-    "name": "TooEarlyToEscalate",
-    "source": "creator-keys/src/lib.rs",
-    "value": 5
-  },
-  {
-    "contract": "creator-keys",
-    "description": "Participation is not within the escalation threshold of quorum.",
-    "enum": "EscalationError",
-    "name": "BelowEscalationThreshold",
-    "source": "creator-keys/src/lib.rs",
-    "value": 6
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The proposal already consumed its maximum number of extensions.",
-    "enum": "EscalationError",
-    "name": "MaxExtensionsReached",
-    "source": "creator-keys/src/lib.rs",
-    "value": 7
-  },
-  {
-    "contract": "creator-keys",
-    "description": "Quorum escalation is disabled because no config is set.",
-    "enum": "EscalationError",
-    "name": "EscalationDisabled",
-    "source": "creator-keys/src/lib.rs",
-    "value": 8
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The supplied escalation configuration is invalid.",
-    "enum": "EscalationError",
-    "name": "InvalidEscalationConfig",
-    "source": "creator-keys/src/lib.rs",
-    "value": 9
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The creator address is not registered.",
-    "enum": "EscalationError",
-    "name": "NotRegistered",
-    "source": "creator-keys/src/lib.rs",
-    "value": 10
-  },
-  {
-    "contract": "creator-keys",
-    "description": "Milestones vector is empty or exceeds the maximum of 5.",
-    "enum": "CurveConfigError",
-    "name": "InvalidMilestoneCount",
-    "source": "creator-keys/src/lib.rs",
-    "value": 1
-  },
-  {
-    "contract": "creator-keys",
-    "description": "Supply thresholds must be strictly ascending.",
-    "enum": "CurveConfigError",
-    "name": "ThresholdNotAscending",
-    "source": "creator-keys/src/lib.rs",
-    "value": 2
-  },
-  {
-    "contract": "creator-keys",
-    "description": "Exponent must be in the range 1..=5.",
-    "enum": "CurveConfigError",
-    "name": "InvalidExponent",
-    "source": "creator-keys/src/lib.rs",
-    "value": 3
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The creator address is not registered.",
-    "enum": "CurveConfigError",
-    "name": "NotRegistered",
-    "source": "creator-keys/src/lib.rs",
-    "value": 4
-  },
-  {
-    "contract": "creator-keys",
-    "description": "Arithmetic overflow occurred during curve calculation.",
-    "enum": "CurveConfigError",
-    "name": "Overflow",
-    "source": "creator-keys/src/lib.rs",
-    "value": 5
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The curve is already in use: keys have been sold, so the configuration can no longer change and would reprice existing holdings.",
-    "enum": "CurveConfigError",
-    "name": "CurveAlreadyActive",
-    "source": "creator-keys/src/lib.rs",
-    "value": 6
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The creator is not registered.",
-    "enum": "RatingError",
-    "name": "NotRegistered",
-    "source": "creator-keys/src/lib.rs",
-    "value": 1
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The score is outside the accepted range (1\u00e2\u20ac\u201c5).",
-    "enum": "RatingError",
-    "name": "InvalidScore",
-    "source": "creator-keys/src/lib.rs",
-    "value": 2
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The rater holds zero keys for this creator.",
-    "enum": "RatingError",
-    "name": "NotAHolder",
-    "source": "creator-keys/src/lib.rs",
-    "value": 3
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The wallet has already rated during the current settlement epoch.",
-    "enum": "RatingError",
-    "name": "AlreadyRated",
-    "source": "creator-keys/src/lib.rs",
-    "value": 4
-  },
-  {
-    "contract": "creator-keys",
-    "description": "No live key balance is held by the rater.",
-    "enum": "RatingError",
-    "name": "InsufficientBalance",
-    "source": "creator-keys/src/lib.rs",
-    "value": 5
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The score must be between zero and one hundred.",
-    "enum": "RatingError",
-    "name": "InvalidScoreRange",
-    "source": "creator-keys/src/lib.rs",
-    "value": 6
-  },
-  {
-    "contract": "creator-keys",
-    "description": "A rating accumulator exceeded its representable range.",
-    "enum": "RatingError",
-    "name": "Overflow",
-    "source": "creator-keys/src/lib.rs",
-    "value": 7
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The creator is not registered.",
-    "enum": "BundleError",
-    "name": "NotRegistered",
-    "source": "creator-keys/src/lib.rs",
-    "value": 1
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The discounted price is below the minimum price floor.",
-    "enum": "BundleError",
-    "name": "BelowPriceFloor",
-    "source": "creator-keys/src/lib.rs",
-    "value": 2
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The bundle has expired.",
-    "enum": "BundleError",
-    "name": "BundleExpired",
-    "source": "creator-keys/src/lib.rs",
-    "value": 3
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The bundle was not found.",
-    "enum": "BundleError",
-    "name": "BundleNotFound",
-    "source": "creator-keys/src/lib.rs",
-    "value": 4
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The bundle entry list is empty.",
-    "enum": "BundleError",
-    "name": "EmptyBundle",
-    "source": "creator-keys/src/lib.rs",
-    "value": 5
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The buyer has insufficient balance.",
-    "enum": "BundleError",
-    "name": "InsufficientBalance",
-    "source": "creator-keys/src/lib.rs",
-    "value": 6
-  },
-  {
-    "contract": "creator-keys",
-    "description": "Arithmetic overflow.",
-    "enum": "BundleError",
-    "name": "Overflow",
-    "source": "creator-keys/src/lib.rs",
-    "value": 7
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The caller is not the bundle creator.",
-    "enum": "BundleError",
-    "name": "Unauthorized",
-    "source": "creator-keys/src/lib.rs",
-    "value": 8
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The protocol is paused.",
-    "enum": "BundleError",
-    "name": "ProtocolPaused",
-    "source": "creator-keys/src/lib.rs",
-    "value": 9
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The creator is not registered.",
-    "enum": "BondError",
-    "name": "NotRegistered",
-    "source": "creator-keys/src/lib.rs",
-    "value": 1
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The bond amount is below the configured minimum.",
-    "enum": "BondError",
-    "name": "BelowMinimumBond",
-    "source": "creator-keys/src/lib.rs",
-    "value": 2
-  },
-  {
-    "contract": "creator-keys",
-    "description": "No bond has been staked for this creator.",
-    "enum": "BondError",
-    "name": "BondNotFound",
-    "source": "creator-keys/src/lib.rs",
-    "value": 3
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The caller is not the protocol admin.",
-    "enum": "BondError",
-    "name": "Unauthorized",
-    "source": "creator-keys/src/lib.rs",
-    "value": 4
-  },
-  {
-    "contract": "creator-keys",
-    "description": "Arithmetic overflow.",
-    "enum": "BondError",
-    "name": "Overflow",
-    "source": "creator-keys/src/lib.rs",
-    "value": 5
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The bond amount is not positive.",
-    "enum": "BondError",
-    "name": "NotPositiveAmount",
-    "source": "creator-keys/src/lib.rs",
-    "value": 6
-  },
-  {
-    "contract": "creator-keys",
-    "description": "No XLM Stellar Asset Contract has been configured.",
-    "enum": "BondError",
-    "name": "TokenNotConfigured",
-    "source": "creator-keys/src/lib.rs",
-    "value": 7
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The XLM token address can only be configured once.",
-    "enum": "BondError",
-    "name": "TokenAlreadyConfigured",
-    "source": "creator-keys/src/lib.rs",
-    "value": 8
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The creator has already deposited a bond.",
-    "enum": "BondError",
-    "name": "AlreadyDeposited",
-    "source": "creator-keys/src/lib.rs",
-    "value": 9
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The slash basis points are outside `1..=10_000`.",
-    "enum": "BondError",
-    "name": "InvalidSlashBps",
-    "source": "creator-keys/src/lib.rs",
-    "value": 10
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The key has not completed deprecation.",
-    "enum": "BondError",
-    "name": "NotDeprecated",
-    "source": "creator-keys/src/lib.rs",
-    "value": 11
-  },
-  {
-    "contract": "creator-keys",
-    "description": "No treasury address has been configured for slashed XLM.",
-    "enum": "BondError",
-    "name": "TreasuryNotConfigured",
-    "source": "creator-keys/src/lib.rs",
-    "value": 12
-  },
-  {
-    "contract": "creator-keys",
-    "description": "A key has already traded and can no longer make its initial bond deposit.",
-    "enum": "BondError",
-    "name": "AlreadyTrading",
-    "source": "creator-keys/src/lib.rs",
-    "value": 13
-  },
-  {
-    "contract": "creator-keys",
-    "description": "Token transfer received an unexpected amount or token is not allowlisted.",
-    "enum": "BondError",
-    "name": "UnsupportedToken",
-    "source": "creator-keys/src/lib.rs",
-    "value": 14
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The creator is not registered.",
-    "enum": "SwapError",
-    "name": "NotRegistered",
-    "source": "creator-keys/src/lib.rs",
-    "value": 1
-  },
-  {
-    "contract": "creator-keys",
-    "description": "One side has insufficient liquid balance.",
-    "enum": "SwapError",
-    "name": "InsufficientBalance",
-    "source": "creator-keys/src/lib.rs",
-    "value": 2
-  },
-  {
-    "contract": "creator-keys",
-    "description": "One wallet's position is frozen.",
-    "enum": "SwapError",
-    "name": "FrozenPosition",
-    "source": "creator-keys/src/lib.rs",
-    "value": 3
-  },
-  {
-    "contract": "creator-keys",
-    "description": "Arithmetic overflow in fee calculation.",
-    "enum": "SwapError",
-    "name": "Overflow",
-    "source": "creator-keys/src/lib.rs",
-    "value": 4
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The protocol is paused.",
-    "enum": "SwapError",
-    "name": "ProtocolPaused",
-    "source": "creator-keys/src/lib.rs",
-    "value": 5
-  },
-  {
-    "contract": "creator-keys",
-    "description": "Swap amount is zero.",
-    "enum": "SwapError",
-    "name": "ZeroAmount",
-    "source": "creator-keys/src/lib.rs",
-    "value": 6
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The swap amount exceeded the configured per-key buy or sell limit.",
-    "enum": "TradeLimitError",
-    "name": "TradeLimitExceeded",
-    "source": "creator-keys/src/lib.rs",
-    "value": 1
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The requested trade limit is above the allowed ceiling ([`MAX_TRADE_LIMIT`]).",
-    "enum": "TradeLimitError",
-    "name": "LimitTooHigh",
-    "source": "creator-keys/src/lib.rs",
-    "value": 2
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The caller is not the protocol admin.",
-    "enum": "TradeLimitError",
-    "name": "Unauthorized",
-    "source": "creator-keys/src/lib.rs",
-    "value": 3
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The swap amount exceeded the configured per-key buy or sell limit.",
-    "enum": "TradeLimitError",
-    "name": "TradeLimitExceeded",
-    "source": "creator-keys/src/lib.rs",
-    "value": 1
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The requested trade limit is above the allowed ceiling ([`MAX_TRADE_LIMIT`]).",
-    "enum": "TradeLimitError",
-    "name": "LimitTooHigh",
-    "source": "creator-keys/src/lib.rs",
-    "value": 2
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The caller is not the protocol admin.",
-    "enum": "TradeLimitError",
-    "name": "Unauthorized",
-    "source": "creator-keys/src/lib.rs",
-    "value": 3
   },
   {
     "contract": "creator-keys",
@@ -4726,6 +4726,14 @@
     "name": "ArithmeticOverflow",
     "source": "storage-cleanup/src/lib.rs",
     "value": 8
+  },
+  {
+    "contract": "storage-cleanup",
+    "description": "",
+    "enum": "CleanupError",
+    "name": "InvalidAmount",
+    "source": "storage-cleanup/src/lib.rs",
+    "value": 9
   },
   {
     "contract": "subscription-contract",
