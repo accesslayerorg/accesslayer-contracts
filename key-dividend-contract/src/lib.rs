@@ -10,6 +10,7 @@ extern crate std;
 #[cfg(test)]
 mod test;
 
+use common::guard::ReentrancyGuard;
 use common::math::{checked_add, checked_mul_div, MathError, RoundingDirection};
 use soroban_sdk::{
     contract, contracterror, contractimpl, contracttype, token, Address, Env, Symbol, Vec,
@@ -69,6 +70,7 @@ impl KeyDividendContract {
         holders: Vec<Address>,
         expiry_ledger: u32,
     ) -> Result<u32, KeyDividendError> {
+        let _guard = ReentrancyGuard::enter(&env);
         creator.require_auth();
         if total_amount <= 0 {
             return Err(KeyDividendError::ZeroDistributionAmount);
@@ -175,6 +177,7 @@ impl KeyDividendContract {
         key_id: Address,
         dividend_id: u32,
     ) -> Result<i128, KeyDividendError> {
+        let _guard = ReentrancyGuard::enter(&env);
         wallet.require_auth();
         let mut dividend = Self::get_dividend(env.clone(), key_id.clone(), dividend_id)?;
         let claimed_slot = KeyDividendKey::Claimed(key_id.clone(), dividend_id, wallet.clone());
@@ -221,6 +224,7 @@ impl KeyDividendContract {
         key_id: Address,
         dividend_id: u32,
     ) -> Result<i128, KeyDividendError> {
+        let _guard = ReentrancyGuard::enter(&env);
         let mut dividend = Self::get_dividend(env.clone(), key_id.clone(), dividend_id)?;
         if env.ledger().sequence() <= dividend.expiry_ledger {
             return Err(KeyDividendError::TimelockNotElapsed);

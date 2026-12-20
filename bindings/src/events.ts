@@ -6,26 +6,64 @@
 
 import type { RawContractEvent } from "./decode.js";
 import { decodeEvent } from "./decode.js";
+import type * as AccessControlContract from "./contracts/access-control.js";
 import type * as BatchTradeContract from "./contracts/batch-trade-contract.js";
+import type * as CircuitBreakerContract from "./contracts/circuit-breaker.js";
 import type * as CreatorKeysContract from "./contracts/creator-keys.js";
 import type * as CreatorKeysFactoryContract from "./contracts/creator-keys-factory.js";
 import type * as CreatorPenaltyContract from "./contracts/creator-penalty.js";
 import type * as FeeDiscountContract from "./contracts/fee-discount-contract.js";
 import type * as HolderInsurancePoolContract from "./contracts/holder-insurance-pool.js";
 import type * as KeyAnalyticsContract from "./contracts/key-analytics.js";
+import type * as KeyDiscoveryRegistryContract from "./contracts/key-discovery-registry.js";
 import type * as KeyLiquidityDepthContract from "./contracts/key-liquidity-depth.js";
+import type * as KeyReputationContract from "./contracts/key-reputation.js";
 import type * as KeyStakingContract from "./contracts/key-staking-contract.js";
 import type * as LaunchAuctionContract from "./contracts/launch-auction.js";
+import type * as LeaderboardContract from "./contracts/leaderboard-contract.js";
 import type * as LpRewardContract from "./contracts/lp-reward-contract.js";
 import type * as MultisigAdminContract from "./contracts/multisig-admin.js";
+import type * as ProtocolConfigSnapshotContract from "./contracts/protocol-config-snapshot.js";
+import type * as ProtocolFeeContract from "./contracts/protocol-fee-contract.js";
 import type * as ReferralContract from "./contracts/referral-contract.js";
+import type * as ReserveContract from "./contracts/reserve-contract.js";
 import type * as SafeModeContract from "./contracts/safe-mode-contract.js";
 import type * as SealedLaunchAuctionContract from "./contracts/sealed-launch-auction.js";
+import type * as SignedQuoteExecutionContract from "./contracts/signed-quote-execution.js";
 import type * as SocialMetadataContract from "./contracts/social-metadata-contract.js";
 import type * as SponsoredTransactionsContract from "./contracts/sponsored-transactions.js";
 import type * as SubscriptionContract from "./contracts/subscription-contract.js";
+import type * as TimelockContract from "./contracts/timelock.js";
+import type * as TreasuryContract from "./contracts/treasury-contract.js";
+import type * as TwapOracleContract from "./contracts/twap-oracle-contract.js";
 import type * as VestingContract from "./contracts/vesting-contract.js";
 import type * as VoteEscrowContract from "./contracts/vote-escrow-contract.js";
+
+/** Payload types for every documented `access-control` event. */
+export interface AccessControlEventPayloads {
+  "RoleGranted": unknown;
+  "RoleRevoked": unknown;
+}
+
+export type AccessControlEventName = keyof AccessControlEventPayloads;
+
+export interface AccessControlDecodedEvent<N extends AccessControlEventName = AccessControlEventName> {
+  name: N;
+  contract: "access-control";
+  topics: readonly unknown[];
+  data: AccessControlEventPayloads[N];
+}
+
+const accessControlEventNames: ReadonlySet<string> = new Set(["RoleGranted", "RoleRevoked"]);
+
+/** Decodes a `access-control` contract event, or returns `null` for events it does not know. */
+export function decodeAccessControlEvent(
+  event: RawContractEvent,
+): AccessControlDecodedEvent | null {
+  const decoded = decodeEvent(event);
+  if (decoded === null || !accessControlEventNames.has(decoded.name)) return null;
+  return decoded as unknown as AccessControlDecodedEvent;
+}
 
 /** Payload types for every documented `batch-trade-contract` event. */
 export interface BatchTradeContractEventPayloads {
@@ -52,12 +90,38 @@ export function decodeBatchTradeContractEvent(
   return decoded as unknown as BatchTradeContractDecodedEvent;
 }
 
+/** Payload types for every documented `circuit-breaker` event. */
+export interface CircuitBreakerEventPayloads {
+  "CircuitBreakerTripped": unknown;
+}
+
+export type CircuitBreakerEventName = keyof CircuitBreakerEventPayloads;
+
+export interface CircuitBreakerDecodedEvent<N extends CircuitBreakerEventName = CircuitBreakerEventName> {
+  name: N;
+  contract: "circuit-breaker";
+  topics: readonly unknown[];
+  data: CircuitBreakerEventPayloads[N];
+}
+
+const circuitBreakerEventNames: ReadonlySet<string> = new Set(["CircuitBreakerTripped"]);
+
+/** Decodes a `circuit-breaker` contract event, or returns `null` for events it does not know. */
+export function decodeCircuitBreakerEvent(
+  event: RawContractEvent,
+): CircuitBreakerDecodedEvent | null {
+  const decoded = decodeEvent(event);
+  if (decoded === null || !circuitBreakerEventNames.has(decoded.name)) return null;
+  return decoded as unknown as CircuitBreakerDecodedEvent;
+}
+
 /** Payload types for every documented `creator-keys` event. */
 export interface CreatorKeysEventPayloads {
   "acl_upd": readonly unknown[];
   "act_canc": CreatorKeysContract.ActionCancelledEvent;
   "act_exec": CreatorKeysContract.ActionExecutedEvent;
   "act_prop": CreatorKeysContract.ActionProposedEvent;
+  "addr_chg": unknown;
   "airdrop": CreatorKeysContract.KeysAirdroppedEvent;
   "alert_cxl": CreatorKeysContract.PriceAlertCancelledEvent;
   "alert_reg": CreatorKeysContract.PriceAlertRegisteredEvent;
@@ -191,6 +255,8 @@ export interface CreatorKeysEventPayloads {
   "own_exec": CreatorKeysContract.TransferExecutedEvent;
   "own_prop": CreatorKeysContract.TransferProposedEvent;
   "p_fee_upd": CreatorKeysContract.ProtocolFeeRecipientUpdatedEvent;
+  "pay_clm": unknown;
+  "pay_def": unknown;
   "pf_trg": CreatorKeysContract.PriceFloorTriggeredEvent;
   "plat_pau": CreatorKeysContract.PlatformPausedEvent;
   "plat_res": CreatorKeysContract.PlatformResumedEvent;
@@ -287,7 +353,7 @@ export interface CreatorKeysDecodedEvent<N extends CreatorKeysEventName = Creato
   data: CreatorKeysEventPayloads[N];
 }
 
-const creatorKeysEventNames: ReadonlySet<string> = new Set(["acl_upd", "act_canc", "act_exec", "act_prop", "airdrop", "alert_cxl", "alert_reg", "alert_trg", "all_pause", "all_resum", "alloc_clm", "alloc_lck", "alloc_set", "approval", "asset_cfg", "atom_swap", "attester_rotated", "attester_set", "auc_buy", "auc_cfg", "auc_cxl", "auct_cncl", "auct_ext", "auct_fail", "auct_sccs", "auct_strt", "badge_add", "badge_clr", "badge_rmv", "badge_set", "basket_created", "basket_minted", "basket_redeemed", "bat_buy", "bat_sell", "bat_xfer", "BatchTradeExecuted", "bb_fee", "bid_plcd", "bid_refnd", "bond_forf", "BondSlashed", "bundle", "buy_lim", "buyback", "c_fee_upd", "cap_reach", "cap_set", "cb_trig", "cc_add", "cc_rm", "cd_blk", "cd_set", "cd_viol", "ceil_hit", "ceil_rai", "ceil_set", "cfg_upd", "change_approved", "change_executed", "change_proposed", "co_set", "curve_mig", "curve_rst", "CurveUpdateExecuted", "CurveUpdateProposed", "dep_exec", "dep_prop", "deprec", "div_claim", "div_clm", "div_dep", "div_dist", "div_reinv", "dlg_rev", "dlg_set", "erl_unst", "esc_cfg", "evt_clo", "evt_crt", "evt_rdm", "fee_adj", "fee_coll", "fee_tier", "fee_upd", "fl_block", "gov_exec", "gov_new", "gov_snap", "gov_sprn", "gov_vote", "hc_chg", "hcap_upd", "imp_cfg", "imp_ex", "init", "joint_key_created", "key_dep", "key_frz", "key_init", "key_pau", "key_rdm", "key_tier", "key_unfrz", "KeysMerged", "lck_blk", "lck_crt", "lck_rel", "ldbrd_cf", "ldbrd_pr", "ldbrd_tk", "lnch_pnl", "lnch_set", "logic_upg", "lp_alloc", "lp_claim", "lp_rate", "lp_rem", "LPAdded", "m_buy_cmp", "mbq_upd", "merge_ex", "merge_vt", "MergeExecuted", "MergeProposed", "MergeVoteCast", "meta_upd", "mig_exec", "mig_prop", "MIN_HOLD", "ms_reach", "oracle_outlier", "orc_upd", "own_acpt", "own_exec", "own_prop", "p_fee_upd", "pf_trg", "plat_pau", "plat_res", "plat_rq", "poll_cls", "poll_end", "poll_new", "poll_vote", "pp_exec", "pp_prop", "pr_claim", "pr_fund", "prc_snap", "pri_qry", "prop_exec", "prop_ext", "prop_new", "prop_vote", "prot_rev", "qrm_upd", "rated", "recovery_approved", "recovery_cancelled", "recovery_executed", "recovery_initiated", "ref_paid", "referral", "register", "rep_upd", "Rescued", "RescueQueued", "ret_exec", "ret_prop", "rev_clm", "rev_dist", "RoleGranted", "RoleRevoked", "roy_upd", "royalty", "RoyaltyPaid", "rwd_top", "sec_roy", "sell", "sf_add", "SlippageExceeded", "slp_ok", "snap_prn", "snap_take", "SplitExecuted", "SplitProposed", "sprd_upd", "stake", "stk_chl", "stk_clm", "stk_ext", "sub_grant", "sunset", "SupplyMilestoneUnlocked", "swap_exec", "swap_slp", "tax_col", "tax_upd", "tier_new", "tl_canc", "tl_exc", "tl_exec", "tl_prop", "tl_upd", "treas_out", "ttl_ext", "twap_upd", "uniq_trd", "upg_appr", "upg_exec", "vest_clm", "vest_ext", "vest_new", "vlt_dep", "vlt_wdr", "wl_add", "wl_dis", "wl_en", "wl_rem", "xfer", "xfer_from"]);
+const creatorKeysEventNames: ReadonlySet<string> = new Set(["acl_upd", "act_canc", "act_exec", "act_prop", "addr_chg", "airdrop", "alert_cxl", "alert_reg", "alert_trg", "all_pause", "all_resum", "alloc_clm", "alloc_lck", "alloc_set", "approval", "asset_cfg", "atom_swap", "attester_rotated", "attester_set", "auc_buy", "auc_cfg", "auc_cxl", "auct_cncl", "auct_ext", "auct_fail", "auct_sccs", "auct_strt", "badge_add", "badge_clr", "badge_rmv", "badge_set", "basket_created", "basket_minted", "basket_redeemed", "bat_buy", "bat_sell", "bat_xfer", "BatchTradeExecuted", "bb_fee", "bid_plcd", "bid_refnd", "bond_forf", "BondSlashed", "bundle", "buy_lim", "buyback", "c_fee_upd", "cap_reach", "cap_set", "cb_trig", "cc_add", "cc_rm", "cd_blk", "cd_set", "cd_viol", "ceil_hit", "ceil_rai", "ceil_set", "cfg_upd", "change_approved", "change_executed", "change_proposed", "co_set", "curve_mig", "curve_rst", "CurveUpdateExecuted", "CurveUpdateProposed", "dep_exec", "dep_prop", "deprec", "div_claim", "div_clm", "div_dep", "div_dist", "div_reinv", "dlg_rev", "dlg_set", "erl_unst", "esc_cfg", "evt_clo", "evt_crt", "evt_rdm", "fee_adj", "fee_coll", "fee_tier", "fee_upd", "fl_block", "gov_exec", "gov_new", "gov_snap", "gov_sprn", "gov_vote", "hc_chg", "hcap_upd", "imp_cfg", "imp_ex", "init", "joint_key_created", "key_dep", "key_frz", "key_init", "key_pau", "key_rdm", "key_tier", "key_unfrz", "KeysMerged", "lck_blk", "lck_crt", "lck_rel", "ldbrd_cf", "ldbrd_pr", "ldbrd_tk", "lnch_pnl", "lnch_set", "logic_upg", "lp_alloc", "lp_claim", "lp_rate", "lp_rem", "LPAdded", "m_buy_cmp", "mbq_upd", "merge_ex", "merge_vt", "MergeExecuted", "MergeProposed", "MergeVoteCast", "meta_upd", "mig_exec", "mig_prop", "MIN_HOLD", "ms_reach", "oracle_outlier", "orc_upd", "own_acpt", "own_exec", "own_prop", "p_fee_upd", "pay_clm", "pay_def", "pf_trg", "plat_pau", "plat_res", "plat_rq", "poll_cls", "poll_end", "poll_new", "poll_vote", "pp_exec", "pp_prop", "pr_claim", "pr_fund", "prc_snap", "pri_qry", "prop_exec", "prop_ext", "prop_new", "prop_vote", "prot_rev", "qrm_upd", "rated", "recovery_approved", "recovery_cancelled", "recovery_executed", "recovery_initiated", "ref_paid", "referral", "register", "rep_upd", "Rescued", "RescueQueued", "ret_exec", "ret_prop", "rev_clm", "rev_dist", "RoleGranted", "RoleRevoked", "roy_upd", "royalty", "RoyaltyPaid", "rwd_top", "sec_roy", "sell", "sf_add", "SlippageExceeded", "slp_ok", "snap_prn", "snap_take", "SplitExecuted", "SplitProposed", "sprd_upd", "stake", "stk_chl", "stk_clm", "stk_ext", "sub_grant", "sunset", "SupplyMilestoneUnlocked", "swap_exec", "swap_slp", "tax_col", "tax_upd", "tier_new", "tl_canc", "tl_exc", "tl_exec", "tl_prop", "tl_upd", "treas_out", "ttl_ext", "twap_upd", "uniq_trd", "upg_appr", "upg_exec", "vest_clm", "vest_ext", "vest_new", "vlt_dep", "vlt_wdr", "wl_add", "wl_dis", "wl_en", "wl_rem", "xfer", "xfer_from"]);
 
 /** Decodes a `creator-keys` contract event, or returns `null` for events it does not know. */
 export function decodeCreatorKeysEvent(
@@ -375,6 +441,7 @@ export function decodeFeeDiscountContractEvent(
 
 /** Payload types for every documented `holder-insurance-pool` event. */
 export interface HolderInsurancePoolEventPayloads {
+  "buy_cov": readonly unknown[];
   "claim": unknown;
   "trigger": unknown;
 }
@@ -388,7 +455,7 @@ export interface HolderInsurancePoolDecodedEvent<N extends HolderInsurancePoolEv
   data: HolderInsurancePoolEventPayloads[N];
 }
 
-const holderInsurancePoolEventNames: ReadonlySet<string> = new Set(["claim", "trigger"]);
+const holderInsurancePoolEventNames: ReadonlySet<string> = new Set(["buy_cov", "claim", "trigger"]);
 
 /** Decodes a `holder-insurance-pool` contract event, or returns `null` for events it does not know. */
 export function decodeHolderInsurancePoolEvent(
@@ -424,6 +491,32 @@ export function decodeKeyAnalyticsEvent(
   return decoded as unknown as KeyAnalyticsDecodedEvent;
 }
 
+/** Payload types for every documented `key-discovery-registry` event. */
+export interface KeyDiscoveryRegistryEventPayloads {
+  "key_reg": KeyDiscoveryRegistryContract.KeyInfo;
+  "vol_rec": KeyDiscoveryRegistryContract.VolumeEntry;
+}
+
+export type KeyDiscoveryRegistryEventName = keyof KeyDiscoveryRegistryEventPayloads;
+
+export interface KeyDiscoveryRegistryDecodedEvent<N extends KeyDiscoveryRegistryEventName = KeyDiscoveryRegistryEventName> {
+  name: N;
+  contract: "key-discovery-registry";
+  topics: readonly unknown[];
+  data: KeyDiscoveryRegistryEventPayloads[N];
+}
+
+const keyDiscoveryRegistryEventNames: ReadonlySet<string> = new Set(["key_reg", "vol_rec"]);
+
+/** Decodes a `key-discovery-registry` contract event, or returns `null` for events it does not know. */
+export function decodeKeyDiscoveryRegistryEvent(
+  event: RawContractEvent,
+): KeyDiscoveryRegistryDecodedEvent | null {
+  const decoded = decodeEvent(event);
+  if (decoded === null || !keyDiscoveryRegistryEventNames.has(decoded.name)) return null;
+  return decoded as unknown as KeyDiscoveryRegistryDecodedEvent;
+}
+
 /** Payload types for every documented `key-liquidity-depth` event. */
 export interface KeyLiquidityDepthEventPayloads {
   "depth_upd": KeyLiquidityDepthContract.DepthUpdated;
@@ -447,6 +540,31 @@ export function decodeKeyLiquidityDepthEvent(
   const decoded = decodeEvent(event);
   if (decoded === null || !keyLiquidityDepthEventNames.has(decoded.name)) return null;
   return decoded as unknown as KeyLiquidityDepthDecodedEvent;
+}
+
+/** Payload types for every documented `key-reputation` event. */
+export interface KeyReputationEventPayloads {
+  "ks_update": KeyReputationContract.KeyScoreUpdatedEvent;
+}
+
+export type KeyReputationEventName = keyof KeyReputationEventPayloads;
+
+export interface KeyReputationDecodedEvent<N extends KeyReputationEventName = KeyReputationEventName> {
+  name: N;
+  contract: "key-reputation";
+  topics: readonly unknown[];
+  data: KeyReputationEventPayloads[N];
+}
+
+const keyReputationEventNames: ReadonlySet<string> = new Set(["ks_update"]);
+
+/** Decodes a `key-reputation` contract event, or returns `null` for events it does not know. */
+export function decodeKeyReputationEvent(
+  event: RawContractEvent,
+): KeyReputationDecodedEvent | null {
+  const decoded = decodeEvent(event);
+  if (decoded === null || !keyReputationEventNames.has(decoded.name)) return null;
+  return decoded as unknown as KeyReputationDecodedEvent;
 }
 
 /** Payload types for every documented `key-staking-contract` event. */
@@ -504,6 +622,31 @@ export function decodeLaunchAuctionEvent(
   return decoded as unknown as LaunchAuctionDecodedEvent;
 }
 
+/** Payload types for every documented `leaderboard-contract` event. */
+export interface LeaderboardContractEventPayloads {
+  "lb_upd": unknown;
+}
+
+export type LeaderboardContractEventName = keyof LeaderboardContractEventPayloads;
+
+export interface LeaderboardContractDecodedEvent<N extends LeaderboardContractEventName = LeaderboardContractEventName> {
+  name: N;
+  contract: "leaderboard-contract";
+  topics: readonly unknown[];
+  data: LeaderboardContractEventPayloads[N];
+}
+
+const leaderboardContractEventNames: ReadonlySet<string> = new Set(["lb_upd"]);
+
+/** Decodes a `leaderboard-contract` contract event, or returns `null` for events it does not know. */
+export function decodeLeaderboardContractEvent(
+  event: RawContractEvent,
+): LeaderboardContractDecodedEvent | null {
+  const decoded = decodeEvent(event);
+  if (decoded === null || !leaderboardContractEventNames.has(decoded.name)) return null;
+  return decoded as unknown as LeaderboardContractDecodedEvent;
+}
+
 /** Payload types for every documented `lp-reward-contract` event. */
 export interface LpRewardContractEventPayloads {
   "lp_claim": LpRewardContract.LPRewardClaimed;
@@ -558,6 +701,58 @@ export function decodeMultisigAdminEvent(
   return decoded as unknown as MultisigAdminDecodedEvent;
 }
 
+/** Payload types for every documented `protocol-config-snapshot` event. */
+export interface ProtocolConfigSnapshotEventPayloads {
+  "SnapshotCaptured": unknown;
+  "SourcesUpdated": readonly unknown[];
+}
+
+export type ProtocolConfigSnapshotEventName = keyof ProtocolConfigSnapshotEventPayloads;
+
+export interface ProtocolConfigSnapshotDecodedEvent<N extends ProtocolConfigSnapshotEventName = ProtocolConfigSnapshotEventName> {
+  name: N;
+  contract: "protocol-config-snapshot";
+  topics: readonly unknown[];
+  data: ProtocolConfigSnapshotEventPayloads[N];
+}
+
+const protocolConfigSnapshotEventNames: ReadonlySet<string> = new Set(["SnapshotCaptured", "SourcesUpdated"]);
+
+/** Decodes a `protocol-config-snapshot` contract event, or returns `null` for events it does not know. */
+export function decodeProtocolConfigSnapshotEvent(
+  event: RawContractEvent,
+): ProtocolConfigSnapshotDecodedEvent | null {
+  const decoded = decodeEvent(event);
+  if (decoded === null || !protocolConfigSnapshotEventNames.has(decoded.name)) return null;
+  return decoded as unknown as ProtocolConfigSnapshotDecodedEvent;
+}
+
+/** Payload types for every documented `protocol-fee-contract` event. */
+export interface ProtocolFeeContractEventPayloads {
+  "FeeCollected": readonly unknown[];
+  "MigratedToTreasury": unknown;
+}
+
+export type ProtocolFeeContractEventName = keyof ProtocolFeeContractEventPayloads;
+
+export interface ProtocolFeeContractDecodedEvent<N extends ProtocolFeeContractEventName = ProtocolFeeContractEventName> {
+  name: N;
+  contract: "protocol-fee-contract";
+  topics: readonly unknown[];
+  data: ProtocolFeeContractEventPayloads[N];
+}
+
+const protocolFeeContractEventNames: ReadonlySet<string> = new Set(["FeeCollected", "MigratedToTreasury"]);
+
+/** Decodes a `protocol-fee-contract` contract event, or returns `null` for events it does not know. */
+export function decodeProtocolFeeContractEvent(
+  event: RawContractEvent,
+): ProtocolFeeContractDecodedEvent | null {
+  const decoded = decodeEvent(event);
+  if (decoded === null || !protocolFeeContractEventNames.has(decoded.name)) return null;
+  return decoded as unknown as ProtocolFeeContractDecodedEvent;
+}
+
 /** Payload types for every documented `referral-contract` event. */
 export interface ReferralContractEventPayloads {
   "init": readonly unknown[];
@@ -585,6 +780,32 @@ export function decodeReferralContractEvent(
   const decoded = decodeEvent(event);
   if (decoded === null || !referralContractEventNames.has(decoded.name)) return null;
   return decoded as unknown as ReferralContractDecodedEvent;
+}
+
+/** Payload types for every documented `reserve-contract` event. */
+export interface ReserveContractEventPayloads {
+  "ReserveAccrued": unknown;
+  "ReserveDeployed": unknown;
+}
+
+export type ReserveContractEventName = keyof ReserveContractEventPayloads;
+
+export interface ReserveContractDecodedEvent<N extends ReserveContractEventName = ReserveContractEventName> {
+  name: N;
+  contract: "reserve-contract";
+  topics: readonly unknown[];
+  data: ReserveContractEventPayloads[N];
+}
+
+const reserveContractEventNames: ReadonlySet<string> = new Set(["ReserveAccrued", "ReserveDeployed"]);
+
+/** Decodes a `reserve-contract` contract event, or returns `null` for events it does not know. */
+export function decodeReserveContractEvent(
+  event: RawContractEvent,
+): ReserveContractDecodedEvent | null {
+  const decoded = decodeEvent(event);
+  if (decoded === null || !reserveContractEventNames.has(decoded.name)) return null;
+  return decoded as unknown as ReserveContractDecodedEvent;
 }
 
 /** Payload types for every documented `safe-mode-contract` event. */
@@ -635,6 +856,31 @@ export function decodeSealedLaunchAuctionEvent(
   const decoded = decodeEvent(event);
   if (decoded === null || !sealedLaunchAuctionEventNames.has(decoded.name)) return null;
   return decoded as unknown as SealedLaunchAuctionDecodedEvent;
+}
+
+/** Payload types for every documented `signed-quote-execution` event. */
+export interface SignedQuoteExecutionEventPayloads {
+  "fees_set": readonly unknown[];
+}
+
+export type SignedQuoteExecutionEventName = keyof SignedQuoteExecutionEventPayloads;
+
+export interface SignedQuoteExecutionDecodedEvent<N extends SignedQuoteExecutionEventName = SignedQuoteExecutionEventName> {
+  name: N;
+  contract: "signed-quote-execution";
+  topics: readonly unknown[];
+  data: SignedQuoteExecutionEventPayloads[N];
+}
+
+const signedQuoteExecutionEventNames: ReadonlySet<string> = new Set(["fees_set"]);
+
+/** Decodes a `signed-quote-execution` contract event, or returns `null` for events it does not know. */
+export function decodeSignedQuoteExecutionEvent(
+  event: RawContractEvent,
+): SignedQuoteExecutionDecodedEvent | null {
+  const decoded = decodeEvent(event);
+  if (decoded === null || !signedQuoteExecutionEventNames.has(decoded.name)) return null;
+  return decoded as unknown as SignedQuoteExecutionDecodedEvent;
 }
 
 /** Payload types for every documented `social-metadata-contract` event. */
@@ -713,10 +959,91 @@ export function decodeSubscriptionContractEvent(
   return decoded as unknown as SubscriptionContractDecodedEvent;
 }
 
+/** Payload types for every documented `timelock` event. */
+export interface TimelockEventPayloads {
+  "ActionCancelled": readonly unknown[];
+  "ActionExecuted": readonly unknown[];
+  "ActionQueued": readonly unknown[];
+}
+
+export type TimelockEventName = keyof TimelockEventPayloads;
+
+export interface TimelockDecodedEvent<N extends TimelockEventName = TimelockEventName> {
+  name: N;
+  contract: "timelock";
+  topics: readonly unknown[];
+  data: TimelockEventPayloads[N];
+}
+
+const timelockEventNames: ReadonlySet<string> = new Set(["ActionCancelled", "ActionExecuted", "ActionQueued"]);
+
+/** Decodes a `timelock` contract event, or returns `null` for events it does not know. */
+export function decodeTimelockEvent(
+  event: RawContractEvent,
+): TimelockDecodedEvent | null {
+  const decoded = decodeEvent(event);
+  if (decoded === null || !timelockEventNames.has(decoded.name)) return null;
+  return decoded as unknown as TimelockDecodedEvent;
+}
+
+/** Payload types for every documented `treasury-contract` event. */
+export interface TreasuryContractEventPayloads {
+  "BalanceMigrated": unknown;
+  "FeeCollected": readonly unknown[];
+  "FeeDistributed": TreasuryContract.EpochDistribution;
+  "FeeReceived": unknown;
+}
+
+export type TreasuryContractEventName = keyof TreasuryContractEventPayloads;
+
+export interface TreasuryContractDecodedEvent<N extends TreasuryContractEventName = TreasuryContractEventName> {
+  name: N;
+  contract: "treasury-contract";
+  topics: readonly unknown[];
+  data: TreasuryContractEventPayloads[N];
+}
+
+const treasuryContractEventNames: ReadonlySet<string> = new Set(["BalanceMigrated", "FeeCollected", "FeeDistributed", "FeeReceived"]);
+
+/** Decodes a `treasury-contract` contract event, or returns `null` for events it does not know. */
+export function decodeTreasuryContractEvent(
+  event: RawContractEvent,
+): TreasuryContractDecodedEvent | null {
+  const decoded = decodeEvent(event);
+  if (decoded === null || !treasuryContractEventNames.has(decoded.name)) return null;
+  return decoded as unknown as TreasuryContractDecodedEvent;
+}
+
+/** Payload types for every documented `twap-oracle-contract` event. */
+export interface TwapOracleContractEventPayloads {
+  "TWAPUpdated": TwapOracleContract.TwapUpdatedEvent;
+}
+
+export type TwapOracleContractEventName = keyof TwapOracleContractEventPayloads;
+
+export interface TwapOracleContractDecodedEvent<N extends TwapOracleContractEventName = TwapOracleContractEventName> {
+  name: N;
+  contract: "twap-oracle-contract";
+  topics: readonly unknown[];
+  data: TwapOracleContractEventPayloads[N];
+}
+
+const twapOracleContractEventNames: ReadonlySet<string> = new Set(["TWAPUpdated"]);
+
+/** Decodes a `twap-oracle-contract` contract event, or returns `null` for events it does not know. */
+export function decodeTwapOracleContractEvent(
+  event: RawContractEvent,
+): TwapOracleContractDecodedEvent | null {
+  const decoded = decodeEvent(event);
+  if (decoded === null || !twapOracleContractEventNames.has(decoded.name)) return null;
+  return decoded as unknown as TwapOracleContractDecodedEvent;
+}
+
 /** Payload types for every documented `vesting-contract` event. */
 export interface VestingContractEventPayloads {
   "admin_accepted": unknown;
   "admin_proposed": readonly unknown[];
+  "admin_rotated": readonly unknown[];
   "admin_transfer_cancelled": unknown;
   "vest_clm": VestingContract.VestClaimed;
   "vest_new": VestingContract.VestCreated;
@@ -731,7 +1058,7 @@ export interface VestingContractDecodedEvent<N extends VestingContractEventName 
   data: VestingContractEventPayloads[N];
 }
 
-const vestingContractEventNames: ReadonlySet<string> = new Set(["admin_accepted", "admin_proposed", "admin_transfer_cancelled", "vest_clm", "vest_new"]);
+const vestingContractEventNames: ReadonlySet<string> = new Set(["admin_accepted", "admin_proposed", "admin_rotated", "admin_transfer_cancelled", "vest_clm", "vest_new"]);
 
 /** Decodes a `vesting-contract` contract event, or returns `null` for events it does not know. */
 export function decodeVestingContractEvent(

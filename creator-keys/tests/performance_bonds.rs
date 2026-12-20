@@ -255,7 +255,7 @@ fn configured_minimum_blocks_trades_until_bond_is_escrowed() {
 fn short_delivering_token_reverts_slash_and_release_and_leaves_state_unchanged() {
     let env = test_env_with_auths();
     let (client, contract) = register_creator_keys(&env);
-    let admin = set_pricing_and_fees(&env, &client, 1_000, 9_000, 1_000);
+    let admin = set_pricing_and_fees(&env, &client, 1_000, 1_000, 1_000);
     let treasury = Address::generate(&env);
     client.set_treasury_address(&admin, &treasury);
 

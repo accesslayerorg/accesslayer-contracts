@@ -12,9 +12,7 @@ pub fn test_env_with_auths() -> Env {
 }
 
 /// Register [`KeyReputationContract`] and return a client and contract id.
-pub fn register_key_reputation<'a>(
-    env: &'a Env,
-) -> (KeyReputationContractClient<'a>, Address) {
+pub fn register_key_reputation<'a>(env: &'a Env) -> (KeyReputationContractClient<'a>, Address) {
     let id = env.register(KeyReputationContract, ());
     let client = KeyReputationContractClient::new(env, &id);
     (client, id)

@@ -36,7 +36,12 @@ pub fn setup_with_admin(env: &Env) -> (HolderMilestonesContractClient<'_>, Addre
 /// Returns (client, id, admin, key_id).
 pub fn setup_with_schedule(
     env: &Env,
-) -> (HolderMilestonesContractClient<'_>, Address, Address, Address) {
+) -> (
+    HolderMilestonesContractClient<'_>,
+    Address,
+    Address,
+    Address,
+) {
     let (client, id, admin) = setup_with_admin(env);
     let key_id = Address::generate(env);
     client.set_milestone_schedule(

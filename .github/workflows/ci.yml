@@ -12,23 +12,33 @@ on:
 permissions:
   contents: read
 
-# A new push to a PR cancels the run for the old commit.
+# A new push to the same branch or PR cancels the superseded run.
 concurrency:
   group: contracts-ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 jobs:
   format:
     name: Format and generated files
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           components: rustfmt
+
+      - name: Check workspace coverage
+        run: python3 scripts/check-workspace-members.py
+
+      - name: Check generated error-code references
+        run: python3 scripts/generate-error-codes.py --check
+
+      - name: Check contract crate READMEs
+        run: python3 scripts/check-crate-readmes.py
 
       - name: Format check
         run: cargo fmt --all -- --check
@@ -39,18 +49,22 @@ jobs:
       - name: Every invariant has a test
         run: node scripts/check-invariants.mjs
 
+      - name: Check test snapshot policy
+        run: python3 scripts/check-golden-snapshots.py
+
       - name: No unreviewed direct token transfers
         run: node scripts/check-direct-transfers.mjs
 
   clippy:
     name: Clippy
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           components: clippy
 
@@ -64,13 +78,15 @@ jobs:
 
   test:
     name: Tests
+    needs: [format, clippy]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2

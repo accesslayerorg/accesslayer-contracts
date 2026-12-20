@@ -1,4 +1,8 @@
 #![no_std]
+#![cfg_attr(
+    not(test),
+    deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
+)]
 #[cfg(test)]
 extern crate std;
 
@@ -22,6 +26,9 @@ pub const AUCTION_SETTLED_EVENT_NAME: Symbol = symbol_short!("auc_settl");
 pub const AUCTION_TTL_THRESHOLD: u32 = 100_000;
 pub const AUCTION_TTL_EXTEND_TO: u32 = 518_400;
 
+/// Version of tie-break and boundary settlement rules exposed to clients.
+pub const AUCTION_RULE_VERSION: u32 = 2;
+
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
@@ -44,6 +51,10 @@ pub enum AuctionError {
     InvalidDuration = 8,
     /// Minimum bid must be strictly greater than zero.
     InvalidMinBid = 9,
+    /// A bid, escrow, auction counter, or settlement total overflowed.
+    ArithmeticOverflow = 10,
+    /// Settlement found no winning bid at the clearing index (#1416).
+    NoWinningBids = 11,
 }
 
 pub use common::keys::launch_auction::DataKey;
@@ -127,6 +138,11 @@ fn extend_ttl(env: &Env, key: &DataKey) {
 
 #[contractimpl]
 impl LaunchAuctionContract {
+    /// Returns the active auction ordering/boundary rule version.
+    pub fn get_auction_rule_version(_env: Env) -> u32 {
+        AUCTION_RULE_VERSION
+    }
+
     /// Creates a sealed-bid launch auction for a creator key's initial allocation.
     ///
     /// Creator-only at launch: requires authentication from `key_id`.
@@ -155,12 +171,15 @@ impl LaunchAuctionContract {
             .persistent()
             .get::<DataKey, u32>(&count_key)
             .unwrap_or(0)
-            + 1;
+            .checked_add(1)
+            .ok_or(AuctionError::ArithmeticOverflow)?;
         env.storage().persistent().set(&count_key, &next_id);
         extend_ttl(&env, &count_key);
 
         let start_time = env.ledger().timestamp();
-        let end_time = start_time + duration_seconds;
+        let end_time = start_time
+            .checked_add(duration_seconds)
+            .ok_or(AuctionError::ArithmeticOverflow)?;
 
         let auction = Auction {
             id: next_id,
@@ -225,7 +244,8 @@ impl LaunchAuctionContract {
         }
 
         let now = env.ledger().timestamp();
-        if now > auction.end_time {
+        // The close instant is exclusive for bids and inclusive for settlement.
+        if now >= auction.end_time {
             return Err(AuctionError::AuctionExpired);
         }
 
@@ -240,7 +260,10 @@ impl LaunchAuctionContract {
             .get(&bids_key)
             .unwrap_or_else(|| Vec::new(&env));
 
-        let bid_id = bids.len() + 1;
+        let bid_id = bids
+            .len()
+            .checked_add(1)
+            .ok_or(AuctionError::ArithmeticOverflow)?;
         let bid = Bid {
             id: bid_id,
             auction_id,
@@ -260,7 +283,9 @@ impl LaunchAuctionContract {
             .persistent()
             .get::<DataKey, i128>(&escrow_key)
             .unwrap_or(0);
-        let new_escrow = current_escrow + amount;
+        let new_escrow = current_escrow
+            .checked_add(amount)
+            .ok_or(AuctionError::ArithmeticOverflow)?;
         env.storage().persistent().set(&escrow_key, &new_escrow);
         extend_ttl(&env, &escrow_key);
 
@@ -347,13 +372,19 @@ impl LaunchAuctionContract {
             return Ok(clearing_price);
         }
 
-        // Sort bids descending by amount (stable insertion sort for Soroban Vec)
+        // Sort bids descending by amount; ties broken deterministically by
+        // bidder Address byte-order (ascending) so the settlement outcome is
+        // identical regardless of the order bids were inserted into the list.
+        // INV-CAP-001: equal-amount tie-break is order-independent.
         let mut sorted_bids: Vec<Bid> = Vec::new(&env);
         for bid in bids.iter() {
             let mut inserted = false;
             let mut temp: Vec<Bid> = Vec::new(&env);
             for existing in sorted_bids.iter() {
-                if !inserted && bid.amount > existing.amount {
+                if !inserted
+                    && (bid.amount > existing.amount
+                        || (bid.amount == existing.amount && bid.id < existing.id))
+                {
                     temp.push_back(bid.clone());
                     inserted = true;
                 }
@@ -367,13 +398,21 @@ impl LaunchAuctionContract {
 
         let supply = auction.supply;
         let winning_count = core::cmp::min(supply, sorted_bids.len());
-        let clearing_price = sorted_bids.get(winning_count - 1).unwrap().amount;
+        // Bids are non-empty here (handled above) and supply is validated > 0 at
+        // creation, so winning_count >= 1. Typed errors guard the index anyway.
+        let clearing_index = winning_count
+            .checked_sub(1)
+            .ok_or(AuctionError::NoWinningBids)?;
+        let clearing_price = sorted_bids
+            .get(clearing_index)
+            .ok_or(AuctionError::NoWinningBids)?
+            .amount;
 
         let mut total_raised: i128 = 0;
         let mut refunded_count: u32 = 0;
 
         for i in 0..sorted_bids.len() {
-            let bid = sorted_bids.get(i).unwrap();
+            let bid = sorted_bids.get(i).ok_or(AuctionError::NoWinningBids)?;
             let escrow_key = DataKey::Escrow(auction_id, bid.bidder.clone());
 
             if i < winning_count {
@@ -389,7 +428,9 @@ impl LaunchAuctionContract {
                     .set(&alloc_key, &(prior_alloc + 1));
                 extend_ttl(&env, &alloc_key);
 
-                total_raised += clearing_price;
+                total_raised = total_raised
+                    .checked_add(clearing_price)
+                    .ok_or(AuctionError::ArithmeticOverflow)?;
 
                 // Refund excess payment over uniform clearing price, if any
                 let excess = bid.amount - clearing_price;

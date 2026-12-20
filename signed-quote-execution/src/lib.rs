@@ -14,12 +14,15 @@
 extern crate std;
 
 use soroban_sdk::{
-    contract, contractclient, contracterror, contractimpl, contracttype, xdr::ToXdr, Address,
-    Bytes, BytesN, Env, Symbol,
+    contract, contractclient, contracterror, contractimpl, contracttype, symbol_short, xdr::ToXdr,
+    Address, Bytes, BytesN, Env, Symbol,
 };
 
 #[cfg(test)]
 mod test;
+
+#[cfg(test)]
+mod fee_version_tests;
 
 /// Buy side: the taker receives keys and pays the quoted notional plus fees.
 pub const SIDE_BUY: u32 = 0;
@@ -29,7 +32,11 @@ pub const SIDE_SELL: u32 = 1;
 /// `quote_executed` event topics: `(name, quoter, taker)`.
 pub const QUOTE_EXECUTED_EVENT: &str = "quote_executed";
 
-const DOMAIN_TAG: &[u8] = b"ACL_SIGNED_QUOTE_V1";
+/// V2 adds the fee configuration version to the signed payload (#1390). Quotes signed
+/// under V1 no longer verify and must be re-signed.
+const DOMAIN_TAG: &[u8] = b"ACL_SIGNED_QUOTE_V2";
+/// Instance-storage key for the fee configuration version (#1390).
+const FEE_VERSION_KEY: &str = "fee_ver";
 const BPS_DENOMINATOR: i128 = 10_000;
 
 #[contracterror]
@@ -51,7 +58,9 @@ pub enum QuoteError {
     InsufficientInventory = 13,
     QuoteMismatch = 14,
     ArithmeticOverflow = 15,
-    UnsupportedToken = 16,
+    /// The fee configuration changed after this quote was signed (#1390).
+    StaleFeeConfig = 16,
+    UnsupportedToken = 17,
 }
 
 pub use common::keys::signed_quote_execution::DataKey;
@@ -70,6 +79,10 @@ pub struct PriceQuote {
     pub nonce: u64,
     /// Last ledger at which the quote may be executed, inclusive.
     pub expiry: u32,
+    /// Fee configuration version the quote was priced under (#1390). Execution
+    /// rejects the quote if the current version differs, so the net amounts
+    /// settled are always the ones that were validated.
+    pub fee_config_version: u32,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -98,6 +111,64 @@ pub struct QuoteExecutedEvent {
     pub notional: i128,
     pub protocol_fee: i128,
     pub royalty_fee: i128,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct QuoteExecutionInitializedEvent {
+    pub admin: Address,
+    pub payment_token: Address,
+    pub key_token: Address,
+    pub treasury: Address,
+    pub royalty_recipient: Address,
+    pub curve_oracle: Address,
+    pub protocol_fee_bps: u32,
+    pub royalty_bps: u32,
+    pub max_deviation_bps: u32,
+    pub window_ledgers: u32,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct QuoterKeyUpdatedEvent {
+    pub admin: Address,
+    pub quoter: Address,
+    pub old_public_key: Option<BytesN<32>>,
+    pub new_public_key: BytesN<32>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct QuoterApprovedEvent {
+    pub admin: Address,
+    pub quoter: Address,
+    pub old_approved: bool,
+    pub old_max_notional: i128,
+    pub old_public_key: Option<BytesN<32>>,
+    pub new_approved: bool,
+    pub new_max_notional: i128,
+    pub new_public_key: BytesN<32>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct QuoterRevokedEvent {
+    pub admin: Address,
+    pub quoter: Address,
+    pub old_approved: bool,
+    pub new_approved: bool,
+    pub max_notional: i128,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct QuoteInventoryUpdatedEvent {
+    pub quoter: Address,
+    pub key_id: Address,
+    pub keys_delta: i128,
+    pub payment_delta: i128,
+    pub new_keys: i128,
+    pub new_payment: i128,
 }
 
 /// Minimal oracle interface used for the curve-deviation guard. Production
@@ -146,6 +217,22 @@ impl SignedQuoteExecutionContract {
         instance.set(&DataKey::RoyaltyBps, &royalty_bps);
         instance.set(&DataKey::MaxDeviationBps, &max_deviation_bps);
         instance.set(&DataKey::WindowLedgers, &window_ledgers);
+        common::events::publish_init(
+            &env,
+            &admin,
+            QuoteExecutionInitializedEvent {
+                admin: admin.clone(),
+                payment_token,
+                key_token,
+                treasury,
+                royalty_recipient,
+                curve_oracle,
+                protocol_fee_bps,
+                royalty_bps,
+                max_deviation_bps,
+                window_ledgers,
+            },
+        );
         Ok(())
     }
 
@@ -157,9 +244,24 @@ impl SignedQuoteExecutionContract {
         public_key: BytesN<32>,
     ) -> Result<(), QuoteError> {
         Self::require_admin(&env, &admin)?;
+        let old_public_key: Option<BytesN<32>> = env
+            .storage()
+            .persistent()
+            .get(&DataKey::QuoterKey(quoter.clone()));
         env.storage()
             .persistent()
-            .set(&DataKey::QuoterKey(quoter), &public_key);
+            .set(&DataKey::QuoterKey(quoter.clone()), &public_key);
+        common::events::publish_config_change(
+            &env,
+            symbol_short!("qkey_upd"),
+            quoter.clone(),
+            QuoterKeyUpdatedEvent {
+                admin,
+                quoter,
+                old_public_key,
+                new_public_key: public_key,
+            },
+        );
         Ok(())
     }
 
@@ -180,7 +282,7 @@ impl SignedQuoteExecutionContract {
             .persistent()
             .get(&DataKey::QuoterKey(quoter.clone()))
             .ok_or(QuoteError::QuoterNotConfigured)?;
-        Self::write_quoter(&env, quoter, public_key, max_notional);
+        Self::write_quoter(&env, &admin, quoter, public_key, max_notional);
         Ok(())
     }
 
@@ -196,20 +298,34 @@ impl SignedQuoteExecutionContract {
         if max_notional <= 0 {
             return Err(QuoteError::InvalidAmount);
         }
-        Self::write_quoter(&env, quoter, public_key, max_notional);
+        Self::write_quoter(&env, &admin, quoter, public_key, max_notional);
         Ok(())
     }
 
     pub fn revoke_quoter(env: Env, admin: Address, quoter: Address) -> Result<(), QuoteError> {
         Self::require_admin(&env, &admin)?;
-        let key = DataKey::Quoter(quoter);
+        let key = DataKey::Quoter(quoter.clone());
         let mut profile: QuoterProfile = env
             .storage()
             .persistent()
             .get(&key)
             .ok_or(QuoteError::QuoterNotConfigured)?;
+        let old_approved = profile.approved;
+        let max_notional = profile.max_notional;
         profile.approved = false;
         env.storage().persistent().set(&key, &profile);
+        common::events::publish_config_change(
+            &env,
+            symbol_short!("q_rev"),
+            quoter.clone(),
+            QuoterRevokedEvent {
+                admin,
+                quoter,
+                old_approved,
+                new_approved: false,
+                max_notional,
+            },
+        );
         Ok(())
     }
 
@@ -253,7 +369,7 @@ impl SignedQuoteExecutionContract {
             )
             .map_err(|_| QuoteError::UnsupportedToken)?;
         }
-        let key = DataKey::Inventory(quoter, key_id);
+        let key = DataKey::Inventory(quoter.clone(), key_id.clone());
         let inventory: QuoteInventory =
             env.storage()
                 .persistent()
@@ -262,17 +378,33 @@ impl SignedQuoteExecutionContract {
                     keys: 0,
                     payment: 0,
                 });
+        let new_keys = inventory
+            .keys
+            .checked_add(keys)
+            .ok_or(QuoteError::ArithmeticOverflow)?;
+        let new_payment = inventory
+            .payment
+            .checked_add(payment)
+            .ok_or(QuoteError::ArithmeticOverflow)?;
         env.storage().persistent().set(
             &key,
             &QuoteInventory {
-                keys: inventory
-                    .keys
-                    .checked_add(keys)
-                    .ok_or(QuoteError::ArithmeticOverflow)?,
-                payment: inventory
-                    .payment
-                    .checked_add(payment)
-                    .ok_or(QuoteError::ArithmeticOverflow)?,
+                keys: new_keys,
+                payment: new_payment,
+            },
+        );
+        common::events::publish_event_2(
+            &env,
+            symbol_short!("inv_dep"),
+            quoter.clone(),
+            key_id.clone(),
+            QuoteInventoryUpdatedEvent {
+                quoter,
+                key_id,
+                keys_delta: keys,
+                payment_delta: payment,
+                new_keys,
+                new_payment,
             },
         );
         Ok(())
@@ -287,7 +419,7 @@ impl SignedQuoteExecutionContract {
     ) -> Result<(), QuoteError> {
         Self::require_initialized(&env)?;
         quoter.require_auth();
-        let key = DataKey::Inventory(quoter.clone(), key_id);
+        let key = DataKey::Inventory(quoter.clone(), key_id.clone());
         let mut inventory: QuoteInventory = env
             .storage()
             .persistent()
@@ -326,6 +458,20 @@ impl SignedQuoteExecutionContract {
             )
             .map_err(|_| QuoteError::UnsupportedToken)?;
         }
+        common::events::publish_event_2(
+            &env,
+            symbol_short!("inv_wdr"),
+            quoter.clone(),
+            key_id.clone(),
+            QuoteInventoryUpdatedEvent {
+                quoter,
+                key_id,
+                keys_delta: keys,
+                payment_delta: payment,
+                new_keys: inventory.keys,
+                new_payment: inventory.payment,
+            },
+        );
         Ok(())
     }
 
@@ -342,6 +488,7 @@ impl SignedQuoteExecutionContract {
         payload.extend_from_array(&quote.price.to_be_bytes());
         payload.extend_from_array(&quote.nonce.to_be_bytes());
         payload.extend_from_array(&quote.expiry.to_be_bytes());
+        payload.extend_from_array(&quote.fee_config_version.to_be_bytes());
         payload
     }
 
@@ -363,6 +510,10 @@ impl SignedQuoteExecutionContract {
         }
         if env.ledger().sequence() > quote.expiry {
             return Err(QuoteError::Expired);
+        }
+        // #1390: reject, never reprice, when the fee configuration has moved on.
+        if quote.fee_config_version != Self::fee_version_of(&env) {
+            return Err(QuoteError::StaleFeeConfig);
         }
 
         let quoter_key = DataKey::Quoter(quote.quoter.clone());
@@ -513,6 +664,46 @@ impl SignedQuoteExecutionContract {
         Ok(event)
     }
 
+    /// Replaces the protocol and royalty fee rates and bumps the fee configuration
+    /// version (#1390). Quotes signed before the change are rejected at execution.
+    /// Returns the new version.
+    pub fn set_fees(
+        env: Env,
+        admin: Address,
+        protocol_fee_bps: u32,
+        royalty_bps: u32,
+    ) -> Result<u32, QuoteError> {
+        Self::require_admin(&env, &admin)?;
+        if protocol_fee_bps > BPS_DENOMINATOR as u32 || royalty_bps > BPS_DENOMINATOR as u32 {
+            return Err(QuoteError::InvalidConfiguration);
+        }
+        let version = Self::fee_version_of(&env)
+            .checked_add(1)
+            .ok_or(QuoteError::ArithmeticOverflow)?;
+        let instance = env.storage().instance();
+        instance.set(&DataKey::ProtocolFeeBps, &protocol_fee_bps);
+        instance.set(&DataKey::RoyaltyBps, &royalty_bps);
+        instance.set(&Symbol::new(&env, FEE_VERSION_KEY), &version);
+        env.events().publish(
+            (Symbol::new(&env, "fees_set"), version),
+            (protocol_fee_bps, royalty_bps),
+        );
+        Ok(version)
+    }
+
+    /// The current fee configuration version. Starts at 0 and increases on each
+    /// `set_fees` call. Quotes must carry this value to execute (#1390).
+    pub fn fee_config_version(env: Env) -> u32 {
+        Self::fee_version_of(&env)
+    }
+
+    fn fee_version_of(env: &Env) -> u32 {
+        env.storage()
+            .instance()
+            .get(&Symbol::new(env, FEE_VERSION_KEY))
+            .unwrap_or(0)
+    }
+
     pub fn quoter_profile(env: Env, quoter: Address) -> Option<QuoterProfile> {
         env.storage().persistent().get(&DataKey::Quoter(quoter))
     }
@@ -533,11 +724,20 @@ impl SignedQuoteExecutionContract {
             .has(&DataKey::UsedNonce(quoter, nonce))
     }
 
-    fn write_quoter(env: &Env, quoter: Address, public_key: BytesN<32>, max_notional: i128) {
-        let key = DataKey::Quoter(quoter);
+    fn write_quoter(
+        env: &Env,
+        admin: &Address,
+        quoter: Address,
+        public_key: BytesN<32>,
+        max_notional: i128,
+    ) {
+        let key = DataKey::Quoter(quoter.clone());
         let previous: Option<QuoterProfile> = env.storage().persistent().get(&key);
+        let old_approved = previous.as_ref().map(|p| p.approved).unwrap_or(false);
+        let old_max_notional = previous.as_ref().map(|p| p.max_notional).unwrap_or(0);
+        let old_public_key = previous.as_ref().map(|p| p.public_key.clone());
         let profile = QuoterProfile {
-            public_key,
+            public_key: public_key.clone(),
             max_notional,
             approved: true,
             window_start: previous
@@ -547,6 +747,21 @@ impl SignedQuoteExecutionContract {
             window_notional: 0,
         };
         env.storage().persistent().set(&key, &profile);
+        common::events::publish_config_change(
+            env,
+            symbol_short!("q_appr"),
+            quoter.clone(),
+            QuoterApprovedEvent {
+                admin: admin.clone(),
+                quoter,
+                old_approved,
+                old_max_notional,
+                old_public_key,
+                new_approved: true,
+                new_max_notional: max_notional,
+                new_public_key: public_key,
+            },
+        );
     }
 
     fn require_initialized(env: &Env) -> Result<(), QuoteError> {

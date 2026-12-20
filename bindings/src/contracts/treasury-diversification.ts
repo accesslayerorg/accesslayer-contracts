@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: treasury-diversification
-// Interface SHA-256: 8c53fec65dff57f2fab5adb133f82449a5aad61c62ec50e146985c4faa0fd6a9
+// Interface SHA-256: 6881a20d437aaa858e9361527e63a3b0d258db7239ba9742fc58eed9a2726217
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -65,6 +65,26 @@ export interface AssetBalance {
   target_bps: u32;
 }
 
+
+export interface CapsUpdatedEvent {
+  governor: string;
+  new_caps: SwapCaps;
+  old_caps: Array<SwapCaps>;
+}
+
+
+export interface RoutesUpdatedEvent {
+  governor: string;
+  new_routes: Array<SwapRoute>;
+  old_routes: Array<SwapRoute>;
+}
+
+
+export interface TargetsAppliedEvent {
+  new_targets: Array<Target>;
+  old_targets: Array<Target>;
+}
+
 export const DiversificationError = {
   1: {message:"AlreadyInitialized"},
   2: {message:"Unauthorized"},
@@ -75,6 +95,44 @@ export const DiversificationError = {
   7: {message:"InvalidTargets"},
   8: {message:"TimelockActive"},
   9: {message:"ArithmeticOverflow"}
+}
+
+
+export interface TargetsProposedEvent {
+  execute_after: u64;
+  governor: string;
+  new_targets: Array<Target>;
+  old_pending_targets: Option<Array<Target>>;
+  old_targets: Array<Target>;
+}
+
+
+export interface DiversificationInitializedEvent {
+  governor: string;
+  keeper: string;
+  timelock_delay: u64;
+}
+
+
+/**
+ * Canonical fee split configuration across protocol destinations (sum = 10,000 bps).
+ */
+export interface FeeSplit {
+  lp_bps: u32;
+  staking_bps: u32;
+  treasury_bps: u32;
+}
+
+
+/**
+ * Monitoring summary for an entry nearing TTL expiry.
+ */
+export interface ExpiryEntry {
+  entry_id: u64;
+  entry_type: string;
+  estimated_expiry_ledger: u32;
+  last_bumped_ledger: u32;
+  owner: string;
 }
 
 export const Errors = {
@@ -157,8 +215,15 @@ export class Client extends ContractClient {
         "AAAAAAAAAAAAAAANdW5wYXVzZV9zd2FwcwAAAAAAAAEAAAAAAAAACGdvdmVybm9yAAAAEwAAAAEAAAPpAAAD7QAAAAAAAAfQAAAAFERpdmVyc2lmaWNhdGlvbkVycm9y",
         "AAAAAQAAAAAAAAAAAAAADEFzc2V0QmFsYW5jZQAAAAQAAAAAAAAABWFzc2V0AAAAAAAAEwAAAAAAAAAHYmFsYW5jZQAAAAALAAAAAAAAAAlkcmlmdF9icHMAAAAAAAAFAAAAAAAAAAp0YXJnZXRfYnBzAAAAAAAE",
         "AAAAAAAAAAAAAAAPdHJlYXN1cnlfcmVwb3J0AAAAAAAAAAABAAAD6gAAB9AAAAAMQXNzZXRCYWxhbmNl",
+        "AAAAAQAAAAAAAAAAAAAAEENhcHNVcGRhdGVkRXZlbnQAAAADAAAAAAAAAAhnb3Zlcm5vcgAAABMAAAAAAAAACG5ld19jYXBzAAAH0AAAAAhTd2FwQ2FwcwAAAAAAAAAIb2xkX2NhcHMAAAPqAAAH0AAAAAhTd2FwQ2Fwcw==",
+        "AAAAAQAAAAAAAAAAAAAAElJvdXRlc1VwZGF0ZWRFdmVudAAAAAAAAwAAAAAAAAAIZ292ZXJub3IAAAATAAAAAAAAAApuZXdfcm91dGVzAAAAAAPqAAAH0AAAAAlTd2FwUm91dGUAAAAAAAAAAAAACm9sZF9yb3V0ZXMAAAAAA+oAAAfQAAAACVN3YXBSb3V0ZQAAAA==",
         "AAAAAAAAAAAAAAAVYXBwbHlfcGVuZGluZ190YXJnZXRzAAAAAAAAAAAAAAEAAAPpAAAD7QAAAAAAAAfQAAAAFERpdmVyc2lmaWNhdGlvbkVycm9y",
+        "AAAAAQAAAAAAAAAAAAAAE1RhcmdldHNBcHBsaWVkRXZlbnQAAAAAAgAAAAAAAAALbmV3X3RhcmdldHMAAAAD6gAAB9AAAAAGVGFyZ2V0AAAAAAAAAAAAC29sZF90YXJnZXRzAAAAA+oAAAfQAAAABlRhcmdldAAA",
         "AAAABAAAAAAAAAAAAAAAFERpdmVyc2lmaWNhdGlvbkVycm9yAAAACQAAAAAAAAASQWxyZWFkeUluaXRpYWxpemVkAAAAAAABAAAAAAAAAAxVbmF1dGhvcml6ZWQAAAACAAAAAAAAAAxJbnZhbGlkUm91dGUAAAADAAAAAAAAAA9JbnZhbGlkU2xpcHBhZ2UAAAAABAAAAAAAAAALQ2FwRXhjZWVkZWQAAAAABQAAAAAAAAALU3dhcHNQYXVzZWQAAAAABgAAAAAAAAAOSW52YWxpZFRhcmdldHMAAAAAAAcAAAAAAAAADlRpbWVsb2NrQWN0aXZlAAAAAAAIAAAAAAAAABJBcml0aG1ldGljT3ZlcmZsb3cAAAAAAAk=",
+        "AAAAAQAAAAAAAAAAAAAAFFRhcmdldHNQcm9wb3NlZEV2ZW50AAAABQAAAAAAAAANZXhlY3V0ZV9hZnRlcgAAAAAAAAYAAAAAAAAACGdvdmVybm9yAAAAEwAAAAAAAAALbmV3X3RhcmdldHMAAAAD6gAAB9AAAAAGVGFyZ2V0AAAAAAAAAAAAE29sZF9wZW5kaW5nX3RhcmdldHMAAAAD6AAAA+oAAAfQAAAABlRhcmdldAAAAAAAAAAAAAtvbGRfdGFyZ2V0cwAAAAPqAAAH0AAAAAZUYXJnZXQAAA==",
+        "AAAAAQAAAAAAAAAAAAAAH0RpdmVyc2lmaWNhdGlvbkluaXRpYWxpemVkRXZlbnQAAAAAAwAAAAAAAAAIZ292ZXJub3IAAAATAAAAAAAAAAZrZWVwZXIAAAAAABMAAAAAAAAADnRpbWVsb2NrX2RlbGF5AAAAAAAG",
+        "AAAAAQAAAFJDYW5vbmljYWwgZmVlIHNwbGl0IGNvbmZpZ3VyYXRpb24gYWNyb3NzIHByb3RvY29sIGRlc3RpbmF0aW9ucyAoc3VtID0gMTAsMDAwIGJwcykuAAAAAAAAAAAACEZlZVNwbGl0AAAAAwAAAAAAAAAGbHBfYnBzAAAAAAAEAAAAAAAAAAtzdGFraW5nX2JwcwAAAAAEAAAAAAAAAAx0cmVhc3VyeV9icHMAAAAE",
+        "AAAAAQAAADNNb25pdG9yaW5nIHN1bW1hcnkgZm9yIGFuIGVudHJ5IG5lYXJpbmcgVFRMIGV4cGlyeS4AAAAAAAAAAAtFeHBpcnlFbnRyeQAAAAAFAAAAAAAAAAhlbnRyeV9pZAAAAAYAAAAAAAAACmVudHJ5X3R5cGUAAAAAABEAAAAAAAAAF2VzdGltYXRlZF9leHBpcnlfbGVkZ2VyAAAAAAQAAAAAAAAAEmxhc3RfYnVtcGVkX2xlZGdlcgAAAAAABAAAAAAAAAAFb3duZXIAAAAAAAAT",
         "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAAAQAAAAAAAAAJUmVlbnRyYW50AAAAAAAAAQ==" ]),
       options
     )

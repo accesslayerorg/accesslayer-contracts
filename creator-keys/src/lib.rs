@@ -91,6 +91,7 @@ pub mod curve_subscriptions_swaps;
 pub mod dynamic_fees;
 pub mod emergency_pause;
 pub mod key_merge;
+pub mod payouts;
 pub mod performance_bonds;
 pub mod tipping;
 
@@ -119,11 +120,17 @@ pub mod trading_primitives;
 pub use proxy::{BondingCurveProxy, BondingCurveProxyClient};
 pub mod vote_delegation;
 pub use vote_delegation::VoteDelegationKey;
+pub mod governance_v2;
+// Hardened governance v2 types re-exported at crate root so clients can import
+// them alongside the legacy timelock types. v1 structures are untouched.
+pub use governance_v2::{
+    hash_action, ActionRecordV2, ActionState, CancellationReason, GovernanceActionV2,
+    GovernanceError, MultisigApprovalV2, MultisigConfigV2, PolicyRule, PolicyUpdate,
+};
 
 pub mod test_feature_impl;
 pub mod test_issues_1086_1087_1088_1093;
 pub mod test_new_features;
-
 // New features for issues #1283-#1286
 pub mod badge_access_control;
 pub mod basket_tokens;
@@ -485,6 +492,13 @@ pub enum ContractError {
     /// Token transfer received less/more than expected, decimals are unsupported,
     /// or the token is not on the admin allowlist (Issue #1327).
     UnsupportedToken = 200,
+    /// A source switch was requested inside the cooldown/hysteresis window.
+    OracleTransitionBlocked = 201,
+    /// An admin-configurable parameter is outside its hard bounds (#1406).
+    /// The bounds are listed in `docs/PARAMETER_BOUNDS.md`.
+    ParameterOutOfBounds = 202,
+    /// A key symbol contains a character outside ASCII uppercase letters and digits (#1405).
+    InvalidSymbolCharacter = 203,
 }
 
 impl ContractError {
@@ -748,11 +762,10 @@ pub mod fee {
     /// Largest amount whose direct product with any valid basis-point rate fits in `i128`.
     pub const MAX_SAFE_AMOUNT: i128 = crate::math::MAX_SAFE_AMOUNT;
 
-    /// Maximum protocol share when configuring fees via [`assert_valid_fee_bps`].
-    ///
-    /// Caps the on-chain configured protocol take at 50% so fee settings stay within
-    /// expected economic bounds before they affect market logic.
-    pub const PROTOCOL_BPS_MAX: u32 = 10_000;
+    /// Maximum protocol share when configuring fees via [`assert_valid_fee_bps`]
+    /// (#1406). Taken from [`crate::bounds`]. Before #1406 this was 10 000 (100%),
+    /// although the doc comment said 50%.
+    pub const PROTOCOL_BPS_MAX: u32 = crate::bounds::PROTOCOL_FEE_BPS_MAX;
 
     #[derive(Clone, Eq, PartialEq)]
     #[contracttype]
@@ -769,7 +782,7 @@ pub mod fee {
         let Some(sum) = creator_bps.checked_add(protocol_bps) else {
             return false;
         };
-        sum != 0 && sum <= BPS_MAX
+        sum != 0 && sum <= crate::bounds::COMBINED_FEE_BPS_MAX
     }
 
     /// Shared guard for fee config updates that need structured contract errors.
@@ -778,10 +791,13 @@ pub mod fee {
             return Err(ContractError::ProtocolFeeExceedsCap);
         }
         let Some(sum) = creator_bps.checked_add(protocol_bps) else {
-            return Err(ContractError::InvalidFeeConfig);
+            return Err(ContractError::ParameterOutOfBounds);
         };
-        if sum == 0 || sum > BPS_MAX {
+        if sum == 0 {
             return Err(ContractError::InvalidFeeConfig);
+        }
+        if sum > crate::bounds::COMBINED_FEE_BPS_MAX {
+            return Err(ContractError::ParameterOutOfBounds);
         }
         Ok(())
     }
@@ -934,7 +950,7 @@ pub mod constants {
     pub mod storage {
         use super::{creator_key, key_balance_key, DataKey};
         use crate::StakingKey;
-        use soroban_sdk::Address;
+        use soroban_sdk::{Address, BytesN};
 
         pub const FEE_CONFIG: DataKey = DataKey::FeeConfig;
         pub const KEY_PRICE: DataKey = DataKey::KeyPrice;
@@ -1021,6 +1037,22 @@ pub mod constants {
 
         pub fn holder_registry(creator_id: &Address) -> DataKey {
             DataKey::HolderRegistry(creator_id.clone())
+        }
+
+        pub fn holder_registry_count(creator_id: &Address) -> DataKey {
+            DataKey::HolderRegistryCount(creator_id.clone())
+        }
+
+        pub fn holder_registry_entry(creator_id: &Address, index: u32) -> DataKey {
+            DataKey::HolderRegistryEntry(creator_id.clone(), index)
+        }
+
+        pub fn holder_registry_seen(creator_id: &Address, holder: &Address) -> DataKey {
+            DataKey::HolderRegistrySeen(creator_id.clone(), holder.clone())
+        }
+
+        pub fn holder_registry_migration_cursor(creator_id: &Address) -> DataKey {
+            DataKey::HolderRegistryMigrationCursor(creator_id.clone())
         }
 
         pub fn dividend_accumulator(creator: &Address) -> DataKey {
@@ -1341,6 +1373,28 @@ pub mod constants {
         /// timelocked upgrade identified by `action_id`.
         pub fn upgrade_approval_vote(admin: &Address, action_id: u32) -> DataKey {
             DataKey::UpgradeApprovalVote(admin.clone(), action_id)
+        }
+
+        // ── Hardened governance v2 storage keys ──────────────────────────────
+
+        pub fn gov_action_record(action_hash: &BytesN<32>) -> DataKey {
+            DataKey::GovActionRecord(action_hash.clone())
+        }
+
+        pub fn gov_action_nonce(proposer: &Address) -> DataKey {
+            DataKey::GovActionNonce(proposer.clone())
+        }
+
+        pub fn gov_policy_rule(target: &Address, selector: &BytesN<4>) -> DataKey {
+            DataKey::GovPolicyRule(target.clone(), selector.clone())
+        }
+
+        pub const GOV_POLICY_ENABLED: DataKey = DataKey::GovPolicyEnabled;
+        pub const GOV_POLICY_UPDATE: DataKey = DataKey::GovPolicyUpdate;
+        pub const GOV_MULTISIG_CONFIG: DataKey = DataKey::GovMultisigConfig;
+
+        pub fn gov_multisig_approval(action_hash: &BytesN<32>, approver: &Address) -> DataKey {
+            DataKey::GovMultisigApproval(action_hash.clone(), approver.clone())
         }
 
         pub fn vault_shares(creator: &Address, holder: &Address) -> DataKey {
@@ -1871,20 +1925,13 @@ pub fn assert_schema_version(client_version: u32) -> Result<(), ContractError> {
     Ok(())
 }
 
-pub const HANDLE_LEN_MIN: u32 = 3;
-pub const HANDLE_LEN_MAX: u32 = 32;
-
-/// Maximum byte-length of the `name` field in [`KeyMetadata`].
-pub const METADATA_NAME_MAX_LEN: u32 = 64;
-
-/// Maximum byte-length of the `symbol` field in [`KeyMetadata`].
-pub const METADATA_SYMBOL_MAX_LEN: u32 = 12;
-
-/// Maximum byte-length of the `description` field in [`KeyMetadata`].
-pub const METADATA_DESCRIPTION_MAX_LEN: u32 = 256;
-
-/// Maximum byte-length of the `image_cid` field in [`KeyMetadata`].
-pub const METADATA_IMAGE_CID_MAX_LEN: u32 = 256;
+/// Length and format limits for user-supplied strings (#1405). The values live in
+/// the `common` crate, so every contract shares one definition; they are listed in
+/// `docs/STRING_LIMITS.md`.
+pub use common::limits::{
+    HANDLE_LEN_MAX, HANDLE_LEN_MIN, METADATA_DESCRIPTION_MAX_LEN, METADATA_IMAGE_CID_MAX_LEN,
+    METADATA_NAME_MAX_LEN, METADATA_SYMBOL_MAX_LEN, REASON_MAX_LEN,
+};
 
 /// Backward-compatible alias for [`METADATA_DESCRIPTION_MAX_LEN`].
 pub const METADATA_BIO_MAX_LEN: u32 = METADATA_DESCRIPTION_MAX_LEN;
@@ -1918,6 +1965,39 @@ pub const MAX_BATCH_SELL_SIZE: usize = 5;
 ///
 /// Larger lists revert with [`ContractError::BatchTransferSizeExceeded`].
 pub const MAX_BATCH_TRANSFER_SIZE: u32 = 10;
+
+/// Hard bounds for admin-configurable parameters (#1406). Every value here is
+/// listed in `docs/PARAMETER_BOUNDS.md`, which must be kept in step with this module.
+///
+/// The figures are proposals for maintainer review. Changing one is a policy
+/// decision, not a refactor.
+pub mod bounds {
+    /// Maximum protocol fee, in basis points (10%). Previously 100%.
+    pub const PROTOCOL_FEE_BPS_MAX: u32 = 1_000;
+    /// Maximum creator fee plus protocol fee, in basis points (20%).
+    pub const COMBINED_FEE_BPS_MAX: u32 = 2_000;
+    /// Maximum referral fee, in basis points (10%).
+    pub const REFERRAL_FEE_BPS_MAX: u32 = 1_000;
+    /// Maximum early-exit penalty, in basis points (50%).
+    pub const EARLY_EXIT_PENALTY_BPS_MAX: u32 = 5_000;
+    /// Maximum lockup duration, in seconds (365 days). Longer lockups effectively
+    /// block exits, so they are refused.
+    pub const LOCKUP_DURATION_SECS_MAX: u64 = 31_536_000;
+    /// Maximum creator royalty, in basis points (25%). Unchanged value; now named.
+    pub const CREATOR_ROYALTY_BPS_MAX: u32 = 2_500;
+    /// Maximum secondary-transfer royalty, in basis points (30%). Unchanged value; now named.
+    pub const SECONDARY_TRANSFER_ROYALTY_BPS_MAX: u32 = 3_000;
+    /// Maximum price-impact limit, in basis points (50%). Unchanged value; now named.
+    pub const PRICE_IMPACT_LIMIT_BPS_MAX: u32 = 5_000;
+    /// Maximum poll quorum, in basis points (50%). Unchanged value; now named.
+    pub const QUORUM_BPS_MAX: u32 = 5_000;
+    /// Maximum oracle staleness threshold, in seconds (7 days). Proposed: previously unbounded.
+    pub const ORACLE_STALENESS_SECS_MAX: u64 = 604_800;
+    /// Maximum LP allocation, in basis points (50%). Proposed: previously 100%.
+    pub const LP_ALLOCATION_BPS_MAX: u32 = 5_000;
+    /// Maximum vault tolerance, in basis points (50%). Proposed: previously 100%.
+    pub const VAULT_TOLERANCE_BPS_MAX: u32 = 5_000;
+}
 
 /// Maximum royalty fee basis points (5%).
 pub const MAX_ROYALTY_BPS: u32 = 500;
@@ -2168,8 +2248,18 @@ pub enum DataKey {
     FeeConfig,
     KeyPrice,
     KeyBalance(Address, Address),
-    /// Append-only set of wallets that have held a creator's keys.
+    /// Legacy append-only vector of wallets that have held a creator's keys.
+    /// Kept only to migrate pre-upgrade registries into indexed entries (#1479).
     HolderRegistry(Address),
+    /// Total number of wallets recorded in a creator's indexed holder registry (#1479).
+    HolderRegistryCount(Address),
+    /// Indexed holder registry entry: `(creator, index) -> Address` (#1479).
+    HolderRegistryEntry(Address, u32),
+    /// O(1) membership index for the holder registry: `(creator, holder) -> index` (#1479).
+    HolderRegistrySeen(Address, Address),
+    /// Cursor tracking how many entries of a legacy `HolderRegistry` vector have
+    /// already been migrated into indexed storage (#1479).
+    HolderRegistryMigrationCursor(Address),
     TreasuryAddress,
     AdminAddress,
     CircuitBreakerAddress,
@@ -2365,6 +2455,21 @@ pub enum DataKey {
     UniqueTraderCount(Address),
     /// Per-creator per-wallet flag: true if this wallet has ever traded.
     HasTraded(Address, Address),
+    // ── Hardened governance v2 (additive; v1 keys above are unchanged) ──
+    /// Canonical v2 governance action record keyed by its 32-byte hash.
+    GovActionRecord(BytesN<32>),
+    /// Per-proposer monotonic nonce used to derive collision-free action ids.
+    GovActionNonce(Address),
+    /// `(target, selector)` allowlist rule; stored value is `bool` (allowed).
+    GovPolicyRule(Address, BytesN<4>),
+    /// `true` once the first policy update has been executed (enforcement on).
+    GovPolicyEnabled,
+    /// The single policy update currently awaiting its timelock delay.
+    GovPolicyUpdate,
+    /// Versioned multisig configuration for v2 governance actions.
+    GovMultisigConfig,
+    /// `(action_hash, approver)` -> versioned approval snapshot.
+    GovMultisigApproval(BytesN<32>, Address),
     /// LP contract address for liquidity pool routing.
     LpContractAddress,
     /// LP allocation percentage in basis points for liquidity pool routing.
@@ -2632,6 +2737,19 @@ pub enum FeatureKey {
     MergeProposal(u32),
     MergeVote(u32, Address),
     MergeSnapshotWeight(u32, Address),
+    /// Proposal-time liquid balance per source/target key and holder. Additive
+    /// migration key used to reject execution against stale merge snapshots.
+    MergeSnapshotBalance(u32, Address, Address),
+    /// Proposal-time staked balance per source/target key and holder.
+    MergeSnapshotStakedBalance(u32, Address, Address),
+    /// Proposal-time lock state for position-based staking per holder/key.
+    MergeSnapshotStakePositions(u32, Address, Address),
+    /// Proposal-time aggregate reward accounting per key.
+    MergeSnapshotRewardPool(u32, Address),
+    /// Proposal-time simple-staking aggregate per key.
+    MergeSnapshotTotalStaked(u32, Address),
+    /// Proposal-time simple-staking unlock ledger per holder/key.
+    MergeSnapshotStakeUnlock(u32, Address, Address),
     MergeHolders(u32),
     /// Configured XLM Stellar Asset Contract address.
     XlmTokenAddress,
@@ -3075,6 +3193,12 @@ pub struct HolderSnapshotMeta {
 /// per `snapshot_id` (a second call with the same id fails with
 /// [`ContractError::SnapshotAlreadyExists`], per the acceptance criteria).
 pub const MAX_SNAPSHOT_HOLDERS: u32 = 100;
+
+/// Default batch size used for bounded iteration over indexed holder registries (#1479).
+pub const HOLDER_REGISTRY_BATCH_SIZE: u32 = 50;
+
+/// Maximum batch/page size accepted by holder registry range, TTL, and migration views (#1479).
+pub const MAX_HOLDER_REGISTRY_BATCH_SIZE: u32 = 100;
 
 /// Required creator identity fields for registration.
 ///
@@ -3972,9 +4096,26 @@ fn assert_metadata_field_length(
 /// Validates a complete [`KeyMetadata`] payload.
 ///
 /// Rejects empty `name` and `symbol`, and enforces per-field byte-length limits.
+/// Checks a key symbol's characters. The length is checked first, so the buffer below fits (#1405).
+fn assert_symbol_format(symbol: &String) -> Result<(), ContractError> {
+    let len = symbol.len() as usize;
+    let mut bytes = [0u8; METADATA_SYMBOL_MAX_LEN as usize];
+    symbol.copy_into_slice(&mut bytes[..len]);
+    if bytes[..len]
+        .iter()
+        .any(|byte| !common::limits::is_valid_symbol_byte(*byte))
+    {
+        return Err(ContractError::InvalidSymbolCharacter);
+    }
+    Ok(())
+}
+
 fn validate_key_metadata(metadata: &KeyMetadata) -> Result<(), ContractError> {
     if metadata.name.is_empty() || metadata.symbol.is_empty() {
         return Err(ContractError::DisplayNameEmpty);
+    }
+    if metadata.symbol.len() <= METADATA_SYMBOL_MAX_LEN {
+        assert_symbol_format(&metadata.symbol)?;
     }
     assert_metadata_field_length(
         &metadata.name,
@@ -5618,25 +5759,295 @@ pub fn extend_key_ttl_to_full_window<K: soroban_sdk::IntoVal<Env, soroban_sdk::V
         .extend_ttl(key, CREATOR_TTL_LEDGERS, CREATOR_TTL_LEDGERS);
 }
 
-fn append_holder_to_registry(env: &Env, key_id: &Address, holder: &Address) {
-    let key = constants::storage::holder_registry(key_id);
-    let mut registry = if env.storage().persistent().has(&key) {
-        let registry: Vec<Address> = env
-            .storage()
-            .persistent()
-            .get(&key)
-            .unwrap_or(Vec::new(env));
-        extend_key_ttl_to_full_window(env, &key);
-        registry
+/// Migrates up to `max_entries` entries from a legacy `DataKey::HolderRegistry`
+/// vector into indexed per-holder entries (`HolderRegistryEntry`,
+/// `HolderRegistrySeen`, `HolderRegistryCount`) while preserving exact
+/// insertion order. Removes the legacy vector and cursor once complete.
+fn migrate_legacy_holder_registry_batch(env: &Env, key_id: &Address, max_entries: u32) -> u32 {
+    let legacy_key = constants::storage::holder_registry(key_id);
+    let cursor_key = constants::storage::holder_registry_migration_cursor(key_id);
+    if !env.storage().persistent().has(&legacy_key) {
+        if env.storage().persistent().has(&cursor_key) {
+            env.storage().persistent().remove(&cursor_key);
+        }
+        return 0;
+    }
+
+    let legacy: Vec<Address> = env
+        .storage()
+        .persistent()
+        .get(&legacy_key)
+        .unwrap_or_else(|| Vec::new(env));
+    let legacy_len = legacy.len();
+    let cursor: u32 = env.storage().persistent().get(&cursor_key).unwrap_or(0);
+    let count_key = constants::storage::holder_registry_count(key_id);
+    let mut count: u32 = env.storage().persistent().get(&count_key).unwrap_or(0);
+
+    let end = cursor.saturating_add(max_entries).min(legacy_len);
+    let mut processed: u32 = 0;
+
+    for i in cursor..end {
+        if let Some(holder) = legacy.get(i) {
+            let seen_key = constants::storage::holder_registry_seen(key_id, &holder);
+            if !env.storage().persistent().has(&seen_key) {
+                let entry_key = constants::storage::holder_registry_entry(key_id, count);
+                env.storage().persistent().set(&entry_key, &holder);
+                extend_key_ttl_to_full_window(env, &entry_key);
+                env.storage().persistent().set(&seen_key, &count);
+                extend_key_ttl_to_full_window(env, &seen_key);
+                count = count
+                    .checked_add(1)
+                    .expect("holder registry count overflow");
+            }
+            processed = processed.saturating_add(1);
+        }
+    }
+
+    if count > 0 || env.storage().persistent().has(&count_key) {
+        env.storage().persistent().set(&count_key, &count);
+        extend_key_ttl_to_full_window(env, &count_key);
+    }
+
+    if end >= legacy_len {
+        env.storage().persistent().remove(&legacy_key);
+        if env.storage().persistent().has(&cursor_key) {
+            env.storage().persistent().remove(&cursor_key);
+        }
     } else {
-        Vec::new(env)
+        env.storage().persistent().set(&cursor_key, &end);
+        extend_key_ttl_to_full_window(env, &cursor_key);
+        extend_key_ttl_to_full_window(env, &legacy_key);
+    }
+
+    processed
+}
+
+/// Ensures any pre-upgrade legacy `DataKey::HolderRegistry` vector for `key_id`
+/// has been migrated into indexed entries before appending a new holder.
+fn ensure_legacy_holder_registry_migrated(env: &Env, key_id: &Address) {
+    let legacy_key = constants::storage::holder_registry(key_id);
+    while env.storage().persistent().has(&legacy_key) {
+        let migrated =
+            migrate_legacy_holder_registry_batch(env, key_id, MAX_HOLDER_REGISTRY_BATCH_SIZE);
+        if migrated == 0 && env.storage().persistent().has(&legacy_key) {
+            env.storage().persistent().remove(&legacy_key);
+            break;
+        }
+    }
+}
+
+pub(crate) fn append_holder_to_registry(env: &Env, key_id: &Address, holder: &Address) {
+    let count_key = constants::storage::holder_registry_count(key_id);
+    let mut count_opt = env.storage().persistent().get::<DataKey, u32>(&count_key);
+
+    if env
+        .storage()
+        .persistent()
+        .has(&constants::storage::holder_registry(key_id))
+    {
+        ensure_legacy_holder_registry_migrated(env, key_id);
+        count_opt = env.storage().persistent().get::<DataKey, u32>(&count_key);
+    }
+
+    let seen_key = constants::storage::holder_registry_seen(key_id, holder);
+    let count = if let Some(existing_count) = count_opt {
+        let existing_index = env.storage().persistent().get::<DataKey, u32>(&seen_key);
+        if let Some(existing_index) = existing_index {
+            extend_key_ttl_to_full_window(env, &seen_key);
+            let entry_key = constants::storage::holder_registry_entry(key_id, existing_index);
+            if env.storage().persistent().has(&entry_key) {
+                extend_key_ttl_to_full_window(env, &entry_key);
+            }
+            extend_key_ttl_to_full_window(env, &count_key);
+            return;
+        }
+        existing_count
+    } else {
+        0
+    };
+    let entry_key = constants::storage::holder_registry_entry(key_id, count);
+    let next_count = count
+        .checked_add(1)
+        .expect("holder registry count overflow");
+
+    env.storage().persistent().set(&entry_key, holder);
+    extend_key_ttl_to_full_window(env, &entry_key);
+    env.storage().persistent().set(&seen_key, &count);
+    extend_key_ttl_to_full_window(env, &seen_key);
+    env.storage().persistent().set(&count_key, &next_count);
+    extend_key_ttl_to_full_window(env, &count_key);
+}
+
+/// Returns the total number of holders in `key_id`'s registry, transparently
+/// accounting for any unmigrated legacy `HolderRegistry` tail.
+pub(crate) fn holder_registry_count_internal(env: &Env, key_id: &Address, extend_ttl: bool) -> u32 {
+    let count_key = constants::storage::holder_registry_count(key_id);
+    let indexed_count: u32 = match env.storage().persistent().get::<DataKey, u32>(&count_key) {
+        Some(count) => {
+            if extend_ttl {
+                extend_key_ttl_to_full_window(env, &count_key);
+            }
+            count
+        }
+        None => 0,
     };
 
-    if !registry.contains(holder) {
-        registry.push_back(holder.clone());
-        env.storage().persistent().set(&key, &registry);
-        extend_key_ttl_to_full_window(env, &key);
+    let legacy_key = constants::storage::holder_registry(key_id);
+    if !env.storage().persistent().has(&legacy_key) {
+        return indexed_count;
     }
+
+    let legacy: Vec<Address> = env
+        .storage()
+        .persistent()
+        .get(&legacy_key)
+        .unwrap_or_else(|| Vec::new(env));
+    if extend_ttl {
+        extend_key_ttl_to_full_window(env, &legacy_key);
+    }
+    let cursor: u32 = env
+        .storage()
+        .persistent()
+        .get(&constants::storage::holder_registry_migration_cursor(
+            key_id,
+        ))
+        .unwrap_or(0);
+    indexed_count.saturating_add(legacy.len().saturating_sub(cursor))
+}
+
+/// Reads the single holder at 0-based insertion index `index` in O(1) for
+/// indexed registries, with transparent fallback to an unmigrated legacy tail.
+pub(crate) fn holder_registry_at_internal(
+    env: &Env,
+    key_id: &Address,
+    index: u32,
+    extend_ttl: bool,
+) -> Option<Address> {
+    let count_key = constants::storage::holder_registry_count(key_id);
+    let indexed_count: u32 = match env.storage().persistent().get::<DataKey, u32>(&count_key) {
+        Some(count) => {
+            if extend_ttl {
+                extend_key_ttl_to_full_window(env, &count_key);
+            }
+            count
+        }
+        None => 0,
+    };
+
+    if index < indexed_count {
+        let entry_key = constants::storage::holder_registry_entry(key_id, index);
+        let holder: Option<Address> = env.storage().persistent().get(&entry_key);
+        if let (true, Some(addr)) = (extend_ttl, holder.as_ref()) {
+            extend_key_ttl_to_full_window(env, &entry_key);
+            let seen_key = constants::storage::holder_registry_seen(key_id, addr);
+            if env.storage().persistent().has(&seen_key) {
+                extend_key_ttl_to_full_window(env, &seen_key);
+            }
+        }
+        return holder;
+    }
+
+    let legacy_key = constants::storage::holder_registry(key_id);
+    if !env.storage().persistent().has(&legacy_key) {
+        return None;
+    }
+
+    let legacy: Vec<Address> = env
+        .storage()
+        .persistent()
+        .get(&legacy_key)
+        .unwrap_or_else(|| Vec::new(env));
+    if extend_ttl {
+        extend_key_ttl_to_full_window(env, &legacy_key);
+    }
+    let cursor: u32 = env
+        .storage()
+        .persistent()
+        .get(&constants::storage::holder_registry_migration_cursor(
+            key_id,
+        ))
+        .unwrap_or(0);
+    let legacy_index = cursor.checked_add(index.saturating_sub(indexed_count))?;
+    legacy.get(legacy_index)
+}
+
+/// Reads up to `limit` holders starting at 0-based `start` in exact insertion
+/// order from indexed storage (falling back seamlessly to any unmigrated
+/// legacy tail).
+pub(crate) fn read_holder_registry_batch(
+    env: &Env,
+    key_id: &Address,
+    start: u32,
+    limit: u32,
+    extend_ttl: bool,
+) -> Vec<Address> {
+    let mut page = Vec::new(env);
+    if limit == 0 {
+        return page;
+    }
+
+    let count_key = constants::storage::holder_registry_count(key_id);
+    let indexed_count: u32 = match env.storage().persistent().get::<DataKey, u32>(&count_key) {
+        Some(count) => {
+            if extend_ttl {
+                extend_key_ttl_to_full_window(env, &count_key);
+            }
+            count
+        }
+        None => 0,
+    };
+
+    let requested_end = start.saturating_add(limit);
+    let indexed_end = requested_end.min(indexed_count);
+    for i in start..indexed_end {
+        let entry_key = constants::storage::holder_registry_entry(key_id, i);
+        if let Some(holder) = env
+            .storage()
+            .persistent()
+            .get::<DataKey, Address>(&entry_key)
+        {
+            if extend_ttl {
+                extend_key_ttl_to_full_window(env, &entry_key);
+                let seen_key = constants::storage::holder_registry_seen(key_id, &holder);
+                if env.storage().persistent().has(&seen_key) {
+                    extend_key_ttl_to_full_window(env, &seen_key);
+                }
+            }
+            page.push_back(holder);
+        }
+    }
+
+    if requested_end > indexed_count {
+        let legacy_key = constants::storage::holder_registry(key_id);
+        if env.storage().persistent().has(&legacy_key) {
+            let legacy: Vec<Address> = env
+                .storage()
+                .persistent()
+                .get(&legacy_key)
+                .unwrap_or_else(|| Vec::new(env));
+            if extend_ttl {
+                extend_key_ttl_to_full_window(env, &legacy_key);
+            }
+            let cursor: u32 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::holder_registry_migration_cursor(
+                    key_id,
+                ))
+                .unwrap_or(0);
+            let tail_start = start.saturating_sub(indexed_count);
+            let remaining = limit.saturating_sub(page.len());
+            let legacy_start = cursor.saturating_add(tail_start);
+            let legacy_end = legacy_start.saturating_add(remaining).min(legacy.len());
+            for i in legacy_start..legacy_end {
+                if let Some(holder) = legacy.get(i) {
+                    page.push_back(holder);
+                }
+            }
+        }
+    }
+
+    page
 }
 
 /// Extends the TTL of a persistent storage entry to at least
@@ -6332,16 +6743,27 @@ fn current_spot_price(env: &Env, creator: &Address) -> i128 {
     }
 }
 
-/// Reads every wallet that has ever held keys for `creator`.
+/// Reads every wallet that has ever held keys for `creator` in bounded batches.
 ///
-/// Returns an empty vector when no registry entry exists, mirroring
+/// Returns an empty vector when no registry entries exist, mirroring
 /// [`CreatorKeysContract::get_holder_registry`] without bumping TTLs on the
 /// internal unwind path.
 fn read_holder_registry(env: &Env, creator: &Address) -> Vec<Address> {
-    env.storage()
-        .persistent()
-        .get::<DataKey, Vec<Address>>(&constants::storage::holder_registry(creator))
-        .unwrap_or_else(|| Vec::new(env))
+    let total = holder_registry_count_internal(env, creator, false);
+    let mut out = Vec::new(env);
+    let mut offset: u32 = 0;
+    while offset < total {
+        let batch =
+            read_holder_registry_batch(env, creator, offset, HOLDER_REGISTRY_BATCH_SIZE, false);
+        if batch.is_empty() {
+            break;
+        }
+        for holder in batch.iter() {
+            out.push_back(holder);
+        }
+        offset = offset.saturating_add(HOLDER_REGISTRY_BATCH_SIZE);
+    }
+    out
 }
 
 /// Credits `amount` to a holder's internal payable (pending dividend) balance.
@@ -9560,7 +9982,7 @@ impl CreatorKeysContract {
         }
 
         // Reject reason strings longer than 256 bytes.
-        if reason.len() > 256 {
+        if reason.len() > REASON_MAX_LEN {
             return Err(ContractError::BioTooLong);
         }
 
@@ -9858,7 +10280,7 @@ impl CreatorKeysContract {
         if notice_period_days == 0 || notice_period_days > MAX_DEPRECATION_NOTICE_DAYS {
             return Err(ContractError::InvalidNoticePeriod);
         }
-        if reason.len() > 256 {
+        if reason.len() > REASON_MAX_LEN {
             return Err(ContractError::BioTooLong);
         }
 
@@ -9957,40 +10379,54 @@ impl CreatorKeysContract {
         let mut profile: CreatorProfile = read_registered_creator_profile(&env, &key_id)?;
         let unwind_price = last_traded_price(&env, &key_id);
 
-        // Snapshot the registry before mutating balances so the unwind is
-        // computed against a stable holder list.
-        let registry = read_holder_registry(&env, &key_id);
+        // Iterate the indexed registry in bounded batches so the unwind never
+        // materializes an unbounded holder vector in memory.
+        let total_holders = holder_registry_count_internal(&env, &key_id, false);
 
         let mut total_positions_unwound: u32 = 0;
         let mut amount_distributed: i128 = 0;
 
-        for holder in registry.iter() {
-            let balance_key = constants::storage::holder_balance_key(&key_id, &holder);
-            let balance: u32 = env.storage().persistent().get(&balance_key).unwrap_or(0);
-            if balance == 0 {
-                continue;
+        let mut offset: u32 = 0;
+        while offset < total_holders {
+            let batch = read_holder_registry_batch(
+                &env,
+                &key_id,
+                offset,
+                HOLDER_REGISTRY_BATCH_SIZE,
+                false,
+            );
+            if batch.is_empty() {
+                break;
             }
+            for holder in batch.iter() {
+                let balance_key = constants::storage::holder_balance_key(&key_id, &holder);
+                let balance: u32 = env.storage().persistent().get(&balance_key).unwrap_or(0);
+                if balance == 0 {
+                    continue;
+                }
 
-            let payout = (balance as i128)
-                .checked_mul(unwind_price)
-                .ok_or(ContractError::Overflow)?;
+                let payout = (balance as i128)
+                    .checked_mul(unwind_price)
+                    .ok_or(ContractError::Overflow)?;
 
-            // Settle pending dividends before the position is burned so earned
-            // dividends are not lost, then credit the unwind payout on top.
-            settle_holder_dividends(&env, &key_id, &holder, balance)?;
-            credit_holder_pending_dividend(&env, &key_id, &holder, payout)?;
+                // Settle pending dividends before the position is burned so earned
+                // dividends are not lost, then credit the unwind payout on top.
+                settle_holder_dividends(&env, &key_id, &holder, balance)?;
+                credit_holder_pending_dividend(&env, &key_id, &holder, payout)?;
 
-            env.storage().persistent().remove(&balance_key);
-            env.storage()
-                .persistent()
-                .remove(&constants::storage::staked_balance(&key_id, &holder));
+                env.storage().persistent().remove(&balance_key);
+                env.storage()
+                    .persistent()
+                    .remove(&constants::storage::staked_balance(&key_id, &holder));
 
-            total_positions_unwound = total_positions_unwound
-                .checked_add(balance)
-                .ok_or(ContractError::Overflow)?;
-            amount_distributed = amount_distributed
-                .checked_add(payout)
-                .ok_or(ContractError::Overflow)?;
+                total_positions_unwound = total_positions_unwound
+                    .checked_add(balance)
+                    .ok_or(ContractError::Overflow)?;
+                amount_distributed = amount_distributed
+                    .checked_add(payout)
+                    .ok_or(ContractError::Overflow)?;
+            }
+            offset = offset.saturating_add(HOLDER_REGISTRY_BATCH_SIZE);
         }
 
         // The key is fully retired: no circulating supply or holders remain.
@@ -10088,7 +10524,7 @@ impl CreatorKeysContract {
         if buyback_price <= 0 {
             return Err(ContractError::NotPositiveAmount);
         }
-        if reason.len() > 256 {
+        if reason.len() > REASON_MAX_LEN {
             return Err(ContractError::BioTooLong);
         }
 
@@ -10252,39 +10688,54 @@ impl CreatorKeysContract {
             return Err(ContractError::RetirementPoolInsufficient);
         }
 
-        // Snapshot registry before mutating so the iteration is stable.
-        let registry = read_holder_registry(&env, &key_id);
+        // Iterate the indexed registry in bounded batches so retirement never
+        // materializes an unbounded holder vector in memory.
+        let total_holders = holder_registry_count_internal(&env, &key_id, false);
 
         let mut total_supply_bought_back: u32 = 0;
         let mut total_amount_paid: i128 = 0;
 
-        for holder in registry.iter() {
-            let balance_key = constants::storage::holder_balance_key(&key_id, &holder);
-            let balance: u32 = env.storage().persistent().get(&balance_key).unwrap_or(0);
-            if balance == 0 {
-                continue;
+        let mut offset: u32 = 0;
+        while offset < total_holders {
+            let batch = read_holder_registry_batch(
+                &env,
+                &key_id,
+                offset,
+                HOLDER_REGISTRY_BATCH_SIZE,
+                false,
+            );
+            if batch.is_empty() {
+                break;
             }
+            for holder in batch.iter() {
+                let balance_key = constants::storage::holder_balance_key(&key_id, &holder);
+                let balance: u32 = env.storage().persistent().get(&balance_key).unwrap_or(0);
+                if balance == 0 {
+                    continue;
+                }
 
-            let payout = (balance as i128)
-                .checked_mul(buyback_price)
-                .ok_or(ContractError::Overflow)?;
+                let payout = (balance as i128)
+                    .checked_mul(buyback_price)
+                    .ok_or(ContractError::Overflow)?;
 
-            // Settle any pending dividends before burning the position.
-            settle_holder_dividends(&env, &key_id, &holder, balance)?;
-            // Credit buyback payout into holder's internal payable balance.
-            credit_holder_pending_dividend(&env, &key_id, &holder, payout)?;
+                // Settle any pending dividends before burning the position.
+                settle_holder_dividends(&env, &key_id, &holder, balance)?;
+                // Credit buyback payout into holder's internal payable balance.
+                credit_holder_pending_dividend(&env, &key_id, &holder, payout)?;
 
-            env.storage().persistent().remove(&balance_key);
-            env.storage()
-                .persistent()
-                .remove(&constants::storage::staked_balance(&key_id, &holder));
+                env.storage().persistent().remove(&balance_key);
+                env.storage()
+                    .persistent()
+                    .remove(&constants::storage::staked_balance(&key_id, &holder));
 
-            total_supply_bought_back = total_supply_bought_back
-                .checked_add(balance)
-                .ok_or(ContractError::Overflow)?;
-            total_amount_paid = total_amount_paid
-                .checked_add(payout)
-                .ok_or(ContractError::Overflow)?;
+                total_supply_bought_back = total_supply_bought_back
+                    .checked_add(balance)
+                    .ok_or(ContractError::Overflow)?;
+                total_amount_paid = total_amount_paid
+                    .checked_add(payout)
+                    .ok_or(ContractError::Overflow)?;
+            }
+            offset = offset.saturating_add(HOLDER_REGISTRY_BATCH_SIZE);
         }
 
         // Retire the key: zero out supply and holder count.
@@ -11177,24 +11628,119 @@ impl CreatorKeysContract {
         env.storage().persistent().get(&key).unwrap_or(0)
     }
 
-    /// Read-only view: returns every wallet that has ever held keys for `key_id`.
+    /// Read-only view: returns every wallet that has ever held keys for `key_id`
+    /// in exact insertion order.
     ///
     /// The append-only registry keeps wallets after their balance reaches zero.
-    /// A key with no recorded holders returns an empty vector. Reading an
-    /// existing registry entry extends its persistent-storage TTL.
+    /// A key with no recorded holders returns an empty vector. Reading existing
+    /// registry entries extends their persistent-storage TTL.
+    ///
+    /// For large registries, prefer [`get_holder_registry_count`](Self::get_holder_registry_count),
+    /// [`get_holder_registry_at`](Self::get_holder_registry_at), or
+    /// [`get_holder_registry_range`](Self::get_holder_registry_range) to read in bounded batches.
     pub fn get_holder_registry(env: Env, key_id: Address) -> Vec<Address> {
-        let key = constants::storage::holder_registry(&key_id);
-        if !env.storage().persistent().has(&key) {
-            return Vec::new(&env);
+        let total = holder_registry_count_internal(&env, &key_id, true);
+        let mut out = Vec::new(&env);
+        let mut offset: u32 = 0;
+        while offset < total {
+            let batch =
+                read_holder_registry_batch(&env, &key_id, offset, HOLDER_REGISTRY_BATCH_SIZE, true);
+            if batch.is_empty() {
+                break;
+            }
+            for holder in batch.iter() {
+                out.push_back(holder);
+            }
+            offset = offset.saturating_add(HOLDER_REGISTRY_BATCH_SIZE);
         }
+        out
+    }
 
-        let registry: Vec<Address> = env
-            .storage()
-            .persistent()
-            .get(&key)
-            .unwrap_or(Vec::new(&env));
-        extend_key_ttl_to_full_window(&env, &key);
-        registry
+    /// Read-only view: returns the total number of wallets recorded in `key_id`'s
+    /// append-only holder registry (#1479).
+    pub fn get_holder_registry_count(env: Env, key_id: Address) -> u32 {
+        holder_registry_count_internal(&env, &key_id, true)
+    }
+
+    /// Read-only view: returns the wallet at 0-based insertion `index` in `key_id`'s
+    /// holder registry, or `None` if out of bounds (#1479).
+    pub fn get_holder_registry_at(env: Env, key_id: Address, index: u32) -> Option<Address> {
+        holder_registry_at_internal(&env, &key_id, index, true)
+    }
+
+    /// Read-only view: returns up to `limit` wallets starting at 0-based `start`
+    /// in exact insertion order (#1479).
+    ///
+    /// # Errors
+    /// - [`ContractError::BatchSizeExceeded`] if `limit == 0` or
+    ///   `limit > MAX_HOLDER_REGISTRY_BATCH_SIZE`.
+    pub fn get_holder_registry_range(
+        env: Env,
+        key_id: Address,
+        start: u32,
+        limit: u32,
+    ) -> Result<Vec<Address>, ContractError> {
+        if limit == 0 || limit > MAX_HOLDER_REGISTRY_BATCH_SIZE {
+            return Err(ContractError::BatchSizeExceeded);
+        }
+        Ok(read_holder_registry_batch(
+            &env, &key_id, start, limit, true,
+        ))
+    }
+
+    /// Admin-only bounded-batch migration of a pre-upgrade `DataKey::HolderRegistry`
+    /// vector for `key_id` into indexed per-holder entries (#1479).
+    ///
+    /// Returns the number of legacy entries migrated in this call (`0` once the
+    /// legacy vector has been fully migrated and removed).
+    ///
+    /// # Errors
+    /// - [`ContractError::Unauthorized`] if `admin` is not the protocol admin.
+    /// - [`ContractError::BatchSizeExceeded`] if `max_entries == 0` or
+    ///   `max_entries > MAX_HOLDER_REGISTRY_BATCH_SIZE`.
+    pub fn migrate_holder_registry(
+        env: Env,
+        admin: Address,
+        key_id: Address,
+        max_entries: u32,
+    ) -> Result<u32, ContractError> {
+        admin.require_auth();
+        assert_is_admin(&env, &admin)?;
+        if max_entries == 0 || max_entries > MAX_HOLDER_REGISTRY_BATCH_SIZE {
+            return Err(ContractError::BatchSizeExceeded);
+        }
+        Ok(migrate_legacy_holder_registry_batch(
+            &env,
+            &key_id,
+            max_entries,
+        ))
+    }
+
+    /// Extends TTL on a bounded slice of `key_id`'s indexed holder registry
+    /// entries (`start..start + limit`), returning how many entries were extended (#1479).
+    ///
+    /// # Errors
+    /// - [`ContractError::BatchSizeExceeded`] if `limit == 0` or
+    ///   `limit > MAX_HOLDER_REGISTRY_BATCH_SIZE`.
+    pub fn bump_holder_registry_ttl(
+        env: Env,
+        key_id: Address,
+        start: u32,
+        limit: u32,
+    ) -> Result<u32, ContractError> {
+        if limit == 0 || limit > MAX_HOLDER_REGISTRY_BATCH_SIZE {
+            return Err(ContractError::BatchSizeExceeded);
+        }
+        let batch = read_holder_registry_batch(&env, &key_id, start, limit, true);
+        let mut bumped: u32 = 0;
+        for holder in batch.iter() {
+            let seen_key = constants::storage::holder_registry_seen(&key_id, &holder);
+            if env.storage().persistent().has(&seen_key) {
+                extend_key_ttl_to_full_window(&env, &seen_key);
+            }
+            bumped = bumped.saturating_add(1);
+        }
+        Ok(bumped)
     }
 
     /// Read-only view: returns the key balance for a wallet and creator.
@@ -12115,24 +12661,40 @@ impl CreatorKeysContract {
             return Err(ContractError::InsufficientBalance);
         }
 
-        let registry = Self::get_holder_registry(env.clone(), key_id.clone());
+        let total_holders = holder_registry_count_internal(&env, &key_id, true);
 
         let mut eligible_holders = soroban_sdk::Vec::new(&env);
         let mut eligible_balances = soroban_sdk::Vec::new(&env);
         let mut total_eligible_keys: u32 = 0;
 
         let snapshot_ledger = env.ledger().sequence();
-        for holder in registry.iter() {
-            let balance =
-                balance_checkpoints::balance_at_or_live(&env, &key_id, &holder, snapshot_ledger);
-
-            if balance > 0 {
-                total_eligible_keys = total_eligible_keys
-                    .checked_add(balance)
-                    .ok_or(ContractError::Overflow)?;
-                eligible_holders.push_back(holder);
-                eligible_balances.push_back(balance);
+        let mut offset: u32 = 0;
+        while offset < total_holders {
+            let batch =
+                read_holder_registry_batch(&env, &key_id, offset, HOLDER_REGISTRY_BATCH_SIZE, true);
+            if batch.is_empty() {
+                break;
             }
+            for holder in batch.iter() {
+                let balance = balance_checkpoints::balance_at_or_live(
+                    &env,
+                    &key_id,
+                    &holder,
+                    snapshot_ledger,
+                );
+
+                if balance > 0 {
+                    if eligible_holders.len() >= MAX_SNAPSHOT_HOLDERS {
+                        return Err(ContractError::SnapshotHolderLimitExceeded);
+                    }
+                    total_eligible_keys = total_eligible_keys
+                        .checked_add(balance)
+                        .ok_or(ContractError::Overflow)?;
+                    eligible_holders.push_back(holder);
+                    eligible_balances.push_back(balance);
+                }
+            }
+            offset = offset.saturating_add(HOLDER_REGISTRY_BATCH_SIZE);
         }
 
         if total_eligible_keys != profile.supply {
@@ -13767,7 +14329,41 @@ impl CreatorKeysContract {
             .persistent()
             .set(&constants::storage::LP_CONTRACT_ADDRESS, &lp_address);
         extend_key_ttl_to_full_window(&env, &constants::storage::LP_CONTRACT_ADDRESS);
+        env.events().publish(
+            (
+                soroban_sdk::symbol_short!("addr_chg"),
+                Symbol::new(&env, "lp_contract"),
+            ),
+            lp_address,
+        );
         Ok(())
+    }
+
+    /// Read-only view: the LP contract address (#1407). `None` until configured.
+    pub fn get_lp_contract_address(env: Env) -> Option<Address> {
+        env.storage()
+            .persistent()
+            .get(&constants::storage::LP_CONTRACT_ADDRESS)
+    }
+
+    /// Read-only view: the XLM token address used for performance bonds (#1407).
+    pub fn get_xlm_token_address(env: Env) -> Option<Address> {
+        performance_bonds::get_xlm_token_address(&env)
+    }
+
+    /// Claims the caller's deferred payout in `token` (#1404). The transfer must succeed:
+    /// a recipient that still cannot receive it keeps the amount deferred.
+    pub fn claim_unpaid(
+        env: Env,
+        recipient: Address,
+        token: Address,
+    ) -> Result<i128, ContractError> {
+        payouts::claim_deferred(&env, recipient, token)
+    }
+
+    /// Read-only view: the amount deferred for `recipient` in `token` (#1404).
+    pub fn get_deferred_payout(env: Env, recipient: Address, token: Address) -> i128 {
+        payouts::get_deferred_payout(&env, &recipient, &token)
     }
 
     /// Sets the LP allocation percentage in basis points.
@@ -13792,8 +14388,8 @@ impl CreatorKeysContract {
         admin.require_auth();
         assert_is_admin(&env, &admin)?;
 
-        if allocation_bps > fee::BPS_MAX {
-            return Err(ContractError::InvalidFeeConfig);
+        if allocation_bps > bounds::LP_ALLOCATION_BPS_MAX {
+            return Err(ContractError::ParameterOutOfBounds);
         }
 
         env.storage()
@@ -13862,8 +14458,16 @@ impl CreatorKeysContract {
     ///
     /// Only callable by an authorized admin. Stores the treasury address used
     /// for protocol fee routing.
-    pub fn set_treasury_address(env: Env, admin: Address, treasury: Address) {
+    /// Admin only. Points protocol fees at `treasury` (#1407). Before this change
+    /// any caller who authorised itself could set it; the admin check is now enforced.
+    pub fn set_treasury_address(
+        env: Env,
+        admin: Address,
+        treasury: Address,
+    ) -> Result<(), ContractError> {
         admin.require_auth();
+        assert_is_admin(&env, &admin)?;
+        validate_non_zero_address(&env, &treasury)?;
         if env
             .storage()
             .persistent()
@@ -13871,12 +14475,20 @@ impl CreatorKeysContract {
             .as_ref()
             == Some(&treasury)
         {
-            return;
+            return Ok(());
         }
         env.storage()
             .persistent()
             .set(&constants::storage::TREASURY_ADDRESS, &treasury);
         extend_key_ttl_to_full_window(&env, &constants::storage::TREASURY_ADDRESS);
+        env.events().publish(
+            (
+                soroban_sdk::symbol_short!("addr_chg"),
+                Symbol::new(&env, "treasury"),
+            ),
+            treasury,
+        );
+        Ok(())
     }
 
     /// Read-only view: returns the current protocol treasury address.
@@ -14089,8 +14701,8 @@ impl CreatorKeysContract {
         validate_non_zero_address(&env, &treasury)?;
 
         let resolved_bps = fee_bps.unwrap_or(DEFAULT_PROTOCOL_FEE_BPS);
-        if resolved_bps > fee::BPS_MAX {
-            return Err(ContractError::InvalidFeeConfig);
+        if resolved_bps > bounds::PROTOCOL_FEE_BPS_MAX {
+            return Err(ContractError::ParameterOutOfBounds);
         }
 
         env.storage()
@@ -14211,6 +14823,13 @@ impl CreatorKeysContract {
             .persistent()
             .set(&constants::storage::ADMIN_ADDRESS, &new_admin);
         extend_key_ttl_to_full_window(&env, &constants::storage::ADMIN_ADDRESS);
+        env.events().publish(
+            (
+                soroban_sdk::symbol_short!("addr_chg"),
+                Symbol::new(&env, "protocol_admin"),
+            ),
+            new_admin,
+        );
         Ok(())
     }
 
@@ -15855,6 +16474,9 @@ impl CreatorKeysContract {
         assert_is_admin(&env, &admin)?;
         if duration_secs == 0 {
             return Err(ContractError::NotPositiveAmount);
+        }
+        if duration_secs > bounds::LOCKUP_DURATION_SECS_MAX {
+            return Err(ContractError::ParameterOutOfBounds);
         }
         env.storage()
             .persistent()
@@ -18473,8 +19095,8 @@ impl CreatorKeysContract {
     pub fn set_referral_fee_bps(env: Env, admin: Address, bps: u32) -> Result<(), ContractError> {
         admin.require_auth();
         assert_is_admin(&env, &admin)?;
-        if bps > fee::BPS_MAX {
-            return Err(ContractError::InvalidFeeConfig);
+        if bps > bounds::REFERRAL_FEE_BPS_MAX {
+            return Err(ContractError::ParameterOutOfBounds);
         }
         let key = constants::storage::referral_fee_bps();
         env.storage().persistent().set(&key, &bps);
@@ -19106,7 +19728,7 @@ impl CreatorKeysContract {
             return Err(PollError::Unauthorized);
         }
 
-        if quorum_bps > 5000 {
+        if quorum_bps > bounds::QUORUM_BPS_MAX {
             return Err(PollError::QuorumTooHigh);
         }
         if quorum_bps < 100 {
@@ -20087,73 +20709,90 @@ impl CreatorKeysContract {
             .supply
             .checked_mul(proposal.ratio)
             .ok_or(ContractError::Overflow)?;
-        let holders: Vec<Address> = env
-            .storage()
-            .persistent()
-            .get(&constants::storage::holder_registry(&proposal.key_id))
-            .unwrap_or(Vec::new(&env));
-        if holders.is_empty() {
+        let total_holders = holder_registry_count_internal(&env, &proposal.key_id, false);
+        if total_holders == 0 {
             return Err(ContractError::NoKeyHolders);
         }
-        for holder in holders.iter() {
-            let balance_key = constants::storage::holder_balance_key(&proposal.key_id, &holder);
-            let balance: u32 = env.storage().persistent().get(&balance_key).unwrap_or(0);
-            settle_holder_dividends(&env, &proposal.key_id, &holder, balance)?;
-            let scaled_balance = balance
-                .checked_mul(proposal.ratio)
-                .ok_or(ContractError::Overflow)?;
-            env.storage()
-                .persistent()
-                .set(&balance_key, &scaled_balance);
-            extend_key_ttl_to_full_window(&env, &balance_key);
-
-            let staked_key = constants::storage::staked_balance(&proposal.key_id, &holder);
-            let staked: u32 = env.storage().persistent().get(&staked_key).unwrap_or(0);
-            if staked > 0 {
-                env.storage().persistent().set(
-                    &staked_key,
-                    &staked
-                        .checked_mul(proposal.ratio)
-                        .ok_or(ContractError::Overflow)?,
-                );
-                let next_stake_id: u32 = env
-                    .storage()
+        let mut offset: u32 = 0;
+        while offset < total_holders {
+            let batch = read_holder_registry_batch(
+                &env,
+                &proposal.key_id,
+                offset,
+                HOLDER_REGISTRY_BATCH_SIZE,
+                false,
+            );
+            if batch.is_empty() {
+                break;
+            }
+            for holder in batch.iter() {
+                let balance_key = constants::storage::holder_balance_key(&proposal.key_id, &holder);
+                let balance: u32 = env.storage().persistent().get(&balance_key).unwrap_or(0);
+                settle_holder_dividends(&env, &proposal.key_id, &holder, balance)?;
+                let scaled_balance = balance
+                    .checked_mul(proposal.ratio)
+                    .ok_or(ContractError::Overflow)?;
+                env.storage()
                     .persistent()
-                    .get(&constants::storage::next_stake_id(
-                        &proposal.key_id,
-                        &holder,
-                    ))
-                    .unwrap_or(0);
-                for stake_id in 0..next_stake_id {
-                    let position_key =
-                        constants::storage::staking_position(&proposal.key_id, &holder, stake_id);
-                    if let Some(mut position) = env
+                    .set(&balance_key, &scaled_balance);
+                extend_key_ttl_to_full_window(&env, &balance_key);
+
+                let staked_key = constants::storage::staked_balance(&proposal.key_id, &holder);
+                let staked: u32 = env.storage().persistent().get(&staked_key).unwrap_or(0);
+                if staked > 0 {
+                    env.storage().persistent().set(
+                        &staked_key,
+                        &staked
+                            .checked_mul(proposal.ratio)
+                            .ok_or(ContractError::Overflow)?,
+                    );
+                    let next_stake_id: u32 = env
                         .storage()
                         .persistent()
-                        .get::<_, StakePosition>(&position_key)
-                    {
-                        position.amount = position
-                            .amount
-                            .checked_mul(proposal.ratio)
-                            .ok_or(ContractError::Overflow)?;
-                        env.storage().persistent().set(&position_key, &position);
-                        if let Some(token_id) = env.storage().persistent().get::<_, u64>(
-                            &constants::storage::stake_nft_id(&proposal.key_id, stake_id, &holder),
-                        ) {
-                            let nft_key = constants::storage::stake_nft(token_id);
-                            if let Some(mut record) = env
-                                .storage()
-                                .persistent()
-                                .get::<_, StakeNftRecord>(&nft_key)
-                            {
-                                record.amount = position.amount;
-                                env.storage().persistent().set(&nft_key, &record);
+                        .get(&constants::storage::next_stake_id(
+                            &proposal.key_id,
+                            &holder,
+                        ))
+                        .unwrap_or(0);
+                    for stake_id in 0..next_stake_id {
+                        let position_key = constants::storage::staking_position(
+                            &proposal.key_id,
+                            &holder,
+                            stake_id,
+                        );
+                        if let Some(mut position) = env
+                            .storage()
+                            .persistent()
+                            .get::<_, StakePosition>(&position_key)
+                        {
+                            position.amount = position
+                                .amount
+                                .checked_mul(proposal.ratio)
+                                .ok_or(ContractError::Overflow)?;
+                            env.storage().persistent().set(&position_key, &position);
+                            if let Some(token_id) = env.storage().persistent().get::<_, u64>(
+                                &constants::storage::stake_nft_id(
+                                    &proposal.key_id,
+                                    stake_id,
+                                    &holder,
+                                ),
+                            ) {
+                                let nft_key = constants::storage::stake_nft(token_id);
+                                if let Some(mut record) = env
+                                    .storage()
+                                    .persistent()
+                                    .get::<_, StakeNftRecord>(&nft_key)
+                                {
+                                    record.amount = position.amount;
+                                    env.storage().persistent().set(&nft_key, &record);
+                                }
                             }
                         }
                     }
                 }
+                append_holder_to_registry(&env, &proposal.key_id, &holder);
             }
-            append_holder_to_registry(&env, &proposal.key_id, &holder);
+            offset = offset.saturating_add(HOLDER_REGISTRY_BATCH_SIZE);
         }
 
         let split_divisor_key = FeatureKey::SplitPriceDivisor(proposal.key_id.clone());
@@ -20246,6 +20885,27 @@ impl CreatorKeysContract {
             .checked_mul(i128::from(ratio_bps))
             .ok_or(ContractError::Overflow)
             .map(|scaled| scaled / 10_000)
+    }
+
+    fn read_merge_stake_positions(
+        env: &Env,
+        key_id: &Address,
+        holder: &Address,
+    ) -> Vec<StakePosition> {
+        let next_stake_id: u32 = env
+            .storage()
+            .persistent()
+            .get(&constants::storage::next_stake_id(key_id, holder))
+            .unwrap_or(0);
+        let mut positions = Vec::new(env);
+        for stake_id in 0..next_stake_id {
+            if let Some(position) = env.storage().persistent().get::<_, StakePosition>(
+                &constants::storage::staking_position(key_id, holder, stake_id),
+            ) {
+                positions.push_back(position);
+            }
+        }
+        positions
     }
 
     fn scale_merge_stakes(
@@ -20357,6 +21017,13 @@ impl CreatorKeysContract {
         {
             return Err(ContractError::InvalidFeeConfig);
         }
+        if env.storage().persistent().has(
+            &key_ownership_transfer::OwnershipDataKey::ActiveProposal(key_a.clone()),
+        ) || env.storage().persistent().has(
+            &key_ownership_transfer::OwnershipDataKey::ActiveProposal(key_b.clone()),
+        ) {
+            return Err(ContractError::ActionNotPending);
+        }
         let profile_a = read_registered_creator_profile(&env, &key_a)?;
         let profile_b = read_registered_creator_profile(&env, &key_b)?;
         let total_supply = u64::from(profile_a.supply)
@@ -20371,21 +21038,31 @@ impl CreatorKeysContract {
             .get(&FeatureKey::NextMergeProposalId)
             .unwrap_or(0);
         let next_id = proposal_id.checked_add(1).ok_or(ContractError::Overflow)?;
-        let mut holders: Vec<Address> = env
-            .storage()
-            .persistent()
-            .get(&constants::storage::holder_registry(&key_a))
-            .unwrap_or(Vec::new(&env));
-        for holder in env
-            .storage()
-            .persistent()
-            .get::<_, Vec<Address>>(&constants::storage::holder_registry(&key_b))
-            .unwrap_or(Vec::new(&env))
-            .iter()
-        {
-            if !holders.contains(&holder) {
-                holders.push_back(holder);
+        let mut holders: Vec<Address> = read_holder_registry(&env, &key_a);
+        let b_total = holder_registry_count_internal(&env, &key_b, false);
+        let mut b_offset: u32 = 0;
+        while b_offset < b_total {
+            let batch = read_holder_registry_batch(
+                &env,
+                &key_b,
+                b_offset,
+                HOLDER_REGISTRY_BATCH_SIZE,
+                false,
+            );
+            if batch.is_empty() {
+                break;
             }
+            for holder in batch.iter() {
+                if !holders.contains(&holder) {
+                    holders.push_back(holder);
+                }
+            }
+            b_offset = b_offset.saturating_add(HOLDER_REGISTRY_BATCH_SIZE);
+        }
+        if vote_delegation::key_has_active_delegations(&env, &key_a)
+            || vote_delegation::key_has_active_delegations(&env, &key_b)
+        {
+            return Err(ContractError::ActionNotPending);
         }
         let proposal = MergeProposal {
             proposal_id,
@@ -20399,6 +21076,30 @@ impl CreatorKeysContract {
             total_supply,
             executed: false,
         };
+        for key_id in [&key_a, &key_b] {
+            let reward_pool: StakingRewardsState = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::staking_rewards_pool(key_id))
+                .unwrap_or(StakingRewardsState {
+                    pool: 0,
+                    total_staked: 0,
+                    total_weight: 0,
+                });
+            let total_staked: u32 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::total_staked(key_id))
+                .unwrap_or(0);
+            env.storage().persistent().set(
+                &FeatureKey::MergeSnapshotRewardPool(proposal_id, key_id.clone()),
+                &reward_pool,
+            );
+            env.storage().persistent().set(
+                &FeatureKey::MergeSnapshotTotalStaked(proposal_id, key_id.clone()),
+                &total_staked,
+            );
+        }
         for holder in holders.iter() {
             let balance_a: u32 = env
                 .storage()
@@ -20414,9 +21115,58 @@ impl CreatorKeysContract {
                 .checked_add(u64::from(balance_b))
                 .ok_or(ContractError::Overflow)?;
             env.storage().persistent().set(
-                &FeatureKey::MergeSnapshotWeight(proposal_id, holder),
+                &FeatureKey::MergeSnapshotWeight(proposal_id, holder.clone()),
                 &weight,
             );
+            env.storage().persistent().set(
+                &FeatureKey::MergeSnapshotBalance(proposal_id, key_a.clone(), holder.clone()),
+                &balance_a,
+            );
+            env.storage().persistent().set(
+                &FeatureKey::MergeSnapshotBalance(proposal_id, key_b.clone(), holder.clone()),
+                &balance_b,
+            );
+            let staked_a: u32 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::staked_balance(&key_a, &holder))
+                .unwrap_or(0);
+            let staked_b: u32 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::staked_balance(&key_b, &holder))
+                .unwrap_or(0);
+            env.storage().persistent().set(
+                &FeatureKey::MergeSnapshotStakedBalance(proposal_id, key_a.clone(), holder.clone()),
+                &staked_a,
+            );
+            env.storage().persistent().set(
+                &FeatureKey::MergeSnapshotStakedBalance(proposal_id, key_b.clone(), holder.clone()),
+                &staked_b,
+            );
+            for key_id in [&key_a, &key_b] {
+                env.storage().persistent().set(
+                    &FeatureKey::MergeSnapshotStakePositions(
+                        proposal_id,
+                        key_id.clone(),
+                        holder.clone(),
+                    ),
+                    &Self::read_merge_stake_positions(&env, key_id, &holder),
+                );
+                let unlock_ledger: u32 = env
+                    .storage()
+                    .persistent()
+                    .get(&constants::storage::stake_unlock_ledger(key_id, &holder))
+                    .unwrap_or(0);
+                env.storage().persistent().set(
+                    &FeatureKey::MergeSnapshotStakeUnlock(
+                        proposal_id,
+                        key_id.clone(),
+                        holder.clone(),
+                    ),
+                    &unlock_ledger,
+                );
+            }
         }
         env.storage()
             .persistent()
@@ -20453,6 +21203,13 @@ impl CreatorKeysContract {
             .get(&proposal_key)
             .ok_or(ContractError::ProposalNotFound)?;
         if proposal.executed {
+            return Err(ContractError::ActionNotPending);
+        }
+        if env.storage().persistent().has(
+            &key_ownership_transfer::OwnershipDataKey::ActiveProposal(proposal.key_a.clone()),
+        ) || env.storage().persistent().has(
+            &key_ownership_transfer::OwnershipDataKey::ActiveProposal(proposal.key_b.clone()),
+        ) {
             return Err(ContractError::ActionNotPending);
         }
         let weight: u64 = env
@@ -20526,6 +21283,13 @@ impl CreatorKeysContract {
         if proposal.executed {
             return Err(ContractError::ActionNotPending);
         }
+        if env.storage().persistent().has(
+            &key_ownership_transfer::OwnershipDataKey::ActiveProposal(proposal.key_a.clone()),
+        ) || env.storage().persistent().has(
+            &key_ownership_transfer::OwnershipDataKey::ActiveProposal(proposal.key_b.clone()),
+        ) {
+            return Err(ContractError::ActionNotPending);
+        }
         if u128::from(proposal.votes_for) * 10_000 < u128::from(proposal.total_supply) * 6_600 {
             return Err(ContractError::Unauthorized);
         }
@@ -20536,6 +21300,172 @@ impl CreatorKeysContract {
             .persistent()
             .get(&FeatureKey::MergeHolders(proposal_id))
             .ok_or(ContractError::NoKeyHolders)?;
+        if vote_delegation::key_has_active_delegations(&env, &proposal.key_a)
+            || vote_delegation::key_has_active_delegations(&env, &proposal.key_b)
+        {
+            return Err(ContractError::ActionNotPending);
+        }
+        for key_id in [&proposal.key_a, &proposal.key_b] {
+            let reward_pool: StakingRewardsState = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::staking_rewards_pool(key_id))
+                .unwrap_or(StakingRewardsState {
+                    pool: 0,
+                    total_staked: 0,
+                    total_weight: 0,
+                });
+            let total_staked: u32 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::total_staked(key_id))
+                .unwrap_or(0);
+            let snapshot_reward_pool: Option<StakingRewardsState> =
+                env.storage()
+                    .persistent()
+                    .get(&FeatureKey::MergeSnapshotRewardPool(
+                        proposal_id,
+                        key_id.clone(),
+                    ));
+            let snapshot_total_staked: Option<u32> =
+                env.storage()
+                    .persistent()
+                    .get(&FeatureKey::MergeSnapshotTotalStaked(
+                        proposal_id,
+                        key_id.clone(),
+                    ));
+            if snapshot_reward_pool != Some(reward_pool)
+                || snapshot_total_staked != Some(total_staked)
+            {
+                return Err(ContractError::ActionNotPending);
+            }
+        }
+        // A vote authorizes the exact holder set and per-key balances observed
+        // at proposal time. Trading/transfers after the vote invalidate the
+        // proposal; a fresh proposal is required rather than silently merging
+        // balances that were never represented in the vote snapshot.
+        let current_supply = u64::from(profile_a.supply)
+            .checked_add(u64::from(profile_b.supply))
+            .ok_or(ContractError::Overflow)?;
+        if current_supply != proposal.total_supply {
+            return Err(ContractError::ActionNotPending);
+        }
+        let mut current_holders = read_holder_registry(&env, &proposal.key_a);
+        let b_total = holder_registry_count_internal(&env, &proposal.key_b, false);
+        let mut b_offset: u32 = 0;
+        while b_offset < b_total {
+            let batch = read_holder_registry_batch(
+                &env,
+                &proposal.key_b,
+                b_offset,
+                HOLDER_REGISTRY_BATCH_SIZE,
+                false,
+            );
+            if batch.is_empty() {
+                break;
+            }
+            for holder in batch.iter() {
+                if !current_holders.contains(&holder) {
+                    current_holders.push_back(holder);
+                }
+            }
+            b_offset = b_offset.saturating_add(HOLDER_REGISTRY_BATCH_SIZE);
+        }
+        if current_holders.len() != holders.len() {
+            return Err(ContractError::ActionNotPending);
+        }
+        for holder in holders.iter() {
+            if !current_holders.contains(&holder) {
+                return Err(ContractError::ActionNotPending);
+            }
+            let balance_a_key = constants::storage::holder_balance_key(&proposal.key_a, &holder);
+            let balance_b_key = constants::storage::holder_balance_key(&proposal.key_b, &holder);
+            let balance_a: u32 = env.storage().persistent().get(&balance_a_key).unwrap_or(0);
+            let balance_b: u32 = env.storage().persistent().get(&balance_b_key).unwrap_or(0);
+            let snapshot_a: Option<u32> =
+                env.storage()
+                    .persistent()
+                    .get(&FeatureKey::MergeSnapshotBalance(
+                        proposal_id,
+                        proposal.key_a.clone(),
+                        holder.clone(),
+                    ));
+            let snapshot_b: Option<u32> =
+                env.storage()
+                    .persistent()
+                    .get(&FeatureKey::MergeSnapshotBalance(
+                        proposal_id,
+                        proposal.key_b.clone(),
+                        holder.clone(),
+                    ));
+            if snapshot_a != Some(balance_a) || snapshot_b != Some(balance_b) {
+                return Err(ContractError::ActionNotPending);
+            }
+            let staked_a: u32 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::staked_balance(
+                    &proposal.key_a,
+                    &holder,
+                ))
+                .unwrap_or(0);
+            let staked_b: u32 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::staked_balance(
+                    &proposal.key_b,
+                    &holder,
+                ))
+                .unwrap_or(0);
+            let snapshot_staked_a: Option<u32> =
+                env.storage()
+                    .persistent()
+                    .get(&FeatureKey::MergeSnapshotStakedBalance(
+                        proposal_id,
+                        proposal.key_a.clone(),
+                        holder.clone(),
+                    ));
+            let snapshot_staked_b: Option<u32> =
+                env.storage()
+                    .persistent()
+                    .get(&FeatureKey::MergeSnapshotStakedBalance(
+                        proposal_id,
+                        proposal.key_b.clone(),
+                        holder.clone(),
+                    ));
+            if snapshot_staked_a != Some(staked_a) || snapshot_staked_b != Some(staked_b) {
+                return Err(ContractError::ActionNotPending);
+            }
+            for key_id in [&proposal.key_a, &proposal.key_b] {
+                let positions = Self::read_merge_stake_positions(&env, key_id, &holder);
+                let snapshot_positions: Option<Vec<StakePosition>> = env
+                    .storage()
+                    .persistent()
+                    .get(&FeatureKey::MergeSnapshotStakePositions(
+                        proposal_id,
+                        key_id.clone(),
+                        holder.clone(),
+                    ));
+                let unlock_ledger: u32 = env
+                    .storage()
+                    .persistent()
+                    .get(&constants::storage::stake_unlock_ledger(key_id, &holder))
+                    .unwrap_or(0);
+                let snapshot_unlock_ledger: Option<u32> =
+                    env.storage()
+                        .persistent()
+                        .get(&FeatureKey::MergeSnapshotStakeUnlock(
+                            proposal_id,
+                            key_id.clone(),
+                            holder.clone(),
+                        ));
+                if snapshot_positions != Some(positions)
+                    || snapshot_unlock_ledger != Some(unlock_ledger)
+                {
+                    return Err(ContractError::ActionNotPending);
+                }
+            }
+        }
         let mut merged_supply = 0u32;
         for holder in holders.iter() {
             let balance_a_key = constants::storage::holder_balance_key(&proposal.key_a, &holder);
@@ -20597,6 +21527,19 @@ impl CreatorKeysContract {
                 env.storage().persistent().remove(&staked_a_key);
             }
             env.storage().persistent().remove(&staked_b_key);
+            let unlock_a_key = constants::storage::stake_unlock_ledger(&proposal.key_a, &holder);
+            let unlock_b_key = constants::storage::stake_unlock_ledger(&proposal.key_b, &holder);
+            let unlock_a: u32 = env.storage().persistent().get(&unlock_a_key).unwrap_or(0);
+            let unlock_b: u32 = env.storage().persistent().get(&unlock_b_key).unwrap_or(0);
+            let merged_unlock = unlock_a.max(unlock_b);
+            if new_staked_a > 0 && merged_unlock > 0 {
+                env.storage()
+                    .persistent()
+                    .set(&unlock_a_key, &merged_unlock);
+            } else {
+                env.storage().persistent().remove(&unlock_a_key);
+            }
+            env.storage().persistent().remove(&unlock_b_key);
             Self::scale_merge_stakes(
                 &env,
                 &proposal.key_a,
@@ -20612,6 +21555,33 @@ impl CreatorKeysContract {
                 proposal.ratio_b_bps,
             )?;
         }
+
+        let total_staked_a_key = constants::storage::total_staked(&proposal.key_a);
+        let total_staked_b_key = constants::storage::total_staked(&proposal.key_b);
+        let simple_staked_a: u32 = env
+            .storage()
+            .persistent()
+            .get(&total_staked_a_key)
+            .unwrap_or(0);
+        let simple_staked_b: u32 = env
+            .storage()
+            .persistent()
+            .get(&total_staked_b_key)
+            .unwrap_or(0);
+        let merged_simple_staked = Self::scale_merge_u32(simple_staked_a, proposal.ratio_a_bps)?
+            .checked_add(Self::scale_merge_u32(
+                simple_staked_b,
+                proposal.ratio_b_bps,
+            )?)
+            .ok_or(ContractError::Overflow)?;
+        if merged_simple_staked > 0 {
+            env.storage()
+                .persistent()
+                .set(&total_staked_a_key, &merged_simple_staked);
+        } else {
+            env.storage().persistent().remove(&total_staked_a_key);
+        }
+        env.storage().persistent().remove(&total_staked_b_key);
 
         profile_a.supply = merged_supply;
         profile_a.holder_count = holders
@@ -21503,6 +22473,13 @@ impl CreatorKeysContract {
             .persistent()
             .set(&constants::storage::ORACLE_ADDRESS, &oracle);
         extend_key_ttl_to_full_window(&env, &constants::storage::ORACLE_ADDRESS);
+        env.events().publish(
+            (
+                soroban_sdk::symbol_short!("addr_chg"),
+                Symbol::new(&env, "oracle"),
+            ),
+            oracle,
+        );
         Ok(())
     }
 
@@ -21529,6 +22506,9 @@ impl CreatorKeysContract {
 
         if threshold_secs == 0 {
             return Err(ContractError::NotPositiveAmount);
+        }
+        if threshold_secs > bounds::ORACLE_STALENESS_SECS_MAX {
+            return Err(ContractError::ParameterOutOfBounds);
         }
         env.storage()
             .persistent()
@@ -22582,6 +23562,13 @@ impl CreatorKeysContract {
         env.storage()
             .persistent()
             .set(&constants::storage::fee_router(), &router);
+        env.events().publish(
+            (
+                soroban_sdk::symbol_short!("addr_chg"),
+                Symbol::new(&env, "fee_router"),
+            ),
+            router,
+        );
         Ok(())
     }
 
@@ -22866,6 +23853,567 @@ impl CreatorKeysContract {
             unique_traders,
             total_volume,
         })
+    }
+
+    // =========================================================================
+    // Hardened governance v2 — replay-safe, policy-gated, signer-versioned
+    //
+    // Additive layer: the #768 `TimelockProposal` and #904 `TimelockAction`
+    // entrypoints above keep their exact storage layout, errors and payload
+    // semantics. Everything below uses new `DataKey` variants and a versioned
+    // `GovernanceActionV2` structure, so no deployed state is reinterpreted.
+    // =========================================================================
+
+    /// Returns the v2 encoding schema version (currently `2`).
+    pub fn governance_schema_version(_env: Env) -> u32 {
+        governance_v2::GOVERNANCE_SCHEMA_VERSION
+    }
+
+    /// Compute the canonical 32-byte action id without writing state.
+    ///
+    /// Clients can use this to verify the id stored on-chain for a descriptor.
+    pub fn hash_governance_action_v2(env: Env, action: GovernanceActionV2) -> BytesN<32> {
+        governance_v2::hash_action(&env, &action)
+    }
+
+    /// Return the exact canonical preimage (domain-separated, fixed field
+    /// order, length-prefixed). Exposed for golden vectors and client audits.
+    pub fn encode_governance_action_v2(env: Env, action: GovernanceActionV2) -> Bytes {
+        governance_v2::canonical_encode(&env, &action)
+    }
+
+    /// Configure the versioned governance multisig (protocol admin only).
+    ///
+    /// Every update bumps `version`. Approvals cast under the previous version
+    /// or threshold become **stale** and are never migrated; affected admins
+    /// must approve again under the new configuration.
+    ///
+    /// # Errors
+    ///
+    /// - [`GovernanceError::UnauthorizedActor`] if `admin` is not the protocol admin.
+    /// - [`GovernanceError::InvalidMultisigConfig`] on empty/duplicate admins or bad threshold.
+    pub fn set_governance_multisig(
+        env: Env,
+        admin: Address,
+        admins: Vec<Address>,
+        threshold: u32,
+    ) -> Result<(), GovernanceError> {
+        admin.require_auth();
+        if !governance_v2::is_protocol_admin(&env, &admin) {
+            return Err(GovernanceError::UnauthorizedActor);
+        }
+
+        let current = governance_v2::read_multisig_config(&env);
+        let config = MultisigConfigV2 {
+            admins,
+            threshold,
+            version: current.version.saturating_add(1),
+        };
+        governance_v2::validate_multisig_config(&config)?;
+
+        let key = constants::storage::GOV_MULTISIG_CONFIG;
+        env.storage().persistent().set(&key, &config);
+        extend_key_ttl_to_full_window(&env, &key);
+
+        env.events().publish(
+            events::gov_address_topics(events::GOV_MULTISIG_UPDATED_EVENT_NAME, &admin),
+            events::MultisigConfigUpdatedEvent {
+                admin: admin.clone(),
+                version: config.version,
+                threshold: config.threshold,
+                admin_count: config.admins.len(),
+            },
+        );
+        Ok(())
+    }
+
+    /// Read the current versioned governance multisig configuration.
+    pub fn get_governance_multisig_v2(env: Env) -> Option<MultisigConfigV2> {
+        env.storage()
+            .persistent()
+            .get(&constants::storage::GOV_MULTISIG_CONFIG)
+    }
+
+    /// Queue a `(target, selector)` rule change. Policy updates use the same
+    /// timelock delay as actions and are applied by `execute_policy_update_v2`.
+    ///
+    /// # Errors
+    ///
+    /// - [`GovernanceError::UnauthorizedActor`] for a non-admin caller.
+    /// - [`GovernanceError::PolicyUpdatePending`] if another update is queued.
+    pub fn propose_policy_update_v2(
+        env: Env,
+        admin: Address,
+        target: Address,
+        selector: BytesN<4>,
+        allowed: bool,
+    ) -> Result<(), GovernanceError> {
+        admin.require_auth();
+        if !governance_v2::is_protocol_admin(&env, &admin) {
+            return Err(GovernanceError::UnauthorizedActor);
+        }
+        let key = constants::storage::GOV_POLICY_UPDATE;
+        if env.storage().persistent().has(&key) {
+            return Err(GovernanceError::PolicyUpdatePending);
+        }
+
+        let proposed_at = env.ledger().timestamp();
+        let execution_not_before = proposed_at
+            .checked_add(Self::get_timelock_delay(env.clone()))
+            .ok_or(GovernanceError::MalformedAction)?;
+        let update = PolicyUpdate {
+            rule: PolicyRule {
+                target: target.clone(),
+                selector: selector.clone(),
+            },
+            allowed,
+            proposer: admin.clone(),
+            proposed_at,
+            execution_not_before,
+        };
+        env.storage().persistent().set(&key, &update);
+        extend_key_ttl_to_full_window(&env, &key);
+
+        env.events().publish(
+            events::gov_address_topics(events::GOV_POLICY_PROPOSED_EVENT_NAME, &admin),
+            events::PolicyUpdateProposedEvent {
+                proposer: admin,
+                target,
+                selector,
+                allowed,
+                proposed_at,
+                execution_not_before,
+            },
+        );
+        Ok(())
+    }
+
+    /// Read the currently queued policy update, if any.
+    pub fn get_policy_update_v2(env: Env) -> Option<PolicyUpdate> {
+        env.storage()
+            .persistent()
+            .get(&constants::storage::GOV_POLICY_UPDATE)
+    }
+
+    /// Apply a matured policy update (protocol admin only). Revoking a rule
+    /// immediately affects every queued action targeting that pair.
+    pub fn execute_policy_update_v2(env: Env, admin: Address) -> Result<(), GovernanceError> {
+        admin.require_auth();
+        if !governance_v2::is_protocol_admin(&env, &admin) {
+            return Err(GovernanceError::UnauthorizedActor);
+        }
+        let key = constants::storage::GOV_POLICY_UPDATE;
+        let update: PolicyUpdate = env
+            .storage()
+            .persistent()
+            .get(&key)
+            .ok_or(GovernanceError::NoPolicyUpdate)?;
+        let now = env.ledger().timestamp();
+        if now < update.execution_not_before {
+            return Err(GovernanceError::TimelockNotElapsed);
+        }
+
+        let rule_key =
+            constants::storage::gov_policy_rule(&update.rule.target, &update.rule.selector);
+        env.storage().persistent().set(&rule_key, &update.allowed);
+        extend_key_ttl_to_full_window(&env, &rule_key);
+        env.storage()
+            .persistent()
+            .set(&constants::storage::GOV_POLICY_ENABLED, &true);
+        env.storage().persistent().remove(&key);
+
+        env.events().publish(
+            events::gov_address_topics(events::GOV_POLICY_EXECUTED_EVENT_NAME, &update.proposer),
+            events::PolicyUpdateExecutedEvent {
+                target: update.rule.target,
+                selector: update.rule.selector,
+                allowed: update.allowed,
+                executed_at: now,
+            },
+        );
+        Ok(())
+    }
+
+    /// Discard the queued policy update without applying it (protocol admin only).
+    pub fn cancel_policy_update_v2(env: Env, admin: Address) -> Result<(), GovernanceError> {
+        admin.require_auth();
+        if !governance_v2::is_protocol_admin(&env, &admin) {
+            return Err(GovernanceError::UnauthorizedActor);
+        }
+        let key = constants::storage::GOV_POLICY_UPDATE;
+        if !env.storage().persistent().has(&key) {
+            return Err(GovernanceError::NoPolicyUpdate);
+        }
+        env.storage().persistent().remove(&key);
+        Ok(())
+    }
+
+    /// Read-only rule lookup: `Some(true)` allowed, `Some(false)` revoked,
+    /// `None` no rule configured (execution is denied).
+    pub fn is_policy_allowed_v2(env: Env, target: Address, selector: BytesN<4>) -> Option<bool> {
+        env.storage()
+            .persistent()
+            .get(&constants::storage::gov_policy_rule(&target, &selector))
+    }
+
+    /// Propose a v2 action and return its canonical id.
+    ///
+    /// The action id is the SHA-256 of `encode_governance_action_v2`, so it is
+    /// impossible to replay the id against a different network, target,
+    /// selector, argument set, proposer or expiry. The proposer's `nonce` must
+    /// equal its next stored nonce, which prevents id collisions between
+    /// otherwise identical proposals.
+    ///
+    /// # Errors
+    ///
+    /// - [`GovernanceError::MalformedAction`] / [`GovernanceError::UnsupportedActionVersion`].
+    /// - [`GovernanceError::NonceMismatch`] / [`GovernanceError::ActionAlreadyExists`].
+    /// - [`GovernanceError::UnauthorizedActor`] if the proposer is not a governance actor.
+    pub fn propose_governance_action_v2(
+        env: Env,
+        proposer: Address,
+        action: GovernanceActionV2,
+    ) -> Result<BytesN<32>, GovernanceError> {
+        proposer.require_auth();
+        governance_v2::validate_action(&env, &action)?;
+        if action.proposer != proposer {
+            return Err(GovernanceError::UnauthorizedActor);
+        }
+
+        let config = governance_v2::read_multisig_config(&env);
+        if !governance_v2::is_governance_actor(&env, &proposer, &config) {
+            return Err(GovernanceError::UnauthorizedActor);
+        }
+
+        let nonce_key = constants::storage::gov_action_nonce(&proposer);
+        let expected_nonce: u64 = env.storage().persistent().get(&nonce_key).unwrap_or(1u64);
+        if action.nonce != expected_nonce {
+            return Err(GovernanceError::NonceMismatch);
+        }
+
+        let now = env.ledger().timestamp();
+        if now >= action.expiry {
+            return Err(GovernanceError::ActionExpired);
+        }
+
+        let hash = governance_v2::hash_action(&env, &action);
+        if env
+            .storage()
+            .persistent()
+            .has(&constants::storage::gov_action_record(&hash))
+        {
+            return Err(GovernanceError::ActionAlreadyExists);
+        }
+
+        let execution_not_before = now
+            .checked_add(Self::get_timelock_delay(env.clone()))
+            .ok_or(GovernanceError::MalformedAction)?;
+        let record = ActionRecordV2 {
+            action,
+            action_hash: hash.clone(),
+            proposed_at: now,
+            execution_not_before,
+            state: ActionState::Pending,
+            approval_count: 0,
+            reason: None,
+            actor: None,
+        };
+        governance_v2::write_record(&env, &hash, &record);
+
+        env.storage()
+            .persistent()
+            .set(&nonce_key, &expected_nonce.saturating_add(1));
+        extend_key_ttl_to_full_window(&env, &nonce_key);
+
+        env.events().publish(
+            events::gov_action_topics(events::GOV_ACTION_PROPOSED_EVENT_NAME, &hash),
+            events::GovernanceActionProposedEvent {
+                action_hash: hash.clone(),
+                proposer,
+                target: record.action.target.clone(),
+                selector: record.action.selector.clone(),
+                network_id: record.action.network_id.clone(),
+                nonce: record.action.nonce,
+                expiry: record.action.expiry,
+                proposed_at: now,
+                execution_not_before,
+            },
+        );
+        Ok(hash)
+    }
+
+    /// Approve a pending action (current multisig admins only).
+    ///
+    /// The approval is snapshotted with the current config `version` and
+    /// `threshold`. A signer-set change invalidates prior approvals; an admin
+    /// whose approval went stale may approve again under the new version.
+    ///
+    /// # Errors
+    ///
+    /// - [`GovernanceError::UnauthorizedActor`] if not a current multisig admin.
+    /// - [`GovernanceError::ActionNotPending`] / [`GovernanceError::DuplicateApproval`].
+    pub fn approve_governance_action_v2(
+        env: Env,
+        approver: Address,
+        action_hash: BytesN<32>,
+    ) -> Result<(), GovernanceError> {
+        approver.require_auth();
+        let config = governance_v2::read_multisig_config(&env);
+        if !config.admins.iter().any(|admin| admin == approver) {
+            return Err(GovernanceError::UnauthorizedActor);
+        }
+
+        let mut record = governance_v2::read_record(&env, &action_hash)?;
+        if record.state != ActionState::Pending {
+            return Err(GovernanceError::ActionNotPending);
+        }
+
+        let approval_key = constants::storage::gov_multisig_approval(&action_hash, &approver);
+        let fresh = MultisigApprovalV2 {
+            approver: approver.clone(),
+            config_version: config.version,
+            threshold: config.threshold,
+        };
+        if let Some(existing) = env
+            .storage()
+            .persistent()
+            .get::<_, MultisigApprovalV2>(&approval_key)
+        {
+            if existing.config_version == config.version && existing.threshold == config.threshold {
+                return Err(GovernanceError::DuplicateApproval);
+            }
+            // Stale approval from an older signer set: overwrite it.
+        }
+        env.storage().persistent().set(&approval_key, &fresh);
+        extend_key_ttl_to_full_window(&env, &approval_key);
+
+        let count = governance_v2::count_valid_approvals(&env, &action_hash, &config);
+        record.approval_count = count;
+        if count >= config.threshold {
+            record.state = ActionState::Ready;
+        }
+        governance_v2::write_record(&env, &action_hash, &record);
+
+        env.events().publish(
+            events::gov_action_topics(events::GOV_ACTION_APPROVED_EVENT_NAME, &action_hash),
+            events::GovernanceActionApprovedEvent {
+                action_hash: action_hash.clone(),
+                approver,
+                approval_count: count,
+                threshold: config.threshold,
+                config_version: config.version,
+            },
+        );
+        Ok(())
+    }
+
+    /// Execute a ready action. Execution is restricted to governance actors,
+    /// re-checks the target/selector policy at execution time, and is one-shot.
+    ///
+    /// All failure paths are non-mutating: a denied or expired action stays in
+    /// its prior state so it can be retried after the policy is restored (or
+    /// explicitly terminalised via `mark_policy_denied_v2` / `expire_governance_action_v2`).
+    ///
+    /// # Errors
+    ///
+    /// - [`GovernanceError::ThresholdNotReached`] while approvals are pending.
+    /// - [`GovernanceError::TimelockNotElapsed`] before `execution_not_before`.
+    /// - [`GovernanceError::ActionExpired`] / [`GovernanceError::TargetDenied`] /
+    ///   [`GovernanceError::PolicyNotConfigured`] on stale or denied actions.
+    pub fn execute_governance_action_v2(
+        env: Env,
+        caller: Address,
+        action_hash: BytesN<32>,
+    ) -> Result<(), GovernanceError> {
+        caller.require_auth();
+        let config = governance_v2::read_multisig_config(&env);
+        if !governance_v2::is_governance_actor(&env, &caller, &config) {
+            return Err(GovernanceError::UnauthorizedActor);
+        }
+
+        let record = governance_v2::read_record(&env, &action_hash)?;
+        match record.state {
+            ActionState::Ready => {}
+            ActionState::Pending => return Err(GovernanceError::ThresholdNotReached),
+            _ => return Err(GovernanceError::ActionNotPending),
+        }
+
+        let now = env.ledger().timestamp();
+        if now >= record.action.expiry {
+            return Err(GovernanceError::ActionExpired);
+        }
+        if now < record.execution_not_before {
+            return Err(GovernanceError::TimelockNotElapsed);
+        }
+        governance_v2::check_policy(&env, &record.action.target, &record.action.selector)?;
+
+        let mut record = record;
+        record.state = ActionState::Executed;
+        record.actor = Some(caller.clone());
+        governance_v2::write_record(&env, &action_hash, &record);
+
+        env.events().publish(
+            events::gov_action_topics(events::GOV_ACTION_EXECUTED_EVENT_NAME, &action_hash),
+            events::GovernanceActionExecutedEvent {
+                action_hash: action_hash.clone(),
+                caller,
+                executed_at: now,
+            },
+        );
+        Ok(())
+    }
+
+    /// Cancel a pending/ready action with a machine-readable reason.
+    ///
+    /// The protocol admin may use any reason; the original proposer may cancel
+    /// with [`CancellationReason::Admin`] or [`CancellationReason::Superseded`].
+    /// Cancellation is terminal and cannot be undone; a fresh action (new
+    /// nonce) is required to resubmit.
+    pub fn cancel_governance_action_v2(
+        env: Env,
+        caller: Address,
+        action_hash: BytesN<32>,
+        reason: CancellationReason,
+    ) -> Result<(), GovernanceError> {
+        caller.require_auth();
+        let mut record = governance_v2::read_record(&env, &action_hash)?;
+        if record.state != ActionState::Pending && record.state != ActionState::Ready {
+            return Err(GovernanceError::ActionNotPending);
+        }
+
+        let is_admin = governance_v2::is_protocol_admin(&env, &caller);
+        let is_proposer = record.action.proposer == caller;
+        if !is_admin && !is_proposer {
+            return Err(GovernanceError::UnauthorizedActor);
+        }
+        if !is_admin
+            && reason != CancellationReason::Admin
+            && reason != CancellationReason::Superseded
+        {
+            return Err(GovernanceError::UnauthorizedActor);
+        }
+
+        record.state = ActionState::Cancelled;
+        record.reason = Some(reason as u32);
+        record.actor = Some(caller.clone());
+        governance_v2::write_record(&env, &action_hash, &record);
+
+        env.events().publish(
+            events::gov_action_topics(events::GOV_ACTION_CANCELLED_EVENT_NAME, &action_hash),
+            events::GovernanceActionCancelledEvent {
+                action_hash: action_hash.clone(),
+                cancelled_by: caller,
+                reason: reason as u32,
+                cancelled_at: env.ledger().timestamp(),
+            },
+        );
+        Ok(())
+    }
+
+    /// Terminalise an action whose expiry timestamp has passed. Permissionless.
+    ///
+    /// # Errors
+    ///
+    /// - [`GovernanceError::NotExpiredYet`] if the expiry has not passed.
+    /// - [`GovernanceError::ActionNotPending`] if already terminal.
+    pub fn expire_governance_action_v2(
+        env: Env,
+        action_hash: BytesN<32>,
+    ) -> Result<(), GovernanceError> {
+        let mut record = governance_v2::read_record(&env, &action_hash)?;
+        if record.state != ActionState::Pending && record.state != ActionState::Ready {
+            return Err(GovernanceError::ActionNotPending);
+        }
+        let now = env.ledger().timestamp();
+        if now <= record.action.expiry {
+            return Err(GovernanceError::NotExpiredYet);
+        }
+
+        record.state = ActionState::Expired;
+        record.reason = Some(CancellationReason::Expired as u32);
+        record.actor = None;
+        governance_v2::write_record(&env, &action_hash, &record);
+
+        env.events().publish(
+            events::gov_action_topics(events::GOV_ACTION_EXPIRED_EVENT_NAME, &action_hash),
+            events::GovernanceActionExpiredEvent {
+                action_hash: action_hash.clone(),
+                expired_at: now,
+            },
+        );
+        Ok(())
+    }
+
+    /// Record a policy denial as a terminal state with an event.
+    ///
+    /// Succeeds only when the `(target, selector)` rule is absent or revoked.
+    /// If the rule currently allows execution the function returns
+    /// [`GovernanceError::TargetDenied`] — use `execute_governance_action_v2`
+    /// instead.
+    pub fn mark_policy_denied_v2(env: Env, action_hash: BytesN<32>) -> Result<(), GovernanceError> {
+        let mut record = governance_v2::read_record(&env, &action_hash)?;
+        if record.state != ActionState::Pending && record.state != ActionState::Ready {
+            return Err(GovernanceError::ActionNotPending);
+        }
+        // Only mark as Denied when the policy does NOT allow execution.
+        // `check_policy` returns Ok when allowed, Err when denied/absent.
+        if governance_v2::check_policy(&env, &record.action.target, &record.action.selector).is_ok()
+        {
+            return Err(GovernanceError::TargetDenied);
+        }
+
+        record.state = ActionState::Denied;
+        record.reason = Some(CancellationReason::PolicyRevoked as u32);
+        governance_v2::write_record(&env, &action_hash, &record);
+
+        let now = env.ledger().timestamp();
+        env.events().publish(
+            events::gov_action_topics(events::GOV_ACTION_DENIED_EVENT_NAME, &action_hash),
+            events::GovernanceActionDeniedEvent {
+                action_hash: action_hash.clone(),
+                target: record.action.target.clone(),
+                selector: record.action.selector.clone(),
+                denied_at: now,
+            },
+        );
+        Ok(())
+    }
+
+    /// Read-only view of a v2 action record by canonical id.
+    pub fn get_governance_action_v2(env: Env, action_hash: BytesN<32>) -> Option<ActionRecordV2> {
+        env.storage()
+            .persistent()
+            .get(&constants::storage::gov_action_record(&action_hash))
+    }
+
+    /// Read-only view of the next nonce for a proposer.
+    pub fn get_governance_action_nonce_v2(env: Env, proposer: Address) -> u64 {
+        env.storage()
+            .persistent()
+            .get(&constants::storage::gov_action_nonce(&proposer))
+            .unwrap_or(1u64)
+    }
+
+    /// Read-only view of an approval snapshot for `(action, approver)`.
+    pub fn get_governance_approval_v2(
+        env: Env,
+        action_hash: BytesN<32>,
+        approver: Address,
+    ) -> Option<MultisigApprovalV2> {
+        env.storage()
+            .persistent()
+            .get(&constants::storage::gov_multisig_approval(
+                &action_hash,
+                &approver,
+            ))
+    }
+
+    /// Whether any policy rule has been applied yet.
+    pub fn is_governance_policy_enabled_v2(env: Env) -> bool {
+        env.storage()
+            .persistent()
+            .get(&constants::storage::GOV_POLICY_ENABLED)
+            .unwrap_or(false)
     }
 
     /// Read-only view: returns how many distinct wallets have traded a
@@ -24903,8 +26451,8 @@ pub fn set_vault_tolerance_bps(
 ) -> Result<(), ContractError> {
     admin.require_auth();
     assert_is_admin_or_governance(&env, &admin)?;
-    if tol > fee::BPS_MAX {
-        return Err(ContractError::InvalidTargetWeights);
+    if tol > bounds::VAULT_TOLERANCE_BPS_MAX {
+        return Err(ContractError::ParameterOutOfBounds);
     }
     env.storage()
         .persistent()
@@ -27293,6 +28841,12 @@ mod tests {
 mod test_issues;
 
 #[cfg(test)]
+mod test_parameter_bounds;
+
+#[cfg(test)]
+mod test_string_limits;
+
+#[cfg(test)]
 mod test;
 
 #[cfg(test)]
@@ -27412,5 +28966,7 @@ mod test_issue_1172;
 mod test_issue_1177;
 #[cfg(test)]
 mod test_issue_1259;
+#[cfg(test)]
+mod test_issue_1394;
 #[cfg(test)]
 mod test_issues_1072_1186_1250_1251;

@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: sealed-launch-auction
-// Interface SHA-256: 206ffd03ea120c7c48e7a3dd021b16fa271b69748ea0b0eaf35321f71b5161bc
+// Interface SHA-256: 94bb2203cb181d4b4faf6c3de9f1757d91d5a75fd8e161098296312bea8e1050
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -52,7 +52,10 @@ export const Errors = {
   2: {message:"NotFound"},
   3: {message:"Phase"},
   4: {message:"InvalidCommitment"},
-  5: {message:"AlreadySettled"}
+  5: {message:"AlreadySettled"},
+  6: {message:"InvalidBid"},
+  7: {message:"BidNotFound"},
+  8: {message:"ArithmeticOverflow"}
 }
 
 
@@ -66,6 +69,55 @@ export interface Auction {
   reveal_end: u32;
   settled: boolean;
   supply: u32;
+}
+
+
+export interface BidRevealedEvent {
+  auction_id: u32;
+  bidder: string;
+  price: i128;
+  quantity: u32;
+}
+
+
+export interface BidCommittedEvent {
+  auction_id: u32;
+  bidder: string;
+  commitment: Buffer;
+  deposit: i128;
+}
+
+
+export interface AuctionCreatedEvent {
+  auction_id: u32;
+  bid_end: u32;
+  creator: string;
+  key_id: string;
+  min_price: i128;
+  reveal_end: u32;
+  supply: u32;
+}
+
+
+/**
+ * Canonical fee split configuration across protocol destinations (sum = 10,000 bps).
+ */
+export interface FeeSplit {
+  lp_bps: u32;
+  staking_bps: u32;
+  treasury_bps: u32;
+}
+
+
+/**
+ * Monitoring summary for an entry nearing TTL expiry.
+ */
+export interface ExpiryEntry {
+  entry_id: u64;
+  entry_type: string;
+  estimated_expiry_ledger: u32;
+  last_bumped_ledger: u32;
+  owner: string;
 }
 
 export const Errors_2 = {
@@ -89,9 +141,26 @@ export interface Client {
   settle: ({auction_id}: {auction_id: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<i128>>>
 
   /**
+   * Construct and simulate a get_auction transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   */
+  get_auction: ({auction_id}: {auction_id: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Option<Auction>>>
+
+  /**
+   * Construct and simulate a get_allocation transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Returns the quantity allocated to `bidder` after settlement.
+   */
+  get_allocation: ({auction_id, bidder}: {auction_id: u32, bidder: string}, options?: MethodOptions) => Promise<AssembledTransaction<u32>>
+
+  /**
    * Construct and simulate a create_sealed_auction transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    */
   create_sealed_auction: ({creator, key_id, supply, min_price, bid_ledgers, reveal_ledgers}: {creator: string, key_id: string, supply: u32, min_price: i128, bid_ledgers: u32, reveal_ledgers: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<u32>>>
+
+  /**
+   * Construct and simulate a get_auction_rule_version transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Returns the active sealed-auction rule version.
+   */
+  get_auction_rule_version: (options?: MethodOptions) => Promise<AssembledTransaction<u32>>
 
 }
 export class Client extends ContractClient {
@@ -115,9 +184,17 @@ export class Client extends ContractClient {
         "AAAAAQAAAAAAAAAAAAAAA0JpZAAAAAAGAAAAAAAAAAZiaWRkZXIAAAAAABMAAAAAAAAACmNvbW1pdG1lbnQAAAAAAA4AAAAAAAAAB2RlcG9zaXQAAAAACwAAAAAAAAAFcHJpY2UAAAAAAAALAAAAAAAAAAhxdWFudGl0eQAAAAQAAAAAAAAACHJldmVhbGVkAAAAAQ==",
         "AAAAAAAAAAAAAAAGcmV2ZWFsAAAAAAAFAAAAAAAAAAZiaWRkZXIAAAAAABMAAAAAAAAACmF1Y3Rpb25faWQAAAAAAAQAAAAAAAAABXByaWNlAAAAAAAACwAAAAAAAAAIcXVhbnRpdHkAAAAEAAAAAAAAAARzYWx0AAAADgAAAAEAAAPpAAAD7QAAAAAAAAAD",
         "AAAAAAAAAAAAAAAGc2V0dGxlAAAAAAABAAAAAAAAAAphdWN0aW9uX2lkAAAAAAAEAAAAAQAAA+kAAAALAAAAAw==",
-        "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAABQAAAAAAAAAMVW5hdXRob3JpemVkAAAAAQAAAAAAAAAITm90Rm91bmQAAAACAAAAAAAAAAVQaGFzZQAAAAAAAAMAAAAAAAAAEUludmFsaWRDb21taXRtZW50AAAAAAAABAAAAAAAAAAOQWxyZWFkeVNldHRsZWQAAAAAAAU=",
+        "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAACAAAAAAAAAAMVW5hdXRob3JpemVkAAAAAQAAAAAAAAAITm90Rm91bmQAAAACAAAAAAAAAAVQaGFzZQAAAAAAAAMAAAAAAAAAEUludmFsaWRDb21taXRtZW50AAAAAAAABAAAAAAAAAAOQWxyZWFkeVNldHRsZWQAAAAAAAUAAAAAAAAACkludmFsaWRCaWQAAAAAAAYAAAAAAAAAC0JpZE5vdEZvdW5kAAAAAAcAAAAAAAAAEkFyaXRobWV0aWNPdmVyZmxvdwAAAAAACA==",
         "AAAAAQAAAAAAAAAAAAAAB0F1Y3Rpb24AAAAACQAAAAAAAAAHYmlkX2VuZAAAAAAEAAAAAAAAAA5jbGVhcmluZ19wcmljZQAAAAAACwAAAAAAAAAHY3JlYXRvcgAAAAATAAAAAAAAAAZmaWxsZWQAAAAAAAQAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAAJbWluX3ByaWNlAAAAAAAACwAAAAAAAAAKcmV2ZWFsX2VuZAAAAAAABAAAAAAAAAAHc2V0dGxlZAAAAAABAAAAAAAAAAZzdXBwbHkAAAAAAAQ=",
+        "AAAAAAAAAAAAAAALZ2V0X2F1Y3Rpb24AAAAAAQAAAAAAAAAKYXVjdGlvbl9pZAAAAAAABAAAAAEAAAPoAAAH0AAAAAdBdWN0aW9uAA==",
+        "AAAAAAAAADxSZXR1cm5zIHRoZSBxdWFudGl0eSBhbGxvY2F0ZWQgdG8gYGJpZGRlcmAgYWZ0ZXIgc2V0dGxlbWVudC4AAAAOZ2V0X2FsbG9jYXRpb24AAAAAAAIAAAAAAAAACmF1Y3Rpb25faWQAAAAAAAQAAAAAAAAABmJpZGRlcgAAAAAAEwAAAAEAAAAE",
+        "AAAAAQAAAAAAAAAAAAAAEEJpZFJldmVhbGVkRXZlbnQAAAAEAAAAAAAAAAphdWN0aW9uX2lkAAAAAAAEAAAAAAAAAAZiaWRkZXIAAAAAABMAAAAAAAAABXByaWNlAAAAAAAACwAAAAAAAAAIcXVhbnRpdHkAAAAE",
+        "AAAAAQAAAAAAAAAAAAAAEUJpZENvbW1pdHRlZEV2ZW50AAAAAAAABAAAAAAAAAAKYXVjdGlvbl9pZAAAAAAABAAAAAAAAAAGYmlkZGVyAAAAAAATAAAAAAAAAApjb21taXRtZW50AAAAAAAOAAAAAAAAAAdkZXBvc2l0AAAAAAs=",
         "AAAAAAAAAAAAAAAVY3JlYXRlX3NlYWxlZF9hdWN0aW9uAAAAAAAABgAAAAAAAAAHY3JlYXRvcgAAAAATAAAAAAAAAAZrZXlfaWQAAAAAABMAAAAAAAAABnN1cHBseQAAAAAABAAAAAAAAAAJbWluX3ByaWNlAAAAAAAACwAAAAAAAAALYmlkX2xlZGdlcnMAAAAABAAAAAAAAAAOcmV2ZWFsX2xlZGdlcnMAAAAAAAQAAAABAAAD6QAAAAQAAAAD",
+        "AAAAAQAAAAAAAAAAAAAAE0F1Y3Rpb25DcmVhdGVkRXZlbnQAAAAABwAAAAAAAAAKYXVjdGlvbl9pZAAAAAAABAAAAAAAAAAHYmlkX2VuZAAAAAAEAAAAAAAAAAdjcmVhdG9yAAAAABMAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAAJbWluX3ByaWNlAAAAAAAACwAAAAAAAAAKcmV2ZWFsX2VuZAAAAAAABAAAAAAAAAAGc3VwcGx5AAAAAAAE",
+        "AAAAAAAAAC9SZXR1cm5zIHRoZSBhY3RpdmUgc2VhbGVkLWF1Y3Rpb24gcnVsZSB2ZXJzaW9uLgAAAAAYZ2V0X2F1Y3Rpb25fcnVsZV92ZXJzaW9uAAAAAAAAAAEAAAAE",
+        "AAAAAQAAAFJDYW5vbmljYWwgZmVlIHNwbGl0IGNvbmZpZ3VyYXRpb24gYWNyb3NzIHByb3RvY29sIGRlc3RpbmF0aW9ucyAoc3VtID0gMTAsMDAwIGJwcykuAAAAAAAAAAAACEZlZVNwbGl0AAAAAwAAAAAAAAAGbHBfYnBzAAAAAAAEAAAAAAAAAAtzdGFraW5nX2JwcwAAAAAEAAAAAAAAAAx0cmVhc3VyeV9icHMAAAAE",
+        "AAAAAQAAADNNb25pdG9yaW5nIHN1bW1hcnkgZm9yIGFuIGVudHJ5IG5lYXJpbmcgVFRMIGV4cGlyeS4AAAAAAAAAAAtFeHBpcnlFbnRyeQAAAAAFAAAAAAAAAAhlbnRyeV9pZAAAAAYAAAAAAAAACmVudHJ5X3R5cGUAAAAAABEAAAAAAAAAF2VzdGltYXRlZF9leHBpcnlfbGVkZ2VyAAAAAAQAAAAAAAAAEmxhc3RfYnVtcGVkX2xlZGdlcgAAAAAABAAAAAAAAAAFb3duZXIAAAAAAAAT",
         "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAAAQAAAAAAAAAJUmVlbnRyYW50AAAAAAAAAQ==" ]),
       options
     )
@@ -126,6 +203,9 @@ export class Client extends ContractClient {
     bid: this.txFromJSON<Result<void>>,
         reveal: this.txFromJSON<Result<void>>,
         settle: this.txFromJSON<Result<i128>>,
-        create_sealed_auction: this.txFromJSON<Result<u32>>
+        get_auction: this.txFromJSON<Option<Auction>>,
+        get_allocation: this.txFromJSON<u32>,
+        create_sealed_auction: this.txFromJSON<Result<u32>>,
+        get_auction_rule_version: this.txFromJSON<u32>
   }
 }

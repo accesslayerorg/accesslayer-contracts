@@ -267,7 +267,7 @@ fn untracked_token_is_fully_rescuable() {
 fn short_delivering_token_reverts_rescue_and_leaves_state_unchanged() {
     let env = test_env_with_auths();
     let (client, contract) = register_creator_keys(&env);
-    let admin = set_pricing_and_fees(&env, &client, 1_000, 9_000, 1_000);
+    let admin = set_pricing_and_fees(&env, &client, 1_000, 1_000, 1_000);
     let (short_token, short_token_id) = test_utils::ShortDeliveringToken::register(&env);
     short_token.set_shortfall(&10);
     short_token.mint(&contract, &STRAY);

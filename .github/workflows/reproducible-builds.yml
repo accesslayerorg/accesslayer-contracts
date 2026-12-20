@@ -1,0 +1,76 @@
+name: Reproducible Builds and Releases
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  pull_request:
+
+permissions:
+  contents: write
+
+# A new push to the same branch or PR cancels the superseded build check.
+concurrency:
+  group: reproducible-builds-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  reproducibility-check:
+    name: Verify reproducible WASM builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build release container image
+        run: docker build -t accesslayer-release:ci .
+
+      - name: First clean container build
+        run: |
+          mkdir -p /tmp/build1
+          docker run --rm -v "$PWD:/workspace" accesslayer-release:ci --package creator-keys --out-dir /workspace/dist-1
+          cp -r dist-1/* /tmp/build1/
+          rm -rf dist-1 target/wasm32v1-none/release
+
+      - name: Second clean container build
+        run: |
+          mkdir -p /tmp/build2
+          docker run --rm -v "$PWD:/workspace" accesslayer-release:ci --package creator-keys --out-dir /workspace/dist-2
+          cp -r dist-2/* /tmp/build2/
+          rm -rf dist-2
+
+      - name: Compare WASM hashes across clean builds
+        run: |
+          H1=$(jq -r '.contracts.creator_keys.sha256' /tmp/build1/releases.json)
+          H2=$(jq -r '.contracts.creator_keys.sha256' /tmp/build2/releases.json)
+          echo "Build 1 SHA-256: $H1"
+          echo "Build 2 SHA-256: $H2"
+          if [ -z "$H1" ] || [ "$H1" != "$H2" ]; then
+            echo "::error::Non-deterministic build detected ($H1 != $H2)"
+            exit 1
+          fi
+
+  release:
+    name: Publish reproducible release manifest
+    needs: reproducibility-check
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build all release WASMs in container
+        run: |
+          docker build -t accesslayer-release:ci .
+          docker run --rm -v "$PWD:/workspace" accesslayer-release:ci --out-dir /workspace/dist
+
+      - name: Attach releases.json and WASM artifacts to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/releases.json
+            dist/*.wasm

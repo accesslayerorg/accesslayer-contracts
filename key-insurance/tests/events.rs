@@ -3,14 +3,17 @@
 mod contract_test_env;
 
 use contract_test_env::{
-    buy_default_policy, setup_with_price, test_env_with_auths, DEFAULT_COVERAGE,
-    DEFAULT_KEY_PRICE, DEFAULT_THRESHOLD_BPS,
+    buy_default_policy, setup_with_price, test_env_with_auths, DEFAULT_COVERAGE, DEFAULT_KEY_PRICE,
+    DEFAULT_THRESHOLD_BPS,
 };
 use key_insurance::events::{
-    InsurancePayoutTriggeredEvent, InsurancePurchasedEvent, INSURANCE_PURCHASED_NAME,
-    INSURANCE_PAYOUT_NAME,
+    InsurancePayoutTriggeredEvent, InsurancePurchasedEvent, INSURANCE_PAYOUT_NAME,
+    INSURANCE_PURCHASED_NAME,
 };
-use soroban_sdk::{testutils::{Address as _, Events as _}, IntoVal};
+use soroban_sdk::{
+    testutils::{Address as _, Events as _},
+    IntoVal,
+};
 
 #[test]
 fn test_insurance_purchased_event_emitted() {
@@ -31,7 +34,10 @@ fn test_insurance_purchased_event_emitted() {
         })
         .collect();
 
-    assert!(!matching.is_empty(), "InsurancePurchased event must be emitted");
+    assert!(
+        !matching.is_empty(),
+        "InsurancePurchased event must be emitted"
+    );
 }
 
 #[test]
@@ -73,7 +79,10 @@ fn test_insurance_payout_event_emitted() {
         })
         .collect();
 
-    assert!(!matching.is_empty(), "InsurancePayoutTriggered event must be emitted");
+    assert!(
+        !matching.is_empty(),
+        "InsurancePayoutTriggered event must be emitted"
+    );
 }
 
 #[test]

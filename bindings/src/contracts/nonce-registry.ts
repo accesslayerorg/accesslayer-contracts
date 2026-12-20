@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: nonce-registry
-// Interface SHA-256: a1f0363d2ae01eea102c1abcacb5936e52ffead337d350ffffb22b06d1c2b042
+// Interface SHA-256: 2fbafbabe7370806332b2bee569ae210f721288427dd6e2f3452e2efb902c060
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -51,6 +51,32 @@ export const NonceRegistryError = {
    * The nonce has already been consumed for this wallet.
    */
   1: {message:"NonceAlreadyUsed"}
+}
+
+
+/**
+ * Canonical fee split configuration across protocol destinations (sum = 10,000 bps).
+ */
+export interface FeeSplit {
+  lp_bps: u32;
+  staking_bps: u32;
+  treasury_bps: u32;
+}
+
+
+/**
+ * Monitoring summary for an entry nearing TTL expiry.
+ */
+export interface ExpiryEntry {
+  entry_id: u64;
+  entry_type: string;
+  estimated_expiry_ledger: u32;
+  last_bumped_ledger: u32;
+  owner: string;
+}
+
+export const Errors = {
+  1: {message:"Reentrant"}
 }
 
 export interface Client {
@@ -106,7 +132,10 @@ export class Client extends ContractClient {
         "AAAAAAAAADdSZXR1cm5zIHdoZXRoZXIgYG5vbmNlYCBoYXMgYmVlbiBjb25zdW1lZCBmb3IgYHdhbGxldGAuAAAAAA1pc19ub25jZV91c2VkAAAAAAAAAgAAAAAAAAAGd2FsbGV0AAAAAAATAAAAAAAAAAVub25jZQAAAAAAAAYAAAABAAAAAQ==",
         "AAAAAAAAAT9QcmUtZW1wdGl2ZWx5IGJ1cm5zIGV2ZXJ5IG5vbmNlIGluIGBub25jZXNgIGZvciBgd2FsbGV0YC4KCk9ubHkgdGhlIHdhbGxldCBpdHNlbGYgbWF5IGludmFsaWRhdGUgaXRzIG5vbmNlcy4gTm9uY2VzIHRoYXQgYXJlCmFscmVhZHkgY29uc3VtZWQgYXJlIHNraXBwZWQgcmF0aGVyIHRoYW4gcmVqZWN0ZWQsIHNvIHRoZSBjYWxsIGlzCmlkZW1wb3RlbnQ7IHRoZSByZXR1cm5lZCB2YWx1ZSBpcyB0aGUgbnVtYmVyIG9mIG5ld2x5IGNvbnN1bWVkIG5vbmNlcy4KYE5vbmNlQ29uc3VtZWRgIGlzIGVtaXR0ZWQgb25jZSBwZXIgbmV3bHkgY29uc3VtZWQgbm9uY2UuAAAAAA9idWxrX2ludmFsaWRhdGUAAAAAAgAAAAAAAAAGd2FsbGV0AAAAAAATAAAAAAAAAAZub25jZXMAAAAAA+oAAAAGAAAAAQAAAAQ=",
         "AAAAAQAAACVQYXlsb2FkIG9mIHRoZSBgTm9uY2VDb25zdW1lZGAgZXZlbnQuAAAAAAAAAAAAAA1Ob25jZUNvbnN1bWVkAAAAAAAAAgAAAAAAAAAFbm9uY2UAAAAAAAAGAAAAAAAAAAZ3YWxsZXQAAAAAABM=",
-        "AAAABAAAAAAAAAAAAAAAEk5vbmNlUmVnaXN0cnlFcnJvcgAAAAAAAQAAADRUaGUgbm9uY2UgaGFzIGFscmVhZHkgYmVlbiBjb25zdW1lZCBmb3IgdGhpcyB3YWxsZXQuAAAAEE5vbmNlQWxyZWFkeVVzZWQAAAAB" ]),
+        "AAAABAAAAAAAAAAAAAAAEk5vbmNlUmVnaXN0cnlFcnJvcgAAAAAAAQAAADRUaGUgbm9uY2UgaGFzIGFscmVhZHkgYmVlbiBjb25zdW1lZCBmb3IgdGhpcyB3YWxsZXQuAAAAEE5vbmNlQWxyZWFkeVVzZWQAAAAB",
+        "AAAAAQAAAFJDYW5vbmljYWwgZmVlIHNwbGl0IGNvbmZpZ3VyYXRpb24gYWNyb3NzIHByb3RvY29sIGRlc3RpbmF0aW9ucyAoc3VtID0gMTAsMDAwIGJwcykuAAAAAAAAAAAACEZlZVNwbGl0AAAAAwAAAAAAAAAGbHBfYnBzAAAAAAAEAAAAAAAAAAtzdGFraW5nX2JwcwAAAAAEAAAAAAAAAAx0cmVhc3VyeV9icHMAAAAE",
+        "AAAAAQAAADNNb25pdG9yaW5nIHN1bW1hcnkgZm9yIGFuIGVudHJ5IG5lYXJpbmcgVFRMIGV4cGlyeS4AAAAAAAAAAAtFeHBpcnlFbnRyeQAAAAAFAAAAAAAAAAhlbnRyeV9pZAAAAAYAAAAAAAAACmVudHJ5X3R5cGUAAAAAABEAAAAAAAAAF2VzdGltYXRlZF9leHBpcnlfbGVkZ2VyAAAAAAQAAAAAAAAAEmxhc3RfYnVtcGVkX2xlZGdlcgAAAAAABAAAAAAAAAAFb3duZXIAAAAAAAAT",
+        "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAAAQAAAAAAAAAJUmVlbnRyYW50AAAAAAAAAQ==" ]),
       options
     )
   }

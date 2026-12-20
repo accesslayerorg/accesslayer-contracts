@@ -6,8 +6,8 @@ use contract_test_env::{
     advance_time, enter_wallet, setup_with_schedule, test_env_with_auths, REWARD_30D,
 };
 use holder_milestones::{
-    ContractError, DEFAULT_DURATION_30D, DEFAULT_DURATION_90D, DEFAULT_DURATION_180D,
-    DEFAULT_DURATION_365D, MILESTONE_COUNT,
+    ContractError, DEFAULT_DURATION_180D, DEFAULT_DURATION_30D, DEFAULT_DURATION_365D,
+    DEFAULT_DURATION_90D, MILESTONE_COUNT,
 };
 
 #[test]
@@ -57,7 +57,10 @@ fn test_status_reflects_claimed_after_claim() {
     let view = client.get_milestone_status(&wallet, &key_id).unwrap();
     let ms0 = view.milestones.get(0).unwrap();
     assert!(ms0.claimed);
-    assert!(!ms0.claimable, "claimed milestone must not show as claimable");
+    assert!(
+        !ms0.claimable,
+        "claimed milestone must not show as claimable"
+    );
 }
 
 #[test]
@@ -84,7 +87,10 @@ fn test_status_shows_zero_held_secs_after_full_exit() {
     assert_eq!(view.held_secs, 0, "held_secs must be 0 after exit");
     for i in 0..MILESTONE_COUNT {
         let ms = view.milestones.get(i).unwrap();
-        assert!(!ms.claimable, "no milestone should be claimable when not holding");
+        assert!(
+            !ms.claimable,
+            "no milestone should be claimable when not holding"
+        );
     }
 }
 
