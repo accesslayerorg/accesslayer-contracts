@@ -1,0 +1,11 @@
+[package]
+name = "social-metadata-contract"
+version = "0.1.0"
+edition = "2021"
+rust-version.workspace = true
+publish = false
+[lib]
+crate-type = ["cdylib", "rlib"]
+[dependencies]
+common = { path = "../common" }
+soroban-sdk = { workspace = true }

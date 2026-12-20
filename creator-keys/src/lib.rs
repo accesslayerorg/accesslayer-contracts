@@ -1,26 +1,127 @@
 #![no_std]
 #![allow(clippy::enum_variant_names)] // `contracttype` macro-generated enums share prefixes by design
-pub mod quote_view_errors;
 
+use common::guard::ReentrancyGuard;
+use crate::growing_storage::GrowingStorage;
 use soroban_sdk::{
-    contract, contracterror, contractimpl, contracttype, Address, Bytes, BytesN, Env, String, Vec,
+    auth::{ContractContext, InvokerContractAuthEntry, SubContractInvocation},
+    contract, contractclient, contracterror, contractimpl, contracttype,
+    xdr::ToXdr,
+    Address, Bytes, BytesN, Env, IntoVal, Map, String, Symbol, TryFromVal, Val, Vec,
+};
+pub mod bootstrapping;
+pub use common::{KeyReceiver, KeyReceiverClient, KEY_RECEIVED_ACK};
+pub mod events;
+pub use events::{SlippageExceeded, SlippageExceededEvent};
+pub mod multi_asset_payment;
+pub mod quote_view_errors;
+pub mod vested_airdrop;
+pub mod vesting;
+pub use multi_asset_payment::{
+    AssetRateView, BoughtWithEvent, PaymentAssetAddedEvent, PaymentAssetConfig, PaymentAssetInfo,
+    PaymentAssetRemovedEvent,
 };
 
+#[contractclient(name = "CircuitBreakerClient")]
+pub trait CircuitBreaker {
+    fn is_suspended(env: Env, key_id: Address) -> bool;
+    fn record_swap(
+        env: Env,
+        caller: Address,
+        key_id: Address,
+        amount: i128,
+        price_impact_bps: u32,
+    ) -> Result<bool, CircuitBreakerRemoteError>;
+}
+
+
+
+// Standalone example contracts whose exported symbols (`init`) collide with the
+// main contract in a wasm build. Native (test) builds only, see #1309.
+#[cfg(not(target_family = "wasm"))]
+pub mod growing_storage;
+pub mod protocol_constants;
+pub use protocol_constants::*;
+pub mod errors;
+pub use errors::*;
+pub mod storage_keys;
+pub use storage_keys::*;
+pub mod governance;
+pub use governance::*;
+pub mod trading;
+pub use trading::*;
+pub mod views;
+pub use views::*;
+pub mod types;
+pub use types::*;
+pub mod helpers;
+pub use helpers::*;
 pub mod acl_dividend_twap_gov;
 pub mod acl_limits_merge_sunset;
+pub mod acl_roles;
+pub mod balance_attestation;
+pub mod balance_checkpoints;
+pub mod bundle;
+pub mod co_creators;
+pub mod community_polls;
+pub mod content_gating;
 /// Bonding-curve migration, key subscriptions, and atomic swaps.
 ///
-/// Declared here as part of Issue #953 — the file existed but had no `mod`
+/// Declared here as part of Issue #953 â€” the file existed but had no `mod`
 /// declaration, so `subscribe_key_access` and `is_subscribed` compiled nowhere
 /// and could not be called.
 pub mod curve_subscriptions_swaps;
+pub mod dynamic_fees;
 pub mod emergency_pause;
-pub mod events;
+pub mod key_merge;
+pub mod payouts;
+pub mod performance_bonds;
+pub mod tipping;
+
+pub mod issue_primitives;
+pub mod key_freeze;
+pub mod key_ownership_transfer;
+pub mod launch_window;
 pub mod lp_reward;
+pub mod math;
+pub mod multi_buy;
+#[cfg(not(target_family = "wasm"))]
+pub mod p2p_swap_dividend_stream_oracle;
+pub mod price_alerts;
+pub mod protocol_governance;
+#[cfg(not(target_family = "wasm"))]
+pub mod proxy;
 pub mod ratings_royalties_dividends;
+pub mod social_recovery;
+pub mod subscription_tiers;
+pub use subscription_tiers::{SubscriptionTier, SubscriptionTierError, TierSubscription};
+pub mod supply_milestones;
+pub mod timed_pause;
+pub mod token_rescue;
+pub mod trading_primitives;
+#[cfg(not(target_family = "wasm"))]
+pub use proxy::{BondingCurveProxy, BondingCurveProxyClient};
+pub mod vote_delegation;
+pub use vote_delegation::VoteDelegationKey;
+pub mod governance_v2;
+// Hardened governance v2 types re-exported at crate root so clients can import
+// them alongside the legacy timelock types. v1 structures are untouched.
+pub use governance_v2::{
+    hash_action, ActionRecordV2, ActionState, CancellationReason, GovernanceActionV2,
+    GovernanceError, MultisigApprovalV2, MultisigConfigV2, PolicyRule, PolicyUpdate,
+};
 
 pub mod test_feature_impl;
+pub mod test_issues_1086_1087_1088_1093;
 pub mod test_new_features;
+// New features for issues #1283-#1286
+pub mod badge_access_control;
+pub mod basket_tokens;
+pub mod creator_allocation;
+pub mod english_auction;
+pub mod holder_enumeration;
+pub mod joint_keys;
+pub mod test_issues_1283_1284_1285_1286;
 
 // Contract error variants stability and ordering:
 //
@@ -38,336 +139,31 @@ pub mod test_new_features;
 // Safe Extension Pattern:
 // Append new variants at the end.
 // Contract error variants.
-#[contracterror(export = false)]
-#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
-#[repr(u32)]
-pub enum ContractError {
-    AlreadyRegistered = 1,
-    NotRegistered = 2,
-    Overflow = 3,
-    InsufficientPayment = 4,
-    KeyPriceNotSet = 5,
-    NotPositiveAmount = 6,
-    FeeConfigNotSet = 7,
-    InvalidFeeConfig = 8,
-    InsufficientBalance = 9,
-    SellUnderflow = 10,
-    ProtocolFeeExceedsCap = 11,
-    HandleTooShort = 12,
-    HandleTooLong = 13,
-    InvalidHandleCharacter = 14,
-    ZeroAddress = 15,
-    SlippageExceeded = 16,
-    ProtocolPaused = 17,
-    Unauthorized = 18,
-    NoDividendClaimable = 19,
-    ZeroDistributionAmount = 20,
-    NoKeyHolders = 21,
-    AllocationLocked = 22,
-    AlreadyClaimed = 23,
-    SupplyCapExceeded = 24,
-    InsufficientSupply = 25,
-    SelfTransfer = 26,
-    ZeroTransferAmount = 27,
-    InsufficientTreasuryBalance = 28,
-    BatchClaimExceedsLimit = 29,
-    InvalidCoCreatorShare = 30,
-    WhitelistOnly = 31,
-    WhitelistTooLarge = 32,
-    AirdropRecipientLimitExceeded = 33,
-    InvalidReferrer = 34,
-    WalletCapExceeded = 35,
-    CooldownActive = 36,
-    WalletBlacklisted = 37,
-    SchemaVersionTooOld = 38,
-    SchemaVersionUnsupported = 39,
-    DisplayNameEmpty = 40,
-    DeadlinePassed = 41,
-    CapAlreadySet = 42,
-    MultisigAdminLimitExceeded = 43,
-    AlreadyApproved = 44,
-    ProposalNotFound = 45,
-    VestingNotFound = 46,
-    NotWhitelisted = 49,
-    CircuitBreakerTriggered = 50,
-    MaxHoldingExceeded = 51,
-    LockupPeriodActive = 52,
-    InvalidHolderCap = 53,
-    GlobalTradingHalted = 54,
-    FlashLoanDetected = 55,
-    FreezeQuantityExceedsBalance = 56,
-    SnapshotHolderLimitExceeded = 57,
-    SnapshotAlreadyExists = 58,
-    SplitTooHigh = 59,
-    NameTooLong = 60,
-    BioTooLong = 61,
-    KeyAlreadyInitialised = 62,
-    /// The key has been deprecated by its creator; new buys are no longer accepted.
-    KeyDeprecated = 63,
-    /// The creator did not provide enough XLM to cover the full buyback escrow
-    /// (`circulating_supply * buyback_price_per_key`).
-    InsufficientEscrow = 64,
-    /// The requested buy quantity exceeds the per-transaction max set by the creator.
-    QuantityExceedsLimit = 65,
-    /// The max buy quantity value is above the allowed ceiling (10 000).
-    LimitTooHigh = 66,
-    /// The caller is not in the approved-caller allowlist for the price oracle.
-    CallerNotApproved = 67,
-    /// Emitted when a `batch_transfer_keys` call contains more than the allowed
-    /// number of `(recipient, quantity)` pairs.
-    BatchTransferSizeExceeded = 68,
-    /// Emitted when a `batch_transfer_keys` call contains a recipient address
-    /// that is the same as the sender (self-transfer inside a batch).
-    InvalidRecipient = 69,
-    /// Emitted when a `batch_sell` call contains fewer than 1 or more than 5 orders.
-    BatchSizeExceeded = 70,
-    /// The requested holder snapshot does not exist.
-    SnapshotNotFound = 71,
-    /// The sender's keys are frozen and cannot be transferred.
-    FrozenPosition = 72,
-    /// The requested buy cooldown exceeds `MAX_BUY_COOLDOWN_LEDGERS` at registration.
-    InvalidCooldown = 73,
-    /// `execute_action` was called before the timelock delay elapsed.
-    TimelockNotElapsed = 74,
-    /// The timelocked action was already executed or cancelled.
-    ActionNotPending = 75,
-    /// The timelock delay must be between 1 second and 30 days.
-    InvalidTimelockDelay = 76,
-    /// No oracle price has been published yet.
-    OraclePriceNotSet = 77,
-    /// Vault deposit or withdraw input vectors differ in length.
-    InvalidVaultInput = 78,
-    /// The configured spread exceeds the maximum allowed (`MAX_SPREAD_BPS`).
-    SpreadExceedsMax = 79,
-    /// The fee router address has not been configured.
-    FeeRouterNotSet = 80,
-    /// The spread basis-points value is invalid (reserved for future validation).
-    InvalidSpreadConfig = 81,
-    /// `redeem` was called on a key that has not been deprecated by its creator.
-    KeyNotDeprecated = 82,
-    /// A timed pause duration was invalid: `pause_with_expiry` requires
-    /// `duration_ledgers` in the inclusive range `1..=17_280`.
-    PauseTooLong = 83,
-    /// The requested discount tier is outside the accepted range.
-    DiscountTierLimitExceeded = 84,
-    // --- Staking and stake-receipt NFT ---
-    /// The requested lock period is zero or exceeds the protocol ceiling.
-    InvalidLockPeriod = 85,
-    /// No stake position exists for `(creator, owner, stake_id)`.
-    StakePositionNotFound = 86,
-    /// The stake position is still inside its lock window.
-    StakeStillLocked = 87,
-    /// No stake receipt NFT exists for the supplied token id.
-    StakeNftNotFound = 88,
-    /// The caller does not own the stake receipt NFT.
-    StakeNftNotOwned = 89,
-    /// The supplied token amount is zero.
-    InvalidTokenAmount = 90,
-    /// A stake receipt NFT cannot be transferred to its own owner.
-    SelfStakeNftTransfer = 91,
-    /// The spender is not authorised for the stake receipt NFT.
-    SpenderNotAuthorized = 92,
-    /// The spender's stake receipt allowance is too small.
-    InsufficientAllowance = 93,
-    // --- Vault rebalancing ---
-    /// The creator has not configured vault target weights.
-    VaultWeightsNotSet = 94,
-    /// The supplied target weights are invalid (empty, or a zero-length set).
-    InvalidTargetWeights = 95,
-    /// The supplied target weights are not normalized to the permitted total.
-    TargetWeightsNotNormalized = 96,
-    // --- Timelocked contract upgrade ---
-    /// A timelocked WASM upgrade was executed before enough members of the
-    /// multi-sig admin set had approved it.
-    UpgradeApprovalThresholdNotMet = 97,
-    /// The payload of a `TimelockChangeType::Upgrade` action is not a 32-byte
-    /// WASM hash.
-    InvalidUpgradePayload = 98,
-    /// A timelocked WASM upgrade was attempted while the protocol is frozen
-    /// (either `pause` or the 2-of-N `global_pause` is active).
-    ContractFrozen = 99,
-    /// The supplied timelocked action is not of the change type the caller
-    /// requires (for example approving a non-upgrade action).
-    InvalidChangeType = 100,
-    // --- Whitelist gate (Issue #998) ---
-    /// The whitelist for this key is permanently disabled and cannot be re-enabled.
-    WhitelistPermanentlyDisabled = 101,
+
+impl ContractError {
+    #[allow(non_upper_case_globals)]
+    pub const AlreadyInitialised: Self = Self::AlreadyInitialized;
+    #[allow(non_upper_case_globals)]
+    pub const TWAPInvalid: Self = Self::OraclePriceNotSet;
+    #[allow(non_upper_case_globals)]
+    pub const DeprecationWindowClosed: Self = Self::DeprecationNoticePeriodActive;
 }
 
-/// Errors raised by the staking entrypoints
-/// ([`CreatorKeysContract::stake_keys_locked`], [`CreatorKeysContract::stake_extend`],
-/// [`CreatorKeysContract::early_unstake`] and [`CreatorKeysContract::claim_stake_reward`]).
-///
-/// Kept separate from [`ContractError`] because Soroban caps `#[contracterror]`
-/// enums at 50 variants and `ContractError` is already at that limit.
-#[contracterror]
-#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
-#[repr(u32)]
-pub enum StakingError {
-    /// Arithmetic overflow.
-    Overflow = 1,
-    /// The requested amount (or lock period) was zero.
-    NotPositiveAmount = 2,
-    /// The holder's liquid (non-staked) balance is smaller than the staked amount.
-    InsufficientBalance = 3,
-    /// No staking position exists for the given `(creator, holder, stake_id)`.
-    PositionNotFound = 4,
-    /// The position is no longer locked, so `early_unstake` cannot be used.
-    PositionNotLocked = 5,
-    /// The position is still locked, so `claim_stake_reward` cannot be used yet.
-    PositionLocked = 6,
-    /// The creator is not registered.
-    NotRegistered = 7,
-    /// The contract is paused.
-    ProtocolPaused = 8,
-}
 
-/// Errors raised by co-creator and auction lifecycle entrypoints.
-///
-/// Kept separate from [`ContractError`] because that enum is already at the
-/// Soroban 50-variant cap.
-#[contracterror]
-#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
-#[repr(u32)]
-pub enum FeatureError {
-    /// The `caller` is not the `creator` owning the key.
-    Unauthorized = 1,
-    /// `remove_co_creator` was called but no co-creator is configured.
-    NoCoCreatorSet = 2,
-    /// The creator is not registered.
-    NotRegistered = 3,
-    /// An auction is already in progress (supply > 0) and cannot be configured or cancelled.
-    AuctionAlreadyStarted = 4,
-    /// A price or quantity was zero when a positive value was required.
-    NotPositiveAmount = 5,
-    /// The auction supply was outside the valid range (1..=10_000).
-    InvalidAuctionConfig = 6,
-    /// `cancel_auction` or `buy_key` (auction path) but no auction is configured.
-    NoAuctionConfigured = 7,
-}
 
-/// Errors raised by the buy-cooldown entrypoints
-/// ([`CreatorKeysContract::set_buy_cooldown`], [`CreatorKeysContract::buy_key`]).
-///
-/// Kept separate from [`ContractError`] because Soroban caps `#[contracterror]`
-/// enums at 50 variants and `ContractError` is already at that limit.
-#[contracterror]
-#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
-#[repr(u32)]
-pub enum CooldownError {
-    /// The buyer's last purchase was too recent; the per-key cooldown period
-    /// has not yet elapsed.
-    CooldownActive = 1,
-    /// The requested cooldown exceeds the maximum of 720 ledgers (~1 hour).
-    CooldownTooLong = 2,
-    /// The creator address is not registered.
-    NotRegistered = 3,
-}
 
-/// Errors raised by the reputation-scoring entrypoints
-/// ([`CreatorKeysContract::get_reputation`], [`CreatorKeysContract::apply_governance_violation`]).
-///
-/// Kept separate from [`ContractError`] because Soroban caps `#[contracterror]`
-/// enums at 50 variants and `ContractError` is already at that limit.
-#[contracterror]
-#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
-#[repr(u32)]
-pub enum ReputationError {
-    /// Arithmetic overflow while accumulating a reputation delta.
-    Overflow = 1,
-    /// The creator address is not registered.
-    NotRegistered = 2,
-    /// The caller is not the protocol admin.
-    Unauthorized = 3,
-    /// The supplied violation penalty is not positive.
-    NotPositiveAmount = 4,
-}
 
-/// Errors raised by the allowance entrypoints
-/// ([`CreatorKeysContract::approve`], [`CreatorKeysContract::transfer_from`]).
-///
-/// Kept separate from [`ContractError`] because Soroban caps `#[contracterror]`
-/// enums at 50 variants and `ContractError` is already at that limit.
-#[contracterror]
-#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
-#[repr(u32)]
-pub enum AllowanceError {
-    /// Arithmetic overflow while decrementing a balance or allowance.
-    Overflow = 1,
-    /// The requested transfer amount was zero.
-    ZeroAmount = 2,
-    /// The spender attempted to transfer to itself.
-    SelfTransfer = 3,
-    /// The owner's live (non-frozen) key balance is smaller than the amount.
-    InsufficientBalance = 4,
-    /// The spender's approved allowance is smaller than the amount.
-    InsufficientAllowance = 5,
-    /// The creator address is not registered.
-    NotRegistered = 6,
-    /// The contract is paused.
-    ProtocolPaused = 7,
-    /// The sender's keys are frozen and cannot be transferred.
-    FrozenPosition = 8,
-    /// The recipient would exceed the creator's per-wallet holding cap.
-    HoldingCapExceeded = 9,
-    /// The spender address was the zero address.
-    ZeroAddress = 10,
-    /// The sender is still inside the creator's post-buy cooldown window.
-    CooldownActive = 11,
-}
 
-/// Errors raised by the sell-tax entrypoints
-/// ([`CreatorKeysContract::set_sell_tax_bps`], [`CreatorKeysContract::get_sell_tax_bps`]).
-///
-/// Kept separate from [`ContractError`] because Soroban caps `#[contracterror]`
-/// enums at 50 variants and `ContractError` is already at that limit.
-#[contracterror]
-#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
-#[repr(u32)]
-pub enum SellTaxError {
-    /// The caller is not the creator owning the key.
-    Unauthorized = 1,
-    /// The creator address is not registered.
-    NotRegistered = 2,
-    /// The requested tax exceeds the protocol ceiling (`MAX_SELL_TAX_BPS`).
-    TaxExceedsMax = 3,
-    /// Arithmetic overflow while accruing the tax into the buyback pool.
-    Overflow = 4,
-}
 
-/// Errors raised by the poll quorum-escalation entrypoints
-/// ([`CreatorKeysContract::evaluate_poll_escalation`],
-/// [`CreatorKeysContract::set_escalation_config`]).
-///
-/// Kept separate from [`ContractError`] because Soroban caps `#[contracterror]`
-/// enums at 50 variants and `ContractError` is already at that limit.
-#[contracterror]
-#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
-#[repr(u32)]
-pub enum EscalationError {
-    /// The caller is not the protocol admin.
-    Unauthorized = 1,
-    /// The poll does not exist for the creator.
-    PollNotFound = 2,
-    /// The poll has already been closed.
-    AlreadyClosed = 3,
-    /// Arithmetic overflow while extending a deadline.
-    Overflow = 4,
-    /// The proposal is not close enough to its deadline to be evaluated.
-    TooEarlyToEscalate = 5,
-    /// Participation is not within the escalation threshold of quorum.
-    BelowEscalationThreshold = 6,
-    /// The proposal already consumed its maximum number of extensions.
-    MaxExtensionsReached = 7,
-    /// Quorum escalation is disabled because no config is set.
-    EscalationDisabled = 8,
-    /// The supplied escalation configuration is invalid.
-    InvalidEscalationConfig = 9,
-    /// The creator address is not registered.
-    NotRegistered = 10,
-}
+
+
 
 pub mod fee {
+    #![cfg_attr(
+        not(test),
+        deny(clippy::arithmetic_side_effects, clippy::cast_possible_truncation)
+    )]
+
     use crate::ContractError;
 
     use soroban_sdk::contracttype;
@@ -375,8 +171,8 @@ pub mod fee {
     /// Basis points per 100% (re-exported from `common::BPS_DENOMINATOR`).
     pub const BPS_MAX: u32 = common::BPS_DENOMINATOR;
 
-    /// Maximum safe amount to prevent overflow in fee calculations.
-    pub const MAX_SAFE_AMOUNT: i128 = i128::MAX / BPS_MAX as i128;
+    /// Largest amount whose direct product with any valid basis-point rate fits in `i128`.
+    pub const MAX_SAFE_AMOUNT: i128 = crate::math::MAX_SAFE_AMOUNT;
 
     /// Maximum protocol share when configuring fees via [`assert_valid_fee_bps`].
     ///
@@ -438,8 +234,9 @@ pub mod fee {
 
     /// Safely applies a percentage-based fee to an amount.
     ///
-    /// Returns `None` if the multiplication overflows. Rounding is performed via
-    /// floor division towards zero.
+    /// Returns `None` if the exact result cannot fit in `i128`. Division-first
+    /// decomposition avoids overflowing the intermediate product. Positive
+    /// amounts are rounded down.
     pub fn apply_percentage_fee(amount: i128, bps: u32) -> Option<i128> {
         if amount <= 0 {
             return Some(0);
@@ -453,16 +250,14 @@ pub mod fee {
     /// The result is `gross_price - protocol_fee` where `protocol_fee` is calculated
     /// via `apply_percentage_fee`. This mirrors the fee logic used for regular buys.
     pub fn compute_net_buyback_cost(gross_price: i128, protocol_fee_bps: u32) -> Option<i128> {
-        let protocol_fee = apply_percentage_fee(gross_price, protocol_fee_bps)?;
-        gross_price.checked_sub(protocol_fee)
+        crate::math::compute_net_buyback_cost(gross_price, protocol_fee_bps)
     }
     ///
     /// Returns `None` if the fee computation or addition overflows. This helper
     /// exists so the buyback path shares the same bps math used in regular buys
     /// instead of reimplementing the protocol fee arithmetic inline.
     pub fn compute_buyback_cost(gross_price: i128, protocol_fee_bps: u32) -> Option<i128> {
-        let protocol_fee = apply_percentage_fee(gross_price, protocol_fee_bps)?;
-        gross_price.checked_add(protocol_fee)
+        crate::math::compute_buyback_cost(gross_price, protocol_fee_bps)
     }
 
     /// Computes the net buyback cost after deducting the protocol fee.
@@ -474,22 +269,13 @@ pub mod fee {
     ///
     /// Returns `None` if the fee computation or subtraction would underflow.
     ///
-    /// Computes the fee split safely, returning `None` if multiplication or subtraction overflows.
+    /// Computes the fee split safely, returning `None` if a result is out of range.
     pub fn checked_compute_fee_split(
         total: i128,
         creator_bps: u32,
         protocol_bps: u32,
     ) -> Option<(i128, i128)> {
-        if total <= 0 {
-            return Some((0, 0));
-        }
-        let protocol_amount = apply_percentage_fee(total, protocol_bps)?;
-        let creator_amount = if creator_bps.checked_add(protocol_bps) == Some(BPS_MAX) {
-            checked_sub_i128(total, protocol_amount)?
-        } else {
-            apply_percentage_fee(total, creator_bps)?
-        };
-        Some((creator_amount, protocol_amount))
+        crate::math::checked_compute_fee_split(total, creator_bps, protocol_bps)
     }
 
     /// Splits `total` into `(remainder, shared_amount)` by basis points.
@@ -497,35 +283,27 @@ pub mod fee {
     /// Remainder from integer division stays with the primary recipient so the
     /// two outputs always sum to `total`.
     pub fn checked_split_bps_amount(total: i128, share_bps: u32) -> Option<(i128, i128)> {
-        if total <= 0 {
-            return Some((0, 0));
-        }
-        let shared_amount = apply_percentage_fee(total, share_bps)?;
-        let remainder = checked_sub_i128(total, shared_amount)?;
-        Some((remainder, shared_amount))
+        crate::math::checked_split_bps_amount(total, share_bps)
     }
 
     /// Performs checked integer multiplication for quote math helpers.
     pub fn checked_mul_i128(a: i128, b: i128) -> Option<i128> {
-        a.checked_mul(b)
+        crate::math::checked_mul_i128(a, b)
     }
 
     /// Performs checked integer division for quote math helpers.
     pub fn checked_div_i128(dividend: i128, divisor: i128) -> Option<i128> {
-        if divisor == 0 {
-            return None;
-        }
-        dividend.checked_div(divisor)
+        crate::math::checked_div_i128(dividend, divisor)
     }
 
     /// Performs checked integer subtraction for quote math helpers.
     pub fn checked_sub_i128(left: i128, right: i128) -> Option<i128> {
-        left.checked_sub(right)
+        crate::math::checked_sub_i128(left, right)
     }
 
     /// Performs checked integer addition for quote math helpers.
     pub fn checked_add_i128(left: i128, right: i128) -> Option<i128> {
-        left.checked_add(right)
+        crate::math::checked_add_i128(left, right)
     }
 
     /// Computes the checked sum of creator and protocol fee components.
@@ -538,15 +316,14 @@ pub mod fee {
     ///
     /// Quote helpers in this module follow a `checked_*` prefix convention:
     /// - `checked_*` functions return `Option<T>` and propagate `None` on overflow.
-    /// - `compute_*` functions return the result directly (may panic on overflow in
-    ///   debug builds; use only where inputs are already validated).
+    /// - `compute_*` functions return a calculated amount or split and report overflow.
     /// - `apply_*` functions apply a rate or percentage to a single amount.
     ///
     /// `checked_fee_sum` belongs to the `checked_*` family: it is the canonical
     /// helper for summing two fee components before they are used in total-amount
     /// arithmetic, replacing ad-hoc inline `checked_add` calls at each call site.
     pub fn checked_fee_sum(creator_fee: i128, protocol_fee: i128) -> Option<i128> {
-        creator_fee.checked_add(protocol_fee)
+        crate::math::checked_fee_sum(creator_fee, protocol_fee)
     }
 
     /// Safely accumulates a value into an accumulator, returning an error on overflow.
@@ -583,6 +360,7 @@ pub mod staking {
     /// unstaked before its lock period elapses (20%). The penalty is deducted
     /// from the pool and retained on behalf of remaining stakers.
     pub const EARLY_UNSTAKE_PENALTY_BPS: u32 = 2_000;
+    pub const MULTIPLIER_BASE_BPS: u32 = 10_000;
 }
 
 pub mod constants {
@@ -592,7 +370,7 @@ pub mod constants {
     pub mod storage {
         use super::{creator_key, key_balance_key, DataKey};
         use crate::StakingKey;
-        use soroban_sdk::Address;
+        use soroban_sdk::{Address, BytesN};
 
         pub const FEE_CONFIG: DataKey = DataKey::FeeConfig;
         pub const KEY_PRICE: DataKey = DataKey::KeyPrice;
@@ -602,15 +380,20 @@ pub mod constants {
         pub const PROTOCOL_FEE_RECIPIENT_BALANCE: DataKey = DataKey::ProtocolFeeRecipientBalance;
         pub const PROTOCOL_STATE_VERSION: DataKey = DataKey::ProtocolStateVersion;
         pub const PAUSED: DataKey = DataKey::Paused;
+        pub const PAUSED_SINCE: DataKey = DataKey::PausedSince;
         pub const CONTRACT_VERSION: DataKey = DataKey::ContractVersion;
+        pub const STORAGE_VERSION: DataKey = DataKey::StorageVersion;
         pub const SUPPLY_MILESTONES: DataKey = DataKey::SupplyMilestones;
         pub const CURVE_SLOPE: DataKey = DataKey::CurveSlope;
         pub const TREASURY_BALANCE: DataKey = DataKey::TreasuryBalance;
         pub const RETENTION_POLICY: DataKey = DataKey::RetentionPolicy;
         pub const GLOBAL_DEADLINE_LEDGER: DataKey = DataKey::GlobalDeadlineLedger;
         pub const PROTOCOL_FEE_BPS: DataKey = DataKey::ProtocolFeeBps;
+        pub const NEXT_TRADE_ID: DataKey = DataKey::NextTradeId;
         pub const LOCKUP_DURATION_SECS: DataKey = DataKey::LockupDurationSecs;
         pub const FLASH_LOAN_GUARD_LEDGERS: DataKey = DataKey::FlashLoanGuardLedgers;
+        /// Protocol-wide minimum investment amount in stroops (issue #792).
+        pub const MIN_INVESTMENT_AMOUNT: DataKey = DataKey::MinInvestmentAmount;
 
         /// Protocol-wide emergency trading halt flag (#784).
         pub const GLOBAL_TRADING_PAUSED: DataKey = DataKey::GlobalTradingPaused;
@@ -629,6 +412,15 @@ pub mod constants {
 
         pub fn curve_preset(creator: &Address) -> DataKey {
             DataKey::CurvePreset(creator.clone())
+        }
+
+        pub fn graduated_curve(creator: &Address) -> DataKey {
+            DataKey::GraduatedCurve(creator.clone())
+        }
+
+        /// Storage key for a key's graduated supply milestone configuration (#1076).
+        pub fn key_milestones(key_id: &Address) -> DataKey {
+            DataKey::KeyMilestones(key_id.clone())
         }
 
         pub fn creator_fee_balance(creator: &Address) -> DataKey {
@@ -655,8 +447,32 @@ pub mod constants {
             creator_key(creator)
         }
 
+        pub fn archive_manifest(creator: &Address) -> DataKey {
+            DataKey::ArchiveManifest(creator.clone())
+        }
+
         pub fn holder_balance_key(creator_id: &Address, holder: &Address) -> DataKey {
             key_balance_key(creator_id, holder)
+        }
+
+        pub fn holder_registry(creator_id: &Address) -> DataKey {
+            DataKey::HolderRegistry(creator_id.clone())
+        }
+
+        pub fn holder_registry_count(creator_id: &Address) -> DataKey {
+            DataKey::HolderRegistryCount(creator_id.clone())
+        }
+
+        pub fn holder_registry_entry(creator_id: &Address, index: u32) -> DataKey {
+            DataKey::HolderRegistryEntry(creator_id.clone(), index)
+        }
+
+        pub fn holder_registry_seen(creator_id: &Address, holder: &Address) -> DataKey {
+            DataKey::HolderRegistrySeen(creator_id.clone(), holder.clone())
+        }
+
+        pub fn holder_registry_migration_cursor(creator_id: &Address) -> DataKey {
+            DataKey::HolderRegistryMigrationCursor(creator_id.clone())
         }
 
         pub fn dividend_accumulator(creator: &Address) -> DataKey {
@@ -712,6 +528,19 @@ pub mod constants {
             DataKey::LaunchPenaltyBps(creator.clone())
         }
 
+        pub fn price_ceiling_config(creator: &Address) -> DataKey {
+            DataKey::PriceCeilingConfig(creator.clone())
+        }
+
+        pub fn price_ceiling_status(creator: &Address) -> DataKey {
+            DataKey::PriceCeilingStatus(creator.clone())
+        }
+
+        /// Storage key for the admin-configured per-key sell price floor.
+        pub fn price_floor(key_id: &Address) -> DataKey {
+            DataKey::PriceFloor(key_id.clone())
+        }
+
         pub fn auction_config(creator: &Address) -> DataKey {
             DataKey::AuctionConfig(creator.clone())
         }
@@ -726,6 +555,26 @@ pub mod constants {
 
         pub fn key_balance(creator: &Address, holder: &Address) -> DataKey {
             key_balance_key(creator, holder)
+        }
+
+        /// (key_id, event_id) -> redeemable event pass configuration (issue #1257).
+        pub fn event_config(key_id: &Address, event_id: &u32) -> DataKey {
+            DataKey::EventConfig(key_id.clone(), *event_id)
+        }
+
+        /// (key_id, event_id, holder) -> whether the holder has redeemed the event (issue #1257).
+        pub fn event_redemption(key_id: &Address, event_id: &u32, holder: &Address) -> DataKey {
+            DataKey::EventRedeemed(key_id.clone(), *event_id, holder.clone())
+        }
+
+        /// (key_id, event_id) -> number of redemptions recorded (issue #1257).
+        pub fn event_redeemed_count(key_id: &Address, event_id: &u32) -> DataKey {
+            DataKey::EventRedeemedCount(key_id.clone(), *event_id)
+        }
+
+        /// (key_id, holder) -> ledger until which redeemed keys are locked (issue #1257).
+        pub fn event_lock_until(key_id: &Address, holder: &Address) -> DataKey {
+            DataKey::EventLockUntil(key_id.clone(), holder.clone())
         }
 
         pub fn snapshot_meta(creator: &Address, snapshot_id: u32) -> DataKey {
@@ -758,6 +607,10 @@ pub mod constants {
 
         pub fn last_buy_timestamp(creator: &Address, holder: &Address) -> DataKey {
             DataKey::LastBuyTimestamp(creator.clone(), holder.clone())
+        }
+
+        pub fn investor_lockup(wallet: &Address, key_id: &Address) -> DataKey {
+            DataKey::InvestorLockup(wallet.clone(), key_id.clone())
         }
 
         pub fn max_keys_per_wallet(creator: &Address) -> DataKey {
@@ -802,6 +655,10 @@ pub mod constants {
             DataKey::VestingSchedule(creator.clone(), beneficiary.clone())
         }
 
+        pub fn vesting_cliff_config(creator: &Address, beneficiary: &Address) -> DataKey {
+            DataKey::VestingCliffConfig(creator.clone(), beneficiary.clone())
+        }
+
         pub const CIRCUIT_BREAKER_THRESHOLD: DataKey = DataKey::CircuitBreakerThreshold;
 
         pub fn referral_earnings(referrer: &Address) -> DataKey {
@@ -824,6 +681,13 @@ pub mod constants {
             DataKey::WhitelistPermanentlyDisabled(key_id.clone())
         }
 
+        /// Storage key for the per-key trade size limits (`max_buy` / `max_sell`)
+        /// enforced inside `swap` (Issue #1100). A stored `TradeLimit` with a
+        /// `0` field means that direction has no limit.
+        pub fn trade_limit(key_id: &Address) -> DataKey {
+            DataKey::TradeLimit(key_id.clone())
+        }
+
         pub fn vesting_claimed(creator: &Address, beneficiary: &Address) -> DataKey {
             DataKey::VestingClaimed(creator.clone(), beneficiary.clone())
         }
@@ -834,19 +698,34 @@ pub mod constants {
 
         pub const MAX_HOLDING_BOUND: DataKey = DataKey::MaxHoldingBound;
 
+        pub const LP_CONTRACT_ADDRESS: DataKey = DataKey::LpContractAddress;
+
+        pub const LP_ALLOCATION_BPS: DataKey = DataKey::LpAllocationBps;
+
         pub fn referrer_of(referee: &Address) -> DataKey {
             DataKey::Referrer(referee.clone())
         }
 
-        pub fn referral_settled(referee: &Address) -> DataKey {
-            DataKey::ReferralSettled(referee.clone())
+        pub fn referral_settled(buyer: &Address) -> DataKey {
+            DataKey::ReferralSettled(buyer.clone())
         }
+
         pub fn quorum_bps(creator: &Address) -> DataKey {
             DataKey::QuorumBps(creator.clone())
         }
 
         pub fn buy_cooldown(creator: &Address) -> DataKey {
             DataKey::BuyCooldown(creator.clone())
+        }
+
+        /// Storage key for the per-creator trade cooldown duration in seconds (issue #974).
+        pub fn cooldown_duration(creator: &Address) -> DataKey {
+            DataKey::CooldownDuration(creator.clone())
+        }
+
+        /// Storage key for the (creator, wallet) last-trade Unix timestamp (issue #974).
+        pub fn last_trade_timestamp(creator: &Address, wallet: &Address) -> DataKey {
+            DataKey::LastTradeTimestamp(creator.clone(), wallet.clone())
         }
 
         /// Storage key for a creator's deprecation marker; value is `buyback_price_per_key` (i128).
@@ -857,6 +736,11 @@ pub mod constants {
         /// Storage key for the escrow balance held for a deprecated key's buyback pool.
         pub fn deprecation_escrow(creator: &Address) -> DataKey {
             DataKey::DeprecationEscrow(creator.clone())
+        }
+
+        /// Storage key for the rich deprecation metadata record (#973).
+        pub fn deprecation_info(creator: &Address) -> DataKey {
+            DataKey::DeprecationInfo(creator.clone())
         }
 
         /// Storage key for the price-oracle approved-caller allowlist.
@@ -909,6 +793,28 @@ pub mod constants {
         /// timelocked upgrade identified by `action_id`.
         pub fn upgrade_approval_vote(admin: &Address, action_id: u32) -> DataKey {
             DataKey::UpgradeApprovalVote(admin.clone(), action_id)
+        }
+
+        // ── Hardened governance v2 storage keys ──────────────────────────────
+
+        pub fn gov_action_record(action_hash: &BytesN<32>) -> DataKey {
+            DataKey::GovActionRecord(action_hash.clone())
+        }
+
+        pub fn gov_action_nonce(proposer: &Address) -> DataKey {
+            DataKey::GovActionNonce(proposer.clone())
+        }
+
+        pub fn gov_policy_rule(target: &Address, selector: &BytesN<4>) -> DataKey {
+            DataKey::GovPolicyRule(target.clone(), selector.clone())
+        }
+
+        pub const GOV_POLICY_ENABLED: DataKey = DataKey::GovPolicyEnabled;
+        pub const GOV_POLICY_UPDATE: DataKey = DataKey::GovPolicyUpdate;
+        pub const GOV_MULTISIG_CONFIG: DataKey = DataKey::GovMultisigConfig;
+
+        pub fn gov_multisig_approval(action_hash: &BytesN<32>, approver: &Address) -> DataKey {
+            DataKey::GovMultisigApproval(action_hash.clone(), approver.clone())
         }
 
         pub fn vault_shares(creator: &Address, holder: &Address) -> DataKey {
@@ -1050,6 +956,25 @@ pub mod constants {
         pub fn curve_reset_count(creator: &Address) -> DataKey {
             DataKey::CurveResetCount(creator.clone())
         }
+
+        pub fn trusted_forwarder() -> DataKey {
+            DataKey::TrustedForwarder
+        }
+
+        pub fn forwarder_nonce(wallet: &Address) -> DataKey {
+            DataKey::ForwarderNonce(wallet.clone())
+        }
+        // --- TWAP ring-buffer oracle ---
+        /// Storage key for the TWAP snapshot ring-buffer for `creator`.
+        pub fn twap_snapshot_buffer(creator: &Address) -> DataKey {
+            DataKey::TwapSnapshotBuffer(creator.clone())
+        }
+        /// Storage key for the ring-buffer head (next write slot) for `creator`.
+        pub fn twap_buffer_head(creator: &Address) -> DataKey {
+            DataKey::TwapBufferHead(creator.clone())
+        }
+        /// Storage key for the protocol-wide default ring-buffer capacity.
+        pub const TWAP_BUFFER_SIZE: DataKey = DataKey::TwapBufferSize;
     }
     fn creator_key(creator: &Address) -> DataKey {
         DataKey::Creator(creator.clone())
@@ -1089,201 +1014,20 @@ pub mod constants {
     }
 }
 
-/// Stable, non-optional view of the protocol fee configuration.
-///
-/// Returned by [`CreatorKeysContract::get_protocol_fee_view`] for indexer-friendly consumption.
-/// When `is_configured` is `false`, both bps fields are `0` and no fee config has been stored.
-#[derive(Clone)]
-#[contracttype]
-pub struct ProtocolFeeView {
-    pub creator_bps: u32,
-    pub protocol_bps: u32,
-    pub is_configured: bool,
-}
 
-/// Stable, non-optional view of creator details.
-///
-/// Returned by [`CreatorKeysContract::get_creator_details`] and
-/// [`CreatorKeysContract::get_creators_batch`] for indexer-friendly consumption.
-/// When `is_registered` is `false`, default values are returned for all other fields,
-/// including `registered_at: 0`.
-///
-/// # Field Stability
-///
-/// Fields are append-only. Do not reorder existing fields; the Soroban XDR encoder
-/// serialises struct fields in declaration order and downstream indexers rely on
-/// positional stability.
-#[derive(Clone)]
-#[contracttype]
-pub struct CreatorDetailsView {
-    pub creator: Address,
-    pub handle: String,
-    pub supply: u32,
-    pub is_registered: bool,
-    /// Ledger sequence number at the time the creator registered.
-    ///
-    /// Set to `env.ledger().sequence()` inside [`CreatorKeysContract::register_creator`].
-    /// Returns `0` for unregistered addresses so callers never receive an `Option`.
-    /// Clients can use this field to sort a marketplace grid chronologically without
-    /// maintaining a separate off-chain index.
-    pub registered_at: u32,
-}
-/// Stable, non-optional view of a creator's fee configuration.
-///
-/// Returned by [`CreatorKeysContract::get_creator_fee_config`] for indexer-friendly consumption.
-/// When `is_registered` is `false`, the creator does not exist and both bps fields are `0`.
-/// When `is_configured` is `false`, the creator exists but no global fee config has been set.
-#[derive(Clone)]
-#[contracttype]
-pub struct CreatorFeeView {
-    pub creator_bps: u32,
-    pub protocol_bps: u32,
-    pub is_registered: bool,
-    pub is_configured: bool,
-}
 
-/// Stable, non-optional view of a holder's key count for a creator.
-///
-/// Returned by [`CreatorKeysContract::get_holder_key_count`] for indexer-friendly consumption.
-/// When `creator_exists` is `false`, the creator is not registered and `key_count` is `0`.
-/// When `creator_exists` is `true` but the holder has no keys, `key_count` is `0`.
-#[derive(Clone)]
-#[contracttype]
-pub struct HolderKeyCountView {
-    pub creator: Address,
-    pub holder: Address,
-    pub key_count: u32,
-    pub creator_exists: bool,
-}
 
-/// Aggregated read-only snapshot of all key-level fields for a registered creator.
-///
-/// Returned by [`CreatorKeysContract::get_key_stats`] in a single RPC call so server
-/// sync and admin snapshot endpoints no longer need multiple round trips.
-///
-/// # Field Stability
-///
-/// Fields are append-only. Do not reorder existing fields; the Soroban XDR encoder
-/// serialises struct fields in declaration order and downstream indexers rely on
-/// positional stability.
-///
-/// # Auction fields
-///
-/// `auction_price`, `auction_supply`, and `auction_sold` are populated only when a
-/// pre-launch auction is configured for the creator. When no auction is configured,
-/// all three fields are `0` and `has_auction` is `false`.
-#[derive(Clone, Debug, PartialEq)]
-#[contracttype]
-pub struct KeyStatsView {
-    /// Current bonding-curve (or auction) price for the next key purchase, in stroops.
-    pub current_price: i128,
-    /// Number of keys currently in circulation (does not include locked/unclaimed allocation).
-    pub circulating_supply: u32,
-    /// Number of distinct wallets holding at least one key.
-    pub holder_count: u32,
-    /// Whether protocol-wide trading is paused (`true` means buys/sells are blocked).
-    pub trading_paused: bool,
-    /// Hard supply ceiling configured by the creator, or `0` when uncapped.
-    pub supply_cap: u32,
-    /// Per-wallet holding cap in basis points (e.g. `1000` = 10 % of supply), or `0` when uncapped.
-    pub holder_cap_bps: u32,
-    /// Circuit-breaker price-jump threshold percentage (default `30`).
-    pub circuit_breaker_threshold_bps: u32,
-    /// Sell lockup window in seconds; `0` means no lockup is configured.
-    pub lockup_duration_seconds: u64,
-    /// Launch-penalty basis points applied to early sellers; `0` means no penalty is configured.
-    pub launch_penalty_bps: u32,
-    /// Per-wallet buy cooldown in ledgers; `0` means no cooldown is configured.
-    pub buy_cooldown_ledgers: u32,
-    /// Per-transaction maximum buy quantity; `0` means no limit is configured.
-    pub max_buy_quantity: u32,
-    /// `true` when a pre-launch auction is currently configured for this creator.
-    pub has_auction: bool,
-    /// Fixed auction price per key, in stroops. `0` when `has_auction` is `false`.
-    pub auction_price: i128,
-    /// Total keys available at the fixed auction price. `0` when `has_auction` is `false`.
-    pub auction_supply: u32,
-    /// Keys already sold through the auction. `0` when `has_auction` is `false`.
-    pub auction_sold: u32,
-}
 
-/// Stable, non-optional view of a buy or sell quote.
-///
-/// Returned by [`CreatorKeysContract::get_buy_quote`] and [`CreatorKeysContract::get_sell_quote`].
-#[derive(Clone, Debug, PartialEq)]
-#[contracttype]
-pub struct QuoteResponse {
-    pub price: i128,
-    pub creator_fee: i128,
-    pub protocol_fee: i128,
-    pub total_amount: i128,
-}
 
-/// Supply snapshot for a key, returned by [`CreatorKeysContract::get_supply_info`]
-/// (issue #997).
-#[derive(Clone, Debug, PartialEq)]
-#[contracttype]
-pub struct SupplyInfo {
-    /// Current number of keys in circulation.
-    pub supply: u32,
-    /// Hard supply cap configured at deployment, or `0` when uncapped.
-    pub cap: u32,
-    /// Keys that can still be minted: `cap - supply`, or `u32::MAX` when uncapped.
-    pub remaining: u32,
-}
 
-/// Shared result type for read-only quote methods.
-pub type QuoteViewResult = Result<QuoteResponse, ContractError>;
 
-/// Response for bonding curve price simulation (simulate_buy / simulate_sell).
-///
-/// Returns both the total cost (or proceeds) and the per-unit price for the
-/// requested quantity, computed from the current bonding curve formula without
-/// writing to any storage entry.
-///
-/// # Fields
-/// - `total_cost` – total cost (buy) or net proceeds (sell) for `quantity` keys
-/// - `per_unit_price` – price per single key (before fees)
-/// - `creator_fee` – total creator fee portion for `quantity`
-/// - `protocol_fee` – total protocol fee portion for `quantity`
-#[derive(Clone, Debug, PartialEq)]
-#[contracttype]
-pub struct SimulateResponse {
-    pub total_cost: i128,
-    pub per_unit_price: i128,
-    pub creator_fee: i128,
-    pub protocol_fee: i128,
-}
 
-/// Initial protocol state version for read-only consumers.
-///
-/// The actual version is stored in storage and incremented on config updates.
-/// This constant is only the starting value.
-pub const PROTOCOL_STATE_VERSION_INITIAL: u32 = 1;
 
-/// Decimal precision used by creator key values.
-///
-/// Matches the standard Soroban token decimal convention (7 decimal places).
-pub const KEY_DECIMALS: u32 = 7;
 
-/// TTL extension for creator storage entries on each trade.
-///
-/// This value is added to the TTL of all creator-related storage keys
-/// (creator config, supply, holder map, fee config) after every successful
-/// buy or sell operation to prevent active creator state from expiring.
-pub const CREATOR_TTL_LEDGERS: u32 = 6311520; // ~2 years at 5s per ledger
 
-/// Maximum staking lock extension from the current ledger (~180 days at 5 seconds per ledger).
-pub const MAX_STAKE_LOCK_LEDGERS: u32 = 3_110_400;
 
-/// Minimum remaining TTL (in ledgers) that triggers a TTL extension event.
-///
-/// When the creator key's remaining TTL drops strictly below this threshold,
-/// the next trade will emit a [`events::TTL_EXTENDED_EVENT_NAME`] event.
-/// When the remaining TTL is at or above this value, the extension is still
-/// performed (via Soroban's `extend_ttl` SDK call, which is a no-op when the
-/// entry already has a healthy expiration), but no event is emitted.
-pub const TTL_EXTENSION_THRESHOLD: u32 = 100;
+
+
 
 /// TTL (time-to-live) extension decision logic.
 ///
@@ -1301,2143 +1045,301 @@ pub mod ttl {
     }
 }
 
-/// Minimum TTL extension (in ledgers) applied to persistent storage entries.
-///
-/// Roughly 30 days at 5 seconds per ledger. [`bump_persistent_ttl`] guarantees
-/// that every entry it touches keeps at least this much remaining lifetime, so
-/// actively read or written state never expires unexpectedly.
-pub const TTL_MIN_EXTENSION_LEDGERS: u32 = 518_400;
 
-/// Default protocol trade fee in basis points (100 = 1%).
-///
-/// Applied to every buy and sell once the trade fee is configured via
-/// `set_protocol_fee`; the admin can override it with an explicit value.
-pub const DEFAULT_PROTOCOL_FEE_BPS: u32 = 100;
 
-/// Default per-holder holding cap in basis points (1000 = 10% of supply).
-///
-/// Applied when a creator enables the holding cap via `set_holder_cap` without
-/// requesting a custom percentage; explicit values must fall between
-/// [`HOLDER_CAP_MIN_BPS`] and [`HOLDER_CAP_MAX_BPS`].
-pub const DEFAULT_HOLDER_CAP_BPS: u32 = 1000;
 
-/// Minimum configurable holding cap in basis points (1%).
-pub const HOLDER_CAP_MIN_BPS: u32 = 100;
 
-/// Maximum configurable holding cap in basis points (25%).
-pub const HOLDER_CAP_MAX_BPS: u32 = 2500;
 
-/// Default sell lockup duration in seconds (24 hours).
-///
-/// Enforced once configured via `set_lockup_duration`: a holder cannot sell
-/// keys until at least this much time has elapsed since their most recent buy.
-pub const DEFAULT_LOCKUP_DURATION_SECS: u64 = 86_400;
 
-/// Default flash-loan guard duration in ledgers.
-pub const DEFAULT_FLASH_LOAN_GUARD_LEDGERS: u32 = 1;
 
-/// Maximum flash-loan guard duration in ledgers (~1 hour at 5 s/ledger).
-pub const MAX_FLASH_LOAN_GUARD_LEDGERS: u32 = 720;
 
-/// Current client-facing schema version of this contract.
-///
-/// Increment this constant whenever the contract's ABI or on-chain data layout
-/// changes in a way that is incompatible with older clients.
-pub const CURRENT_SCHEMA_VERSION: u32 = 1;
 
-/// Minimum schema version that clients must present.
-///
-/// Calls that supply a version strictly below this value are rejected with
-/// [`ContractError::SchemaVersionTooOld`] so stale clients are forced to
-/// upgrade before interacting with the contract.
-pub const MIN_SCHEMA_VERSION: u32 = 1;
 
-/// Schema version compatibility guard.
-///
-/// Pure function — no Soroban `Env` required — so it is easily unit-testable
-/// and reusable across any entrypoint that wants version gating.
-///
-/// # Rules
-/// - `client_version == 0`            → `SchemaVersionTooOld`
-/// - `client_version < MIN_SCHEMA_VERSION` → `SchemaVersionTooOld`
-/// - `client_version > CURRENT_SCHEMA_VERSION` → `SchemaVersionUnsupported`
-/// - otherwise                        → `Ok(())`
-pub fn assert_schema_version(client_version: u32) -> Result<(), ContractError> {
-    if client_version == 0 || client_version < MIN_SCHEMA_VERSION {
-        return Err(ContractError::SchemaVersionTooOld);
-    }
-    if client_version > CURRENT_SCHEMA_VERSION {
-        return Err(ContractError::SchemaVersionUnsupported);
-    }
-    Ok(())
-}
 
-pub const HANDLE_LEN_MIN: u32 = 3;
-pub const HANDLE_LEN_MAX: u32 = 32;
 
-/// Maximum byte-length of the `name` field in [`KeyMetadata`].
-pub const METADATA_NAME_MAX_LEN: u32 = 64;
 
-/// Maximum byte-length of the `symbol` field in [`KeyMetadata`].
-pub const METADATA_SYMBOL_MAX_LEN: u32 = 12;
 
-/// Maximum byte-length of the `description` field in [`KeyMetadata`].
-pub const METADATA_DESCRIPTION_MAX_LEN: u32 = 256;
 
-/// Maximum byte-length of the `image_cid` field in [`KeyMetadata`].
-pub const METADATA_IMAGE_CID_MAX_LEN: u32 = 256;
 
-/// Backward-compatible alias for [`METADATA_DESCRIPTION_MAX_LEN`].
-pub const METADATA_BIO_MAX_LEN: u32 = METADATA_DESCRIPTION_MAX_LEN;
-/// Backward-compatible alias for [`METADATA_IMAGE_CID_MAX_LEN`].
-pub const METADATA_AVATAR_URI_MAX_LEN: u32 = METADATA_IMAGE_CID_MAX_LEN;
-pub const MAX_WHITELIST_SIZE: u32 = 500;
-/// Maximum number of wallets that can be added in a single `set_whitelist` batch call (Issue #998).
-pub const MAX_WHITELIST_BATCH_SIZE: u32 = 100;
 
-/// Maximum number of recipient entries accepted by a single
-/// [`CreatorKeysContract::airdrop_keys`] call.
-///
-/// Larger lists revert with [`ContractError::AirdropRecipientLimitExceeded`]
-/// so a single airdrop cannot grow unbounded in storage writes.
-pub const MAX_AIRDROP_RECIPIENTS: u32 = 50;
 
-/// Default referral fee basis points (20% of protocol fee).
-pub const DEFAULT_REFERRAL_FEE_BPS: u32 = 2000;
 
-/// Maximum number of discount tiers allowed.
-pub const MAX_DISCOUNT_TIERS: u32 = 5;
 
-/// Maximum number of entries in a single batch buy call.
-pub const MAX_BATCH_BUY_SIZE: usize = 5;
 
-/// Maximum number of entries in a single batch sell call.
-pub const MAX_BATCH_SELL_SIZE: usize = 5;
 
-/// Maximum number of `(recipient, quantity)` pairs accepted by a single
-/// [`CreatorKeysContract::batch_transfer_keys`] call.
-///
-/// Larger lists revert with [`ContractError::BatchTransferSizeExceeded`].
-pub const MAX_BATCH_TRANSFER_SIZE: u32 = 10;
 
-/// Maximum royalty fee basis points (5%).
-pub const MAX_ROYALTY_BPS: u32 = 500;
 
-/// Lock duration for staked keys before a reward claim is permitted (30 days
-/// at 5s per ledger).
-pub const STAKE_LOCK_LEDGERS: u32 = 518_400;
 
-/// Share of each protocol fee collection routed into a creator's staking
-/// rewards pool (10%), on top of the existing treasury/recipient split.
-pub const STAKING_REWARD_SHARE_BPS: u32 = 1_000;
 
-/// Launch penalty window in ledgers (~7 days at 5s per ledger).
-pub const LAUNCH_PENALTY_WINDOW_LEDGERS: u32 = 120_960;
 
-/// Default launch penalty basis points (5%).
-pub const DEFAULT_LAUNCH_PENALTY_BPS: u32 = 500;
 
-/// Maximum launch penalty basis points (20%).
-pub const MAX_LAUNCH_PENALTY_BPS: u32 = 2_000;
 
-/// Maximum per-wallet buy cooldown in ledgers (~1 hour at 5 s/ledger).
-///
-/// Creators cannot configure a cooldown longer than this value via
-/// [`CreatorKeysContract::set_buy_cooldown`]. A cooldown of 0 means no
-/// restriction (the default when no cooldown has been configured).
-pub const MAX_BUY_COOLDOWN_LEDGERS: u32 = 720;
 
-/// Maximum allowed per-transaction buy quantity limit.
-pub const MAX_BUY_QUANTITY_LIMIT: u32 = 10_000;
 
-/// Maximum number of keys a pre-launch auction can allocate at the fixed
-/// auction price before the bonding curve takes over.
-pub const MAX_AUCTION_SUPPLY: u32 = 10_000;
+
+
 
 // ---------------------------------------------------------------------------
 // Reputation scoring
 // ---------------------------------------------------------------------------
 
-/// Reputation awarded for a successful key launch.
-pub const REPUTATION_KEY_LAUNCH_POINTS: i128 = 100;
 
-/// Reputation awarded for each supply milestone crossed upward.
-pub const REPUTATION_MILESTONE_POINTS: i128 = 25;
 
-/// Reputation awarded for participating in a governance vote.
-pub const REPUTATION_GOVERNANCE_PARTICIPATION_POINTS: i128 = 10;
 
-/// Reputation awarded for each completed trade on the creator's own key.
-pub const REPUTATION_TRADE_POINTS: i128 = 5;
 
-/// Reputation penalty applied when a creator deprecates their own key.
-pub const REPUTATION_DEPRECATION_PENALTY: i128 = 50;
 
-/// Lowest reputation score a creator can hold. Decrements saturate at zero
-/// rather than pushing the score negative, so the scale is a floor-bounded
-/// `i128` rather than a signed balance.
-pub const REPUTATION_MIN_SCORE: i128 = 0;
 
-/// Upper bound on the penalty a single governance violation may apply, so a
-/// misconfigured [`CreatorKeysContract::apply_governance_violation`] call cannot
-/// wipe out a creator's accumulated standing in one transaction.
-pub const MAX_GOVERNANCE_VIOLATION_PENALTY: i128 = 1_000;
 
 // ---------------------------------------------------------------------------
 // Sell tax and buyback pool
 // ---------------------------------------------------------------------------
 
-/// Maximum per-key sell tax in basis points (10%).
-///
-/// Creators configure their own sell tax via
-/// [`CreatorKeysContract::set_sell_tax_bps`] but cannot exceed this ceiling,
-/// which keeps the tax bounded relative to the creator's own payout.
-pub const MAX_SELL_TAX_BPS: u32 = 1_000;
+
+// ---------------------------------------------------------------------------
+// Notice-period key deprecation
+// ---------------------------------------------------------------------------
+
+
 
 // ---------------------------------------------------------------------------
 // Governance quorum escalation
 // ---------------------------------------------------------------------------
 
-/// Default quorum-escalation threshold in basis points (50% of the required
-/// quorum). A proposal whose participation has reached this fraction of its
-/// quorum requirement inside the evaluation window is eligible for an extension.
-pub const DEFAULT_ESCALATION_THRESHOLD_BPS: u32 = 5_000;
 
-/// Default number of ledgers added per quorum-escalation extension (~12 hours
-/// at 5 s per ledger).
-pub const DEFAULT_ESCALATION_EXTENSION_LEDGERS: u32 = 8_640;
 
-/// Default maximum number of times a single proposal may be extended.
-pub const DEFAULT_MAX_ESCALATION_EXTENSIONS: u32 = 3;
 
-/// Floor on the escalation threshold (1% of quorum).
-pub const MIN_ESCALATION_THRESHOLD_BPS: u32 = 100;
 
 /// Ceiling on the escalation threshold (100% of quorum). A threshold of
 /// 10 000 means "extend only once the proposal has fully reached quorum",
 /// which effectively disables the mechanism without turning it off.
 pub const MAX_ESCALATION_THRESHOLD_BPS: u32 = common::BPS_DENOMINATOR;
 
-/// Upper bound on the number of extensions a single proposal may consume,
-/// preventing indefinite postponement of a vote.
-pub const MAX_ESCALATION_EXTENSIONS_BOUND: u32 = 10;
 
-/// Upper bound on a single extension duration in ledgers (~30 days at 5 s
-/// per ledger) so a configured extension cannot stall governance forever.
-pub const MAX_ESCALATION_EXTENSION_LEDGERS: u32 = 518_400;
 
-/// How many ledgers before the deadline a proposal becomes eligible for
-/// escalation evaluation.
-pub const ESCALATION_EVALUATION_WINDOW_LEDGERS: u32 = 1_080;
 
 // --- Staking and stake receipt NFT ---
 
-/// Token name reported by the SEP-41 `name` view for stake receipt NFTs.
-pub const STAKE_NFT_NAME: &str = "Staked Creator Key Receipt";
 
-/// Token symbol reported by the SEP-41 `symbol` view for stake receipt NFTs.
-pub const STAKE_NFT_SYMBOL: &str = "stkKEY";
 
-/// Stake receipt NFTs are indivisible, so the SEP-41 `decimals` view returns `0`.
-pub const STAKE_NFT_DECIMALS: u32 = 0;
 
-/// TTL extension for stake position and stake receipt storage on every mutation.
-pub const STAKE_TTL_LEDGERS: u32 = CREATOR_TTL_LEDGERS;
 
 // --- Dynamic fee tiers ---
 
-/// Ledgers in the rolling volume window. 24h at ~5s per ledger.
-pub const ROLLING_WINDOW_LEDGERS: u32 = 17_280;
 
-/// Width of one volume bucket. 360 ledgers is ~30 minutes, so the 24h window
-/// spans at most `ROLLING_WINDOW_LEDGERS / VOLUME_BUCKET_LEDGERS` (48) buckets.
-pub const VOLUME_BUCKET_LEDGERS: u32 = 360;
 
-/// Maximum number of dynamic fee tiers accepted by `set_fee_tiers`.
-pub const MAX_FEE_TIERS: u32 = 5;
 
 // --- Vault rebalancing ---
 
-/// Maximum number of pool keys tracked by one creator's staking vault.
-pub const MAX_VAULT_KEYS: u32 = 20;
 
-/// Default rebalance drift tolerance in basis points (0.5% of vault value).
-pub const DEFAULT_VAULT_TOLERANCE_BPS: u32 = 50;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[contracttype]
-pub enum CurvePreset {
-    Linear = 0,
-    Quadratic = 1,
-    Flat = 2,
-}
 
-/// Archive partition strategy for retention management.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[contracttype]
-pub enum PartitionStrategy {
-    Daily = 0,
-    Weekly = 1,
-    Monthly = 2,
-    Ledger = 3,
-}
 
-/// Archive retention policy configuration.
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct RetentionPolicy {
-    pub retention_days: u32,
-    pub partition_strategy: PartitionStrategy,
-    pub compression_enabled: bool,
-    pub batch_size: u32,
-}
 
-/// Canonical storage key schema for persistent protocol state.
-///
-/// For quote-related key usage and invariants, see
-/// [`docs/quote-storage-keys.md`](../../docs/quote-storage-keys.md).
-#[derive(Clone, Debug, PartialEq)]
-#[contracttype(export = false)]
-pub enum DataKey {
-    Creator(Address),
-    FeeConfig,
-    KeyPrice,
-    KeyBalance(Address, Address),
-    TreasuryAddress,
-    AdminAddress,
-    ProtocolFeeRecipient,
-    ProtocolFeeRecipientBalance,
-    CreatorFeeBalance(Address),
-    ProtocolStateVersion,
-    Paused,
-    /// Contract upgrade version counter (#884).
-    ContractVersion,
-    /// Ascending supply thresholds that emit `MilestoneCrossed` events (#887).
-    SupplyMilestones,
-    DividendPerKeyAccumulated(Address),
-    HolderDividendCheckpoint(Address, Address),
-    HolderDividendPending(Address, Address),
-    /// (creator, holder) -> unclaimed claim-based dividend balance (issue #857).
-    UnclaimedDividend(Address, Address),
-    LockedAllocation(Address),
-    MaxSupply(Address),
-    CurveSlope,
-    CurvePreset(Address),
-    /// Per-creator royalty configuration (buy/sell fee bps) (PR #795).
-    RoyaltyConfig(Address),
-    /// Per-creator bonding curve exponent override (PR #795).
-    CurveExponent(Address),
-    TreasuryBalance,
-    CoCreator(Address),
-    CoCreatorFeeBalance(Address, Address),
-    Whitelist(Address),
-    StakedBalance(Address, Address), // (creator, holder) -> staked amount
-    MaxKeysPerWallet(Address),
-    ReferralFeeBps,
-    DiscountTiers,
-    CreatorVolume(Address),
-    ApprovedCallers,
-    PriceHistory(Address),
-    /// Absolute live-until ledger the contract last set for the creator key
-    /// via `extend_ttl`. Tracks the TTL extension state so the contract can
-    /// decide whether to emit the TTL-extension event without a TTL read
-    /// (the Soroban SDK does not expose TTL reads to contract code).
-    CreatorTtlLiveUntil(Address),
-    /// Wallet addresses the protocol admin has barred from buying, selling,
-    /// or registering as a creator.
-    Blacklisted(Address),
-    /// Archive retention policy configuration.
-    RetentionPolicy,
-    /// Protocol-wide ledger sequence at (and after) which buys are rejected.
-    /// Absent means no deadline is configured and buys are never time-gated.
-    GlobalDeadlineLedger,
-    MultisigAdmins(Address),
-    PauseProposal(Address, Address),
-    PauseState(Address),
-    VestingSchedule(Address, Address),
-    VestingClaimed(Address, Address),
-    TimelockProposal(u32),
-    TimelockNextId,
-    VoteSnapshot(Address, u32, Address),
-    CircuitBreakerThreshold,
-    ReferralEarnings(Address),
-    WhitelistMap(Address, Address),
-    WhitelistMode(Address),
-    /// Pre-launch auction configuration for a creator's keys.
-    AuctionConfig(Address),
-    /// (creator, snapshot_id) -> `HolderSnapshotMeta` (issue #778).
-    HolderSnapshotMeta(Address, u32),
-    /// (creator, snapshot_id, holder) -> balance at snapshot time (issue #778).
-    HolderSnapshotBalance(Address, u32, Address),
-    /// (creator, snapshot_id, holder) -> staked balance at snapshot time.
-    HolderSnapshotStakedBalance(Address, u32, Address),
-    /// (creator, snapshot_id) -> holder list captured by the snapshot.
-    HolderSnapshotHolders(Address, u32),
-    /// (creator) -> on-chain identity metadata set via `initialise_key` (issue #779).
-    KeyMetadata(Address),
-    /// (creator, holder) -> ledger of the holder's most recent buy (issue #781).
-    LastBuyLedger(Address, Address),
-    /// (creator, holder) -> timestamp of the holder's most recent buy, used by
-    /// the anti-flash-trade sell lockup window (#784).
-    LastBuyTimestamp(Address, Address),
-    /// Lockup duration in seconds for sell lockup enforcement.
-    LockupDurationSecs,
-    /// Protocol-wide flash-loan guard window in ledgers.
-    FlashLoanGuardLedgers,
-    QuorumBps(Address),
-    /// Per-creator holder cap in basis points (max % of supply one wallet may hold).
-    HolderCapBps(Address),
-    /// Protocol fee basis points.
-    ProtocolFeeBps,
-    /// Protocol-wide emergency trading halt flag (#784). When `true`, every
-    /// buy and sell is rejected regardless of per-key pause state.
-    GlobalTradingPaused,
-    GlobalPauseAdmins,
-    GlobalPauseVote(Address),
-    GlobalResumeVote(Address),
-    SelfFrozenBalance(Address, Address),
-    /// Per-creator staking position. Keyed `(creator, holder, stake_id)`.
-    StakePosition(Address, Address, u32),
-    /// Per-creator staking rewards pool and cross-holder staked-key total.
-    StakingRewardsPool(Address),
-    /// Ledger sequence when the first key was bought for a creator.
-    CreatedAtLedger(Address),
-    /// Custom launch penalty basis points for a creator (0 = use default).
-    LaunchPenaltyBps(Address),
-    /// Per-(creator, holder) stake unlock ledger sequence.
-    StakeUnlockLedger(Address, Address),
-    /// Total keys currently staked for a creator across all holders.
-    TotalStaked(Address),
-    /// Per-creator buy cooldown in ledgers. A value of `0` (or absent) means
-    /// no cooldown is configured. Set via `set_buy_cooldown`.
-    BuyCooldown(Address),
-    /// Marks a creator key as deprecated. Value is the fixed `buyback_price_per_key` (i128).
-    DeprecatedKey(Address),
-    /// Escrow balance held on behalf of a deprecated key's creator.
-    /// Funds are paid out to redeeming holders and any remainder is returned on full redemption.
-    DeprecationEscrow(Address),
-    /// Configured early exit penalty bps for key.
-    EarlyExitPenaltyBps(Address),
-    /// Maximum buy quantity per transaction for a creator.
-    MaxBuyQuantity(Address),
-    /// Admin-defined upper bound for a creator's per-wallet holding cap.
-    MaxHoldingBound,
-    /// Registered referrer for a referee wallet.
-    Referrer(Address),
-    /// Set once a referee's first referred trade has paid its referral reward.
-    ReferralSettled(Address),
-    /// Owner-set freeze flag on a `(key_id, wallet)` position.
-    PositionFrozen(Address, Address),
-    /// `true` when a key was registered via `register_key` in auction mode.
-    AuctionPending(Address),
-    /// Age in ledgers after which price snapshots are pruned (`0` = no age limit).
-    PriceRetentionLedgers,
-    /// Address authorised to publish oracle prices.
-    OracleAddress,
-    /// Latest oracle price and the timestamp it was published at.
-    OraclePrice,
-    /// Age in seconds after which the oracle price is flagged stale.
-    OracleStalenessSecs,
-    /// Timelocked admin action keyed by action id.
-    ActionProposal(u32),
-    /// Next sequential timelocked action id.
-    ActionNextId,
-    /// Configured timelock delay in seconds for new actions.
-    TimelockDelaySecs,
-    /// WASM hash staged for the next timelocked upgrade by `propose_upgrade`.
-    PendingUpgradeWasm,
-    /// WASM hash applied by the most recent timelocked upgrade. Retained so the
-    /// previous logic build stays reachable: an incident is reversed by
-    /// proposing a fresh upgrade back to it, never by an ad-hoc setter.
-    LastAppliedWasm,
-    /// WASM hash that was in effect immediately before `LastAppliedWasm`.
-    PreviousWasm,
-    /// `(admin, action_id)` -> multi-sig approval vote for a timelocked upgrade.
-    UpgradeApprovalVote(Address, u32),
-    /// Address of the authorised governance contract that may call `take_snapshot`.
-    GovernanceAddress,
-    /// Snapshot retention window in ledgers; snapshots older than this are pruned.
-    /// `0` means no age-based pruning (the default).
-    SnapshotRetentionLedgers,
-    /// (creator) -> next sequential snapshot id used to track the oldest snapshot for pruning.
-    NextSnapshotId(Address),
-    /// (creator) -> oldest snapshot id still present (used for pruning).
-    OldestSnapshotId(Address),
-    /// (creator, holder) -> keys the holder has deposited in the staking vault.
-    VaultShares(Address, Address),
-    /// creator -> total keys deposited in the staking vault.
-    VaultTotalShares(Address),
-    /// creator -> vault reward accumulator per share (scaled).
-    VaultRewardAcc(Address),
-    /// (creator, holder) -> vault reward accumulator at the last settlement.
-    VaultRewardCheckpoint(Address, Address),
-    /// (creator, holder) -> settled but unclaimed vault rewards.
-    VaultRewardPending(Address, Address),
-    /// (creator, delegator) -> delegate wallet for governance.
-    Delegate(Address, Address),
-    /// Address of the authorised fee router that may call `topup_reward_pool`.
-    FeeRouter,
-    /// Global staker reward pool balance (in stroops).
-    RewardPoolBalance,
-    /// Per-creator bid-ask spread in basis points.
-    SpreadBps(Address),
-    /// Per-creator cumulative trade count (buy + sell).
-    TradeCount(Address),
-    /// Per-creator count of unique wallets that have ever traded.
-    UniqueTraderCount(Address),
-    /// Per-creator per-wallet flag: true if this wallet has ever traded.
-    HasTraded(Address, Address),
 
-    /// (creator) -> accumulated reputation score (`i128`, floored at zero).
-    ReputationScore(Address),
-    /// (creator) -> per-reason contribution breakdown backing the reputation score.
-    ReputationBreakdown(Address),
-    /// (owner, spender, key_id) -> approved transfer allowance in whole keys (`u32`).
-    KeyAllowance(Address, Address, Address),
-    /// (creator) -> per-key sell tax in basis points.
-    SellTaxBps(Address),
-    /// Protocol-wide buyback pool balance in stroops (`i128`).
-    BuybackPoolBalance,
-    /// Address credited with the buyback pool balance.
-    BuybackPoolAddress,
-    /// Protocol-wide poll quorum-escalation configuration.
-    EscalationConfig,
-    // --- Staking and stake-receipt NFT ---
-    /// (creator, owner) -> total keys staked -> `u32`.
-    StakedKeys(Address, Address),
-    /// token id -> backing stake position -> `u64`-keyed receipt record.
-    StakeNft(u64),
-    /// (creator, stake_id, owner) -> token id -> `u64`.
-    StakeNftId(Address, u32, Address),
-    /// Next token id for a stake receipt mint -> `u64`.
-    NextStakeNftId,
-    /// Total minted stake receipts in existence -> `i128`.
-    StakeNftTotalSupply,
-    /// (creator, owner) -> stake receipt balance -> `u32`.
-    StakeNftHolderCount(Address),
-    /// (owner, spender) -> SEP-41 allowance record.
-    StakeNftAllowance(Address, Address),
-    /// (burner, token id) -> burn marker -> `bool`.
-    StakeNftBurned(Address, u64),
-    // --- Vault rebalancing ---
-    /// creator -> normalized target weights.
-    VaultTargetWeights(Address),
-    /// creator -> current vault allocations.
-    VaultAllocations(Address),
-    /// (creator, key) -> latest reference price -> `i128`.
-    VaultKeyPrice(Address, Address),
-    /// creator -> rebalance drift tolerance in bps -> `u32`.
-    VaultToleranceBps(Address),
-    // --- Dynamic fee tiers ---
-    /// Protocol-wide dynamic fee tier table.
-    FeeTiers,
-    /// Rolling volume buckets, oldest first.
-    FeeVolumeBuckets,
-    /// Index of the active tier in `FeeTiers`.
-    ActiveFeeTierIndex,
-    // --- Bonding curve reset ---
-    /// (creator) -> per-creator curve slope override -> `i128`.
-    CreatorCurveSlope(Address),
-    /// (creator) -> number of completed curve resets -> `u32`.
-    CurveResetCount(Address),
-    /// (creator) -> minimum key balance a wallet must hold to subscribe for
-    /// gated access (Issue #953). Absent means access gating is not configured
-    /// for that creator and `subscribe` rejects.
-    MinHoldForAccess(Address),
-    /// (creator) -> permanent whitelist disabled marker (Issue #998).
-    WhitelistPermanentlyDisabled(Address),
-}
 
-#[derive(Clone, Debug, PartialEq)]
-#[contracttype]
-pub struct ReinvestResult {
-    pub keys_bought: u32,
-    pub remainder_returned: i128,
-}
 
-/// Internal staking account keys that are not part of the public data-key ABI.
-///
-/// Used to keep [`DataKey`] within Soroban's 50-variant `#[contracttype]` cap;
-/// `NextStakeId` is keyed per `(creator, holder)` pair.
-#[derive(Clone, Debug, PartialEq)]
-#[contracttype]
-pub enum StakingKey {
-    /// Next sequential stake id for a `(creator, holder)` pair -> `u32`.
-    NextStakeId(Address, Address),
-}
 
-/// Storage keys for key ratings, bundle offerings, performance bonds and atomic
-/// swaps.
-///
-/// Kept separate from [`DataKey`] to stay within Soroban's 50-variant
-/// `#[contracttype]` cap.
-#[derive(Clone, Debug, PartialEq)]
-#[contracttype]
-pub enum FeatureKey {
-    // --- Key ratings ---
-    /// (creator) -> aggregate `KeyRatingAggregate` struct.
-    KeyRatingAggregate(Address),
-    /// (creator, rater) -> individual score submitted by `rater` -> `u32`.
-    HolderKeyRating(Address, Address),
-    // --- Bundle offerings ---
-    /// (bundle_id) -> `KeyBundle` struct.
-    KeyBundle(u64),
-    /// Next sequential bundle id -> `u64`.
-    NextBundleId,
-    // --- Performance bonds ---
-    /// (creator) -> locked performance bond amount in stroops -> `i128`.
-    PerformanceBond(Address),
-    /// Protocol-wide minimum performance bond amount configured by admin -> `i128`.
-    MinPerformanceBond,
-}
 
-/// Storage keys for the cycle-based protocol revenue distribution (#877).
-///
-/// Kept separate from [`DataKey`] to stay within Soroban's 50-variant cap.
-#[derive(Clone, Debug, PartialEq)]
-#[contracttype]
-pub enum RevenueKey {
-    /// Admin-configured cycle length in ledgers -> `u32`.
-    CycleLength,
-    /// creator -> undistributed pool balance (`i128`).
-    Pool(Address),
-    /// creator -> number of cycles distributed so far (`u32`).
-    CycleCount(Address),
-    /// creator -> ledger sequence of the last distribution (`u32`).
-    LastDistribution(Address),
-    /// (creator, cycle) -> pool balance snapshotted for that cycle (`i128`).
-    CyclePool(Address, u32),
-    /// (creator, cycle, holder) -> allocated share (`i128`).
-    CycleShare(Address, u32, Address),
-    /// (creator, cycle, holder) -> `true` once the share has been claimed.
-    CycleClaimed(Address, u32, Address),
-}
 
-/// Storage keys for the per-creator holder leaderboard (issue #924).
-///
-/// Kept separate from [`DataKey`] to follow the same convention as
-/// [`RevenueKey`] and [`StakingKey`]: new feature keys live in their own
-/// `#[contracttype]` enum instead of growing the main key enum.
-#[derive(Clone, Debug, PartialEq)]
-#[contracttype]
-pub enum LeaderboardKey {
-    /// (creator, ledger) -> `LeaderboardSnapshot`.
-    Snapshot(Address, u32),
-    /// creator -> ascending `Vec<u32>` of recorded snapshot ledgers.
-    ///
-    /// Snapshots are keyed by ledger sequence, which is not an ordinal id, so
-    /// the contract cannot walk ids to find what to prune. This index is the
-    /// only way to enumerate which ledgers hold a snapshot for a creator.
-    SnapshotIndex(Address),
-    /// Protocol-wide leaderboard configuration -> `LeaderboardConfig`.
-    Config,
-}
 
-/// One ranked holder inside a [`LeaderboardSnapshot`].
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct LeaderboardEntry {
-    /// 1-based rank; `1` is the largest balance in the snapshot.
-    pub rank: u32,
-    /// Holder the balance belongs to.
-    pub holder: Address,
-    /// Key balance held at the snapshot ledger.
-    pub balance: u32,
-}
 
-/// A ranked top-N holder snapshot for one creator at one ledger (issue #924).
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct LeaderboardSnapshot {
-    /// Creator whose key balances were ranked.
-    pub creator: Address,
-    /// Ledger sequence the snapshot was taken at; also its storage key.
-    pub ledger: u32,
-    /// Leaderboard size `N` that was in effect when the snapshot was taken.
-    pub top_n: u32,
-    /// Candidate wallets holding at least one key at snapshot time.
-    pub total_candidates: u32,
-    /// Ranked holders, largest balance first, truncated to `top_n`.
-    pub entries: Vec<LeaderboardEntry>,
-}
 
-/// Protocol-wide leaderboard configuration (issue #924).
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct LeaderboardConfig {
-    /// Number of holders recorded per snapshot.
-    pub top_n: u32,
-    /// Age in ledgers after which a snapshot is pruned
-    /// (`0` disables age-based pruning).
-    pub retention_ledgers: u32,
-}
 
-/// Configuration for a creator's fixed-price pre-launch auction phase.
-#[derive(Clone, Debug, PartialEq)]
-#[contracttype]
-pub struct AuctionConfig {
-    pub auction_price: i128,
-    pub auction_supply: u32,
-    pub auction_sold: u32,
-}
 
-/// Time-locked key allocation for creator self-vesting.
-///
-/// When a creator registers, they may optionally lock a portion of keys
-/// that cannot be claimed until a specified ledger height is reached.
-#[derive(Clone, Debug, PartialEq)]
-#[contracttype]
-pub struct LockedAllocation {
-    pub amount: u32,
-    pub unlock_ledger: u32,
-    pub claimed: bool,
-}
 
-/// A single locked staking position held by a holder.
-#[derive(Clone, Debug, PartialEq)]
-#[contracttype]
-pub struct StakePosition {
-    /// Sequential id scoped to the `(creator, holder)` pair.
-    pub stake_id: u32,
-    /// Number of keys locked in this position.
-    pub amount: u32,
-    /// Ledger sequence at which the position matures and can be claimed.
-    pub unlock_ledger: u32,
-}
 
-/// Per-creator staking rewards accounting.
-#[derive(Clone, Debug, PartialEq)]
-#[contracttype]
-pub struct StakingRewardsState {
-    /// Accumulated reward pool, funded from a share of protocol trade fees.
-    pub pool: i128,
-    /// Total keys currently staked for the creator across all holders.
-    pub total_staked: u32,
-}
 
-/// Result of [`CreatorKeysContract::early_unstake`].
-#[derive(Clone, Debug, PartialEq)]
-#[contracttype]
-pub struct StakeExit {
-    /// Id of the closed position.
-    pub stake_id: u32,
-    /// Keys released back to the holder's liquid balance.
-    pub amount: u32,
-    /// Pro-rata reward entitlement removed from the pool.
-    pub forgone_reward: i128,
-    /// Penalty retained in the pool (added back after the forgone reward is removed).
-    pub penalty: i128,
-}
 
-/// Result of [`CreatorKeysContract::claim_stake_reward`].
-#[derive(Clone, Debug, PartialEq)]
-#[contracttype]
-pub struct StakeRewardClaim {
-    /// Id of the closed position.
-    pub stake_id: u32,
-    /// Keys released back to the holder's liquid balance.
-    pub amount: u32,
-    /// Reward paid out to the staker from the pool.
-    pub reward: i128,
-}
 
-/// Optional immutable collaborator split configured at creator registration.
-///
-/// `share_bps` is the co-creator's share of the creator fee, not of the full
-/// trade price. It must be in the inclusive range `1..=9999`.
-#[derive(Clone, Debug, PartialEq)]
-#[contracttype]
-pub struct CoCreatorConfig {
-    pub address: Address,
-    pub share_bps: u32,
-}
 
-/// Metadata for a completed holder snapshot (issue #778).
-#[derive(Clone, Debug, PartialEq)]
-#[contracttype]
-pub struct HolderSnapshotMeta {
-    pub snapshot_ledger: u32,
-    pub total_holders: u32,
-}
 
-/// Maximum number of holder addresses accepted per `take_snapshot` call.
-///
-/// Soroban contract storage cannot be enumerated on-chain (there is no
-/// "iterate all keys with this prefix"), so unlike the issue's literal
-/// wording, `take_snapshot` takes the holder list as a caller-supplied
-/// argument (sourced off-chain, e.g. from an indexer) rather than iterating
-/// a registry internally. This cap bounds the batch the same way
-/// [`MAX_AIRDROP_RECIPIENTS`] already bounds `airdrop_keys` — without it, a
-/// popular key's full holder set could exceed the per-transaction
-/// instruction budget in one call. A key with more holders than this needs
-/// its indexer-supplied list paginated by the caller across a fresh
-/// `snapshot_id` per page — `take_snapshot` itself is a one-shot operation
-/// per `snapshot_id` (a second call with the same id fails with
-/// [`ContractError::SnapshotAlreadyExists`], per the acceptance criteria).
-pub const MAX_SNAPSHOT_HOLDERS: u32 = 100;
 
-/// Required creator identity fields for registration.
-///
-/// Grouping these fields keeps the public contract entrypoint under Clippy's
-/// argument-count threshold without changing validation or storage behavior for
-/// any registration option.
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct RegisterCreatorParams {
-    pub creator: Address,
-    pub handle: String,
-}
 
-/// Vesting schedule for linear key release over a fixed period.
-#[derive(Clone, Debug, PartialEq)]
-#[contracttype]
-pub struct VestingSchedule {
-    pub beneficiary: Address,
-    pub total_keys: u32,
-    pub start_ledger: u32,
-    pub vesting_period_ledgers: u32,
-    pub claimed_keys: u32,
-}
 
-/// Supported timelock change types.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[contracttype]
-pub enum TimelockChangeType {
-    Fee = 0,
-    CurveExponent = 1,
-    Treasury = 2,
-    /// Swap the contract's logic to a new WASM build.
-    ///
-    /// The 32-byte WASM hash travels in [`TimelockAction::payload`]. Requires
-    /// 2-of-N multi-sig approval on top of the timelock delay before it applies.
-    ///
-    /// This is the only change type whose payload is acted on; see
-    /// [`execute_action`](crate::CreatorKeysContract::execute_action).
-    Upgrade = 3,
-}
 
-/// A timelocked config change proposal.
-#[derive(Clone, Debug, PartialEq)]
-#[contracttype]
-pub struct TimelockProposal {
-    pub change_type: TimelockChangeType,
-    pub payload: soroban_sdk::Bytes,
-    pub proposer: Address,
-    pub proposed_at: u32,
-    pub execution_not_before: u32,
-    pub executed: bool,
-    pub cancelled: bool,
-}
 
-/// Latest price published by the authorised oracle address.
-#[derive(Clone, Debug, PartialEq)]
-#[contracttype]
-pub struct OraclePrice {
-    pub price: i128,
-    /// Ledger timestamp (seconds) at which the price was published.
-    pub updated_at: u64,
-}
 
-/// Oracle price together with its staleness state, returned by `get_oracle_price`.
-#[derive(Clone, Debug, PartialEq)]
-#[contracttype]
-pub struct OraclePriceView {
-    pub price: i128,
-    pub updated_at: u64,
-    /// `true` when the price is older than the configured staleness threshold.
-    pub is_stale: bool,
-}
 
-/// A timelocked admin action awaiting its execution timestamp.
-#[derive(Clone, Debug, PartialEq)]
-#[contracttype]
-pub struct TimelockAction {
-    pub change_type: TimelockChangeType,
-    pub payload: soroban_sdk::Bytes,
-    pub proposer: Address,
-    pub proposed_at: u64,
-    /// Earliest ledger timestamp (seconds) at which the action may execute.
-    pub execution_not_before: u64,
-    pub executed: bool,
-    pub cancelled: bool,
-}
 
-/// Multisig admin configuration for pause proposals.
-#[derive(Clone, Debug, PartialEq)]
-#[contracttype]
-pub struct MultisigAdmins {
-    pub admins: Vec<Address>,
-}
 
-/// A pause proposal initiated by one admin, awaiting a second approval.
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct PauseProposal {
-    pub proposer: Address,
-    pub approved: bool,
-}
 
-/// Live pause state for a key's trading.
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct PauseState {
-    pub trading_paused: bool,
-    pub pause_expires_at: u32,
-}
 
-/// Single discount tier definition.
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct DiscountTier {
-    /// Volume threshold in stroops; creator must reach or exceed this cumulative volume.
-    pub threshold: i128,
-    /// Protocol fee basis points applied when threshold is met.
-    pub protocol_bps: u32,
-}
 
-/// Optional whitelist window configured at creator registration.
-#[derive(Clone, Debug, PartialEq)]
-#[contracttype]
-pub struct WhitelistConfig {
-    pub addresses: Vec<Address>,
-    pub window_ledgers: u32,
-}
 
-/// Read-only status for a creator's whitelist window.
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct WhitelistStatus {
-    pub active: bool,
-    pub expires_at_ledger: u32,
-    pub remaining_ledgers: u32,
-}
 
-/// A single price observation recorded for a creator, used to compute TWAP.
-///
-/// `ledger` is the Soroban ledger sequence number at which the observation was
-/// recorded and `price` is the bonding-curve price observed at that ledger.
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct PriceObservation {
-    pub ledger: u32,
-    pub price: i128,
-}
 
-/// Creator royalty configuration for buy and sell fees.
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct RoyaltyConfig {
-    pub buy_fee_bps: u32,
-    pub sell_fee_bps: u32,
-}
 
-/// Result of a single order in a batch buy.
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct BatchBuyOrderResult {
-    pub creator: Address,
-    pub quantity: u32,
-    pub price_paid: i128,
-}
 
-/// Result of a single order in a batch sell.
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct BatchSellOrderResult {
-    pub key_id: Address,
-    pub quantity: u32,
-    pub proceeds: i128,
-}
 
-#[derive(Clone, Debug, PartialEq)]
-#[contracttype]
-pub struct CreatorProfile {
-    pub creator: Address,
-    pub handle: String,
-    pub supply: u32,
-    pub holder_count: u32,
-    pub fee_recipient: Address,
-    /// Ledger sequence number captured at registration time via `env.ledger().sequence()`.
-    ///
-    /// Stored as the last field so existing serialised profiles written before this
-    /// field was added deserialise correctly — the Soroban persistent storage layer
-    /// reads structs by field index, so appending is the only safe extension pattern.
-    pub registered_at: u32,
-}
 
-#[derive(Clone, Debug, PartialEq)]
-#[contracttype]
-pub struct ClaimResult {
-    pub creator: Address,
-    pub amount_claimed: i128,
-}
 
-/// Metadata associated with a creator key. Name and symbol are immutable after
-/// initialization; description and image CID can be changed by the creator.
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct KeyMetadata {
-    pub name: String,
-    pub symbol: String,
-    pub description: String,
-    pub image_cid: String,
-}
 
-/// One recipient of a creator key airdrop: the wallet to credit and how many
-/// keys it receives.
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct AirdropEntry {
-    pub address: Address,
-    pub amount: u32,
-}
 
-/// Result of a successful [`CreatorKeysContract::airdrop_keys`] call.
-///
-/// `total_cost` is the full amount charged to the creator: the bonding curve
-/// cost for every minted key plus the protocol fee on that cost.
-/// `skipped_count` is the number of recipients skipped due to per-wallet cap.
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct AirdropSummary {
-    pub total_keys: u32,
-    pub total_cost: i128,
-    pub recipient_count: u32,
-    pub skipped_count: u32,
-}
 
-fn validate_whitelist_config(config: &WhitelistConfig) -> Result<(), ContractError> {
-    if config.addresses.len() > MAX_WHITELIST_SIZE {
-        return Err(ContractError::WhitelistTooLarge);
-    }
-    Ok(())
-}
 
-fn read_whitelist_config(env: &Env, creator: &Address) -> Option<WhitelistConfig> {
-    env.storage()
-        .persistent()
-        .get::<DataKey, WhitelistConfig>(&constants::storage::whitelist(creator))
-}
 
-fn whitelist_status(env: &Env, profile: &CreatorProfile) -> WhitelistStatus {
-    let Some(config) = read_whitelist_config(env, &profile.creator) else {
-        return WhitelistStatus {
-            active: false,
-            expires_at_ledger: 0,
-            remaining_ledgers: 0,
-        };
-    };
-    let expires_at_ledger = profile.registered_at.saturating_add(config.window_ledgers);
-    let current_ledger = env.ledger().sequence();
-    let remaining_ledgers = expires_at_ledger.saturating_sub(current_ledger);
-    WhitelistStatus {
-        active: remaining_ledgers > 0,
-        expires_at_ledger,
-        remaining_ledgers,
-    }
-}
 
-pub fn is_whitelist_permanently_disabled(env: &Env, key_id: &Address) -> bool {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::whitelist_permanently_disabled(key_id))
-        .unwrap_or(false)
-}
 
-pub fn is_wallet_whitelisted(env: &Env, key_id: &Address, wallet: &Address) -> bool {
-    let entry_key = constants::storage::whitelist_entry(key_id, wallet);
-    if let Some(is_approved) = env.storage().persistent().get::<DataKey, bool>(&entry_key) {
-        return is_approved;
-    }
-    if let Some(config) = read_whitelist_config(env, key_id) {
-        for address in config.addresses.iter() {
-            if address == *wallet {
-                return true;
-            }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// =========================================================================
+// #973 â€” Key deprecation and successor designation
+// =========================================================================
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/// Maps a [`TradeLimitError`] onto the primary [`ContractError`] surface so the
+/// per-key trade-limit flow can return through `swap`'s `Result<i128,
+/// ContractError>` signature while keeping its own dedicated error enum.
+impl From<TradeLimitError> for ContractError {
+    fn from(e: TradeLimitError) -> Self {
+        match e {
+            TradeLimitError::TradeLimitExceeded => ContractError::QuantityExceedsLimit,
+            TradeLimitError::LimitTooHigh => ContractError::LimitTooHigh,
+            TradeLimitError::Unauthorized => ContractError::Unauthorized,
         }
     }
-    false
 }
 
-fn assert_whitelist_allows_buy(
-    env: &Env,
-    profile: &CreatorProfile,
-    buyer: &Address,
-) -> Result<(), ContractError> {
-    if is_whitelist_permanently_disabled(env, &profile.creator) {
-        return Ok(());
-    }
 
-    let mode_key = constants::storage::whitelist_mode(&profile.creator);
-    let is_mode_on: bool = env.storage().persistent().get(&mode_key).unwrap_or(false);
-    if is_mode_on {
-        if !is_wallet_whitelisted(env, &profile.creator, buyer) {
-            return Err(ContractError::NotWhitelisted);
-        }
-        return Ok(());
-    }
 
-    let status = whitelist_status(env, profile);
-    if !status.active {
-        return Ok(());
-    }
-    let Some(config) = read_whitelist_config(env, &profile.creator) else {
-        return Ok(());
-    };
-    for address in config.addresses.iter() {
-        if address == *buyer {
-            return Ok(());
-        }
-    }
-    Err(ContractError::WhitelistOnly)
-}
 
-/// Reads a creator profile from storage, returning `None` for unregistered creators.
-///
-/// Use this helper wherever repeated creator read logic is needed to keep
-/// missing-creator behavior consistent across the contract.
-pub fn read_creator_profile(env: &Env, creator: &Address) -> Option<CreatorProfile> {
-    let key = constants::storage::creator(creator);
-    env.storage()
-        .persistent()
-        .get::<DataKey, CreatorProfile>(&key)
-}
 
-/// Reads a registered creator profile, returning an error when the creator is missing.
-///
-/// Use this helper for methods that require an existing creator and should return
-/// a structured contract error instead of a default value.
-pub fn read_registered_creator_profile(
-    env: &Env,
-    creator: &Address,
-) -> Result<CreatorProfile, ContractError> {
-    read_creator_profile(env, creator).ok_or(ContractError::NotRegistered)
-}
 
-/// Reads the key balance (supply) for a creator, returning `0` for unregistered creators.
-///
-/// Use this helper wherever repeated key balance read logic is needed to keep
-/// missing-balance behavior consistent across the contract.
-pub fn read_key_balance(env: &Env, creator: &Address) -> u32 {
-    read_creator_supply(env, creator)
-}
 
-fn read_self_frozen_balance(env: &Env, key_id: &Address, wallet: &Address) -> u32 {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::self_frozen_balance(key_id, wallet))
-        .unwrap_or(0)
-}
 
-fn available_holder_balance(env: &Env, key_id: &Address, wallet: &Address) -> u32 {
-    let total = env
-        .storage()
-        .persistent()
-        .get(&constants::storage::holder_balance_key(key_id, wallet))
-        .unwrap_or(0u32);
-    let staked = env
-        .storage()
-        .persistent()
-        .get(&constants::storage::staked_balance(key_id, wallet))
-        .unwrap_or(0u32);
-    total
-        .saturating_sub(staked)
-        .saturating_sub(read_self_frozen_balance(env, key_id, wallet))
-}
 
-/// Reads a creator's current key supply from persistent storage.
-///
-/// Returns `0` if the creator has not been registered (no supply record exists).
-/// Centralises the supply read so the storage key format is defined once.
-pub fn read_creator_supply(env: &Env, creator_id: &Address) -> u32 {
-    read_creator_profile(env, creator_id)
-        .map(|p| p.supply)
-        .unwrap_or(0)
-}
 
-/// Writes an updated key supply back to persistent storage for a creator.
-///
-/// Reads the existing creator profile from storage, updates the `supply` field,
-/// and persists the result under the standard creator storage key. This
-/// centralises the write path so that buy, sell, and buyback all share the
-/// same key-construction logic instead of building it inline.
-///
-/// # Panics
-///
-/// Panics if the creator profile does not exist in storage. Callers must
-/// verify creator registration (e.g. via [`read_registered_creator_profile`])
-/// before invoking this helper.
-pub fn write_creator_supply(env: &Env, creator_id: &Address, supply: u32) {
-    let key = constants::storage::creator(creator_id);
-    let mut profile: CreatorProfile = env
-        .storage()
-        .persistent()
-        .get(&key)
-        .expect("write_creator_supply: creator profile not found");
-    profile.supply = supply;
-    env.storage().persistent().set(&key, &profile);
-}
 
-/// Reads an empty string for use as a default in read-only view methods.
-///
-/// Use this helper wherever an empty string is needed to maintain consistency
-/// and reduce duplication of string allocation logic.
-pub fn read_none_string(env: &Env) -> String {
-    String::from_str(env, "")
-}
 
-/// Reads the handle for a creator, returning an empty string for unregistered creators.
-///
-/// Use this helper wherever repeated handle read logic is needed to maintain
-/// missing-handle behavior consistency across the contract.
-pub fn read_creator_handle(env: &Env, creator: &Address) -> String {
-    read_creator_profile(env, creator)
-        .map(|p| p.handle)
-        .unwrap_or_else(|| read_none_string(env))
-}
 
-/// Reads accrued creator fee balance for a creator, returning `0` when none is stored.
-pub fn read_creator_fee_recipient_balance(env: &Env, creator: &Address) -> i128 {
-    let key = constants::storage::creator_fee_balance(creator);
-    env.storage().persistent().get(&key).unwrap_or(0)
-}
 
-/// Reads the fee recipient address for a creator from their profile.
-///
-/// Returns `None` when the creator has not been registered (no profile exists).
-/// Returns `Some(recipient)` when the creator is registered, defaulting to the
-/// creator's own address if the profile was created without an explicit recipient.
-pub fn read_creator_fee_recipient(env: &Env, creator: &Address) -> Option<Address> {
-    read_creator_profile(env, creator).map(|p| p.fee_recipient)
-}
 
-/// Updates the fee recipient address stored in a creator's profile.
-///
-/// # Panics
-///
-/// Panics if the creator profile does not exist in storage. Callers must
-/// verify creator registration before invoking this helper.
-pub fn write_creator_fee_recipient(env: &Env, creator: &Address, recipient: &Address) {
-    let key = constants::storage::creator(creator);
-    let mut profile: CreatorProfile = env
-        .storage()
-        .persistent()
-        .get(&key)
-        .expect("write_creator_fee_recipient: creator profile not found");
-    profile.fee_recipient = recipient.clone();
-    env.storage().persistent().set(&key, &profile);
-}
 
-/// Credits `amount` to the creator fee recipient balance for `creator`.
-fn credit_creator_fee_recipient_balance(
-    env: &Env,
-    creator: &Address,
-    amount: i128,
-) -> Result<(), ContractError> {
-    if amount <= 0 {
-        return Ok(());
-    }
-    let key = constants::storage::creator_fee_balance(creator);
-    let current = read_creator_fee_recipient_balance(env, creator);
-    let updated = current.checked_add(amount).ok_or(ContractError::Overflow)?;
-    env.storage().persistent().set(&key, &updated);
-    extend_key_ttl_to_full_window(env, &key);
-    Ok(())
-}
 
-/// Credits `amount` to the creator fee balance for `creator`.
-fn credit_creator_fee_balance(
-    env: &Env,
-    creator: &Address,
-    amount: i128,
-) -> Result<(), ContractError> {
-    credit_creator_fee_recipient_balance(env, creator, amount)
-}
 
-fn read_co_creator_config(env: &Env, creator: &Address) -> Option<CoCreatorConfig> {
-    let key = constants::storage::co_creator(creator);
-    env.storage()
-        .persistent()
-        .get::<DataKey, CoCreatorConfig>(&key)
-}
 
-fn validate_co_creator_config(env: &Env, config: &CoCreatorConfig) -> Result<(), ContractError> {
-    validate_non_zero_address(env, &config.address)?;
-    if !(1..fee::BPS_MAX).contains(&config.share_bps) {
-        return Err(ContractError::InvalidCoCreatorShare);
-    }
-    Ok(())
-}
 
-/// Reads accrued fee balance for a creator's configured co-creator.
-pub fn read_co_creator_fee_balance(env: &Env, creator: &Address, co_creator: &Address) -> i128 {
-    let key = constants::storage::co_creator_fee_balance(creator, co_creator);
-    env.storage().persistent().get(&key).unwrap_or(0)
-}
 
-/// Reads the aggregate number of keys a holder has staked for a creator.
-///
-/// Returns `0` when the holder has no staking positions. The value is a stored
-/// aggregate rather than a sum over positions because Soroban persistent storage
-/// cannot be range-iterated.
-pub fn read_staked_keys(env: &Env, creator: &Address, holder: &Address) -> u32 {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::staked_keys(creator, holder))
-        .unwrap_or(0)
-}
 
-/// Writes the aggregate staked-key count for a `(creator, holder)` pair.
-pub fn write_staked_keys(env: &Env, creator: &Address, holder: &Address, amount: u32) {
-    env.storage()
-        .persistent()
-        .set(&constants::storage::staked_keys(creator, holder), &amount);
-}
 
-/// Reads the total number of keys a holder is entitled to for a creator.
-///
-/// Entitlement is the liquid [`DataKey::KeyBalance`] plus the [`DataKey::StakedKeys`]
-/// aggregate. Staked keys remain in `profile.supply` and therefore keep earning
-/// creator dividends, so all dividend math must use this value rather than the
-/// liquid balance alone.
-pub fn read_entitled_keys(env: &Env, creator: &Address, holder: &Address) -> u32 {
-    let liquid: u32 = env
-        .storage()
-        .persistent()
-        .get(&constants::storage::holder_balance_key(creator, holder))
-        .unwrap_or(0);
-    liquid.saturating_add(read_staked_keys(env, creator, holder))
-}
 
-fn credit_co_creator_fee_balance(
-    env: &Env,
-    creator: &Address,
-    co_creator: &Address,
-    amount: i128,
-) -> Result<(), ContractError> {
-    if amount <= 0 {
-        return Ok(());
-    }
-    let key = constants::storage::co_creator_fee_balance(creator, co_creator);
-    let current = read_co_creator_fee_balance(env, creator, co_creator);
-    let updated = current.checked_add(amount).ok_or(ContractError::Overflow)?;
-    env.storage().persistent().set(&key, &updated);
-    extend_key_ttl_to_full_window(env, &key);
-    Ok(())
-}
 
-fn credit_creator_fee(env: &Env, creator: &Address, amount: i128) -> Result<(), ContractError> {
-    if amount <= 0 {
-        return Ok(());
-    }
 
-    let Some(config) = read_co_creator_config(env, creator) else {
-        return credit_creator_fee_recipient_balance(env, creator, amount);
-    };
 
-    let co_creator = config.address;
-    let (creator_recipient_amount, co_creator_amount) =
-        fee::checked_split_bps_amount(amount, config.share_bps).ok_or(ContractError::Overflow)?;
-    credit_creator_fee_recipient_balance(env, creator, creator_recipient_amount)?;
-    credit_co_creator_fee_balance(env, creator, &co_creator, co_creator_amount)?;
 
-    if co_creator_amount > 0 {
-        env.events().publish(
-            events::co_creator_fee_earned_topics(creator, &co_creator),
-            events::CoCreatorFeeEarned {
-                creator_id: creator.clone(),
-                co_creator,
-                amount: co_creator_amount,
-                ledger: env.ledger().sequence(),
-            },
-        );
-    }
 
-    Ok(())
-}
 
-fn is_valid_handle_byte(byte: u8) -> bool {
-    byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_'
-}
 
-/// Reads creator key metadata from persistent storage.
-///
-/// Returns `None` when no metadata has been initialised for the creator.
-pub fn read_creator_metadata(env: &Env, creator: &Address) -> Option<KeyMetadata> {
-    use soroban_sdk::symbol_short;
-    let key = (symbol_short!("md"), creator.clone());
-    let metadata = env.storage().persistent().get(&key);
-    if metadata.is_some() {
-        extend_key_ttl_to_full_window(env, &key);
-    }
-    metadata
-}
 
-/// Validates the byte-length of a metadata string field.
-///
-/// Returns `error` when `value.len()` exceeds `max_len`.
-fn assert_metadata_field_length(
-    value: &String,
-    max_len: u32,
-    error: ContractError,
-) -> Result<(), ContractError> {
-    if value.len() > max_len {
-        return Err(error);
-    }
-    Ok(())
-}
 
-/// Validates a complete [`KeyMetadata`] payload.
-///
-/// Rejects empty `name` and `symbol`, and enforces per-field byte-length limits.
-fn validate_key_metadata(metadata: &KeyMetadata) -> Result<(), ContractError> {
-    if metadata.name.is_empty() || metadata.symbol.is_empty() {
-        return Err(ContractError::DisplayNameEmpty);
-    }
-    assert_metadata_field_length(
-        &metadata.name,
-        METADATA_NAME_MAX_LEN,
-        ContractError::NameTooLong,
-    )?;
-    assert_metadata_field_length(
-        &metadata.symbol,
-        METADATA_SYMBOL_MAX_LEN,
-        ContractError::NameTooLong,
-    )?;
-    assert_metadata_field_length(
-        &metadata.description,
-        METADATA_DESCRIPTION_MAX_LEN,
-        ContractError::BioTooLong,
-    )?;
-    assert_metadata_field_length(
-        &metadata.image_cid,
-        METADATA_IMAGE_CID_MAX_LEN,
-        ContractError::BioTooLong,
-    )?;
-    Ok(())
-}
 
-/// Writes creator key metadata to persistent storage.
-fn write_creator_metadata(env: &Env, creator: &Address, metadata: &KeyMetadata) {
-    use soroban_sdk::symbol_short;
-    let key = (symbol_short!("md"), creator.clone());
-    env.storage().persistent().set(&key, metadata);
-    extend_key_ttl_to_full_window(env, &key);
-}
 
-/// Validates a creator's display handle.
-///
-/// A blank handle — empty, or nothing but ASCII whitespace — is reported as
-/// [`ContractError::DisplayNameEmpty`] ahead of the length and character rules,
-/// so a caller that simply omitted the field gets that back rather than the
-/// generic "too short". The over-length check runs first because the handle
-/// bytes are read into a fixed `HANDLE_LEN_MAX` buffer.
-fn validate_creator_handle(handle: &String) -> Result<(), ContractError> {
-    let len = handle.len();
-    if len > HANDLE_LEN_MAX {
-        return Err(ContractError::HandleTooLong);
-    }
 
-    let mut bytes = [0u8; HANDLE_LEN_MAX as usize];
-    handle.copy_into_slice(&mut bytes[..len as usize]);
-    let handle_bytes = &bytes[..len as usize];
 
-    // An empty slice satisfies `all`, so this covers the empty-string case too.
-    if handle_bytes.iter().all(|byte| byte.is_ascii_whitespace()) {
-        return Err(ContractError::DisplayNameEmpty);
-    }
-    if len < HANDLE_LEN_MIN {
-        return Err(ContractError::HandleTooShort);
-    }
-    if handle_bytes.iter().any(|byte| !is_valid_handle_byte(*byte)) {
-        return Err(ContractError::InvalidHandleCharacter);
-    }
 
-    Ok(())
-}
 
-fn is_paused(env: &Env) -> bool {
-    env.storage()
-        .persistent()
-        .get::<DataKey, bool>(&constants::storage::PAUSED)
-        .unwrap_or(false)
-}
 
-/// Emits one `MilestoneCrossed` event per configured supply milestone crossed
-/// when a trade moves supply from `old_supply` to `new_supply` (#887).
-fn emit_milestone_crossings(
-    env: &Env,
-    creator: &Address,
-    old_supply: u32,
-    new_supply: u32,
-) -> Result<(), ContractError> {
-    let milestones: Vec<u32> = env
-        .storage()
-        .persistent()
-        .get(&constants::storage::SUPPLY_MILESTONES)
-        .unwrap_or(Vec::new(env));
-    let up = new_supply > old_supply;
-    let count = milestones.len();
-    for i in 0..count {
-        // Emit in the order the supply travels: ascending on buys, descending on sells.
-        let idx = if up { i } else { count - 1 - i };
-        let milestone = milestones.get(idx).ok_or(ContractError::Overflow)?;
-        let crossed = if up {
-            old_supply < milestone && milestone <= new_supply
-        } else {
-            new_supply < milestone && milestone <= old_supply
-        };
-        if crossed {
-            env.events().publish(
-                events::milestone_crossed_topics(creator),
-                events::MilestoneCrossedEvent {
-                    key_id: creator.clone(),
-                    tier: idx + 1,
-                    direction: if up {
-                        events::MILESTONE_DIRECTION_UP
-                    } else {
-                        events::MILESTONE_DIRECTION_DOWN
-                    },
-                    supply: new_supply,
-                },
-            );
-            // Only upward crossings are a positive signal; a sell that drops
-            // supply back below a tier must not earn reputation for it.
-            if up {
-                accrue_reputation_on_milestone(env, creator)?;
-            }
-        }
-    }
-    Ok(())
-}
 
-pub(crate) fn assert_not_paused(env: &Env) -> Result<(), ContractError> {
-    if is_paused(env) {
-        return Err(ContractError::ProtocolPaused);
-    }
-    Ok(())
-}
 
-/// Number of distinct admin approvals required to toggle the global pause (#784).
-const GLOBAL_PAUSE_THRESHOLD: u32 = 2;
 
-/// Which side of the global-pause multisig a vote belongs to.
-#[derive(Clone, Copy, PartialEq)]
-enum GlobalVoteKind {
-    Pause,
-    Resume,
-}
 
-/// Read-only: whether the protocol-wide emergency trading halt is active (#784).
-fn is_global_trading_paused(env: &Env) -> bool {
-    env.storage()
-        .persistent()
-        .get::<DataKey, bool>(&constants::storage::GLOBAL_TRADING_PAUSED)
-        .unwrap_or(false)
-}
-
-/// Rejects buy/sell while the global emergency pause is active. Checked before
-/// the per-key pause guard so a global halt always takes precedence.
-fn assert_global_trading_not_halted(env: &Env) -> Result<(), ContractError> {
-    if is_global_trading_paused(env) {
-        return Err(ContractError::GlobalTradingHalted);
-    }
-    Ok(())
-}
-
-/// Read-only helper for the per-key pause state. A key is considered active only
-/// while `trading_paused` is `true` and the current ledger is still before the
-/// configured expiry.
-fn read_pause_state(env: &Env, key_id: &Address) -> PauseState {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::pause_state(key_id))
-        .unwrap_or(PauseState {
-            trading_paused: false,
-            pause_expires_at: 0,
-        })
-}
-
-fn is_key_trading_paused(env: &Env, key_id: &Address) -> bool {
-    let state = read_pause_state(env, key_id);
-    state.trading_paused && env.ledger().sequence() < state.pause_expires_at
-}
-
-fn assert_key_trading_not_paused(env: &Env, key_id: &Address) -> Result<(), ContractError> {
-    if is_key_trading_paused(env, key_id) {
-        return Err(ContractError::GlobalTradingHalted);
-    }
-    Ok(())
-}
-
-/// Loads the configured global-pause admin set, or `Unauthorized` if unset.
-fn read_global_pause_admins(env: &Env) -> Result<MultisigAdmins, ContractError> {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::GLOBAL_PAUSE_ADMINS)
-        .ok_or(ContractError::Unauthorized)
-}
-
-/// Asserts `caller` is a member of the global-pause admin set.
-fn assert_global_pause_admin(
-    config: &MultisigAdmins,
-    caller: &Address,
-) -> Result<(), ContractError> {
-    for admin in config.admins.iter() {
-        if admin == *caller {
-            return Ok(());
-        }
-    }
-    Err(ContractError::Unauthorized)
-}
-
-/// Counts how many distinct configured admins currently have a `kind` vote recorded.
-fn count_global_votes(env: &Env, config: &MultisigAdmins, kind: GlobalVoteKind) -> u32 {
-    let mut count = 0u32;
-    for admin in config.admins.iter() {
-        let key = match kind {
-            GlobalVoteKind::Pause => constants::storage::global_pause_vote(&admin),
-            GlobalVoteKind::Resume => constants::storage::global_resume_vote(&admin),
-        };
-        if env
-            .storage()
-            .persistent()
-            .get::<DataKey, bool>(&key)
-            .unwrap_or(false)
-        {
-            count += 1;
-        }
-    }
-    count
-}
-
-/// Clears every pending pause and resume vote for the configured admin set.
-///
-/// Called after each successful toggle so a subsequent action starts from a
-/// clean slate and stale votes can never carry over.
-fn clear_global_votes(env: &Env, config: &MultisigAdmins) {
-    for admin in config.admins.iter() {
-        env.storage()
-            .persistent()
-            .remove(&constants::storage::global_pause_vote(&admin));
-        env.storage()
-            .persistent()
-            .remove(&constants::storage::global_resume_vote(&admin));
-    }
-}
 
 // ============================================================================
-// Timelocked contract upgrade — helpers
+// Timelocked contract upgrade â€” helpers
 // ============================================================================
 
-/// Rejects a timelocked upgrade while the protocol is frozen.
-///
-/// Both freeze primitives are honoured: the single-admin `pause` and the 2-of-N
-/// `global_pause`. The upgrade path is the most dangerous state transition the
-/// contract has, so it must not be the one operation a freeze fails to cover.
-fn assert_upgrade_not_frozen(env: &Env) -> Result<(), ContractError> {
-    if is_paused(env) || is_global_trading_paused(env) {
-        return Err(ContractError::ContractFrozen);
-    }
-    Ok(())
-}
 
-/// Decodes the 32-byte WASM hash carried in a `TimelockChangeType::Upgrade`
-/// payload.
-///
-/// The length is checked before decoding so a malformed payload is rejected
-/// outright rather than being truncated into a valid-looking hash. Both steps
-/// return a typed error, so a hostile proposer can never abort the contract by
-/// way of its payload.
-fn decode_upgrade_payload(payload: &Bytes) -> Result<BytesN<32>, ContractError> {
-    if payload.len() != 32 {
-        return Err(ContractError::InvalidUpgradePayload);
-    }
-    BytesN::<32>::try_from(payload).map_err(|_| ContractError::InvalidUpgradePayload)
-}
 
-/// Counts distinct members of `config` who have approved the upgrade `action_id`.
-fn count_upgrade_approvals(env: &Env, config: &MultisigAdmins, action_id: u32) -> u32 {
-    let mut count = 0u32;
-    for admin in config.admins.iter() {
-        let key = constants::storage::upgrade_approval_vote(&admin, action_id);
-        if env
-            .storage()
-            .persistent()
-            .get::<DataKey, bool>(&key)
-            .unwrap_or(false)
-        {
-            count += 1;
-        }
-    }
-    count
-}
 
-/// Clears every approval recorded against `action_id` so a completed or cancelled
-/// upgrade can never inherit stale votes.
-fn clear_upgrade_approvals(env: &Env, config: &MultisigAdmins, action_id: u32) {
-    for admin in config.admins.iter() {
-        env.storage()
-            .persistent()
-            .remove(&constants::storage::upgrade_approval_vote(
-                &admin, action_id,
-            ));
-    }
-}
 
-/// The logic (WASM) build currently in effect, once one has been recorded.
-fn read_logic_address(env: &Env) -> Option<BytesN<32>> {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::LAST_APPLIED_WASM)
-}
 
-fn is_blacklisted(env: &Env, wallet: &Address) -> bool {
-    env.storage()
-        .persistent()
-        .get::<DataKey, bool>(&constants::storage::blacklisted(wallet))
-        .unwrap_or(false)
-}
 
-fn assert_not_blacklisted(env: &Env, wallet: &Address) -> Result<(), ContractError> {
-    if is_blacklisted(env, wallet) {
-        return Err(ContractError::WalletBlacklisted);
-    }
-    Ok(())
-}
 
-/// Returns `true` when the wallet has frozen its own position for this key.
-fn is_position_frozen(env: &Env, key_id: &Address, wallet: &Address) -> bool {
-    env.storage()
-        .persistent()
-        .get::<DataKey, bool>(&constants::storage::position_frozen(key_id, wallet))
-        .unwrap_or(false)
-}
 
-fn assert_position_not_frozen(
-    env: &Env,
-    key_id: &Address,
-    wallet: &Address,
-) -> Result<(), ContractError> {
-    if is_position_frozen(env, key_id, wallet) {
-        return Err(ContractError::FrozenPosition);
-    }
-    Ok(())
-}
 
-/// Reads the protocol-wide buy deadline ledger, if one has been configured.
-fn read_global_deadline(env: &Env) -> Option<u32> {
-    env.storage()
-        .persistent()
-        .get::<DataKey, u32>(&constants::storage::GLOBAL_DEADLINE_LEDGER)
-}
 
-/// Rejects the call once the configured global deadline ledger has been reached.
-///
-/// The deadline is exclusive: the last ledger on which a buy is accepted is
-/// `deadline - 1`, so a buy submitted *at* the deadline is already too late.
-/// With no deadline configured the check is a no-op.
-fn assert_before_global_deadline(env: &Env) -> Result<(), ContractError> {
-    if let Some(deadline) = read_global_deadline(env) {
-        if env.ledger().sequence() >= deadline {
-            return Err(ContractError::DeadlinePassed);
-        }
-    }
-    Ok(())
-}
 
-/// Rejects a transfer that would leave the recipient above the creator's
-/// per-wallet holding cap (the same cap `buy_key` enforces).
-fn assert_within_holding_cap(
-    env: &Env,
-    creator: &Address,
-    new_balance: u32,
-) -> Result<(), ContractError> {
-    if let Some(cap) = env
-        .storage()
-        .persistent()
-        .get::<DataKey, u32>(&constants::storage::max_keys_per_wallet(creator))
-    {
-        if new_balance > cap {
-            return Err(ContractError::WalletCapExceeded);
-        }
-    }
-    Ok(())
-}
 
-/// Resolves the referrer for a buy. An explicit referrer wins; otherwise the
-/// buyer's registered referrer is used once, on their first referred trade.
-/// Returns the referrer and whether it came from the one-time registration.
-fn resolve_registered_referrer(
-    env: &Env,
-    buyer: &Address,
-    explicit: Option<Address>,
-) -> (Option<Address>, bool) {
-    if explicit.is_some() {
-        return (explicit, false);
-    }
-    let settled_key = constants::storage::referral_settled(buyer);
-    if env.storage().persistent().has(&settled_key) {
-        return (None, false);
-    }
-    let registered: Option<Address> = env
-        .storage()
-        .persistent()
-        .get(&constants::storage::referrer_of(buyer));
-    if registered.is_some() {
-        env.storage().persistent().set(&settled_key, &true);
-        extend_key_ttl_to_full_window(env, &settled_key);
-    }
-    let is_registered = registered.is_some();
-    (registered, is_registered)
-}
 
-fn assert_creator_or_admin(
-    env: &Env,
-    caller: &Address,
-    creator: &Address,
-) -> Result<(), ContractError> {
-    read_registered_creator_profile(env, creator)?;
-    if caller == creator {
-        return Ok(());
-    }
-    assert_is_admin(env, caller)
-}
 
-pub(crate) fn assert_is_admin(env: &Env, caller: &Address) -> Result<(), ContractError> {
-    let admin: Address = env
-        .storage()
-        .persistent()
-        .get(&constants::storage::ADMIN_ADDRESS)
-        .ok_or(ContractError::Unauthorized)?;
-    if *caller != admin {
-        return Err(ContractError::Unauthorized);
-    }
-    Ok(())
-}
 
-/// Asserts that `caller` is either the protocol admin or the registered
-/// governance contract (issue #924).
-///
-/// Mirrors [`assert_creator_or_admin`]: the first check wins, and a caller that
-/// satisfies neither is rejected with [`ContractError::Unauthorized`]. When no
-/// governance address has been configured, the check is admin-only.
-fn assert_is_admin_or_governance(env: &Env, caller: &Address) -> Result<(), ContractError> {
-    if assert_is_admin(env, caller).is_ok() {
-        return Ok(());
-    }
-    assert_is_governance(env, caller)
-}
 
-/// Reads the flat, stored fee configuration without any dynamic-tier adjustment.
-///
-/// Configuration views report what an admin set. Use
-/// [`CreatorKeysContract::get_dynamic_fee_view`] or
-/// [`CreatorKeysContract::get_current_fee`] for the fee a trade will actually pay.
-fn read_effective_fee_config(env: &Env) -> Option<fee::FeeConfig> {
-    effective_fee_config(env)
-}
 
-fn read_required_effective_fee_config(env: &Env) -> Result<fee::FeeConfig, ContractError> {
-    read_effective_fee_config(env).ok_or(ContractError::FeeConfigNotSet)
-}
 
-/// Resolves the curve slope that applies to `creator`.
-///
-/// A creator that has been through [`CreatorKeysContract::reset_curve`] carries a
-/// per-creator slope override, which takes precedence over the global slope. Every
-/// other creator inherits the global slope, so resetting one creator cannot move
-/// another creator's pricing.
-fn resolve_curve_slope(env: &Env, creator: &Address) -> i128 {
-    read_creator_slope(env, creator).unwrap_or_else(|| read_curve_slope(env))
-}
 
-fn read_protocol_fee_config(env: &Env) -> Option<fee::FeeConfig> {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::FEE_CONFIG)
-}
 
-/// Reads the protocol fee basis points from storage, panicking if uninitialized.
-///
-/// # Panics
-///
-/// Panics with a descriptive message if called before contract initialization
-/// (when no fee configuration has been stored).
-pub fn read_protocol_fee_bps(env: &Env) -> u32 {
-    read_protocol_fee_config(env)
-        .expect("read_protocol_fee_bps: contract is uninitialized (protocol_fee_bps not set)")
-        .protocol_bps
-}
 
-/// Validates that an address is not the Stellar zero address.
-///
-/// The zero address (`GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF`)
-/// is the all-zero public key. Setting it as a fee recipient would silently
-/// burn all protocol fees. This helper rejects it at the point of assignment.
-/// Returns the canonical Stellar zero address, used as the placeholder
-/// destination for funds the contract holds on behalf of an unassigned
-/// recipient.
-fn zero_address(env: &Env) -> Address {
-    Address::from_string(&String::from_str(
-        env,
-        "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
-    ))
-}
 
-fn validate_non_zero_address(env: &Env, addr: &Address) -> Result<(), ContractError> {
-    if *addr == zero_address(env) {
-        return Err(ContractError::ZeroAddress);
-    }
-    Ok(())
-}
 
-fn read_required_protocol_fee_config(env: &Env) -> Result<fee::FeeConfig, ContractError> {
-    read_protocol_fee_config(env).ok_or(ContractError::FeeConfigNotSet)
-}
 
-fn read_protocol_fee_recipient_balance(env: &Env) -> i128 {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::PROTOCOL_FEE_RECIPIENT_BALANCE)
-        .unwrap_or(0)
-}
 
-fn credit_protocol_fee_recipient_balance(env: &Env, amount: i128) -> Result<(), ContractError> {
-    if amount <= 0 {
-        return Ok(());
-    }
-    let updated = read_protocol_fee_recipient_balance(env)
-        .checked_add(amount)
-        .ok_or(ContractError::Overflow)?;
-    env.storage().persistent().set(
-        &constants::storage::PROTOCOL_FEE_RECIPIENT_BALANCE,
-        &updated,
-    );
-    extend_key_ttl_to_full_window(env, &constants::storage::PROTOCOL_FEE_RECIPIENT_BALANCE);
-    Ok(())
-}
 
-/// Reads the accumulated treasury balance, returning `0` when none is stored.
-pub fn read_treasury_balance(env: &Env) -> i128 {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::TREASURY_BALANCE)
-        .unwrap_or(0)
-}
 
-/// Credits `amount` to the protocol treasury balance.
-fn credit_treasury_balance(env: &Env, amount: i128) -> Result<(), ContractError> {
-    if amount <= 0 {
-        return Ok(());
-    }
-    let updated = read_treasury_balance(env)
-        .checked_add(amount)
-        .ok_or(ContractError::Overflow)?;
-    env.storage()
-        .persistent()
-        .set(&constants::storage::TREASURY_BALANCE, &updated);
-    extend_key_ttl_to_full_window(env, &constants::storage::TREASURY_BALANCE);
-    Ok(())
-}
 
-/// Reads the protocol trade fee configuration set via `set_protocol_fee`.
-///
-/// Returns `None` until both the fee rate and the treasury address have been
-/// configured, so the trade fee stays dormant on deployments that never opt in.
-fn read_trade_fee_config(env: &Env) -> Option<(u32, Address)> {
-    let fee_bps: u32 = env
-        .storage()
-        .persistent()
-        .get(&constants::storage::PROTOCOL_FEE_BPS)?;
-    let treasury: Address = env
-        .storage()
-        .persistent()
-        .get(&constants::storage::TREASURY_ADDRESS)?;
-    Some((fee_bps, treasury))
-}
 
-/// Pure computation of the protocol trade fee owed on `amount`.
-///
-/// Returns `0` when the trade fee is not configured, the rate is zero, or the
-/// amount is non-positive. Mirrors the deduction performed by
-/// [`collect_protocol_trade_fee`] so slippage and quote math stay consistent.
-fn compute_trade_fee(env: &Env, amount: i128) -> Result<i128, ContractError> {
-    let Some((fee_bps, _)) = read_trade_fee_config(env) else {
-        return Ok(0);
-    };
-    if fee_bps == 0 {
-        return Ok(0);
-    }
-    fee::apply_percentage_fee(amount, fee_bps).ok_or(ContractError::Overflow)
-}
 
-/// Deducts the protocol trade fee from `amount`, credits it to the protocol
-/// treasury balance, routes a fixed share into the creator's staking rewards
-/// pool and emits a [`events::FEE_COLLECTED_EVENT_NAME`] event.
-///
-/// Returns the net remainder that flows into the creator/seller payout math.
-/// With a rate of 0 bps no treasury credit, pool credit or event is produced
-/// and the full amount is returned unchanged.
-fn collect_protocol_trade_fee(
-    env: &Env,
-    creator: &Address,
-    amount: i128,
-) -> Result<i128, ContractError> {
-    let trade_fee = compute_trade_fee(env, amount)?;
-    if trade_fee == 0 {
-        return Ok(amount);
-    }
-    let (_, treasury) = read_trade_fee_config(env).ok_or(ContractError::FeeConfigNotSet)?;
-    credit_treasury_balance(env, trade_fee)?;
-    credit_staking_rewards_pool(env, creator, trade_fee)?;
-    env.events().publish(
-        events::fee_collected_topics(&treasury),
-        events::FeeCollectedEvent {
-            treasury: treasury.clone(),
-            amount: trade_fee,
-            ledger: env.ledger().sequence(),
-        },
-    );
-    fee::checked_sub_i128(amount, trade_fee).ok_or(ContractError::Overflow)
-}
 
-/// Credits the configured share of a protocol trade fee into the creator's
-/// staking rewards pool. No-op for zero share/dormant pools (the pool entry is
-/// only created once a fee actually accrues).
-fn credit_staking_rewards_pool(
-    env: &Env,
-    creator: &Address,
-    trade_fee: i128,
-) -> Result<(), ContractError> {
-    let share = fee::apply_percentage_fee(trade_fee, crate::staking::REWARDS_SHARE_BPS)
-        .ok_or(ContractError::Overflow)?;
-    if share == 0 {
-        return Ok(());
-    }
-    let pool_key = constants::storage::staking_rewards_pool(creator);
-    let mut state: StakingRewardsState =
-        env.storage()
-            .persistent()
-            .get(&pool_key)
-            .unwrap_or(StakingRewardsState {
-                pool: 0,
-                total_staked: 0,
-            });
-    state.pool = state
-        .pool
-        .checked_add(share)
-        .ok_or(ContractError::Overflow)?;
-    env.storage().persistent().set(&pool_key, &state);
-    extend_key_ttl_to_full_window(env, &pool_key);
-    Ok(())
-}
 
-/// Maps [`ContractError`] values raised by shared guards (`assert_not_paused`,
-/// `read_registered_creator_profile`) into the [`StakingError`] surface used by
-/// the staking lifecycle entrypoints.
-fn map_staking_error(err: ContractError) -> StakingError {
-    match err {
-        ContractError::Overflow => StakingError::Overflow,
-        ContractError::NotRegistered => StakingError::NotRegistered,
-        ContractError::ProtocolPaused => StakingError::ProtocolPaused,
-        ContractError::Unauthorized => StakingError::Overflow,
-        _ => StakingError::Overflow,
-    }
-}
 
-/// Decrements the holder's staked balance when a position is closed, removing
-/// the storage entry once it hits zero (mirroring `unstake_keys`).
-fn sub_staked_balance(env: &Env, creator: &Address, holder: &Address, amount: u32) {
-    let staked_balance_key = constants::storage::staked_balance(creator, holder);
-    let current_staked: u32 = env
-        .storage()
-        .persistent()
-        .get(&staked_balance_key)
-        .unwrap_or(0);
-    if let Some(new_staked) = current_staked.checked_sub(amount) {
-        if new_staked == 0 {
-            env.storage().persistent().remove(&staked_balance_key);
-        } else {
-            env.storage()
-                .persistent()
-                .set(&staked_balance_key, &new_staked);
-            extend_key_ttl_to_full_window(env, &staked_balance_key);
-        }
-    }
-}
 
-/// Reads the configured sell lockup duration in seconds.
-///
-/// Returns `None` until `set_lockup_duration` has been called, so sells are
-/// never time-gated on deployments that do not opt in to the lockup.
-fn read_lockup_duration_secs(env: &Env) -> Option<u64> {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::LOCKUP_DURATION_SECS)
-}
 
-fn read_flash_loan_guard_ledgers(env: &Env) -> u32 {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::FLASH_LOAN_GUARD_LEDGERS)
-        .unwrap_or(DEFAULT_FLASH_LOAN_GUARD_LEDGERS)
-}
 
-fn assert_flash_loan_guard(
-    env: &Env,
-    creator: &Address,
-    wallet: &Address,
-) -> Result<(), ContractError> {
-    let Some(last_buy_ledger): Option<u32> = env
-        .storage()
-        .persistent()
-        .get(&constants::storage::last_buy_ledger(creator, wallet))
-    else {
-        return Ok(());
-    };
 
-    let current_ledger = env.ledger().sequence();
-    if current_ledger.saturating_sub(last_buy_ledger) >= read_flash_loan_guard_ledgers(env) {
-        return Ok(());
-    }
 
-    env.events().publish(
-        events::flash_loan_blocked_topics(wallet, creator),
-        events::FlashLoanBlockedEvent {
-            wallet: wallet.clone(),
-            key_id: creator.clone(),
-            ledger: current_ledger,
-        },
-    );
-    Err(ContractError::FlashLoanDetected)
-}
 
-fn propagate_flash_loan_guard_ledger(env: &Env, creator: &Address, from: &Address, to: &Address) {
-    let Some(from_ledger): Option<u32> = env
-        .storage()
-        .persistent()
-        .get(&constants::storage::last_buy_ledger(creator, from))
-    else {
-        return;
-    };
 
-    let to_key = constants::storage::last_buy_ledger(creator, to);
-    let to_ledger: Option<u32> = env.storage().persistent().get(&to_key);
-    let inherited = to_ledger.map_or(from_ledger, |existing| existing.max(from_ledger));
-    if to_ledger != Some(inherited) {
-        env.storage().persistent().set(&to_key, &inherited);
-        extend_key_ttl_to_full_window(env, &to_key);
-    }
-}
 
-/// Reads the total keys currently staked across all holders for a creator.
-pub fn read_total_staked(env: &Env, creator: &Address) -> u32 {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::total_staked(creator))
-        .unwrap_or(0)
-}
+
+
+
 
 /// Archive retention configuration module with canonical defaults.
 pub mod retention {
@@ -3453,23 +1355,7 @@ pub mod retention {
     pub const DEFAULT_BATCH_SIZE: u32 = 100;
 }
 
-/// Returns the canonical default [`RetentionPolicy`].
-pub fn default_retention_policy() -> RetentionPolicy {
-    RetentionPolicy {
-        retention_days: retention::DEFAULT_RETENTION_DAYS,
-        partition_strategy: retention::DEFAULT_PARTITION_STRATEGY,
-        compression_enabled: retention::DEFAULT_COMPRESSION_ENABLED,
-        batch_size: retention::DEFAULT_BATCH_SIZE,
-    }
-}
 
-/// Reads the current archive retention policy from storage, falling back to defaults.
-pub fn read_retention_policy(env: &Env) -> RetentionPolicy {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::RETENTION_POLICY)
-        .unwrap_or_else(default_retention_policy)
-}
 
 /// Leaderboard configuration defaults and hard caps (issue #924).
 pub mod leaderboard {
@@ -3499,1502 +1385,108 @@ pub mod leaderboard {
     pub const MAX_RETAINED_SNAPSHOTS: u32 = 100;
 }
 
-/// Returns the canonical default [`LeaderboardConfig`].
-pub fn default_leaderboard_config() -> LeaderboardConfig {
-    LeaderboardConfig {
-        top_n: leaderboard::DEFAULT_TOP_N,
-        retention_ledgers: leaderboard::DEFAULT_RETENTION_LEDGERS,
-    }
-}
-
-/// Reads the leaderboard configuration from storage, falling back to defaults.
-pub fn read_leaderboard_config(env: &Env) -> LeaderboardConfig {
-    env.storage()
-        .persistent()
-        .get(&LeaderboardKey::Config)
-        .unwrap_or_else(default_leaderboard_config)
-}
-
-fn assert_buy_price_slippage(
-    env: &Env,
-    creator: &Address,
-    price: i128,
-    max_price: Option<i128>,
-) -> Result<(), ContractError> {
-    if let Some(max) = max_price {
-        if price > max {
-            return Err(ContractError::SlippageExceeded);
-        }
-        env.events().publish(
-            events::slippage_check_passed_topics(creator),
-            events::SlippageCheckPassedEvent {
-                creator_id: creator.clone(),
-                actual_amount: price,
-                bound: max,
-                ledger: env.ledger().sequence(),
-            },
-        );
-    }
-    Ok(())
-}
-
-fn assert_buyback_total_cost_slippage(
-    total_cost: i128,
-    max_total_cost: Option<i128>,
-) -> Result<(), ContractError> {
-    if let Some(max) = max_total_cost {
-        if total_cost > max {
-            return Err(ContractError::SlippageExceeded);
-        }
-    }
-    Ok(())
-}
-
-fn compute_sell_proceeds(env: &Env, price: i128) -> Result<i128, ContractError> {
-    // The protocol trade fee is deducted before the creator/seller split, so
-    // proceeds are computed on the net amount to mirror the sell execution path.
-    let trade_fee = compute_trade_fee(env, price)?;
-    let net_price = fee::checked_sub_i128(price, trade_fee).ok_or(ContractError::Overflow)?;
-    let (creator_fee, protocol_fee) =
-        CreatorKeysContract::compute_fees_for_payment(env.clone(), net_price)?;
-    let fees = fee::checked_fee_sum(creator_fee, protocol_fee).ok_or(ContractError::Overflow)?;
-    fee::checked_sub_i128(net_price, fees).ok_or(ContractError::SellUnderflow)
-}
-
-fn assert_sell_proceeds_slippage(
-    env: &Env,
-    creator: &Address,
-    price: i128,
-    min_proceeds: Option<i128>,
-) -> Result<(), ContractError> {
-    if let Some(min) = min_proceeds {
-        let proceeds = compute_sell_proceeds(env, price)?;
-        if proceeds < min {
-            return Err(ContractError::SlippageExceeded);
-        }
-        env.events().publish(
-            events::slippage_check_passed_topics(creator),
-            events::SlippageCheckPassedEvent {
-                creator_id: creator.clone(),
-                actual_amount: proceeds,
-                bound: min,
-                ledger: env.ledger().sequence(),
-            },
-        );
-    }
-    Ok(())
-}
-
-fn accrue_sell_trade_fees(env: &Env, creator: &Address, price: i128) -> Result<(), ContractError> {
-    // Deduct the protocol trade fee first so the treasury is paid before the
-    // creator/seller split is computed on the remainder.
-    let net_price = collect_protocol_trade_fee(env, creator, price)?;
-
-    if read_effective_fee_config(env).is_none() {
-        return Ok(());
-    }
-
-    bump_persistent_ttl(env, &constants::storage::FEE_CONFIG);
-
-    let (creator_fee, protocol_fee) =
-        CreatorKeysContract::compute_fees_for_payment(env.clone(), net_price)?;
-    credit_creator_fee(env, creator, creator_fee)?;
-    credit_treasury_balance(env, protocol_fee)?;
-    credit_staking_rewards_pool(env, creator, protocol_fee)?;
-
-    if env
-        .storage()
-        .persistent()
-        .get::<DataKey, Address>(&constants::storage::PROTOCOL_FEE_RECIPIENT)
-        .is_some()
-    {
-        credit_protocol_fee_recipient_balance(env, protocol_fee)?;
-    }
-
-    if let Some(royalty) = read_royalty_config(env, creator) {
-        let royalty_amount = fee::apply_percentage_fee(price, royalty.sell_fee_bps)
-            .ok_or(ContractError::Overflow)?;
-        if royalty_amount > 0 {
-            credit_creator_fee_recipient_balance(env, creator, royalty_amount)?;
-        }
-    }
-
-    Ok(())
-}
-
-/// Resolves and validates the shared inputs required by read-only quote methods.
-///
-/// Reads the key price and creator profile from storage, returning the
-/// bonding-curve-adjusted price. Returns the appropriate [`ContractError`] on
-/// failure. When the adjusted price is zero, returns `Ok(None)`.
-fn resolve_quote_inputs(env: &Env, creator: &Address) -> Result<Option<i128>, ContractError> {
-    let base_price: i128 = env
-        .storage()
-        .persistent()
-        .get(&constants::storage::KEY_PRICE)
-        .ok_or(ContractError::KeyPriceNotSet)?;
-
-    let Some(normalized) = normalize_quote_amount(base_price)? else {
-        return Ok(None);
-    };
-
-    let profile = read_registered_creator_profile(env, creator)?;
-    let curve_price = compute_bonding_curve_price(env, creator, normalized, profile.supply)?;
-    normalize_quote_amount(curve_price)
-}
-
-/// Resolves the price [`CreatorKeysContract::get_buy_quote`] should report for the next
-/// buy, mirroring [`CreatorKeysContract::buy_key`]'s own price resolution: while the
-/// creator's supply is below a configured auction's `auction_supply`, the fixed auction
-/// price applies instead of the bonding curve.
-///
-/// Preserves [`resolve_quote_inputs`]'s error-priority ordering (missing base price is
-/// reported before an unregistered creator) for every case that isn't auction-specific.
-fn resolve_buy_quote_price(env: &Env, creator: &Address) -> Result<Option<i128>, ContractError> {
-    let base_price: i128 = env
-        .storage()
-        .persistent()
-        .get(&constants::storage::KEY_PRICE)
-        .ok_or(ContractError::KeyPriceNotSet)?;
-
-    let Some(normalized) = normalize_quote_amount(base_price)? else {
-        return Ok(None);
-    };
-
-    let profile = read_registered_creator_profile(env, creator)?;
-
-    let auction_config: Option<AuctionConfig> = env
-        .storage()
-        .persistent()
-        .get(&constants::storage::auction_config(creator));
-    if let Some(config) = auction_config {
-        if profile.supply < config.auction_supply {
-            return normalize_quote_amount(config.auction_price);
-        }
-    }
-
-    let curve_price = compute_bonding_curve_price(env, creator, normalized, profile.supply)?;
-    normalize_quote_amount(curve_price)
-}
-
-/// Normalizes quote amounts before fee math is applied.
-///
-/// Zero-value quote requests are treated as no-op quotes and return `None`.
-/// Negative quote amounts are rejected consistently across buy and sell paths.
-/// Amounts exceeding MAX_SAFE_AMOUNT are rejected to prevent overflow in fee calculations.
-fn normalize_quote_amount(amount: i128) -> Result<Option<i128>, ContractError> {
-    if amount < 0 {
-        return Err(ContractError::NotPositiveAmount);
-    }
-
-    if amount == 0 {
-        return Ok(None);
-    }
-
-    if amount > fee::MAX_SAFE_AMOUNT {
-        return Err(ContractError::Overflow);
-    }
-
-    Ok(Some(amount))
-}
-
-fn validate_buyback_amount(amount: u32) -> Result<(), ContractError> {
-    if amount == 0 {
-        return Err(ContractError::NotPositiveAmount);
-    }
-
-    Ok(())
-}
-
-fn compute_buyback_base_price(unit_price: i128, amount: u32) -> Result<i128, ContractError> {
-    unit_price
-        .checked_mul(i128::from(amount))
-        .ok_or(ContractError::Overflow)
-}
-
-fn read_curve_slope(env: &Env) -> i128 {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::CURVE_SLOPE)
-        .unwrap_or(0)
-}
-
-fn read_royalty_config(env: &Env, creator: &Address) -> Option<RoyaltyConfig> {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::royalty_config(creator))
-}
-
-fn read_curve_exponent(env: &Env, creator: &Address) -> Option<u32> {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::curve_exponent(creator))
-}
-
-fn compute_bonding_curve_price(
-    env: &Env,
-    creator: &Address,
-    base_price: i128,
-    supply: u32,
-) -> Result<i128, ContractError> {
-    if let Some(exponent) = read_curve_exponent(env, creator) {
-        let slope = read_curve_slope(env);
-        let supply_exp = checked_pow_i128(supply as i128, exponent)?;
-        let supply_component = slope
-            .checked_mul(supply_exp)
-            .ok_or(ContractError::Overflow)?;
-        return base_price
-            .checked_add(supply_component)
-            .ok_or(ContractError::Overflow);
-    }
-
-    let preset = env
-        .storage()
-        .persistent()
-        .get(&constants::storage::curve_preset(creator))
-        .unwrap_or(CurvePreset::Linear);
-
-    match preset {
-        CurvePreset::Flat => Ok(base_price),
-        CurvePreset::Linear => {
-            let slope = resolve_curve_slope(env, creator);
-            let supply_component = slope
-                .checked_mul(i128::from(supply))
-                .ok_or(ContractError::Overflow)?;
-            base_price
-                .checked_add(supply_component)
-                .ok_or(ContractError::Overflow)
-        }
-        CurvePreset::Quadratic => {
-            let slope = resolve_curve_slope(env, creator);
-            let supply_sq = (supply as i128)
-                .checked_mul(supply as i128)
-                .ok_or(ContractError::Overflow)?;
-            let supply_component = slope
-                .checked_mul(supply_sq)
-                .ok_or(ContractError::Overflow)?;
-            base_price
-                .checked_add(supply_component)
-                .ok_or(ContractError::Overflow)
-        }
-    }
-}
-
-fn checked_pow_i128(base: i128, exp: u32) -> Result<i128, ContractError> {
-    let mut result: i128 = 1;
-    let mut _exp = exp;
-    while _exp > 0 {
-        result = result.checked_mul(base).ok_or(ContractError::Overflow)?;
-        _exp -= 1;
-    }
-    Ok(result)
-}
-
-fn zero_quote_response() -> QuoteResponse {
-    QuoteResponse {
-        price: 0,
-        creator_fee: 0,
-        protocol_fee: 0,
-        total_amount: 0,
-    }
-}
-
-/// Formats a quote response with overflow-safe total amount calculation.
-///
-/// Returns `Err(ContractError::Overflow)` if any addition or subtraction would overflow.
-fn checked_format_quote_response(
-    price: i128,
-    creator_fee: i128,
-    protocol_fee: i128,
-    is_buy: bool,
-) -> QuoteViewResult {
-    let fees = fee::checked_fee_sum(creator_fee, protocol_fee).ok_or(ContractError::Overflow)?;
-
-    let total_amount = if is_buy {
-        price.checked_add(fees).ok_or(ContractError::Overflow)?
-    } else {
-        fee::checked_sub_i128(price, fees).ok_or(ContractError::SellUnderflow)?
-    };
-
-    Ok(QuoteResponse {
-        price,
-        creator_fee,
-        protocol_fee,
-        total_amount,
-    })
-}
-
-fn read_dividend_accumulator(env: &Env, creator: &Address) -> i128 {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::dividend_accumulator(creator))
-        .unwrap_or(0)
-}
-
-/// Settles pending dividends for a holder before their balance changes.
-///
-/// On a holder's first settlement the checkpoint is initialised to the current
-/// accumulator so they earn nothing retroactively. Earned and pending amounts
-/// use checked arithmetic to avoid overflow.
-pub(crate) fn settle_holder_dividends(
-    env: &Env,
-    creator: &Address,
-    holder: &Address,
-    current_balance: u32,
-) -> Result<(), ContractError> {
-    let accumulator = read_dividend_accumulator(env, creator);
-    let checkpoint_key = constants::storage::holder_dividend_checkpoint(creator, holder);
-    // Default to current accumulator on first settlement so no retroactive earnings.
-    let checkpoint: i128 = env
-        .storage()
-        .persistent()
-        .get(&checkpoint_key)
-        .unwrap_or(accumulator);
-
-    let pending_key = constants::storage::holder_dividend_pending(creator, holder);
-    let pending: i128 = env.storage().persistent().get(&pending_key).unwrap_or(0);
-
-    let diff = accumulator
-        .checked_sub(checkpoint)
-        .ok_or(ContractError::Overflow)?;
-    let earned = (current_balance as i128)
-        .checked_mul(diff)
-        .ok_or(ContractError::Overflow)?;
-    let new_pending = pending.checked_add(earned).ok_or(ContractError::Overflow)?;
-
-    env.storage().persistent().set(&pending_key, &new_pending);
-    env.storage()
-        .persistent()
-        .set(&checkpoint_key, &accumulator);
-    // Keep dividend settlement state live for the same horizon as the
-    // creator profile between trades.
-    extend_key_ttl_to_full_window(env, &pending_key);
-    extend_key_ttl_to_full_window(env, &checkpoint_key);
-    Ok(())
-}
-
-fn compute_claimable_dividend(env: &Env, creator: &Address, holder: &Address) -> i128 {
-    let accumulator = read_dividend_accumulator(env, creator);
-    let checkpoint_key = constants::storage::holder_dividend_checkpoint(creator, holder);
-    let checkpoint: i128 = env
-        .storage()
-        .persistent()
-        .get(&checkpoint_key)
-        .unwrap_or(accumulator);
-    let pending_key = constants::storage::holder_dividend_pending(creator, holder);
-    let pending: i128 = env.storage().persistent().get(&pending_key).unwrap_or(0);
-
-    let balance_key = constants::storage::holder_balance_key(creator, holder);
-    let balance: u32 = env.storage().persistent().get(&balance_key).unwrap_or(0);
-
-    let diff = accumulator.saturating_sub(checkpoint);
-    let earned = (balance as i128).saturating_mul(diff);
-    pending.saturating_add(earned)
-}
-
-/// Extends the TTL of a freshly written storage entry to the full
-/// [`CREATOR_TTL_LEDGERS`] window.
-///
-/// Uses `CREATOR_TTL_LEDGERS` as both the threshold and the extension window.
-/// New entries start with the network-default TTL, which is shorter than
-/// `CREATOR_TTL_LEDGERS` on fresh networks; forcing the full window at write
-/// time keeps the entry's real TTL aligned with the live-until the contract
-/// tracks for the TTL-extension event.
-pub fn extend_key_ttl_to_full_window<K: soroban_sdk::IntoVal<Env, soroban_sdk::Val>>(
-    env: &Env,
-    key: &K,
-) {
-    env.storage()
-        .persistent()
-        .extend_ttl(key, CREATOR_TTL_LEDGERS, CREATOR_TTL_LEDGERS);
-}
-
-/// Extends the TTL of a persistent storage entry to at least
-/// [`TTL_MIN_EXTENSION_LEDGERS`] (~30 days) from the current ledger.
-///
-/// Called after reads and writes on persistent entries that are not already
-/// covered by the full-window extension, so actively used state never sits
-/// closer to expiry than the 30-day floor. Extending an entry that does not
-/// exist is a runtime no-op.
-fn bump_persistent_ttl(env: &Env, key: &DataKey) {
-    env.storage().persistent().extend_ttl(
-        key,
-        TTL_MIN_EXTENSION_LEDGERS,
-        TTL_MIN_EXTENSION_LEDGERS,
-    );
-}
-
-/// Extends TTL for all creator-related storage keys.
-///
-/// This function extends the TTL of the creator's primary storage entries
-/// to prevent active creator state from expiring. Called after successful
-/// buy, sell, and buyback operations. Emits a [`events::TTL_EXTENDED_EVENT_NAME`]
-/// event only when the creator key's remaining TTL was below
-/// [`TTL_EXTENSION_THRESHOLD`] before this call — a healthy TTL silently
-/// skips the event.
-pub(crate) fn extend_creator_ttl(env: &Env, creator: &Address) {
-    let current_ledger = env.ledger().sequence();
-    let extend_to = current_ledger + CREATOR_TTL_LEDGERS;
-    let threshold = current_ledger;
-
-    let creator_key = constants::storage::creator(creator);
-    let live_until_key = constants::storage::creator_ttl_live_until(creator);
-
-    // The Soroban SDK does not expose TTL reads to contract code, so the
-    // contract tracks the live-until ledger it last set for the creator key
-    // in persistent storage ([`DataKey::CreatorTtlLiveUntil`]). The remaining
-    // TTL is derived from that value and used only to decide whether to emit
-    // the TTL-extension event. The tracked value is always <= the entry's
-    // real live-until (the network default can exceed `CREATOR_TTL_LEDGERS`),
-    // so the event may fire slightly early on such networks — never too late.
-    // The `extend_ttl` SDK calls below still run unconditionally — the
-    // runtime no-ops when the entry already has a healthy expiration.
-    let live_until: u32 = env
-        .storage()
-        .persistent()
-        .get(&live_until_key)
-        .unwrap_or(current_ledger);
-    let remaining = live_until.saturating_sub(current_ledger);
-    let needs_event = ttl::should_extend(remaining, TTL_EXTENSION_THRESHOLD);
-
-    env.storage()
-        .persistent()
-        .extend_ttl(&creator_key, threshold, extend_to);
-
-    let metadata_key = (soroban_sdk::symbol_short!("md"), creator.clone());
-    if env.storage().persistent().has(&metadata_key) {
-        env.storage()
-            .persistent()
-            .extend_ttl(&metadata_key, threshold, extend_to);
-    }
-
-    let fee_balance_key = constants::storage::creator_fee_balance(creator);
-    if env.storage().persistent().has(&fee_balance_key) {
-        env.storage()
-            .persistent()
-            .extend_ttl(&fee_balance_key, threshold, extend_to);
-    }
-
-    let dividend_key = constants::storage::dividend_accumulator(creator);
-    if env.storage().persistent().has(&dividend_key) {
-        env.storage()
-            .persistent()
-            .extend_ttl(&dividend_key, threshold, extend_to);
-    }
-
-    let locked_key = constants::storage::locked_allocation(creator);
-    if env.storage().persistent().has(&locked_key) {
-        env.storage()
-            .persistent()
-            .extend_ttl(&locked_key, threshold, extend_to);
-    }
-
-    let max_supply_key = constants::storage::max_supply(creator);
-    if env.storage().persistent().has(&max_supply_key) {
-        env.storage()
-            .persistent()
-            .extend_ttl(&max_supply_key, threshold, extend_to);
-    }
-
-    let curve_preset_key = constants::storage::curve_preset(creator);
-    if env.storage().persistent().has(&curve_preset_key) {
-        env.storage()
-            .persistent()
-            .extend_ttl(&curve_preset_key, threshold, extend_to);
-    }
-
-    let co_creator_key = constants::storage::co_creator(creator);
-    if env.storage().persistent().has(&co_creator_key) {
-        env.storage()
-            .persistent()
-            .extend_ttl(&co_creator_key, threshold, extend_to);
-
-        if let Some(config) = read_co_creator_config(env, creator) {
-            let co_creator_balance_key =
-                constants::storage::co_creator_fee_balance(creator, &config.address);
-            if env.storage().persistent().has(&co_creator_balance_key) {
-                env.storage().persistent().extend_ttl(
-                    &co_creator_balance_key,
-                    threshold,
-                    extend_to,
-                );
-            }
-        }
-    }
-
-    let created_at_key = constants::storage::created_at_ledger(creator);
-    if env.storage().persistent().has(&created_at_key) {
-        env.storage()
-            .persistent()
-            .extend_ttl(&created_at_key, threshold, extend_to);
-    }
-
-    let launch_penalty_key = constants::storage::launch_penalty_bps(creator);
-    if env.storage().persistent().has(&launch_penalty_key) {
-        env.storage()
-            .persistent()
-            .extend_ttl(&launch_penalty_key, threshold, extend_to);
-    }
-
-    // Record the new live-until ledger so future trades can re-evaluate
-    // whether the TTL-extension event should be emitted.
-    env.storage().persistent().set(&live_until_key, &extend_to);
-    extend_key_ttl_to_full_window(env, &live_until_key);
-
-    // Only emit the TTL extension event when the remaining TTL was below the
-    // extension threshold before this call. A healthy TTL silently skips the event.
-    if needs_event {
-        env.events()
-            .publish(events::ttl_extended_topics(creator), extend_to);
-    }
-}
-
-/// Maximum number of price observations retained per creator for TWAP.
-///
-/// Bounding the history prevents unbounded persistent storage growth while a
-/// creator's `get_price` / `get_twap_price` is queried over time. Older
-/// observations beyond this limit are pruned from the front.
-pub const MAX_PRICE_OBSERVATIONS: u32 = 100;
-
-/// Reads the current approved-caller allowlist from persistent storage.
-///
-/// Returns an empty vector when no allowlist has been configured (i.e. no
-/// callers approved yet).
-fn read_approved_callers(env: &Env) -> Vec<Address> {
-    env.storage()
-        .persistent()
-        .get::<DataKey, Vec<Address>>(&constants::storage::APPROVED_CALLERS)
-        .unwrap_or_else(|| Vec::new(env))
-}
-
-/// Returns `true` when `caller` is present in the approved-caller allowlist.
-fn is_caller_approved(env: &Env, caller: &Address) -> bool {
-    read_approved_callers(env).iter().any(|c| &c == caller)
-}
-
-/// Guard used by the price oracle entrypoints: rejects callers that are not
-/// present in the admin-maintained allowlist.
-///
-/// # Errors
-///
-/// - [`ContractError::CallerNotApproved`] if `caller` is not approved.
-fn assert_caller_approved(env: &Env, caller: &Address) -> Result<(), ContractError> {
-    if is_caller_approved(env, caller) {
-        Ok(())
-    } else {
-        Err(ContractError::CallerNotApproved)
-    }
-}
-
-/// Reads the recorded price observation history for a creator.
-fn read_price_history(env: &Env, creator: &Address) -> Vec<PriceObservation> {
-    env.storage()
-        .persistent()
-        .get::<DataKey, Vec<PriceObservation>>(&constants::storage::price_history(creator))
-        .unwrap_or_else(|| Vec::new(env))
-}
-
-/// Records a price observation for `creator` at the current ledger.
-///
-/// A repeated observation at the same ledger replaces the prior entry (the
-/// price cannot change within a ledger). Appends to the tail and prunes from
-/// the front once [`MAX_PRICE_OBSERVATIONS`] is exceeded so the history stays
-/// bounded. These observations drive [`CreatorKeysContract::get_twap_price`].
-fn record_price_observation(env: &Env, creator: &Address, price: i128) {
-    let current_ledger = env.ledger().sequence();
-    let mut history = read_price_history(env, creator);
-
-    if let Some(last) = history.last() {
-        if last.ledger == current_ledger && last.price == price {
-            return;
-        }
-    }
-
-    history.push_back(PriceObservation {
-        ledger: current_ledger,
-        price,
-    });
-
-    while history.len() > MAX_PRICE_OBSERVATIONS {
-        history.remove(0);
-    }
-
-    let history_key = constants::storage::price_history(creator);
-    env.storage().persistent().set(&history_key, &history);
-    extend_key_ttl_to_full_window(env, &history_key);
-}
-
-/// Drops price observations older than the configured retention age.
-///
-/// A retention of `0` (the default) disables age-based pruning; the
-/// [`MAX_PRICE_OBSERVATIONS`] bound still applies.
-fn prune_price_history(env: &Env, creator: &Address) {
-    let retention: u32 = env
-        .storage()
-        .persistent()
-        .get(&constants::storage::PRICE_RETENTION_LEDGERS)
-        .unwrap_or(0);
-    if retention == 0 {
-        return;
-    }
-    let cutoff = env.ledger().sequence().saturating_sub(retention);
-    let mut history = read_price_history(env, creator);
-    let before = history.len();
-    while history.first().is_some_and(|o| o.ledger < cutoff) {
-        history.remove(0);
-    }
-    if history.len() != before {
-        env.storage()
-            .persistent()
-            .set(&constants::storage::price_history(creator), &history);
-    }
-}
-
-/// Records the post-trade price as a snapshot and prunes aged snapshots.
-///
-/// Called from the buy and sell paths in the same invocation as the trade, so
-/// the snapshot is stored atomically with it.
-fn record_trade_price_snapshot(env: &Env, creator: &Address) {
-    let base_price: Option<i128> = env
-        .storage()
-        .persistent()
-        .get(&constants::storage::KEY_PRICE);
-    if let (Some(base_price), Ok(profile)) =
-        (base_price, read_registered_creator_profile(env, creator))
-    {
-        if let Ok(price) = compute_bonding_curve_price(env, creator, base_price, profile.supply) {
-            record_price_observation(env, creator, price);
-            prune_price_history(env, creator);
-        }
-    }
-}
-
-/// Computes the time-weighted average price for `creator` over
-/// `window_ledgers` ledgers ending at the current ledger.
-///
-/// Each observed price is weighted by the number of ledgers it was in effect
-/// within the window. When no observation is available inside the window, the
-/// current price is returned unchanged (a single-observation TWAP).
-fn compute_twap_price(
-    env: &Env,
-    creator: &Address,
-    current_price: i128,
-    window_ledgers: u32,
-) -> i128 {
-    if window_ledgers == 0 {
-        return current_price;
-    }
-
-    let current_ledger = env.ledger().sequence();
-    let history = read_price_history(env, creator);
-    if history.is_empty() {
-        return current_price;
-    }
-
-    let window_start = current_ledger.saturating_sub(window_ledgers);
-
-    // Only consider observations at or after the window start. The current
-    // price is treated as an observation extending to the current ledger.
-    let mut total_weighted: i128 = 0;
-    let mut total_ledgers: u32 = 0;
-
-    if history.len() >= 2 {
-        let mut i = 1u32;
-        while i < history.len() {
-            let begin = history.get(i - 1).unwrap();
-            let end = history.get(i).unwrap();
-            let seg_start = if begin.ledger > window_start {
-                begin.ledger
-            } else {
-                window_start
-            };
-            let seg_end = end.ledger;
-            if seg_end > seg_start {
-                let weight = seg_end.saturating_sub(seg_start);
-                total_weighted =
-                    total_weighted.saturating_add(begin.price.saturating_mul(i128::from(weight)));
-                total_ledgers = total_ledgers.saturating_add(weight);
-            }
-            i += 1;
-        }
-    }
-
-    // Tail segment: from the last recorded observation (or window start) to the
-    // current ledger at the current price.
-    let last = history.last().unwrap();
-    let tail_start = if last.ledger > window_start {
-        last.ledger
-    } else {
-        window_start
-    };
-    if current_ledger > tail_start {
-        let weight = current_ledger.saturating_sub(tail_start);
-        total_weighted =
-            total_weighted.saturating_add(current_price.saturating_mul(i128::from(weight)));
-        total_ledgers = total_ledgers.saturating_add(weight);
-    }
-
-    if total_ledgers == 0 {
-        return current_price;
-    }
-    total_weighted / i128::from(total_ledgers)
-}
-
-/// Publishes the [`events::PRICE_QUERIED_EVENT_NAME`] event for an oracle read.
-///
-/// `caller` is the contract that invoked the oracle entrypoint, `creator` is
-/// the key whose price was read, and `price` is the value returned to the
-/// caller.
-fn emit_price_queried(env: &Env, caller: &Address, creator: &Address, price: i128) {
-    env.events().publish(
-        events::price_queried_topics(caller),
-        events::PriceQueriedEvent {
-            caller: caller.clone(),
-            creator: creator.clone(),
-            price,
-        },
-    );
-}
-
-/// Scaling factor for the per-share vault reward accumulator.
-const VAULT_REWARD_PRECISION: i128 = 1_000_000;
-
-/// Maximum number of creator keys accepted by one vault deposit or withdraw.
-const VAULT_MAX_BATCH: u32 = 10;
-
-/// Default age in seconds after which an oracle price is flagged stale.
-const DEFAULT_ORACLE_STALENESS_SECS: u64 = 3_600;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// â”€â”€â”€ TWAP ring-buffer oracle â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+
+
+
+
+
+
+// â”€â”€â”€ end TWAP ring-buffer oracle â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+
+
+
+
+
+
+
+
+
 
 /// Default timelock delay in seconds (48 hours).
-const DEFAULT_TIMELOCK_DELAY_SECS: u64 = 172_800;
+pub(crate) const DEFAULT_TIMELOCK_DELAY_SECS: u64 = 172_800;
 
-/// Maximum configurable timelock delay in seconds (30 days).
-const MAX_TIMELOCK_DELAY_SECS: u64 = 2_592_000;
 
-fn read_vault_shares(env: &Env, creator: &Address, holder: &Address) -> u32 {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::vault_shares(creator, holder))
-        .unwrap_or(0)
-}
 
-fn read_vault_total_shares(env: &Env, creator: &Address) -> u32 {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::vault_total_shares(creator))
-        .unwrap_or(0)
-}
 
-/// Moves the rewards a holder earned since their last checkpoint into the
-/// pending balance. Must run before a holder's vault shares change.
-fn settle_vault_rewards(
-    env: &Env,
-    creator: &Address,
-    holder: &Address,
-    shares: u32,
-) -> Result<(), ContractError> {
-    let acc: i128 = env
-        .storage()
-        .persistent()
-        .get(&constants::storage::vault_reward_acc(creator))
-        .unwrap_or(0);
-    let checkpoint_key = constants::storage::vault_reward_checkpoint(creator, holder);
-    let checkpoint: i128 = env.storage().persistent().get(&checkpoint_key).unwrap_or(0);
-    let earned = i128::from(shares)
-        .checked_mul(acc.checked_sub(checkpoint).ok_or(ContractError::Overflow)?)
-        .ok_or(ContractError::Overflow)?
-        / VAULT_REWARD_PRECISION;
 
-    let pending_key = constants::storage::vault_reward_pending(creator, holder);
-    let pending: i128 = env.storage().persistent().get(&pending_key).unwrap_or(0);
-    let new_pending = pending.checked_add(earned).ok_or(ContractError::Overflow)?;
-    env.storage().persistent().set(&pending_key, &new_pending);
-    env.storage().persistent().set(&checkpoint_key, &acc);
-    extend_key_ttl_to_full_window(env, &pending_key);
-    extend_key_ttl_to_full_window(env, &checkpoint_key);
-    Ok(())
-}
 
-/// Writes a holder's vault shares, the creator's total vault shares and the
-/// holder's staked balance after a deposit or withdrawal.
-fn write_vault_position(
-    env: &Env,
-    creator: &Address,
-    holder: &Address,
-    holder_shares: u32,
-    total_shares: u32,
-    staked_balance: u32,
-) {
-    let shares_key = constants::storage::vault_shares(creator, holder);
-    let total_key = constants::storage::vault_total_shares(creator);
-    let staked_key = constants::storage::staked_balance(creator, holder);
-    env.storage().persistent().set(&shares_key, &holder_shares);
-    env.storage().persistent().set(&total_key, &total_shares);
-    env.storage().persistent().set(&staked_key, &staked_balance);
-    extend_key_ttl_to_full_window(env, &shares_key);
-    extend_key_ttl_to_full_window(env, &total_key);
-    extend_key_ttl_to_full_window(env, &staked_key);
-}
 
-/// Parameters accepted by `update_config` for validating and applying
-/// protocol configuration changes in a single call.
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct ConfigUpdateParams {
-    /// New creator fee basis points (0..=10000). Must sum with `protocol_bps` to ≤ 10000.
-    pub creator_bps: u32,
-    /// New protocol fee basis points (0..=10000). Must sum with `creator_bps` to ≤ 10000.
-    pub protocol_bps: u32,
-    /// New bonding curve slope (≥ 0).
-    pub curve_slope: i128,
-}
 
-/// Reads the configured governance contract address, returning `None` when unset.
-pub fn read_governance_address(env: &Env) -> Option<Address> {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::GOVERNANCE_ADDRESS)
-}
 
-/// Asserts that `caller` is the registered governance contract address.
-fn assert_is_governance(env: &Env, caller: &Address) -> Result<(), ContractError> {
-    let governance = read_governance_address(env).ok_or(ContractError::Unauthorized)?;
-    if *caller != governance {
-        return Err(ContractError::Unauthorized);
-    }
-    Ok(())
-}
 
-/// Emits a [`events::HolderCountChangedEvent`] whenever the holder count
-/// crosses the zero boundary.
-///
-/// `old_count` and `new_count` must already reflect the change; this helper
-/// is purely the emit call so the pattern is not duplicated across buy, sell,
-/// buyback, burn, transfer, and vesting paths.
-fn emit_holder_count_changed(env: &Env, creator: &Address, old_count: u32, new_count: u32) {
-    if old_count == new_count {
-        return;
-    }
-    env.events().publish(
-        events::holder_count_changed_topics(creator),
-        events::HolderCountChangedEvent {
-            creator_id: creator.clone(),
-            old_count,
-            new_count,
-            ledger: env.ledger().sequence(),
-        },
-    );
-}
 
-/// Reads the snapshot retention window in ledgers (`0` = no age-based pruning).
-fn read_snapshot_retention_ledgers(env: &Env) -> u32 {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::SNAPSHOT_RETENTION_LEDGERS)
-        .unwrap_or(0)
-}
 
-/// Prunes snapshots for `creator` that are older than the configured retention
-/// window (based on `snapshot_ledger`). Works by walking forward from the
-/// `OldestSnapshotId` until it finds a snapshot that is still within the
-/// retention window (or exhausts known ids up to `current_snapshot_id`).
-///
-/// This is a best-effort prune: it stops on the first snapshot it cannot find
-/// (already pruned or never stored) to avoid runaway loops.
-fn prune_old_snapshots(env: &Env, creator: &Address, current_snapshot_id: u32) {
-    let retention = read_snapshot_retention_ledgers(env);
-    if retention == 0 {
-        return;
-    }
-    let current_ledger = env.ledger().sequence();
-    let cutoff = current_ledger.saturating_sub(retention);
 
-    let oldest_key = constants::storage::oldest_snapshot_id(creator);
-    let oldest_id: u32 = env.storage().persistent().get(&oldest_key).unwrap_or(0);
 
-    let mut cursor = oldest_id;
-    while cursor < current_snapshot_id {
-        let meta_key = constants::storage::snapshot_meta(creator, cursor);
-        let meta: Option<HolderSnapshotMeta> = env.storage().persistent().get(&meta_key);
-        let Some(meta) = meta else {
-            // Already pruned or never stored — advance.
-            cursor += 1;
-            continue;
-        };
-        if meta.snapshot_ledger >= cutoff {
-            // Still within retention window — stop pruning.
-            break;
-        }
 
-        // Prune: remove per-holder balance and staked-balance entries, then
-        // remove the holders list and meta key.
-        let holders_key = constants::storage::snapshot_holders(creator, cursor);
-        let holders: Option<soroban_sdk::Vec<Address>> =
-            env.storage().persistent().get(&holders_key);
-        if let Some(holders) = holders {
-            for holder in holders.iter() {
-                env.storage()
-                    .persistent()
-                    .remove(&constants::storage::snapshot_balance(
-                        creator, cursor, &holder,
-                    ));
-                env.storage()
-                    .persistent()
-                    .remove(&constants::storage::snapshot_staked_balance(
-                        creator, cursor, &holder,
-                    ));
-            }
-        }
-        env.storage().persistent().remove(&holders_key);
-        env.storage().persistent().remove(&meta_key);
 
-        env.events().publish(
-            events::snapshot_pruned_topics(creator),
-            events::SnapshotPrunedEvent {
-                creator_id: creator.clone(),
-                snapshot_id: cursor,
-                ledger: current_ledger,
-            },
-        );
 
-        cursor += 1;
-    }
 
-    // Advance the oldest pointer to avoid re-scanning pruned ids.
-    if cursor != oldest_id {
-        env.storage().persistent().set(&oldest_key, &cursor);
-        extend_key_ttl_to_full_window(env, &oldest_key);
-    }
-}
 
-/// Reads the ascending list of recorded leaderboard snapshot ledgers for a
-/// creator (issue #924).
-fn read_leaderboard_snapshot_index(env: &Env, creator: &Address) -> Vec<u32> {
-    env.storage()
-        .persistent()
-        .get(&LeaderboardKey::SnapshotIndex(creator.clone()))
-        .unwrap_or_else(|| Vec::new(env))
-}
 
-/// Drops leaderboard snapshots that have aged out (issue #924).
-///
-/// Mirrors [`prune_old_snapshots`], but leaderboard snapshots are keyed by
-/// ledger sequence rather than by an ordinal id, so the walk starts from
-/// [`LeaderboardKey::SnapshotIndex`] instead of an `oldest_snapshot_id` counter.
-/// A `retention_ledgers` of `0` disables age-based pruning; the
-/// [`leaderboard::MAX_RETAINED_SNAPSHOTS`] bound still applies so persistent
-/// storage cannot grow without limit.
-fn prune_old_leaderboards(env: &Env, creator: &Address) {
-    let mut index = read_leaderboard_snapshot_index(env, creator);
-    if index.is_empty() {
-        return;
-    }
 
-    let current_ledger = env.ledger().sequence();
-    let retention = read_leaderboard_config(env).retention_ledgers;
-    let cutoff = current_ledger.saturating_sub(retention);
-    let total = index.len();
 
-    // Decide how many leading entries to drop before mutating the index, so a
-    // partially eligible front never causes a partial prune.
-    let mut prune_count: u32 = 0;
-    for position in 0..total {
-        let Some(snapshot_ledger) = index.get(position) else {
-            break;
-        };
-        let aged_out = retention != 0 && snapshot_ledger < cutoff;
-        let beyond_cap = total - position > leaderboard::MAX_RETAINED_SNAPSHOTS;
-        if !aged_out && !beyond_cap {
-            break;
-        }
-        prune_count = position + 1;
-    }
-    if prune_count == 0 {
-        return;
-    }
 
-    for _ in 0..prune_count {
-        let Some(snapshot_ledger) = index.first() else {
-            break;
-        };
-        env.storage()
-            .persistent()
-            .remove(&LeaderboardKey::Snapshot(creator.clone(), snapshot_ledger));
 
-        env.events().publish(
-            events::leaderboard_snapshot_pruned_topics(creator, snapshot_ledger),
-            events::LeaderboardSnapshotPrunedEvent {
-                creator_id: creator.clone(),
-                snapshot_ledger,
-                current_ledger,
-            },
-        );
-        index.pop_front();
-    }
 
-    let index_key = LeaderboardKey::SnapshotIndex(creator.clone());
-    env.storage().persistent().set(&index_key, &index);
-    extend_key_ttl_to_full_window(env, &index_key);
-}
 
-/// Returns `true` when `candidate` sorts ahead of `current` on the leaderboard.
-fn ranks_before(candidate: &LeaderboardEntry, current: &LeaderboardEntry) -> bool {
-    if candidate.balance != current.balance {
-        return candidate.balance > current.balance;
-    }
-    candidate.holder < current.holder
-}
 
-/// Inserts `entry` into `ranked` keeping it ordered by descending balance and,
-/// for equal balances, ascending holder address.
-///
-/// `soroban_sdk::Vec` has no sort primitive, so ranking is an insertion sort.
-/// With at most [`leaderboard::MAX_CANDIDATES`] entries this is at most a few
-/// thousand comparisons, which stays well inside the instruction budget.
-fn insert_ranked_entry(ranked: &mut Vec<LeaderboardEntry>, entry: LeaderboardEntry) {
-    let mut position = ranked.len();
-    let mut i = 0u32;
-    while i < ranked.len() {
-        let Some(current) = ranked.get(i) else {
-            break;
-        };
-        if ranks_before(&entry, &current) {
-            position = i;
-            break;
-        }
-        i += 1;
-    }
-    ranked.insert(position, entry);
-}
 
-/// Maximum bid-ask spread in basis points (50%).
-///
-/// Caps the on-chain spread setting so the sell price is never forced below
-/// 50% of the buy price.
-pub const MAX_SPREAD_BPS: u32 = 5_000;
 
-/// Aggregated analytics returned by `get_analytics`.
-///
-/// All fields are read-only accumulators updated on every trade.
-/// Fields are append-only — do not reorder.
-#[derive(Clone, Debug, PartialEq)]
-#[contracttype]
-pub struct AnalyticsView {
-    /// Creator address.
-    pub creator: Address,
-    /// Total number of buy and sell operations (all time).
-    pub trade_count: u64,
-    /// Number of unique wallets that have ever traded this creator's keys.
-    pub unique_traders: u64,
-    /// Cumulative trade volume in XLM stroops.
-    pub total_volume: i128,
-}
 
-/// Identifies which on-chain action produced a reputation change.
-///
-/// Append-only: new variants must be added at the end so the serialized
-/// discriminant stays stable for indexers.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[contracttype]
-pub enum ReputationReason {
-    /// A key was launched successfully.
-    KeyLaunch = 0,
-    /// A configured supply milestone was crossed upward.
-    Milestone = 1,
-    /// The creator participated in a governance vote.
-    GovernanceParticipation = 2,
-    /// A trade executed against the creator's key.
-    Trade = 3,
-    /// The creator deprecated their own key.
-    KeyDeprecation = 4,
-    /// A governance violation was recorded against the creator.
-    GovernanceViolation = 5,
-}
 
-/// Per-reason contribution breakdown backing a creator's reputation score.
-///
-/// Each points field accumulates the signed points contributed by that reason
-/// since registration, and each count field records how many times that reason
-/// fired. `score` is the floor-bounded sum of every points field, so the
-/// breakdown always reconciles with the headline score.
-///
-/// Fields are append-only — do not reorder.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-#[contracttype]
-pub struct ReputationBreakdown {
-    /// Points from successful key launches.
-    pub key_launch_points: i128,
-    /// Points from supply milestones crossed.
-    pub milestone_points: i128,
-    /// Points from governance participation.
-    pub governance_points: i128,
-    /// Points from trading activity.
-    pub trade_points: i128,
-    /// Penalty points from key deprecation (negative).
-    pub deprecation_penalty: i128,
-    /// Penalty points from governance violations (negative).
-    pub violation_penalty: i128,
-    /// Number of key launches credited.
-    pub key_launches: u32,
-    /// Number of milestones credited.
-    pub milestones_reached: u32,
-    /// Number of governance votes participated in.
-    pub governance_participations: u32,
-    /// Number of trades credited.
-    pub trades: u32,
-    /// Number of governance violations recorded.
-    pub governance_violations: u32,
-    /// Number of times the score changed.
-    pub update_count: u32,
-    /// Ledger of the most recent score change.
-    pub last_updated_ledger: u32,
-}
-
-/// Full reputation state for a creator, returned by `get_reputation`.
-///
-/// Fields are append-only — do not reorder.
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct ReputationView {
-    /// Creator address.
-    pub creator: Address,
-    /// Current floor-bounded reputation score.
-    pub score: i128,
-    /// Signed per-reason contribution breakdown.
-    pub breakdown: ReputationBreakdown,
-    /// Number of key launches credited.
-    pub key_launches: u32,
-    /// Number of milestones credited.
-    pub milestones_reached: u32,
-    /// Number of governance votes participated in.
-    pub governance_participations: u32,
-    /// Number of governance violations recorded.
-    pub governance_violations: u32,
-    /// `true` when the creator's key has been deprecated.
-    pub deprecated: bool,
-}
-
-/// Protocol-wide poll quorum-escalation configuration.
-///
-/// `threshold_bps` is measured against the proposal's own quorum requirement,
-/// so a creator-configured `quorum_bps` and this value compose cleanly.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct EscalationConfig {
-    /// Fraction of the quorum requirement that must already be met to qualify
-    /// for an extension, in basis points.
-    pub threshold_bps: u32,
-    /// Ledgers added to the proposal deadline per extension.
-    pub extension_ledgers: u32,
-    /// Maximum number of extensions a single proposal may consume.
-    pub max_extensions: u32,
-}
-
-/// Read-only view of a proposal's quorum-escalation state.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct EscalationView {
-    /// Proposal id, scoped to the creator.
-    pub poll_id: u32,
-    /// Current deadline ledger.
-    pub expires_at: u32,
-    /// Extensions already consumed.
-    pub extensions_used: u32,
-    /// Maximum extensions allowed by the active config.
-    pub max_extensions: u32,
-    /// Number of ledgers remaining before the deadline.
-    pub ledgers_remaining: u32,
-    /// Current participation in basis points of circulating supply.
-    pub participation_bps: u32,
-    /// Quorum requirement in basis points of circulating supply.
-    pub quorum_bps: u32,
-    /// `true` when participation has reached the escalation threshold.
-    pub eligible: bool,
-    /// `true` when no further extension is possible.
-    pub exhausted: bool,
-}
-
-/// Live market-state view for a creator's key, aggregating the individual
-/// read-only getters into a single call.
-#[derive(Clone, Debug, PartialEq)]
-#[contracttype]
-pub struct KeyMarketStatsView {
-    /// Creator address.
-    pub creator: Address,
-    /// Keys currently in circulation.
-    pub supply: u32,
-    /// Current buy price from the bonding curve, before fees (XLM stroops).
-    pub buy_price: i128,
-    /// Current sell price after the configured bid-ask spread (XLM stroops).
-    pub sell_price: i128,
-    /// Distinct wallets holding at least one key.
-    pub holder_count: u32,
-    /// Cumulative trade volume (XLM stroops).
-    pub volume: i128,
-}
-
-/// Applies the configured bid-ask spread to a buy price to produce the sell price.
-///
-/// `sell_price = buy_price - floor(buy_price * spread_bps / 10_000)`
-/// When spread is zero the sell price equals the buy price.
-/// Returns `None` on overflow (should never happen with sensible inputs).
-fn apply_spread(env: &Env, creator: &Address, buy_price: i128) -> Result<i128, ContractError> {
-    let spread_bps: u32 = env
-        .storage()
-        .persistent()
-        .get(&constants::storage::spread_bps(creator))
-        .unwrap_or(0);
-
-    if spread_bps == 0 {
-        return Ok(buy_price);
-    }
-
-    let spread_amount =
-        fee::apply_percentage_fee(buy_price, spread_bps).ok_or(ContractError::Overflow)?;
-    buy_price
-        .checked_sub(spread_amount)
-        .ok_or(ContractError::Overflow)
-}
-
-/// Increments the per-creator trade count and, on first trade from a wallet,
-/// increments the unique trader count. Also accumulates volume.
-fn accrue_trade_analytics(
-    env: &Env,
-    creator: &Address,
-    trader: &Address,
-    price: i128,
-) -> Result<(), ContractError> {
-    // Increment trade count
-    let trade_key = constants::storage::trade_count(creator);
-    let current_trades: u64 = env.storage().persistent().get(&trade_key).unwrap_or(0);
-    let new_trades = current_trades
-        .checked_add(1)
-        .ok_or(ContractError::Overflow)?;
-    env.storage().persistent().set(&trade_key, &new_trades);
-
-    // Increment unique trader count on first trade from this wallet
-    let has_traded_key = constants::storage::has_traded(creator, trader);
-    let already_traded: bool = env
-        .storage()
-        .persistent()
-        .get(&has_traded_key)
-        .unwrap_or(false);
-    if !already_traded {
-        env.storage().persistent().set(&has_traded_key, &true);
-        let ut_key = constants::storage::unique_trader_count(creator);
-        let current_ut: u64 = env.storage().persistent().get(&ut_key).unwrap_or(0);
-        let new_ut = current_ut.checked_add(1).ok_or(ContractError::Overflow)?;
-        env.storage().persistent().set(&ut_key, &new_ut);
-
-        // Emitted only inside this branch, so an indexer gets exactly one
-        // event per wallet per creator rather than one per trade.
-        env.events().publish(
-            events::unique_trader_added_topics(creator, trader),
-            events::UniqueTraderAddedEvent {
-                key_id: creator.clone(),
-                trader: trader.clone(),
-                unique_trader_count: new_ut,
-                ledger: env.ledger().sequence(),
-            },
-        );
-    }
-
-    // Accumulate volume
-    if price > 0 {
-        let vol_key = constants::storage::creator_volume(creator);
-        let current_vol: i128 = env.storage().persistent().get(&vol_key).unwrap_or(0);
-        let new_vol = current_vol
-            .checked_add(price)
-            .ok_or(ContractError::Overflow)?;
-        env.storage().persistent().set(&vol_key, &new_vol);
-    }
-
-    // Trading activity is a positive reputation signal, awarded on the same
-    // path for buys and sells so both flows feed the score identically.
-    accrue_reputation_on_trade(env, creator)?;
-
-    Ok(())
-}
-
-/// Applies a signed reputation delta to a creator's score and breakdown, then
-/// emits [`events::ReputationUpdatedEvent`].
-///
-/// The score is floored at [`REPUTATION_MIN_SCORE`]: a decrement that would take
-/// it below zero saturates at zero rather than wrapping into a negative or
-/// panicking. `delta` is recorded verbatim in the event so consumers can see
-/// the applied change, while `new_score` reflects the clamped result.
-///
-/// A `delta` of `0` is a no-op and emits nothing, which keeps callers free to
-/// compute a conditional contribution without a separate guard.
-fn apply_reputation_delta(
-    env: &Env,
-    creator: &Address,
-    delta: i128,
-    reason: ReputationReason,
-) -> Result<(), ReputationError> {
-    if delta == 0 {
-        return Ok(());
-    }
-
-    let score_key = constants::storage::reputation_score(creator);
-    let old_score: i128 = env.storage().persistent().get(&score_key).unwrap_or(0);
-
-    // Floor the score at zero instead of letting decrements go negative.
-    let new_score = if delta < 0 && old_score + delta < REPUTATION_MIN_SCORE {
-        REPUTATION_MIN_SCORE
-    } else {
-        old_score
-            .checked_add(delta)
-            .ok_or(ReputationError::Overflow)?
-    };
-
-    let breakdown_key = constants::storage::reputation_breakdown(creator);
-    let mut breakdown: ReputationBreakdown = env
-        .storage()
-        .persistent()
-        .get(&breakdown_key)
-        .unwrap_or_default();
-
-    match reason {
-        ReputationReason::KeyLaunch => {
-            breakdown.key_launch_points = breakdown
-                .key_launch_points
-                .checked_add(delta)
-                .ok_or(ReputationError::Overflow)?;
-            breakdown.key_launches = breakdown
-                .key_launches
-                .checked_add(1)
-                .ok_or(ReputationError::Overflow)?;
-        }
-        ReputationReason::Milestone => {
-            breakdown.milestone_points = breakdown
-                .milestone_points
-                .checked_add(delta)
-                .ok_or(ReputationError::Overflow)?;
-            breakdown.milestones_reached = breakdown
-                .milestones_reached
-                .checked_add(1)
-                .ok_or(ReputationError::Overflow)?;
-        }
-        ReputationReason::GovernanceParticipation => {
-            breakdown.governance_points = breakdown
-                .governance_points
-                .checked_add(delta)
-                .ok_or(ReputationError::Overflow)?;
-            breakdown.governance_participations = breakdown
-                .governance_participations
-                .checked_add(1)
-                .ok_or(ReputationError::Overflow)?;
-        }
-        ReputationReason::Trade => {
-            breakdown.trade_points = breakdown
-                .trade_points
-                .checked_add(delta)
-                .ok_or(ReputationError::Overflow)?;
-            breakdown.trades = breakdown
-                .trades
-                .checked_add(1)
-                .ok_or(ReputationError::Overflow)?;
-        }
-        ReputationReason::KeyDeprecation => {
-            breakdown.deprecation_penalty = breakdown
-                .deprecation_penalty
-                .checked_add(delta)
-                .ok_or(ReputationError::Overflow)?;
-        }
-        ReputationReason::GovernanceViolation => {
-            breakdown.violation_penalty = breakdown
-                .violation_penalty
-                .checked_add(delta)
-                .ok_or(ReputationError::Overflow)?;
-            breakdown.governance_violations = breakdown
-                .governance_violations
-                .checked_add(1)
-                .ok_or(ReputationError::Overflow)?;
-        }
-    }
-
-    breakdown.update_count = breakdown
-        .update_count
-        .checked_add(1)
-        .ok_or(ReputationError::Overflow)?;
-    breakdown.last_updated_ledger = env.ledger().sequence();
-
-    env.storage().persistent().set(&score_key, &new_score);
-    extend_key_ttl_to_full_window(env, &score_key);
-    env.storage().persistent().set(&breakdown_key, &breakdown);
-    extend_key_ttl_to_full_window(env, &breakdown_key);
-
-    env.events().publish(
-        events::reputation_updated_topics(creator),
-        events::ReputationUpdatedEvent {
-            creator: creator.clone(),
-            old_score,
-            new_score,
-            delta,
-            reason,
-            ledger: breakdown.last_updated_ledger,
-        },
-    );
-
-    Ok(())
-}
-
-/// Reads a creator's stored reputation score, defaulting to zero.
-fn read_reputation_score(env: &Env, creator: &Address) -> i128 {
-    let key = constants::storage::reputation_score(creator);
-    env.storage().persistent().get(&key).unwrap_or(0)
-}
-
-/// Reads a creator's stored reputation breakdown, defaulting to all zeros.
-fn read_reputation_breakdown(env: &Env, creator: &Address) -> ReputationBreakdown {
-    let key = constants::storage::reputation_breakdown(creator);
-    env.storage().persistent().get(&key).unwrap_or_default()
-}
-
-/// Awards the positive reputation for a milestone crossed upward.
-///
-/// Called from the milestone emitter so a configured supply milestone feeds the
-/// creator's standing exactly once per crossing.
-fn accrue_reputation_on_milestone(env: &Env, creator: &Address) -> Result<(), ContractError> {
-    apply_reputation_delta(
-        env,
-        creator,
-        REPUTATION_MILESTONE_POINTS,
-        ReputationReason::Milestone,
-    )
-    .map_err(|_| ContractError::Overflow)
-}
-
-/// Awards the positive reputation for a completed trade.
-///
-/// Called from the trade-analytics accumulator so buy and sell share one path.
-fn accrue_reputation_on_trade(env: &Env, creator: &Address) -> Result<(), ContractError> {
-    apply_reputation_delta(
-        env,
-        creator,
-        REPUTATION_TRADE_POINTS,
-        ReputationReason::Trade,
-    )
-    .map_err(|_| ContractError::Overflow)
-}
-
-/// Awards the positive reputation for a governance vote cast on a creator's key.
-///
-/// Called from `cast_vote` so only votes that actually settle are credited;
-/// re-voting before expiry still counts as a fresh participation.
-pub(crate) fn accrue_reputation_on_governance_participation(
-    env: &Env,
-    creator: &Address,
-) -> Result<(), ContractError> {
-    apply_reputation_delta(
-        env,
-        creator,
-        REPUTATION_GOVERNANCE_PARTICIPATION_POINTS,
-        ReputationReason::GovernanceParticipation,
-    )
-    .map_err(|_| ContractError::Overflow)
-}
 
 /// Converts a poll's total vote weight into basis points of circulating supply.
 ///
@@ -5056,119 +1548,17 @@ fn is_escalation_eligible(
 // Feature structs: key ratings, bundle offerings, performance bonds, atomic swaps
 // ============================================================================
 
-/// Aggregated rating summary for a creator key.
-///
-/// `total_score` is the sum of all individual scores, `count` is the number of
-/// unique raters, and `average_score_scaled` is `(total_score * 100) / count`
-/// (e.g. 450 == 4.50 stars).
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct KeyRatingAggregate {
-    pub total_score: u64,
-    pub count: u32,
-    /// Running average × 100 (e.g. 450 == 4.50 stars).
-    pub average_score_scaled: u32,
-}
 
-/// Errors raised by [`CreatorKeysContract::rate_key`].
-#[contracterror]
-#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
-#[repr(u32)]
-pub enum RatingError {
-    /// The creator is not registered.
-    NotRegistered = 1,
-    /// The score is outside the accepted range (1–5).
-    InvalidScore = 2,
-    /// The rater holds zero keys for this creator.
-    NotAHolder = 3,
-}
 
-/// A single entry inside a key bundle (key ID + quantity).
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct BundleEntry {
-    pub key_id: Address,
-    pub quantity: u32,
-}
 
-/// A creator-defined bundle of multiple keys sold at a discounted combined price.
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct KeyBundle {
-    pub bundle_id: u64,
-    pub creator: Address,
-    pub entries: Vec<BundleEntry>,
-    /// Discounted total price in stroops; must be ≥ `min_price_floor`.
-    pub discounted_price: i128,
-    /// Ledger at which the bundle expires (inclusive).
-    pub expires_at_ledger: u32,
-}
 
-/// Errors raised by bundle entrypoints.
-#[contracterror]
-#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
-#[repr(u32)]
-pub enum BundleError {
-    /// The creator is not registered.
-    NotRegistered = 1,
-    /// The discounted price is below the minimum price floor.
-    BelowPriceFloor = 2,
-    /// The bundle has expired.
-    BundleExpired = 3,
-    /// The bundle was not found.
-    BundleNotFound = 4,
-    /// The bundle entry list is empty.
-    EmptyBundle = 5,
-    /// The buyer has insufficient balance.
-    InsufficientBalance = 6,
-    /// Arithmetic overflow.
-    Overflow = 7,
-    /// The caller is not the bundle creator.
-    Unauthorized = 8,
-    /// The protocol is paused.
-    ProtocolPaused = 9,
-}
 
-/// Errors raised by performance bond entrypoints.
-#[contracterror]
-#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
-#[repr(u32)]
-pub enum BondError {
-    /// The creator is not registered.
-    NotRegistered = 1,
-    /// The bond amount is below the configured minimum.
-    BelowMinimumBond = 2,
-    /// No bond has been staked for this creator.
-    BondNotFound = 3,
-    /// The caller is not the protocol admin.
-    Unauthorized = 4,
-    /// Arithmetic overflow.
-    Overflow = 5,
-    /// The bond amount is not positive.
-    NotPositiveAmount = 6,
-}
 
-/// Errors raised by [`CreatorKeysContract::atomic_swap`].
-#[contracterror]
-#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
-#[repr(u32)]
-pub enum SwapError {
-    /// The creator is not registered.
-    NotRegistered = 1,
-    /// One side has insufficient liquid balance.
-    InsufficientBalance = 2,
-    /// One wallet's position is frozen.
-    FrozenPosition = 3,
-    /// Arithmetic overflow in fee calculation.
-    Overflow = 4,
-    /// The protocol is paused.
-    ProtocolPaused = 5,
-    /// Swap amount is zero.
-    ZeroAmount = 6,
-}
+
 
 #[contract]
 pub struct CreatorKeysContract;
+
 
 #[contractimpl]
 impl CreatorKeysContract {
@@ -5180,7 +1570,7 @@ impl CreatorKeysContract {
     /// - `creator`: must authorize the call (`require_auth`). A profile must not
     ///   already exist for this address, otherwise
     ///   [`ContractError::AlreadyRegistered`].
-    /// - `handle`: validated by [`validate_creator_handle`] — a blank handle
+    /// - `handle`: validated by [`validate_creator_handle`] â€” a blank handle
     ///   (empty or whitespace-only) returns [`ContractError::DisplayNameEmpty`],
     ///   below the minimum length returns [`ContractError::HandleTooShort`],
     ///   above the maximum returns [`ContractError::HandleTooLong`], and any
@@ -5224,6 +1614,9 @@ impl CreatorKeysContract {
         }
 
         let current_ledger = env.ledger().sequence();
+        if let Some(config) = whitelist.as_ref() {
+            checked_whitelist_expiry(current_ledger, config.window_ledgers)?;
+        }
         let mut supply = 0u32;
 
         // Handle locked allocation
@@ -5257,7 +1650,7 @@ impl CreatorKeysContract {
         }
 
         // Handle max supply cap (issue #997): a cap of `0` is normalized to
-        // "unlimited" — the key grows without limit, the cap entry stays
+        // "unlimited" â€” the key grows without limit, the cap entry stays
         // unwritten, and `get_supply_info` reports `cap = 0`.
         if let Some(cap) = max_supply {
             if cap > 0 {
@@ -5449,6 +1842,92 @@ impl CreatorKeysContract {
             })
     }
 
+    /// Submits a 0–100 weighted creator rating. The current ledger is the
+    /// settlement epoch; a holder may rate again after the next ledger close.
+    pub fn submit_rating(
+        env: Env,
+        key_id: Address,
+        holder: Address,
+        score_0_to_100: u32,
+    ) -> Result<(), RatingError> {
+        holder.require_auth();
+        if score_0_to_100 > 100 {
+            return Err(RatingError::InvalidScoreRange);
+        }
+        let profile = read_registered_creator_profile(&env, &key_id)
+            .map_err(|_| RatingError::NotRegistered)?;
+        let balance: u32 = env
+            .storage()
+            .persistent()
+            .get(&constants::storage::holder_balance_key(&key_id, &holder))
+            .unwrap_or(0);
+        if balance == 0 {
+            return Err(RatingError::InsufficientBalance);
+        }
+        let ledger = env.ledger().sequence();
+        let epoch_key = FeatureKey::WeightedRatingEpoch(key_id.clone(), holder.clone());
+        if env.storage().persistent().get::<_, u32>(&epoch_key) == Some(ledger) {
+            return Err(RatingError::AlreadyRated);
+        }
+        let ratings_key = FeatureKey::WeightedRatings(key_id.clone());
+        let mut ratings: Vec<WeightedRating> = env
+            .storage()
+            .persistent()
+            .get(&ratings_key)
+            .unwrap_or(Vec::new(&env));
+        ratings.push_back(WeightedRating {
+            score: score_0_to_100,
+            holder_balance: balance,
+            total_supply: profile.supply.max(1),
+            timestamp: env.ledger().timestamp(),
+            ledger,
+        });
+        env.storage().persistent().set(&ratings_key, &ratings);
+        env.storage().persistent().set(&epoch_key, &ledger);
+        extend_key_ttl_to_full_window(&env, &ratings_key);
+        extend_key_ttl_to_full_window(&env, &epoch_key);
+        Ok(())
+    }
+
+    /// Returns the time-decayed, submission-weighted reputation score.
+    pub fn get_weighted_reputation(env: Env, key_id: Address) -> CreatorRatingView {
+        const DECAY_PERIOD_SECONDS: u64 = 365 * 24 * 60 * 60;
+        const SCALE: i128 = 1_000_000_000_000;
+        let ratings: Vec<WeightedRating> = env
+            .storage()
+            .persistent()
+            .get(&FeatureKey::WeightedRatings(key_id))
+            .unwrap_or(Vec::new(&env));
+        let now = env.ledger().timestamp();
+        let mut weighted_score: i128 = 0;
+        let mut total_weight: i128 = 0;
+        let mut last_ledger = 0u32;
+        for rating in ratings.iter() {
+            last_ledger = last_ledger.max(rating.ledger);
+            let age = now.saturating_sub(rating.timestamp);
+            let decay = DECAY_PERIOD_SECONDS.saturating_sub(age);
+            if decay == 0 {
+                continue;
+            }
+            let weight = (i128::from(rating.holder_balance) * SCALE
+                / i128::from(rating.total_supply.max(1)))
+                * i128::from(decay)
+                / i128::from(DECAY_PERIOD_SECONDS);
+            weighted_score =
+                weighted_score.saturating_add(i128::from(rating.score).saturating_mul(weight));
+            total_weight = total_weight.saturating_add(weight);
+        }
+        CreatorRatingView {
+            score: if total_weight == 0 {
+                0
+            } else {
+                (weighted_score / total_weight).clamp(0, 100) as u32
+            },
+            total_ratings: ratings.len(),
+            last_updated_ledger: last_ledger,
+        }
+    }
+
     /// Purchases a key for `key_id`, checking the early-access whitelist gate if active.
     /// Alias to [`Self::buy_key`].
     pub fn buy(
@@ -5461,6 +1940,40 @@ impl CreatorKeysContract {
         Self::buy_key(env, key_id, buyer, payment, max_price)
     }
 
+    pub fn buy_with_slippage(
+        env: Env,
+        key_id: Address,
+        buyer: Address,
+        payment: i128,
+        max_price: Option<i128>,
+        max_slippage_bps: Option<u32>,
+    ) -> Result<u32, ContractError> {
+        Self::buy_key_with_slippage(env, key_id, buyer, payment, max_price, max_slippage_bps)
+    }
+
+    /// Sells a key for `key_id`.
+    /// Alias to [`Self::sell_key`].
+    pub fn sell(
+        env: Env,
+        key_id: Address,
+        seller: Address,
+        min_proceeds: Option<i128>,
+    ) -> Result<u32, ContractError> {
+        Self::sell_key(env, key_id, seller, min_proceeds)
+    }
+
+    /// Sells a key for `key_id` with caller-specified slippage tolerance.
+    /// Alias to [`Self::sell_key_with_slippage`].
+    pub fn sell_with_slippage(
+        env: Env,
+        key_id: Address,
+        seller: Address,
+        min_proceeds: Option<i128>,
+        max_slippage_bps: Option<u32>,
+    ) -> Result<u32, ContractError> {
+        Self::sell_key_with_slippage(env, key_id, seller, min_proceeds, max_slippage_bps)
+    }
+
     pub fn buy_key(
         env: Env,
         creator: Address,
@@ -5469,6 +1982,25 @@ impl CreatorKeysContract {
         max_price: Option<i128>,
     ) -> Result<u32, ContractError> {
         Self::buy_key_with_referrer(env, creator, buyer, payment, max_price, None)
+    }
+
+    pub fn buy_key_with_slippage(
+        env: Env,
+        creator: Address,
+        buyer: Address,
+        payment: i128,
+        max_price: Option<i128>,
+        max_slippage_bps: Option<u32>,
+    ) -> Result<u32, ContractError> {
+        Self::buy_key_with_ref_and_slip(
+            env,
+            creator,
+            buyer,
+            payment,
+            max_price,
+            None,
+            max_slippage_bps,
+        )
     }
 
     /// Purchases multiple keys in a single transaction, subject to the creator's
@@ -5488,6 +2020,27 @@ impl CreatorKeysContract {
         Self::buy_keys_with_referrer(env, creator, buyer, quantity, payment, max_price, None)
     }
 
+    pub fn buy_keys_with_slippage(
+        env: Env,
+        creator: Address,
+        buyer: Address,
+        quantity: u32,
+        payment: i128,
+        max_price: Option<i128>,
+        max_slippage_bps: Option<u32>,
+    ) -> Result<u32, ContractError> {
+        Self::buy_keys_with_ref_and_slip(
+            env,
+            creator,
+            buyer,
+            quantity,
+            payment,
+            max_price,
+            None,
+            max_slippage_bps,
+        )
+    }
+
     pub fn buy_keys_with_referrer(
         env: Env,
         creator: Address,
@@ -5497,16 +2050,62 @@ impl CreatorKeysContract {
         max_price: Option<i128>,
         referrer: Option<Address>,
     ) -> Result<u32, ContractError> {
+        Self::buy_keys_with_ref_and_slip(
+            env, creator, buyer, quantity, payment, max_price, referrer, None,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn buy_keys_with_ref_and_slip(
+        env: Env,
+        creator: Address,
+        buyer: Address,
+        quantity: u32,
+        payment: i128,
+        max_price: Option<i128>,
+        referrer: Option<Address>,
+        max_slippage_bps: Option<u32>,
+    ) -> Result<u32, ContractError> {
         buyer.require_auth();
+        Self::buy_keys_core(
+            env,
+            creator,
+            buyer,
+            quantity,
+            payment,
+            max_price,
+            referrer,
+            max_slippage_bps,
+        )
+        .map(|outcome| outcome.new_supply)
+    }
+
+    /// Shared buy implementation used by [`Self::buy_keys_with_ref_and_slip`] and
+    /// the atomic bundle entrypoint. It performs **no** `require_auth`; callers
+    /// must authorize `buyer` themselves (once per invocation frame).
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn buy_keys_core(
+        env: Env,
+        creator: Address,
+        buyer: Address,
+        quantity: u32,
+        payment: i128,
+        max_price: Option<i128>,
+        referrer: Option<Address>,
+        max_slippage_bps: Option<u32>,
+    ) -> Result<BuyOutcome, ContractError> {
+        let _guard = ReentrancyGuard::enter(&env);
         emergency_pause::assert_trading_allowed(&env, &creator)?;
         assert_global_trading_not_halted(&env)?;
         assert_key_trading_not_paused(&env, &creator)?;
+        key_freeze::assert_key_not_frozen(&env, &creator)?;
         assert_not_paused(&env)?;
         assert_not_blacklisted(&env, &buyer)?;
         assert_before_global_deadline(&env)?;
         assert_position_not_frozen(&env, &creator, &buyer)?;
+        assert_creator_not_restoring(&env, &creator)?;
 
-        // Reject buys on deprecated keys immediately — before any price or fee math.
+        // Reject buys on deprecated keys immediately â€” before any price or fee math.
         if env
             .storage()
             .persistent()
@@ -5514,6 +2113,7 @@ impl CreatorKeysContract {
         {
             return Err(ContractError::KeyDeprecated);
         }
+        assert_key_not_deprecating(&env, &creator)?;
 
         if quantity == 0 {
             return Err(ContractError::NotPositiveAmount);
@@ -5522,6 +2122,8 @@ impl CreatorKeysContract {
         if payment <= 0 {
             return Err(ContractError::NotPositiveAmount);
         }
+
+        performance_bonds::assert_trade_eligible(&env, &creator)?;
 
         if let Some(ref referrer_addr) = referrer {
             if *referrer_addr == buyer || *referrer_addr == creator {
@@ -5538,7 +2140,46 @@ impl CreatorKeysContract {
         bump_persistent_ttl(&env, &constants::storage::KEY_PRICE);
 
         let mut profile: CreatorProfile = read_registered_creator_profile(&env, &creator)?;
+        if env
+            .storage()
+            .persistent()
+            .has(&FeatureKey::DeprecationWindow(creator.clone()))
+        {
+            return Err(ContractError::KeyDeprecated);
+        }
+        let supply_before = profile.supply;
         assert_whitelist_allows_buy(&env, &profile, &buyer)?;
+
+        // Enforce per-wallet trade cooldown (issue #974): check timestamp-based
+        // cooldown before any price or balance changes.
+        {
+            let duration_secs: u64 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::cooldown_duration(&creator))
+                .unwrap_or(0);
+            if duration_secs > 0 {
+                if let Some(last_ts) = env.storage().persistent().get::<DataKey, u64>(
+                    &constants::storage::last_trade_timestamp(&creator, &buyer),
+                ) {
+                    let now = env.ledger().timestamp();
+                    let expires_at = last_ts.saturating_add(duration_secs);
+                    if now < expires_at {
+                        let seconds_remaining = expires_at - now;
+                        env.events().publish(
+                            events::cooldown_violation_topics(&creator, &buyer),
+                            events::CooldownViolationEvent {
+                                wallet: buyer.clone(),
+                                creator_id: creator.clone(),
+                                expires_at,
+                                seconds_remaining,
+                            },
+                        );
+                        return Err(ContractError::CooldownActive);
+                    }
+                }
+            }
+        }
 
         let auction_config_key = constants::storage::auction_config(&creator);
         let mut auction_config: Option<AuctionConfig> =
@@ -5602,19 +2243,100 @@ impl CreatorKeysContract {
                             .checked_mul(threshold_pct_u128)
                             .ok_or(ContractError::Overflow)?
                     {
+                        let actual_bps = price_change
+                            .checked_mul(10_000)
+                            .ok_or(ContractError::Overflow)?
+                            .checked_div(pre_price_u128)
+                            .ok_or(ContractError::Overflow)?
+                            as u32;
                         env.events().publish(
                             (events::circuit_breaker_triggered_topics(),),
                             events::CircuitBreakerTriggeredEvent {
                                 pre_price,
                                 post_price,
+                                actual_bps,
                             },
                         );
                         return Err(ContractError::CircuitBreakerTriggered);
                     }
                 }
 
+                // Price ceiling check: reject if post-trade price exceeds ceiling
+                if let Some(ceiling_config) = env
+                    .storage()
+                    .persistent()
+                    .get::<DataKey, PriceCeilingConfig>(&constants::storage::price_ceiling_config(
+                        &creator,
+                    ))
+                {
+                    if post_price > ceiling_config.ceiling {
+                        // Check if cool-off is already active
+                        let mut status: PriceCeilingStatus = env
+                            .storage()
+                            .persistent()
+                            .get(&constants::storage::price_ceiling_status(&creator))
+                            .unwrap_or(PriceCeilingStatus {
+                                active: false,
+                                cooloff_end_ledger: 0,
+                            });
+
+                        let now = env.ledger().sequence();
+                        let is_active = status.active && now < status.cooloff_end_ledger;
+
+                        if !is_active {
+                            // Start a new cool-off period
+                            status.active = true;
+                            status.cooloff_end_ledger = now
+                                .checked_add(ceiling_config.cooloff_ledgers)
+                                .ok_or(ContractError::Overflow)?;
+                        }
+
+                        // Persist the status
+                        let status_key = constants::storage::price_ceiling_status(&creator);
+                        env.storage().persistent().set(&status_key, &status);
+                        extend_key_ttl_to_full_window(&env, &status_key);
+
+                        // Emit ceiling hit event
+                        env.events().publish(
+                            events::ceiling_hit_topics(&creator, &buyer),
+                            events::CeilingHitEvent {
+                                creator_id: creator.clone(),
+                                buyer: buyer.clone(),
+                                ceiling: ceiling_config.ceiling,
+                                post_trade_price: post_price,
+                                cooloff_end_ledger: status.cooloff_end_ledger,
+                            },
+                        );
+
+                        return Err(ContractError::CeilingReached);
+                    }
+                }
+
                 pre_price
             };
+
+            if let Some(max_bps) = max_slippage_bps {
+                if max_bps > 0 {
+                    let reference_price = if in_auction {
+                        key_price
+                    } else if profile.supply == 0 {
+                        base_price
+                    } else {
+                        compute_bonding_curve_price(&env, &creator, base_price, profile.supply - 1)?
+                    };
+                    let net_for_slippage = {
+                        let trade_fee = compute_trade_fee(&env, &creator, key_price)?;
+                        fee::checked_sub_i128(key_price, trade_fee).unwrap_or(key_price)
+                    };
+                    assert_max_slippage_bps(
+                        &env,
+                        &creator,
+                        reference_price,
+                        net_for_slippage,
+                        Some(max_bps),
+                    )?;
+                }
+            }
 
             // Check max supply cap if set
             if let Some(max_supply) = env
@@ -5663,6 +2385,30 @@ impl CreatorKeysContract {
                 }
             }
 
+            // Check launch window cap (anti-sniper mechanism)
+            if !launch_window::is_whitelisted(&env, &creator, &buyer) {
+                if let Some(cap) = launch_window::max_buy_now(&env, &creator) {
+                    let cumulative =
+                        launch_window::get_cumulative_purchases(&env, &creator, &buyer);
+                    let post_buy_cumulative =
+                        cumulative.checked_add(1).ok_or(ContractError::Overflow)?;
+                    if post_buy_cumulative > cap {
+                        // Emit launch_cap_hit event and break out of the loop
+                        env.events().publish(
+                            events::launch_cap_hit_topics(&creator, &buyer),
+                            events::LaunchCapHitEvent {
+                                creator_id: creator.clone(),
+                                wallet: buyer.clone(),
+                                current_cap: cap,
+                                cumulative_purchased: cumulative,
+                                attempted_amount: 1u32,
+                            },
+                        );
+                        break;
+                    }
+                }
+            }
+
             if total_price
                 .checked_add(key_price)
                 .is_none_or(|t| t > payment)
@@ -5702,6 +2448,9 @@ impl CreatorKeysContract {
             // Supply and holder_count must always move together with buyer balance writes.
             write_creator_supply(&env, &creator, profile.supply);
             emit_milestone_crossings(&env, &creator, profile.supply - 1, profile.supply)?;
+            // Apply any newly reached graduated supply milestone (fee reduction).
+            supply_milestones::check_and_apply_milestone(&env, &creator)?;
+            supply_milestones::check_and_apply_curve_slope_milestone(&env, &creator)?;
 
             // Record the key creation ledger on the first buy for launch penalty tracking.
             if profile.supply == 1 {
@@ -5716,10 +2465,12 @@ impl CreatorKeysContract {
                 .checked_add(1)
                 .ok_or(ContractError::Overflow)?;
             // Balance key is scoped by (creator, holder) so creator positions cannot collide.
-            env.storage().persistent().set(&balance_key, &new_balance);
-            // Grant the balance entry the full TTL window so long-held positions
-            // survive the same horizon as creator state between trades.
-            extend_key_ttl_to_full_window(&env, &balance_key);
+            // The helper also records a ledger checkpoint for historical lookups.
+            balance_checkpoints::write_holder_balance(&env, &creator, &buyer, new_balance);
+            append_holder_to_registry(&env, &creator, &buyer);
+
+            // Record purchase for launch window cap tracking
+            launch_window::record_purchase(&env, &creator, &buyer, 1)?;
 
             // Flash-loan guard (issue #781): record this buy's ledger so sell_key can
             // reject a same-ledger sell of the position just bought.
@@ -5736,6 +2487,14 @@ impl CreatorKeysContract {
                 .persistent()
                 .set(&last_buy_key, &env.ledger().timestamp());
             extend_key_ttl_to_full_window(&env, &last_buy_key);
+
+            // Update the per-wallet last-trade timestamp used by the trade
+            // cooldown guard (issue #974).
+            let last_trade_key = constants::storage::last_trade_timestamp(&creator, &buyer);
+            env.storage()
+                .persistent()
+                .set(&last_trade_key, &env.ledger().timestamp());
+            extend_key_ttl_to_full_window(&env, &last_trade_key);
 
             // SupplyCapReached (#997): fire exactly once, on the key that fills
             // the configured cap (a partial fill that reaches the cap emits it).
@@ -5782,8 +2541,8 @@ impl CreatorKeysContract {
                 .get::<DataKey, u32>(&last_buy_ledger_key)
             {
                 let current_ledger = env.ledger().sequence();
-                let elapsed = current_ledger.saturating_sub(last_ledger);
-                if elapsed < cooldown_ledgers {
+                if check_trade_cooldown(current_ledger, last_ledger, cooldown_ledgers).is_err() {
+                    let elapsed = current_ledger.saturating_sub(last_ledger);
                     let ledgers_remaining = cooldown_ledgers - elapsed;
                     env.events().publish(
                         events::cooldown_blocked_topics(&creator, &buyer),
@@ -5805,6 +2564,50 @@ impl CreatorKeysContract {
         // the fee collector is paid ahead of every other participant. A share
         // of the fee is routed into the creator's staking rewards pool.
         let net_amount = collect_protocol_trade_fee(&env, &creator, total_price)?;
+        apply_trade_volume(&env, total_price)?;
+
+        // Deduct LP allocation if LP contract is configured
+        let lp_contract: Option<Address> = env
+            .storage()
+            .persistent()
+            .get(&constants::storage::LP_CONTRACT_ADDRESS);
+
+        let net_amount = if let Some(lp_address) = lp_contract {
+            let lp_allocation_bps: u32 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::LP_ALLOCATION_BPS)
+                .unwrap_or(0);
+
+            if lp_allocation_bps > 0 {
+                let lp_allocation = fee::apply_percentage_fee(net_amount, lp_allocation_bps)
+                    .ok_or(ContractError::Overflow)?;
+
+                if lp_allocation > 0 {
+                    // Forward allocation to LP contract
+                    // Note: In Soroban, we can't directly transfer to another contract
+                    // without invoking it. For now, we'll emit the event and the
+                    // allocation can be claimed by the LP contract or handled externally.
+                    env.events().publish(
+                        events::lp_allocation_sent_topics(&lp_address),
+                        events::LpAllocationSentEvent {
+                            lp_contract: lp_address.clone(),
+                            amount: lp_allocation,
+                            ledger: env.ledger().sequence(),
+                        },
+                    );
+
+                    fee::checked_sub_i128(net_amount, lp_allocation)
+                        .ok_or(ContractError::Overflow)?
+                } else {
+                    net_amount
+                }
+            } else {
+                net_amount
+            }
+        } else {
+            net_amount
+        };
 
         if let Some(config) = read_protocol_fee_config(&env) {
             let (creator_fee, protocol_fee) =
@@ -5892,11 +2695,16 @@ impl CreatorKeysContract {
         }
 
         record_trade_price_snapshot(&env, &creator);
+        price_alerts::check_price_alerts(&env, &creator, supply_before, profile.supply);
 
         // Extend TTL for creator storage after successful buy
         extend_creator_ttl(&env, &creator);
 
-        Ok(profile.supply)
+        Ok(BuyOutcome {
+            new_supply: profile.supply,
+            keys_bought,
+            total_price,
+        })
     }
 
     pub fn buy_key_with_referrer(
@@ -5907,16 +2715,59 @@ impl CreatorKeysContract {
         max_price: Option<i128>,
         referrer: Option<Address>,
     ) -> Result<u32, ContractError> {
+        Self::buy_key_with_ref_and_slip(env, creator, buyer, payment, max_price, referrer, None)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn buy_key_with_ref_and_slip(
+        env: Env,
+        creator: Address,
+        buyer: Address,
+        payment: i128,
+        max_price: Option<i128>,
+        referrer: Option<Address>,
+        max_slippage_bps: Option<u32>,
+    ) -> Result<u32, ContractError> {
         buyer.require_auth();
+        Self::execute_buy(
+            env,
+            creator,
+            buyer,
+            payment,
+            max_price,
+            referrer,
+            max_slippage_bps,
+        )
+    }
+
+    /// Executes a single-key purchase for `buyer` without checking the
+    /// buyer's authorization. Not exported: only `pub fn`s in this impl are
+    /// contract entrypoints.
+    ///
+    /// Shared by [`Self::buy_key_with_referrer`], which authorizes the buyer
+    /// with `require_auth`, and [`Self::forward_buy`], which authorizes the
+    /// buyer with an ed25519 signature and a nonce. Callers MUST authorize the
+    /// buyer before calling this.
+    fn execute_buy(
+        env: Env,
+        creator: Address,
+        buyer: Address,
+        payment: i128,
+        max_price: Option<i128>,
+        referrer: Option<Address>,
+        max_slippage_bps: Option<u32>,
+    ) -> Result<u32, ContractError> {
         emergency_pause::assert_trading_allowed(&env, &creator)?;
         assert_global_trading_not_halted(&env)?;
         assert_key_trading_not_paused(&env, &creator)?;
+        key_freeze::assert_key_not_frozen(&env, &creator)?;
         assert_not_paused(&env)?;
         assert_not_blacklisted(&env, &buyer)?;
         assert_before_global_deadline(&env)?;
         assert_position_not_frozen(&env, &creator, &buyer)?;
+        assert_creator_not_restoring(&env, &creator)?;
 
-        // Reject buys on deprecated keys immediately — before any price or fee math.
+        // Reject buys on deprecated keys immediately â€” before any price or fee math.
         if env
             .storage()
             .persistent()
@@ -5924,6 +2775,8 @@ impl CreatorKeysContract {
         {
             return Err(ContractError::KeyDeprecated);
         }
+        assert_key_not_deprecating(&env, &creator)?;
+        performance_bonds::assert_trade_eligible(&env, &creator)?;
 
         if payment <= 0 {
             return Err(ContractError::NotPositiveAmount);
@@ -5946,7 +2799,46 @@ impl CreatorKeysContract {
         bump_persistent_ttl(&env, &constants::storage::KEY_PRICE);
 
         let mut profile: CreatorProfile = read_registered_creator_profile(&env, &creator)?;
+        if env
+            .storage()
+            .persistent()
+            .has(&FeatureKey::DeprecationWindow(creator.clone()))
+        {
+            return Err(ContractError::KeyDeprecated);
+        }
+        let supply_before = profile.supply;
         assert_whitelist_allows_buy(&env, &profile, &buyer)?;
+
+        // Enforce per-wallet trade cooldown (issue #974): check timestamp-based
+        // cooldown before any price or balance changes.
+        {
+            let duration_secs: u64 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::cooldown_duration(&creator))
+                .unwrap_or(0);
+            if duration_secs > 0 {
+                if let Some(last_ts) = env.storage().persistent().get::<DataKey, u64>(
+                    &constants::storage::last_trade_timestamp(&creator, &buyer),
+                ) {
+                    let now = env.ledger().timestamp();
+                    let expires_at = last_ts.saturating_add(duration_secs);
+                    if now < expires_at {
+                        let seconds_remaining = expires_at - now;
+                        env.events().publish(
+                            events::cooldown_violation_topics(&creator, &buyer),
+                            events::CooldownViolationEvent {
+                                wallet: buyer.clone(),
+                                creator_id: creator.clone(),
+                                expires_at,
+                                seconds_remaining,
+                            },
+                        );
+                        return Err(ContractError::CooldownActive);
+                    }
+                }
+            }
+        }
 
         let auction_config_key = constants::storage::auction_config(&creator);
         let mut auction_config: Option<AuctionConfig> =
@@ -5990,11 +2882,18 @@ impl CreatorKeysContract {
                         .checked_mul(threshold_pct_u128)
                         .ok_or(ContractError::Overflow)?
                 {
+                    let actual_bps = price_change
+                        .checked_mul(10_000)
+                        .ok_or(ContractError::Overflow)?
+                        .checked_div(pre_price_u128)
+                        .ok_or(ContractError::Overflow)?
+                        as u32;
                     env.events().publish(
                         (events::circuit_breaker_triggered_topics(),),
                         events::CircuitBreakerTriggeredEvent {
                             pre_price,
                             post_price,
+                            actual_bps,
                         },
                     );
                     return Err(ContractError::CircuitBreakerTriggered);
@@ -6005,6 +2904,22 @@ impl CreatorKeysContract {
         };
 
         assert_buy_price_slippage(&env, &creator, price, max_price)?;
+        if let Some(max_bps) = max_slippage_bps {
+            if max_bps > 0 {
+                let reference_price = if in_auction {
+                    price
+                } else if profile.supply == 0 {
+                    base_price
+                } else {
+                    compute_bonding_curve_price(&env, &creator, base_price, profile.supply - 1)?
+                };
+                let net_price = {
+                    let trade_fee = compute_trade_fee(&env, &creator, price)?;
+                    fee::checked_sub_i128(price, trade_fee).unwrap_or(price)
+                };
+                assert_max_slippage_bps(&env, &creator, reference_price, net_price, Some(max_bps))?;
+            }
+        }
 
         if payment < price {
             return Err(ContractError::InsufficientPayment);
@@ -6129,6 +3044,9 @@ impl CreatorKeysContract {
         // Supply and holder_count must always move together with buyer balance writes.
         write_creator_supply(&env, &creator, profile.supply);
         emit_milestone_crossings(&env, &creator, profile.supply - 1, profile.supply)?;
+        // Apply any newly reached graduated supply milestone (fee reduction).
+        supply_milestones::check_and_apply_milestone(&env, &creator)?;
+        supply_milestones::check_and_apply_curve_slope_milestone(&env, &creator)?;
 
         // Record the key creation ledger on the first buy for launch penalty tracking.
         if profile.supply == 1 {
@@ -6143,10 +3061,9 @@ impl CreatorKeysContract {
             .checked_add(1)
             .ok_or(ContractError::Overflow)?;
         // Balance key is scoped by (creator, holder) so creator positions cannot collide.
-        env.storage().persistent().set(&balance_key, &new_balance);
-        // Grant the balance entry the full TTL window so long-held positions
-        // survive the same horizon as creator state between trades.
-        extend_key_ttl_to_full_window(&env, &balance_key);
+        // The helper also records a ledger checkpoint for historical lookups.
+        balance_checkpoints::write_holder_balance(&env, &creator, &buyer, new_balance);
+        append_holder_to_registry(&env, &creator, &buyer);
 
         // SupplyCapReached (#997): fire exactly once, on the trade that fills
         // the configured cap. Uncapped keys (cap 0) never emit it.
@@ -6186,14 +3103,18 @@ impl CreatorKeysContract {
             .set(&last_buy_key, &env.ledger().timestamp());
         extend_key_ttl_to_full_window(&env, &last_buy_key);
 
+        // Update the per-wallet last-trade timestamp used by the trade
+        // cooldown guard (issue #974).
+        let last_trade_key = constants::storage::last_trade_timestamp(&creator, &buyer);
+        env.storage()
+            .persistent()
+            .set(&last_trade_key, &env.ledger().timestamp());
+        extend_key_ttl_to_full_window(&env, &last_trade_key);
+
         // Deduct the protocol trade fee before computing the creator payout so
         // the fee collector is paid ahead of every other participant. A share
         // of the fee is routed into the creator's staking rewards pool.
         let net_amount = collect_protocol_trade_fee(&env, &creator, price)?;
-
-        // Record this trade's gross volume before the fee split is computed, so the
-        // trade is priced at the tier its own volume earns. Any later failure reverts
-        // the whole transaction, including this write.
         apply_trade_volume(&env, price)?;
 
         if let Some(config) = read_effective_fee_config(&env) {
@@ -6306,6 +3227,7 @@ impl CreatorKeysContract {
         }
 
         record_trade_price_snapshot(&env, &creator);
+        price_alerts::check_price_alerts(&env, &creator, supply_before, profile.supply);
 
         // Update analytics accumulators atomically with the trade.
         accrue_trade_analytics(&env, &creator, &buyer, price)?;
@@ -6320,9 +3242,9 @@ impl CreatorKeysContract {
     ///
     /// Returns `Ok(())` when the version matches the contract's current schema.
     /// Returns an error when the client is too old or too new:
-    /// - [`ContractError::SchemaVersionTooOld`] — version is `0` or below the
+    /// - [`ContractError::SchemaVersionTooOld`] â€” version is `0` or below the
     ///   minimum supported version; the client must upgrade.
-    /// - [`ContractError::SchemaVersionUnsupported`] — version exceeds the
+    /// - [`ContractError::SchemaVersionUnsupported`] â€” version exceeds the
     ///   current schema; this contract deployment does not understand it yet.
     ///
     /// No state is read or written; the check is pure and can be called without
@@ -6340,15 +3262,45 @@ impl CreatorKeysContract {
         seller: Address,
         min_proceeds: Option<i128>,
     ) -> Result<u32, ContractError> {
+        Self::sell_key_with_slippage(env, creator, seller, min_proceeds, None)
+    }
+
+    pub fn sell_key_with_slippage(
+        env: Env,
+        creator: Address,
+        seller: Address,
+        min_proceeds: Option<i128>,
+        max_slippage_bps: Option<u32>,
+    ) -> Result<u32, ContractError> {
         seller.require_auth();
+        Self::sell_key_core(env, creator, seller, min_proceeds, max_slippage_bps)
+    }
+
+    pub(crate) fn sell_key_core(
+        env: Env,
+        creator: Address,
+        seller: Address,
+        min_proceeds: Option<i128>,
+        max_slippage_bps: Option<u32>,
+    ) -> Result<u32, ContractError> {
+        let _guard = ReentrancyGuard::enter(&env);
         emergency_pause::assert_trading_allowed(&env, &creator)?;
         assert_global_trading_not_halted(&env)?;
         assert_key_trading_not_paused(&env, &creator)?;
+        key_freeze::assert_key_not_frozen(&env, &creator)?;
         assert_not_paused(&env)?;
         assert_not_blacklisted(&env, &seller)?;
         assert_position_not_frozen(&env, &creator, &seller)?;
 
         let mut profile: CreatorProfile = read_registered_creator_profile(&env, &creator)?;
+        let supply_before = profile.supply;
+        if env
+            .storage()
+            .persistent()
+            .has(&FeatureKey::DeprecationWindow(creator.clone()))
+        {
+            return Err(ContractError::KeyDeprecated);
+        }
 
         let balance_key = constants::storage::holder_balance_key(&creator, &seller);
         // Missing balance entries are interpreted as zero and rejected consistently.
@@ -6368,11 +3320,14 @@ impl CreatorKeysContract {
             .unwrap_or(0);
         let liquid_balance = current_balance
             .saturating_sub(staked_balance)
-            .saturating_sub(read_self_frozen_balance(&env, &creator, &seller));
+            .saturating_sub(read_self_frozen_balance(&env, &creator, &seller))
+            .saturating_sub(vested_airdrop::locked_balance(&env, &creator, &seller));
 
         if liquid_balance == 0 {
             return Err(ContractError::InsufficientBalance);
         }
+
+        enforce_investor_lockup(&env, &seller, &creator)?;
 
         // Enforce the anti-flash-trade lockup: once a lockup duration is
         // configured, a holder cannot sell until the configured time has
@@ -6404,6 +3359,37 @@ impl CreatorKeysContract {
             }
         }
 
+        // Enforce per-wallet trade cooldown (issue #974): check timestamp-based
+        // cooldown before any price or balance changes.
+        {
+            let duration_secs: u64 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::cooldown_duration(&creator))
+                .unwrap_or(0);
+            if duration_secs > 0 {
+                if let Some(last_ts) = env.storage().persistent().get::<DataKey, u64>(
+                    &constants::storage::last_trade_timestamp(&creator, &seller),
+                ) {
+                    let now = env.ledger().timestamp();
+                    let expires_at = last_ts.saturating_add(duration_secs);
+                    if now < expires_at {
+                        let seconds_remaining = expires_at - now;
+                        env.events().publish(
+                            events::cooldown_violation_topics(&creator, &seller),
+                            events::CooldownViolationEvent {
+                                wallet: seller.clone(),
+                                creator_id: creator.clone(),
+                                expires_at,
+                                seconds_remaining,
+                            },
+                        );
+                        return Err(ContractError::CooldownActive);
+                    }
+                }
+            }
+        }
+
         let base_price: i128 = env
             .storage()
             .persistent()
@@ -6416,6 +3402,7 @@ impl CreatorKeysContract {
             .checked_sub(1)
             .ok_or(ContractError::SellUnderflow)?;
         let curve_price = compute_bonding_curve_price(&env, &creator, base_price, sell_supply)?;
+        assert_price_floor_not_breached(&env, &creator, curve_price)?;
         // Apply bid-ask spread after bonding curve, before slippage check.
         let price = apply_spread(&env, &creator, curve_price)?;
 
@@ -6423,9 +3410,13 @@ impl CreatorKeysContract {
         settle_holder_dividends(&env, &creator, &seller, current_balance)?;
 
         assert_sell_proceeds_slippage(&env, &creator, price, min_proceeds)?;
+        if let Some(max_bps) = max_slippage_bps {
+            if max_bps > 0 {
+                let proceeds = compute_sell_proceeds(&env, &creator, price)?;
+                assert_max_slippage_bps(&env, &creator, curve_price, proceeds, Some(max_bps))?;
+            }
+        }
 
-        // A sell is market activity too, so it feeds the same rolling volume window
-        // as a buy. Recorded before the fee split so the tier reflects this trade.
         apply_trade_volume(&env, price)?;
 
         let new_balance = current_balance
@@ -6461,22 +3452,24 @@ impl CreatorKeysContract {
         // Supply and holder balance are updated together to preserve
         // supply/holder_count invariants for subsequent reads.
         write_creator_supply(&env, &creator, profile.supply);
+        // Apply any newly reached graduated supply milestone (fee reduction).
+        supply_milestones::check_and_apply_milestone(&env, &creator)?;
+        supply_milestones::check_and_apply_curve_slope_milestone(&env, &creator)?;
+        // Writes (or clears) the balance and always records the checkpoint so
+        // historical lookups see the exit at this ledger.
+        balance_checkpoints::write_holder_balance(&env, &creator, &seller, new_balance);
         if new_balance == 0 {
-            env.storage().persistent().remove(&balance_key);
             env.storage()
                 .persistent()
                 .remove(&constants::storage::last_buy_timestamp(&creator, &seller));
-        } else {
-            env.storage().persistent().set(&balance_key, &new_balance);
-            extend_key_ttl_to_full_window(&env, &balance_key);
+            vote_delegation::prune_if_zero_balance(&env, &creator, &seller);
         }
-        accrue_sell_trade_fees(&env, &creator, price)?;
-
         // Launch penalty: if the sell occurs within the launch window
         // (7 days / 120,960 ledgers of the key's creation), deduct a
         // configurable penalty from the proceeds and credit it to the
         // creator fee balance.
-        let gross_proceeds = compute_sell_proceeds(&env, price).unwrap_or(0);
+        let gross_proceeds = compute_sell_proceeds(&env, &creator, price)?;
+        accrue_sell_trade_fees(&env, &creator, price)?;
 
         // Sell tax: deduct the creator's configured tax from their proceeds and
         // forward it to the buyback pool. The pool credit and the proceeds
@@ -6525,8 +3518,8 @@ impl CreatorKeysContract {
                     .unwrap_or(crate::DEFAULT_LAUNCH_PENALTY_BPS);
                 let capped_bps = penalty_bps.min(crate::MAX_LAUNCH_PENALTY_BPS);
                 if capped_bps > 0 {
-                    let penalty_amount =
-                        crate::fee::apply_percentage_fee(proceeds, capped_bps).unwrap_or(0);
+                    let penalty_amount = crate::fee::apply_percentage_fee(proceeds, capped_bps)
+                        .ok_or(ContractError::Overflow)?;
                     if penalty_amount > 0 {
                         credit_creator_fee_balance(&env, &creator, penalty_amount)?;
                         env.events().publish(
@@ -6558,7 +3551,16 @@ impl CreatorKeysContract {
             sell_event_data,
         );
 
+        // Update the per-wallet last-trade timestamp used by the trade
+        // cooldown guard (issue #974).
+        let last_trade_key = constants::storage::last_trade_timestamp(&creator, &seller);
+        env.storage()
+            .persistent()
+            .set(&last_trade_key, &env.ledger().timestamp());
+        extend_key_ttl_to_full_window(&env, &last_trade_key);
+
         record_trade_price_snapshot(&env, &creator);
+        price_alerts::check_price_alerts(&env, &creator, supply_before, profile.supply);
 
         // Update analytics accumulators atomically with the trade.
         accrue_trade_analytics(&env, &creator, &seller, price)?;
@@ -6641,7 +3643,8 @@ impl CreatorKeysContract {
 
         let key = constants::storage::creator(&creator);
         env.storage().persistent().set(&key, &profile);
-        env.storage().persistent().set(&balance_key, &new_balance);
+        balance_checkpoints::write_holder_balance(&env, &creator, &caller, new_balance);
+        balance_checkpoints::record_supply_checkpoint(&env, &creator, profile.supply);
         credit_protocol_fee_recipient_balance(&env, protocol_fee)?;
 
         env.events().publish(
@@ -6659,7 +3662,8 @@ impl CreatorKeysContract {
     }
 
     // =========================================================================
-    // #834 — Key deprecation and holder buybacks
+    // #834 â€” Key deprecation and holder buybacks
+    // #973 â€” Key deprecation reason and successor designation
     // =========================================================================
 
     /// Deprecates a creator key, disabling new buys and initiating an orderly
@@ -6669,6 +3673,10 @@ impl CreatorKeysContract {
     /// (`escrow_payment`) at the time of calling. Holders can then call
     /// [`CreatorKeysContract::redeem`] to exchange their keys for the fixed
     /// buyback price.
+    ///
+    /// `reason` is a human-readable string (max 256 bytes) explaining why the
+    /// key is being deprecated. `successor_key_id` is an optional address of a
+    /// replacement key the creator recommends holders migrate to.
     ///
     /// # Errors
     ///
@@ -6685,6 +3693,8 @@ impl CreatorKeysContract {
         caller: Address,
         buyback_price_per_key: i128,
         escrow_payment: i128,
+        reason: String,
+        successor_key_id: Option<Address>,
     ) -> Result<(), ContractError> {
         caller.require_auth();
         assert_not_paused(&env)?;
@@ -6694,6 +3704,11 @@ impl CreatorKeysContract {
         }
         if buyback_price_per_key <= 0 {
             return Err(ContractError::NotPositiveAmount);
+        }
+
+        // Reject reason strings longer than 256 bytes.
+        if reason.len() > REASON_MAX_LEN {
+            return Err(ContractError::BioTooLong);
         }
 
         let profile = read_registered_creator_profile(&env, &creator)?;
@@ -6717,12 +3732,16 @@ impl CreatorKeysContract {
             return Err(ContractError::InsufficientEscrow);
         }
 
+        let current_ledger = env.ledger().sequence();
+
         // Persist the deprecation marker (stores the fixed buyback price).
         let dep_key = constants::storage::deprecated_key(&creator);
         env.storage()
             .persistent()
             .set(&dep_key, &buyback_price_per_key);
         extend_key_ttl_to_full_window(&env, &dep_key);
+        performance_bonds::release_after_deprecation(&env, &creator)
+            .map_err(|_| ContractError::BondExecutionFailed)?;
 
         // Persist the escrow balance (capped at required_escrow; any overpayment
         // is treated as excess and not credited to the escrow pool).
@@ -6732,6 +3751,18 @@ impl CreatorKeysContract {
             .set(&escrow_key, &required_escrow);
         extend_key_ttl_to_full_window(&env, &escrow_key);
 
+        // Persist the rich deprecation metadata (#973).
+        let info_key = constants::storage::deprecation_info(&creator);
+        env.storage().persistent().set(
+            &info_key,
+            &DeprecationInfo {
+                reason: reason.clone(),
+                successor_key_id: successor_key_id.clone(),
+                deprecated_at_ledger: current_ledger,
+            },
+        );
+        extend_key_ttl_to_full_window(&env, &info_key);
+
         env.events().publish(
             events::key_deprecated_topics(&creator),
             events::KeyDeprecatedEvent {
@@ -6739,7 +3770,9 @@ impl CreatorKeysContract {
                 buyback_price_per_key,
                 circulating_supply,
                 total_escrow: required_escrow,
-                ledger: env.ledger().sequence(),
+                reason,
+                successor_key_id,
+                ledger: current_ledger,
             },
         );
 
@@ -6755,6 +3788,785 @@ impl CreatorKeysContract {
         Ok(())
     }
 
+    /// Returns the deprecation status for a creator key (#973).
+    ///
+    /// Always succeeds â€” if the key is not deprecated, returns a
+    /// `DeprecationStatus` with `is_deprecated = false` and zeroed fields.
+    pub fn get_deprecation_status(env: Env, creator: Address) -> DeprecationStatus {
+        let is_deprecated = env
+            .storage()
+            .persistent()
+            .has(&constants::storage::deprecated_key(&creator));
+
+        if !is_deprecated {
+            return DeprecationStatus {
+                is_deprecated: false,
+                reason: String::from_str(&env, ""),
+                successor_key_id: None,
+                deprecated_at_ledger: 0,
+                floor_price: 0,
+                window_expiry: 0,
+                finalized: false,
+            };
+        }
+
+        let info: Option<DeprecationInfo> = env
+            .storage()
+            .persistent()
+            .get(&constants::storage::deprecation_info(&creator));
+
+        match info {
+            Some(d) => DeprecationStatus {
+                is_deprecated: true,
+                reason: d.reason,
+                successor_key_id: d.successor_key_id,
+                deprecated_at_ledger: d.deprecated_at_ledger,
+                floor_price: env
+                    .storage()
+                    .persistent()
+                    .get::<_, DeprecationWindow>(&FeatureKey::DeprecationWindow(creator.clone()))
+                    .map(|w| w.floor_price)
+                    .unwrap_or(0),
+                window_expiry: env
+                    .storage()
+                    .persistent()
+                    .get::<_, DeprecationWindow>(&FeatureKey::DeprecationWindow(creator.clone()))
+                    .map(|w| w.window_expiry)
+                    .unwrap_or(0),
+                finalized: env
+                    .storage()
+                    .persistent()
+                    .has(&FeatureKey::FinalizedDeprecation(creator.clone())),
+            },
+            // Fallback: key was deprecated via the old path without DeprecationInfo.
+            None => DeprecationStatus {
+                is_deprecated: true,
+                reason: String::from_str(&env, ""),
+                successor_key_id: None,
+                deprecated_at_ledger: 0,
+                floor_price: env
+                    .storage()
+                    .persistent()
+                    .get::<_, DeprecationWindow>(&FeatureKey::DeprecationWindow(creator.clone()))
+                    .map(|w| w.floor_price)
+                    .unwrap_or(0),
+                window_expiry: env
+                    .storage()
+                    .persistent()
+                    .get::<_, DeprecationWindow>(&FeatureKey::DeprecationWindow(creator.clone()))
+                    .map(|w| w.window_expiry)
+                    .unwrap_or(0),
+                finalized: env
+                    .storage()
+                    .persistent()
+                    .has(&FeatureKey::FinalizedDeprecation(creator.clone())),
+            },
+        }
+    }
+
+    /// Starts a creator initiated migration window at the current bonding-curve spot price.
+    pub fn deprecate(
+        env: Env,
+        key_id: Address,
+        creator: Address,
+        migration_window_seconds: u64,
+    ) -> Result<(), ContractError> {
+        creator.require_auth();
+        assert_not_paused(&env)?;
+        if creator != key_id {
+            return Err(ContractError::Unauthorized);
+        }
+        if migration_window_seconds == 0 {
+            return Err(ContractError::NotPositiveAmount);
+        }
+        let profile = read_registered_creator_profile(&env, &key_id)?;
+        let dep_key = constants::storage::deprecated_key(&key_id);
+        if env.storage().persistent().has(&dep_key) {
+            return Err(ContractError::KeyDeprecated);
+        }
+        let floor_price =
+            resolve_quote_inputs(&env, &key_id)?.ok_or(ContractError::KeyPriceNotSet)?;
+        let window_expiry = env
+            .ledger()
+            .timestamp()
+            .checked_add(migration_window_seconds)
+            .ok_or(ContractError::Overflow)?;
+        let escrow = i128::from(profile.supply)
+            .checked_mul(floor_price)
+            .ok_or(ContractError::Overflow)?;
+        env.storage().persistent().set(&dep_key, &floor_price);
+        env.storage()
+            .persistent()
+            .set(&constants::storage::deprecation_escrow(&key_id), &escrow);
+        env.storage().persistent().set(
+            &FeatureKey::DeprecationWindow(key_id.clone()),
+            &DeprecationWindow {
+                floor_price,
+                window_expiry,
+            },
+        );
+        env.storage().persistent().set(
+            &constants::storage::deprecation_info(&key_id),
+            &DeprecationInfo {
+                reason: String::from_str(&env, "migration"),
+                successor_key_id: None,
+                deprecated_at_ledger: env.ledger().sequence(),
+            },
+        );
+        env.events().publish(
+            events::key_deprecated_topics(&key_id),
+            events::KeyDeprecatedEvent {
+                creator: key_id.clone(),
+                buyback_price_per_key: floor_price,
+                circulating_supply: profile.supply,
+                total_escrow: escrow,
+                reason: String::from_str(&env, "migration"),
+                successor_key_id: None,
+                ledger: env.ledger().sequence(),
+            },
+        );
+        Ok(())
+    }
+
+    /// Exits a position at the immutable deprecation floor price during the window.
+    pub fn exit_deprecating(
+        env: Env,
+        key_id: Address,
+        holder: Address,
+    ) -> Result<i128, ContractError> {
+        let window: DeprecationWindow = env
+            .storage()
+            .persistent()
+            .get(&FeatureKey::DeprecationWindow(key_id.clone()))
+            .ok_or(ContractError::KeyNotDeprecated)?;
+        if env.ledger().timestamp() >= window.window_expiry
+            || env
+                .storage()
+                .persistent()
+                .has(&FeatureKey::FinalizedDeprecation(key_id.clone()))
+        {
+            return Err(ContractError::DeprecationWindowClosed);
+        }
+        Self::redeem(env, key_id, holder)
+    }
+
+    /// Permanently closes a key after its migration window has elapsed.
+    pub fn finalize_migration_deprecation(env: Env, key_id: Address) -> Result<(), ContractError> {
+        let window: DeprecationWindow = env
+            .storage()
+            .persistent()
+            .get(&FeatureKey::DeprecationWindow(key_id.clone()))
+            .ok_or(ContractError::KeyNotDeprecated)?;
+        if env.ledger().timestamp() < window.window_expiry {
+            return Err(ContractError::TimelockNotElapsed);
+        }
+        env.storage()
+            .persistent()
+            .set(&FeatureKey::FinalizedDeprecation(key_id), &true);
+        Ok(())
+    }
+
+    /// Proposes the notice-period retirement of an inactive creator key.
+    ///
+    /// Admin-only. Records a [`DeprecationProposal`] with an unwind date
+    /// `notice_period_days` in the future and emits a `DeprecationProposed`
+    /// event carrying the key, reason, and unwind timestamp so holders are
+    /// notified. Holders may still exit voluntarily at the market rate via the
+    /// normal sell path for the duration of the notice period.
+    ///
+    /// # Arguments
+    ///
+    /// - `key_id`: the creator key to retire.
+    /// - `notice_period_days`: length of the notice window; must be in
+    ///   `1..=`[`MAX_DEPRECATION_NOTICE_DAYS`].
+    /// - `reason`: human-readable reason (max 256 bytes).
+    ///
+    /// # Errors
+    ///
+    /// - [`ContractError::Unauthorized`] if `key_id` is not the calling admin.
+    /// - [`ContractError::NotRegistered`] if `key_id` is not a registered creator.
+    /// - [`ContractError::InvalidNoticePeriod`] if `notice_period_days` is `0`
+    ///   or above [`MAX_DEPRECATION_NOTICE_DAYS`].
+    /// - [`ContractError::BioTooLong`] if `reason` exceeds 256 bytes.
+    /// - [`ContractError::DeprecationAlreadyProposed`] if a proposal already exists.
+    /// - [`ContractError::DeprecationAlreadyExecuted`] if the key was already retired.
+    /// - [`ContractError::ProtocolPaused`] if the contract is paused.
+    pub fn propose_deprecation(
+        env: Env,
+        admin: Address,
+        key_id: Address,
+        notice_period_days: u32,
+        reason: String,
+    ) -> Result<DeprecationProposal, ContractError> {
+        assert_not_paused(&env)?;
+        admin.require_auth();
+        assert_is_admin(&env, &admin)?;
+
+        if notice_period_days == 0 || notice_period_days > MAX_DEPRECATION_NOTICE_DAYS {
+            return Err(ContractError::InvalidNoticePeriod);
+        }
+        if reason.len() > REASON_MAX_LEN {
+            return Err(ContractError::BioTooLong);
+        }
+
+        // A key must exist before it can be retired.
+        read_registered_creator_profile(&env, &key_id)?;
+
+        let key = DeprecationKey::Proposal(key_id.clone());
+        if let Some(existing) = env
+            .storage()
+            .persistent()
+            .get::<DeprecationKey, DeprecationProposal>(&key)
+        {
+            return if existing.executed {
+                Err(ContractError::DeprecationAlreadyExecuted)
+            } else {
+                Err(ContractError::DeprecationAlreadyProposed)
+            };
+        }
+
+        let current_ledger = env.ledger().sequence();
+        let notice_secs = u64::from(notice_period_days)
+            .checked_mul(SECONDS_PER_DAY)
+            .ok_or(ContractError::Overflow)?;
+        let unwind_at_timestamp = env
+            .ledger()
+            .timestamp()
+            .checked_add(notice_secs)
+            .ok_or(ContractError::Overflow)?;
+
+        let proposal = DeprecationProposal {
+            key_id: key_id.clone(),
+            reason: reason.clone(),
+            proposed_at_ledger: current_ledger,
+            unwind_at_timestamp,
+            notice_period_days,
+            executed: false,
+        };
+        env.storage().persistent().set(&key, &proposal);
+        extend_key_ttl_to_full_window(&env, &key);
+
+        env.events().publish(
+            events::deprecation_proposed_topics(&key_id),
+            events::DeprecationProposedEvent {
+                key_id: key_id.clone(),
+                reason,
+                notice_period_days,
+                unwind_at_timestamp,
+                ledger: current_ledger,
+            },
+        );
+
+        Ok(proposal)
+    }
+
+    /// Executes a proposed deprecation once its notice period has elapsed.
+    ///
+    /// Admin-only. After the notice period, unwinds every remaining holder
+    /// position at the last traded price and credits each holder's payout to
+    /// their internal payable balance. Emits a `DeprecationExecuted` event with
+    /// the total positions unwound and the total amount distributed.
+    ///
+    /// # Errors
+    ///
+    /// - [`ContractError::Unauthorized`] if `key_id` is not the calling admin.
+    /// - [`ContractError::NoDeprecationProposed`] if no proposal exists.
+    /// - [`ContractError::DeprecationAlreadyExecuted`] if already retired.
+    /// - [`ContractError::DeprecationNoticePeriodActive`] if called before the
+    ///   notice period expires.
+    /// - [`ContractError::ProtocolPaused`] if the contract is paused.
+    pub fn execute_deprecation(
+        env: Env,
+        admin: Address,
+        key_id: Address,
+    ) -> Result<DeprecationExecution, ContractError> {
+        let _guard = ReentrancyGuard::enter(&env);
+        assert_not_paused(&env)?;
+        admin.require_auth();
+        assert_is_admin(&env, &admin)?;
+
+        let key = DeprecationKey::Proposal(key_id.clone());
+        let mut proposal: DeprecationProposal = env
+            .storage()
+            .persistent()
+            .get(&key)
+            .ok_or(ContractError::NoDeprecationProposed)?;
+
+        if proposal.executed {
+            return Err(ContractError::DeprecationAlreadyExecuted);
+        }
+
+        let now = env.ledger().timestamp();
+        if now < proposal.unwind_at_timestamp {
+            return Err(ContractError::DeprecationNoticePeriodActive);
+        }
+
+        let mut profile: CreatorProfile = read_registered_creator_profile(&env, &key_id)?;
+        let unwind_price = last_traded_price(&env, &key_id);
+
+        // Iterate the indexed registry in bounded batches so the unwind never
+        // materializes an unbounded holder vector in memory.
+        let total_holders = holder_registry_count_internal(&env, &key_id, false);
+
+        let mut total_positions_unwound: u32 = 0;
+        let mut amount_distributed: i128 = 0;
+
+        let mut offset: u32 = 0;
+        while offset < total_holders {
+            let batch = read_holder_registry_batch(
+                &env,
+                &key_id,
+                offset,
+                HOLDER_REGISTRY_BATCH_SIZE,
+                false,
+            );
+            if batch.is_empty() {
+                break;
+            }
+            for holder in batch.iter() {
+                let balance_key = constants::storage::holder_balance_key(&key_id, &holder);
+                let balance: u32 = env.storage().persistent().get(&balance_key).unwrap_or(0);
+                if balance == 0 {
+                    continue;
+                }
+
+                let payout = (balance as i128)
+                    .checked_mul(unwind_price)
+                    .ok_or(ContractError::Overflow)?;
+
+                // Settle pending dividends before the position is burned so earned
+                // dividends are not lost, then credit the unwind payout on top.
+                settle_holder_dividends(&env, &key_id, &holder, balance)?;
+                credit_holder_pending_dividend(&env, &key_id, &holder, payout)?;
+
+                env.storage().persistent().remove(&balance_key);
+                env.storage()
+                    .persistent()
+                    .remove(&constants::storage::staked_balance(&key_id, &holder));
+
+                total_positions_unwound = total_positions_unwound
+                    .checked_add(balance)
+                    .ok_or(ContractError::Overflow)?;
+                amount_distributed = amount_distributed
+                    .checked_add(payout)
+                    .ok_or(ContractError::Overflow)?;
+            }
+            offset = offset.saturating_add(HOLDER_REGISTRY_BATCH_SIZE);
+        }
+
+        // The key is fully retired: no circulating supply or holders remain.
+        profile.supply = 0;
+        profile.holder_count = 0;
+        let profile_key = constants::storage::creator(&key_id);
+        env.storage().persistent().set(&profile_key, &profile);
+        extend_key_ttl_to_full_window(&env, &profile_key);
+
+        // Mark the key as deprecated so the buy path rejects new purchases.
+        let deprecated_key = constants::storage::deprecated_key(&key_id);
+        env.storage()
+            .persistent()
+            .set(&deprecated_key, &unwind_price);
+        extend_key_ttl_to_full_window(&env, &deprecated_key);
+        performance_bonds::release_after_deprecation(&env, &key_id)
+            .map_err(|_| ContractError::BondExecutionFailed)?;
+
+        proposal.executed = true;
+        env.storage().persistent().set(&key, &proposal);
+        extend_key_ttl_to_full_window(&env, &key);
+
+        let ledger = env.ledger().sequence();
+        env.events().publish(
+            events::deprecation_executed_topics(&key_id),
+            events::DeprecationExecutedEvent {
+                key_id: key_id.clone(),
+                total_positions_unwound,
+                amount_distributed,
+                unwind_price,
+                ledger,
+            },
+        );
+
+        Ok(DeprecationExecution {
+            key_id,
+            total_positions_unwound,
+            amount_distributed,
+            unwind_price,
+            ledger,
+        })
+    }
+
+    /// Read-only view: returns the pending or executed deprecation proposal for
+    /// a key, or `None` when no notice-period deprecation has been proposed.
+    pub fn get_deprecation_proposal(env: Env, key_id: Address) -> Option<DeprecationProposal> {
+        let key = DeprecationKey::Proposal(key_id);
+        let proposal = env
+            .storage()
+            .persistent()
+            .get::<DeprecationKey, DeprecationProposal>(&key)?;
+        extend_key_ttl_to_full_window(&env, &key);
+        Some(proposal)
+    }
+
+    // -----------------------------------------------------------------------
+    // Key retirement with admin-funded holder buyback at floor price (#1111)
+    // -----------------------------------------------------------------------
+
+    /// Proposes the admin-funded retirement of a creator key.
+    ///
+    /// Admin-only. Records a [`RetirementProposal`] with a 7-day notice window
+    /// and a guaranteed `buyback_price` per key. Holders may still sell at the
+    /// market rate through the normal sell path for the full 7-day window.
+    /// After the window `execute_retirement` buys back all remaining supply at
+    /// `buyback_price`. Emits a `RetirementProposed` event.
+    ///
+    /// # Arguments
+    ///
+    /// - `admin`: must be the protocol admin.
+    /// - `key_id`: creator key to retire.
+    /// - `buyback_price`: guaranteed XLM payout per key (must be > 0).
+    /// - `reason`: human-readable reason (max 256 bytes).
+    ///
+    /// # Errors
+    ///
+    /// - [`ContractError::Unauthorized`] if `admin` is not the protocol admin.
+    /// - [`ContractError::NotRegistered`] if the creator is not registered.
+    /// - [`ContractError::RetirementAlreadyProposed`] if a live proposal exists.
+    /// - [`ContractError::RetirementAlreadyExecuted`] if already executed.
+    /// - [`ContractError::NotPositiveAmount`] if `buyback_price` is not positive.
+    /// - [`ContractError::BioTooLong`] if `reason` exceeds 256 bytes.
+    /// - [`ContractError::ProtocolPaused`] if the contract is paused.
+    pub fn propose_retirement(
+        env: Env,
+        admin: Address,
+        key_id: Address,
+        buyback_price: i128,
+        reason: String,
+    ) -> Result<RetirementProposal, ContractError> {
+        assert_not_paused(&env)?;
+        admin.require_auth();
+        assert_is_admin(&env, &admin)?;
+
+        if buyback_price <= 0 {
+            return Err(ContractError::NotPositiveAmount);
+        }
+        if reason.len() > REASON_MAX_LEN {
+            return Err(ContractError::BioTooLong);
+        }
+
+        // Key must be registered before it can be retired.
+        read_registered_creator_profile(&env, &key_id)?;
+
+        let proposal_key = RetirementKey::Proposal(key_id.clone());
+        if let Some(existing) = env
+            .storage()
+            .persistent()
+            .get::<RetirementKey, RetirementProposal>(&proposal_key)
+        {
+            return if existing.executed {
+                Err(ContractError::RetirementAlreadyExecuted)
+            } else {
+                Err(ContractError::RetirementAlreadyProposed)
+            };
+        }
+
+        // 7-day notice window from now.
+        let notice_secs: u64 = 7u64
+            .checked_mul(SECONDS_PER_DAY)
+            .ok_or(ContractError::Overflow)?;
+        let window_ends_at = env
+            .ledger()
+            .timestamp()
+            .checked_add(notice_secs)
+            .ok_or(ContractError::Overflow)?;
+
+        let current_ledger = env.ledger().sequence();
+
+        let proposal = RetirementProposal {
+            key_id: key_id.clone(),
+            buyback_price,
+            reason: reason.clone(),
+            proposed_at_ledger: current_ledger,
+            window_ends_at,
+            executed: false,
+        };
+        env.storage().persistent().set(&proposal_key, &proposal);
+        extend_key_ttl_to_full_window(&env, &proposal_key);
+
+        env.events().publish(
+            events::retirement_proposed_topics(&key_id),
+            events::RetirementProposedEvent {
+                key_id: key_id.clone(),
+                buyback_price,
+                reason,
+                window_ends_at,
+                ledger: current_ledger,
+            },
+        );
+
+        Ok(proposal)
+    }
+
+    /// Funds the buyback pool for a pending retirement proposal.
+    ///
+    /// Admin-only. Adds `amount` to the retirement pool stored at
+    /// `RetirementKey::Pool(key_id)`. Must be called before
+    /// `execute_retirement` to ensure the pool covers
+    /// `total_supply * buyback_price`.
+    ///
+    /// # Errors
+    ///
+    /// - [`ContractError::Unauthorized`] if `admin` is not the protocol admin.
+    /// - [`ContractError::NoRetirementProposed`] if no proposal exists.
+    /// - [`ContractError::RetirementAlreadyExecuted`] if already executed.
+    /// - [`ContractError::InvalidFundAmount`] if `amount` is not positive.
+    /// - [`ContractError::ProtocolPaused`] if the contract is paused.
+    pub fn fund_retirement_buyback(
+        env: Env,
+        admin: Address,
+        key_id: Address,
+        amount: i128,
+    ) -> Result<i128, ContractError> {
+        assert_not_paused(&env)?;
+        admin.require_auth();
+        assert_is_admin(&env, &admin)?;
+
+        if amount <= 0 {
+            return Err(ContractError::InvalidFundAmount);
+        }
+
+        // Ensure a live proposal exists.
+        let proposal_key = RetirementKey::Proposal(key_id.clone());
+        let proposal: RetirementProposal = env
+            .storage()
+            .persistent()
+            .get(&proposal_key)
+            .ok_or(ContractError::NoRetirementProposed)?;
+        if proposal.executed {
+            return Err(ContractError::RetirementAlreadyExecuted);
+        }
+
+        let pool_key = RetirementKey::Pool(key_id.clone());
+        let current: i128 = env.storage().persistent().get(&pool_key).unwrap_or(0);
+        let updated = current.checked_add(amount).ok_or(ContractError::Overflow)?;
+        env.storage().persistent().set(&pool_key, &updated);
+        extend_key_ttl_to_full_window(&env, &pool_key);
+
+        Ok(updated)
+    }
+
+    /// Executes a pending retirement, buying back all outstanding supply at
+    /// `buyback_price` and crediting each holder's internal payable balance.
+    ///
+    /// Admin-only. Callable only after the 7-day notice window has elapsed.
+    /// Reverts if the pool balance is less than `total_supply * buyback_price`.
+    /// Emits a `RetirementExecuted` event with the total supply bought back and
+    /// the total amount paid.
+    ///
+    /// # Errors
+    ///
+    /// - [`ContractError::Unauthorized`] if `admin` is not the protocol admin.
+    /// - [`ContractError::NoRetirementProposed`] if no proposal exists.
+    /// - [`ContractError::RetirementAlreadyExecuted`] if already executed.
+    /// - [`ContractError::RetirementWindowActive`] if the notice window has not elapsed.
+    /// - [`ContractError::RetirementPoolInsufficient`] if pool < supply * buyback_price.
+    /// - [`ContractError::ProtocolPaused`] if the contract is paused.
+    pub fn execute_retirement(
+        env: Env,
+        admin: Address,
+        key_id: Address,
+    ) -> Result<RetirementExecution, ContractError> {
+        let _guard = ReentrancyGuard::enter(&env);
+        assert_not_paused(&env)?;
+        admin.require_auth();
+        assert_is_admin(&env, &admin)?;
+
+        let proposal_key = RetirementKey::Proposal(key_id.clone());
+        let mut proposal: RetirementProposal = env
+            .storage()
+            .persistent()
+            .get(&proposal_key)
+            .ok_or(ContractError::NoRetirementProposed)?;
+
+        if proposal.executed {
+            return Err(ContractError::RetirementAlreadyExecuted);
+        }
+
+        let now = env.ledger().timestamp();
+        if now < proposal.window_ends_at {
+            return Err(ContractError::RetirementWindowActive);
+        }
+
+        let buyback_price = proposal.buyback_price;
+
+        // Read current supply and verify the pool covers the full buyback cost.
+        let mut profile = read_registered_creator_profile(&env, &key_id)?;
+        let total_supply = profile.supply;
+
+        let required: i128 = (total_supply as i128)
+            .checked_mul(buyback_price)
+            .ok_or(ContractError::Overflow)?;
+
+        let pool_key = RetirementKey::Pool(key_id.clone());
+        let pool_balance: i128 = env.storage().persistent().get(&pool_key).unwrap_or(0);
+
+        if pool_balance < required {
+            return Err(ContractError::RetirementPoolInsufficient);
+        }
+
+        // Iterate the indexed registry in bounded batches so retirement never
+        // materializes an unbounded holder vector in memory.
+        let total_holders = holder_registry_count_internal(&env, &key_id, false);
+
+        let mut total_supply_bought_back: u32 = 0;
+        let mut total_amount_paid: i128 = 0;
+
+        let mut offset: u32 = 0;
+        while offset < total_holders {
+            let batch = read_holder_registry_batch(
+                &env,
+                &key_id,
+                offset,
+                HOLDER_REGISTRY_BATCH_SIZE,
+                false,
+            );
+            if batch.is_empty() {
+                break;
+            }
+            for holder in batch.iter() {
+                let balance_key = constants::storage::holder_balance_key(&key_id, &holder);
+                let balance: u32 = env.storage().persistent().get(&balance_key).unwrap_or(0);
+                if balance == 0 {
+                    continue;
+                }
+
+                let payout = (balance as i128)
+                    .checked_mul(buyback_price)
+                    .ok_or(ContractError::Overflow)?;
+
+                // Settle any pending dividends before burning the position.
+                settle_holder_dividends(&env, &key_id, &holder, balance)?;
+                // Credit buyback payout into holder's internal payable balance.
+                credit_holder_pending_dividend(&env, &key_id, &holder, payout)?;
+
+                env.storage().persistent().remove(&balance_key);
+                env.storage()
+                    .persistent()
+                    .remove(&constants::storage::staked_balance(&key_id, &holder));
+
+                total_supply_bought_back = total_supply_bought_back
+                    .checked_add(balance)
+                    .ok_or(ContractError::Overflow)?;
+                total_amount_paid = total_amount_paid
+                    .checked_add(payout)
+                    .ok_or(ContractError::Overflow)?;
+            }
+            offset = offset.saturating_add(HOLDER_REGISTRY_BATCH_SIZE);
+        }
+
+        // Retire the key: zero out supply and holder count.
+        profile.supply = 0;
+        profile.holder_count = 0;
+        let profile_key = constants::storage::creator(&key_id);
+        env.storage().persistent().set(&profile_key, &profile);
+        extend_key_ttl_to_full_window(&env, &profile_key);
+
+        // Mark the key as deprecated so the buy path rejects new purchases.
+        let deprecated_key = constants::storage::deprecated_key(&key_id);
+        env.storage()
+            .persistent()
+            .set(&deprecated_key, &buyback_price);
+        extend_key_ttl_to_full_window(&env, &deprecated_key);
+        performance_bonds::release_after_deprecation(&env, &key_id)
+            .map_err(|_| ContractError::BondExecutionFailed)?;
+
+        // Deduct spent amount from the pool; remove key when drained.
+        let remaining_pool = pool_balance
+            .checked_sub(total_amount_paid)
+            .ok_or(ContractError::Overflow)?;
+        if remaining_pool == 0 {
+            env.storage().persistent().remove(&pool_key);
+        } else {
+            env.storage().persistent().set(&pool_key, &remaining_pool);
+            extend_key_ttl_to_full_window(&env, &pool_key);
+        }
+
+        proposal.executed = true;
+        env.storage().persistent().set(&proposal_key, &proposal);
+        extend_key_ttl_to_full_window(&env, &proposal_key);
+
+        let ledger = env.ledger().sequence();
+        env.events().publish(
+            events::retirement_executed_topics(&key_id),
+            events::RetirementExecutedEvent {
+                key_id: key_id.clone(),
+                total_supply_bought_back,
+                total_amount_paid,
+                buyback_price,
+                ledger,
+            },
+        );
+
+        Ok(RetirementExecution {
+            key_id,
+            total_supply_bought_back,
+            total_amount_paid,
+            buyback_price,
+            ledger,
+        })
+    }
+
+    /// Read-only view: returns the pending or executed retirement proposal for
+    /// a key, or `None` when no retirement has been proposed.
+    pub fn get_retirement_proposal(env: Env, key_id: Address) -> Option<RetirementProposal> {
+        let key = RetirementKey::Proposal(key_id);
+        let proposal = env
+            .storage()
+            .persistent()
+            .get::<RetirementKey, RetirementProposal>(&key)?;
+        extend_key_ttl_to_full_window(&env, &key);
+        Some(proposal)
+    }
+
+    /// Read-only view: returns the current retirement pool balance for a key.
+    /// Returns `0` when no pool has been funded yet.
+    pub fn get_retirement_pool_balance(env: Env, key_id: Address) -> i128 {
+        let key = RetirementKey::Pool(key_id);
+        let balance: i128 = env.storage().persistent().get(&key).unwrap_or(0);
+        if balance > 0 {
+            extend_key_ttl_to_full_window(&env, &key);
+        }
+        balance
+    }
+
+    /// Read-only view: the storage layout version. 0 means `migrate` has not
+    /// run since deployment or since the last layout change (Issue #1309).
+    pub fn get_storage_version(env: Env) -> u32 {
+        env.storage()
+            .persistent()
+            .get(&constants::storage::STORAGE_VERSION)
+            .unwrap_or(0)
+    }
+
+    /// One-shot post-upgrade migration to [`CURRENT_STORAGE_VERSION`].
+    ///
+    /// Admin only. Fails with [`ContractError::AlreadyMigrated`] once the stored
+    /// version has reached the current one. Existing balances, supply and
+    /// pending records are not rewritten.
+    pub fn migrate(env: Env, admin: Address) -> Result<u32, ContractError> {
+        admin.require_auth();
+        assert_is_admin(&env, &admin)?;
+        if Self::get_storage_version(env.clone()) >= CURRENT_STORAGE_VERSION {
+            return Err(ContractError::AlreadyMigrated);
+        }
+        env.storage().persistent().set(
+            &constants::storage::STORAGE_VERSION,
+            &CURRENT_STORAGE_VERSION,
+        );
+        extend_key_ttl_to_full_window(&env, &constants::storage::STORAGE_VERSION);
+        Ok(CURRENT_STORAGE_VERSION)
+    }
+
+    /// Sets the protocol-wide deadline ledger after which buys are rejected.
     /// Redeems all keys held by `holder` for a deprecated creator key.
     ///
     /// Transfers `holder_balance * buyback_price_per_key` XLM from the escrow
@@ -6784,6 +4596,20 @@ impl CreatorKeysContract {
             .persistent()
             .get(&dep_key)
             .ok_or(ContractError::KeyNotDeprecated)?;
+        if let Some(window) = env
+            .storage()
+            .persistent()
+            .get::<_, DeprecationWindow>(&FeatureKey::DeprecationWindow(creator.clone()))
+        {
+            if env.ledger().timestamp() >= window.window_expiry
+                || env
+                    .storage()
+                    .persistent()
+                    .has(&FeatureKey::FinalizedDeprecation(creator.clone()))
+            {
+                return Err(ContractError::DeprecationWindowClosed);
+            }
+        }
 
         let balance_key = constants::storage::holder_balance_key(&creator, &holder);
         let holder_balance: u32 = env.storage().persistent().get(&balance_key).unwrap_or(0);
@@ -6980,12 +4806,14 @@ impl CreatorKeysContract {
             let new_balance = current_balance
                 .checked_add(entry.amount)
                 .ok_or(ContractError::Overflow)?;
-            env.storage().persistent().set(&balance_key, &new_balance);
+            balance_checkpoints::write_holder_balance(&env, &creator, &entry.address, new_balance);
+            append_holder_to_registry(&env, &creator, &entry.address);
         }
 
         profile.supply = new_supply;
         let key = constants::storage::creator(&creator);
         env.storage().persistent().set(&key, &profile);
+        balance_checkpoints::record_supply_checkpoint(&env, &creator, new_supply);
 
         if protocol_fee > 0 {
             credit_protocol_fee_recipient_balance(&env, protocol_fee)?;
@@ -7023,9 +4851,7 @@ impl CreatorKeysContract {
     pub fn pause(env: Env, admin: Address) -> Result<(), ContractError> {
         admin.require_auth();
         assert_is_admin(&env, &admin)?;
-        env.storage()
-            .persistent()
-            .set(&constants::storage::PAUSED, &true);
+        set_protocol_paused(&env, true);
         env.events()
             .publish((events::PAUSE_EVENT_NAME, admin.clone()), ());
         env.events().publish(
@@ -7044,9 +4870,7 @@ impl CreatorKeysContract {
     pub fn unpause(env: Env, admin: Address) -> Result<(), ContractError> {
         admin.require_auth();
         assert_is_admin(&env, &admin)?;
-        env.storage()
-            .persistent()
-            .set(&constants::storage::PAUSED, &false);
+        set_protocol_paused(&env, false);
         env.events()
             .publish((events::UNPAUSE_EVENT_NAME, admin.clone()), ());
         env.events().publish(
@@ -7097,6 +4921,56 @@ impl CreatorKeysContract {
             .unwrap_or(Vec::new(&env))
     }
 
+    // =========================================================================
+    // Feature: graduated supply milestones with automatic fee reduction (#1076)
+    // =========================================================================
+
+    /// Configure the graduated supply milestone tiers for a key (admin-only, at
+    /// key creation). Each tier pairs a circulating-supply threshold with the
+    /// fee bps that applies once that threshold is reached.
+    pub fn set_milestones(
+        env: Env,
+        admin: Address,
+        key_id: Address,
+        milestones: Vec<supply_milestones::MilestoneTier>,
+    ) -> Result<(), ContractError> {
+        supply_milestones::set_milestones(&env, &admin, &key_id, milestones)
+    }
+
+    /// Re-evaluate and apply any newly reached milestone tier for `key_id`
+    /// post-swap, lowering the fee in effect without ever regressing to a
+    /// higher fee.
+    pub fn check_and_apply_milestone(
+        env: Env,
+        key_id: Address,
+    ) -> Result<(u32, u32), ContractError> {
+        supply_milestones::check_and_apply_milestone(&env, &key_id)
+    }
+
+    /// Read-only view: returns the active milestone tier (1-based count of
+    /// tiers reached) and the fee bps currently in effect for `key_id`.
+    pub fn get_current_milestone(env: Env, key_id: Address) -> Result<(u32, u32), ContractError> {
+        supply_milestones::get_current_milestone(&env, &key_id)
+    }
+
+    /// Configure the immutable bonding-curve slope schedule for a key.
+    pub fn set_curve_slope_milestones(
+        env: Env,
+        admin: Address,
+        key_id: Address,
+        tiers: Vec<supply_milestones::CurveSlopeTier>,
+    ) -> Result<(), FeatureError> {
+        supply_milestones::set_curve_slope_milestones(&env, &admin, &key_id, tiers)
+    }
+
+    /// Read the active slope milestone index and effective per-key curve slope.
+    pub fn current_curve_slope_milestone(
+        env: Env,
+        key_id: Address,
+    ) -> Result<(u32, i128), ContractError> {
+        supply_milestones::get_current_curve_slope_milestone(&env, &key_id)
+    }
+
     /// Stages a timelocked upgrade of the contract's logic build and returns the
     /// action id that will carry it out.
     ///
@@ -7125,7 +4999,7 @@ impl CreatorKeysContract {
     /// [`update_current_contract_wasm`](soroban_sdk::Env::update_current_contract_wasm)
     /// is the platform's native equivalent and is what this uses. It rebinds the
     /// code at the *same contract address*, and storage is keyed to that address
-    /// rather than to the code, so every entry survives untouched — no migration,
+    /// rather than to the code, so every entry survives untouched â€” no migration,
     /// no re-registration for callers, and the contract id baked into existing
     /// integrations keeps working. That is the state-preservation guarantee the
     /// proxy pattern is meant to provide, obtained without the proxy's costs.
@@ -7245,7 +5119,7 @@ impl CreatorKeysContract {
     /// upgrade.
     ///
     /// Retained so an incident can be reversed by proposing a fresh timelocked
-    /// upgrade back to this hash — there is deliberately no ungated rollback
+    /// upgrade back to this hash â€” there is deliberately no ungated rollback
     /// entrypoint, so a downgrade is audited and delayed like any other change.
     /// `None` until a second upgrade has been applied.
     pub fn get_previous_wasm(env: Env) -> Option<BytesN<32>> {
@@ -7479,12 +5353,238 @@ impl CreatorKeysContract {
         env.storage().persistent().get(&key).unwrap_or(0)
     }
 
+    /// Read-only view: returns every wallet that has ever held keys for `key_id`
+    /// in exact insertion order.
+    ///
+    /// The append-only registry keeps wallets after their balance reaches zero.
+    /// A key with no recorded holders returns an empty vector. Reading existing
+    /// registry entries extends their persistent-storage TTL.
+    ///
+    /// For large registries, prefer [`get_holder_registry_count`](Self::get_holder_registry_count),
+    /// [`get_holder_registry_at`](Self::get_holder_registry_at), or
+    /// [`get_holder_registry_range`](Self::get_holder_registry_range) to read in bounded batches.
+    pub fn get_holder_registry(env: Env, key_id: Address) -> Vec<Address> {
+        let total = holder_registry_count_internal(&env, &key_id, true);
+        let mut out = Vec::new(&env);
+        let mut offset: u32 = 0;
+        while offset < total {
+            let batch =
+                read_holder_registry_batch(&env, &key_id, offset, HOLDER_REGISTRY_BATCH_SIZE, true);
+            if batch.is_empty() {
+                break;
+            }
+            for holder in batch.iter() {
+                out.push_back(holder);
+            }
+            offset = offset.saturating_add(HOLDER_REGISTRY_BATCH_SIZE);
+        }
+        out
+    }
+
+    /// Read-only view: returns the total number of wallets recorded in `key_id`'s
+    /// append-only holder registry (#1479).
+    pub fn get_holder_registry_count(env: Env, key_id: Address) -> u32 {
+        holder_registry_count_internal(&env, &key_id, true)
+    }
+
+    /// Read-only view: returns the wallet at 0-based insertion `index` in `key_id`'s
+    /// holder registry, or `None` if out of bounds (#1479).
+    pub fn get_holder_registry_at(env: Env, key_id: Address, index: u32) -> Option<Address> {
+        holder_registry_at_internal(&env, &key_id, index, true)
+    }
+
+    /// Read-only view: returns up to `limit` wallets starting at 0-based `start`
+    /// in exact insertion order (#1479).
+    ///
+    /// # Errors
+    /// - [`ContractError::BatchSizeExceeded`] if `limit == 0` or
+    ///   `limit > MAX_HOLDER_REGISTRY_BATCH_SIZE`.
+    pub fn get_holder_registry_range(
+        env: Env,
+        key_id: Address,
+        start: u32,
+        limit: u32,
+    ) -> Result<Vec<Address>, ContractError> {
+        if limit == 0 || limit > MAX_HOLDER_REGISTRY_BATCH_SIZE {
+            return Err(ContractError::BatchSizeExceeded);
+        }
+        Ok(read_holder_registry_batch(
+            &env, &key_id, start, limit, true,
+        ))
+    }
+
+    /// Admin-only bounded-batch migration of a pre-upgrade `DataKey::HolderRegistry`
+    /// vector for `key_id` into indexed per-holder entries (#1479).
+    ///
+    /// Returns the number of legacy entries migrated in this call (`0` once the
+    /// legacy vector has been fully migrated and removed).
+    ///
+    /// # Errors
+    /// - [`ContractError::Unauthorized`] if `admin` is not the protocol admin.
+    /// - [`ContractError::BatchSizeExceeded`] if `max_entries == 0` or
+    ///   `max_entries > MAX_HOLDER_REGISTRY_BATCH_SIZE`.
+    pub fn migrate_holder_registry(
+        env: Env,
+        admin: Address,
+        key_id: Address,
+        max_entries: u32,
+    ) -> Result<u32, ContractError> {
+        admin.require_auth();
+        assert_is_admin(&env, &admin)?;
+        if max_entries == 0 || max_entries > MAX_HOLDER_REGISTRY_BATCH_SIZE {
+            return Err(ContractError::BatchSizeExceeded);
+        }
+        Ok(migrate_legacy_holder_registry_batch(
+            &env,
+            &key_id,
+            max_entries,
+        ))
+    }
+
+    /// Extends TTL on a bounded slice of `key_id`'s indexed holder registry
+    /// entries (`start..start + limit`), returning how many entries were extended (#1479).
+    ///
+    /// # Errors
+    /// - [`ContractError::BatchSizeExceeded`] if `limit == 0` or
+    ///   `limit > MAX_HOLDER_REGISTRY_BATCH_SIZE`.
+    pub fn bump_holder_registry_ttl(
+        env: Env,
+        key_id: Address,
+        start: u32,
+        limit: u32,
+    ) -> Result<u32, ContractError> {
+        if limit == 0 || limit > MAX_HOLDER_REGISTRY_BATCH_SIZE {
+            return Err(ContractError::BatchSizeExceeded);
+        }
+        let batch = read_holder_registry_batch(&env, &key_id, start, limit, true);
+        let mut bumped: u32 = 0;
+        for holder in batch.iter() {
+            let seen_key = constants::storage::holder_registry_seen(&key_id, &holder);
+            if env.storage().persistent().has(&seen_key) {
+                extend_key_ttl_to_full_window(&env, &seen_key);
+            }
+            bumped = bumped.saturating_add(1);
+        }
+        Ok(bumped)
+    }
+
     /// Read-only view: returns the key balance for a wallet and creator.
     ///
     /// Alias for [`get_key_balance`](Self::get_key_balance). Returns `0` for any wallet address
     /// that has never bought or been transferred keys, or that has sold all keys, without panicking or returning an error.
     pub fn get_balance(env: Env, creator: Address, wallet: Address) -> u32 {
         Self::get_key_balance(env, creator, wallet)
+    }
+
+    // â”€â”€ Subscription access gating (Issue #953) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    /// Configure content access gating for a creator key.
+    pub fn set_gate(
+        env: Env,
+        key_id: Address,
+        gate_type: content_gating::GateType,
+        min_balance: u32,
+    ) -> Result<(), ContractError> {
+        content_gating::set_gate(&env, &key_id, gate_type, min_balance)
+    }
+
+    /// Check a wallet against the key's configured content gate.
+    pub fn check_access(env: Env, wallet: Address, key_id: Address) -> bool {
+        content_gating::check_access(&env, &wallet, &key_id)
+    }
+
+    /// Read the current content gate configuration for a key.
+    pub fn get_gate_config(env: Env, key_id: Address) -> Option<content_gating::GateConfig> {
+        content_gating::get_gate_config(&env, &key_id)
+    }
+
+    /// Send a direct tip to a key creator. The caller is the tipper.
+    pub fn send_tip(
+        env: Env,
+        key_id: Address,
+        tipper: Address,
+        amount: i128,
+        message_hash: Option<String>,
+    ) -> Result<tipping::TipRecord, ContractError> {
+        tipping::send_tip(&env, &key_id, &tipper, amount, message_hash)
+    }
+
+    pub fn get_tip_history(
+        env: Env,
+        key_id: Address,
+        offset: u32,
+        limit: u32,
+    ) -> Vec<tipping::TipRecord> {
+        tipping::get_tip_history(&env, &key_id, offset, limit)
+    }
+
+    pub fn get_total_tips(env: Env, key_id: Address) -> i128 {
+        tipping::get_total_tips(&env, &key_id)
+    }
+
+    pub fn grant_role(
+        env: Env,
+        key_id: Address,
+        wallet: Address,
+        role: acl_roles::Role,
+    ) -> Result<(), ContractError> {
+        acl_roles::grant_role(&env, &key_id, &wallet, role)
+    }
+
+    pub fn revoke_role(
+        env: Env,
+        key_id: Address,
+        wallet: Address,
+        role: acl_roles::Role,
+    ) -> Result<(), ContractError> {
+        acl_roles::revoke_role(&env, &key_id, &wallet, role)
+    }
+
+    pub fn has_role(env: Env, key_id: Address, wallet: Address, role: acl_roles::Role) -> bool {
+        acl_roles::has_role(&env, &key_id, &wallet, &role)
+    }
+
+    /// Role-gated dividend declaration for distributor wallets.
+    pub fn declare_dividend(
+        env: Env,
+        key_id: Address,
+        caller: Address,
+        amount: i128,
+    ) -> Result<(), ContractError> {
+        acl_roles::require_role(&env, &key_id, &caller, &acl_roles::Role::Distributor)?;
+        Self::distribute_dividend(env, key_id, caller, amount)
+    }
+
+    /// Role-gated royalty configuration for moderator wallets.
+    pub fn set_royalty_by_role(
+        env: Env,
+        key_id: Address,
+        caller: Address,
+        buy_fee_bps: u32,
+        sell_fee_bps: u32,
+    ) -> Result<(), ContractError> {
+        acl_roles::require_role(&env, &key_id, &caller, &acl_roles::Role::Moderator)?;
+        Self::set_royalty(env, key_id, buy_fee_bps, sell_fee_bps)
+    }
+
+    pub fn merge(
+        env: Env,
+        key_a: Address,
+        key_b: Address,
+        merge_ratio_a_bps: u32,
+    ) -> Result<key_merge::MergeStatus, ContractError> {
+        key_merge::merge(&env, &key_a, &key_b, merge_ratio_a_bps)
+    }
+
+    pub fn finalize_merge(env: Env, key_a: Address, key_b: Address) -> Result<(), ContractError> {
+        key_merge::finalize_merge(&env, &key_a, &key_b)
+    }
+
+    pub fn get_merge_status(
+        env: Env,
+        key_a: Address,
+        key_b: Address,
+    ) -> Option<key_merge::MergeStatus> {
+        key_merge::get_merge_status(&env, &key_a, &key_b)
     }
 
     // ── Subscription access gating (Issue #953) ────────────────────────────
@@ -7495,8 +5595,8 @@ impl CreatorKeysContract {
     // `subscriber_balance` makes the minimum-hold check self-attested, so any
     // wallet could claim to hold enough and gate itself in.
     //
-    // These entry points read both values from storage instead — the balance via
-    // `get_key_balance`, the minimum from `DataKey::MinHoldForAccess` — so the
+    // These entry points read both values from storage instead â€” the balance via
+    // `get_key_balance`, the minimum from `DataKey::MinHoldForAccess` â€” so the
     // threshold is enforced against what the ledger actually says.
 
     /// Sets the minimum key balance a wallet must hold to subscribe.
@@ -7546,21 +5646,21 @@ impl CreatorKeysContract {
     ///
     /// # Errors
     ///
-    /// - [`ContractError::NotPositiveAmount`] if `duration_ledgers` is zero — a
+    /// - [`ContractError::NotPositiveAmount`] if `duration_ledgers` is zero â€” a
     ///   subscription expiring on the ledger it was created in is never usable.
     /// - [`ContractError::NotRegistered`] if no minimum is configured for the
     ///   creator. Reported distinctly from an insufficient balance so an
     ///   operator can tell "gating is off" from "you need more keys".
     /// - [`ContractError::InsufficientBalance`] if the wallet holds less than
     ///   the minimum.
-    pub fn subscribe(
+    pub fn subscribe_access(
         env: Env,
         creator: Address,
         subscriber: Address,
         duration_ledgers: u32,
     ) -> Result<u32, ContractError> {
         // No `require_auth` here: `subscribe_key_access` performs it, and a
-        // second call on the same frame fails with `Auth(ExistingValue)` —
+        // second call on the same frame fails with `Auth(ExistingValue)` â€”
         // "frame is already authorized". Authorization is still enforced before
         // any state change, since the helper requires it before writing.
         //
@@ -7593,31 +5693,95 @@ impl CreatorKeysContract {
     ///
     /// Re-checks the live balance against the minimum recorded on the
     /// subscription, so access lapses the moment a holder sells below the
-    /// threshold — no revocation transaction required. That is what "revoked
+    /// threshold â€” no revocation transaction required. That is what "revoked
     /// automatically when holding drops below minimum" means here: the gate is
     /// evaluated on read rather than swept by a job, so there is no window in
     /// which a sold-out wallet still passes.
     ///
     /// Returns `false` for an unknown subscription, an expired one, or a
     /// balance that has since fallen below the recorded minimum.
-    pub fn is_subscribed(env: Env, creator: Address, subscriber: Address) -> bool {
+    pub fn has_gated_access(env: Env, creator: Address, subscriber: Address) -> bool {
         let balance = Self::get_key_balance(env.clone(), creator.clone(), subscriber.clone());
         crate::curve_subscriptions_swaps::is_subscribed(&env, &creator, &subscriber, balance)
     }
 
     /// The stored subscription record, if any.
     ///
-    /// Exposed alongside [`Self::is_subscribed`] because the boolean alone
-    /// cannot tell a caller *why* access was denied — expired, or under the
+    /// Exposed alongside [`Self::has_gated_access`] because the boolean alone
+    /// cannot tell a caller *why* access was denied â€” expired, or under the
     /// threshold. A UI needs to say which.
     pub fn get_subscription(
         env: Env,
         creator: Address,
         subscriber: Address,
     ) -> Option<crate::curve_subscriptions_swaps::KeySubscription> {
-        env.storage().instance().get(
+        env.growing().get(
             &crate::curve_subscriptions_swaps::EmdevelopaDataKey::Subscription(creator, subscriber),
         )
+    }
+
+    // â”€â”€ Subscription tier management (Issue #1179) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+    /// Defines a paid access tier for a key.
+    ///
+    /// Callable by the key creator. Each tier stores a per-period fee, the
+    /// period length in seconds, and a human-readable label. Tiers are written
+    /// once: re-creating an existing `(key_id, tier_id)` fails with
+    /// [`SubscriptionTierError::TierAlreadyExists`].
+    pub fn create_tier(
+        env: Env,
+        key_id: Address,
+        tier_id: u32,
+        fee_per_period: i128,
+        period_seconds: u64,
+        label: String,
+    ) -> Result<(), SubscriptionTierError> {
+        key_id.require_auth();
+        subscription_tiers::create_tier(
+            &env,
+            &key_id,
+            tier_id,
+            fee_per_period,
+            period_seconds,
+            label,
+        )
+    }
+
+    /// Read-only view: the configuration of a key's tier, if it exists.
+    pub fn get_tier(env: Env, key_id: Address, tier_id: u32) -> Option<SubscriptionTier> {
+        subscription_tiers::get_tier(&env, &key_id, tier_id)
+    }
+
+    /// Subscribes `subscriber` to `tier_id` for one period.
+    ///
+    /// The tier's `fee_per_period` is charged to the subscriber and credited to
+    /// the creator's earnings ledger. Renewing an active subscription extends it
+    /// from its current expiry (`max(now, current_expiry) + period_seconds`) so
+    /// no paid-for time is lost. Returns the new expiry timestamp.
+    pub fn subscribe(
+        env: Env,
+        key_id: Address,
+        subscriber: Address,
+        tier_id: u32,
+    ) -> Result<u64, SubscriptionTierError> {
+        subscriber.require_auth();
+        subscription_tiers::subscribe(&env, &key_id, &subscriber, tier_id)
+    }
+
+    /// On-chain access check: `true` only while `wallet` has an unexpired
+    /// subscription to `tier_id` of `key_id`.
+    pub fn is_subscribed(env: Env, key_id: Address, wallet: Address, tier_id: u32) -> bool {
+        subscription_tiers::is_subscribed(&env, &key_id, &wallet, tier_id)
+    }
+
+    /// Read-only view: the stored tier subscription record, if any.
+    pub fn get_tier_subscription(
+        env: Env,
+        key_id: Address,
+        wallet: Address,
+        tier_id: u32,
+    ) -> Option<TierSubscription> {
+        subscription_tiers::get_tier_subscription(&env, &key_id, &wallet, tier_id)
     }
 
     /// Read-only view: returns a stable view of a holder's key count for a creator.
@@ -7645,6 +5809,53 @@ impl CreatorKeysContract {
 
     pub fn get_creator(env: Env, creator: Address) -> Result<CreatorProfile, ContractError> {
         read_registered_creator_profile(&env, &creator)
+    }
+
+    /// Creator-authorized write for the versioned optional metadata sidecar.
+    /// Empty fields are valid and provide a deterministic way to clear metadata.
+    pub fn set_creator_metadata(
+        env: Env,
+        creator: Address,
+        metadata: CreatorMetadataV1,
+    ) -> Result<(), ContractError> {
+        creator.require_auth();
+        assert_not_paused(&env)?;
+        read_registered_creator_profile(&env, &creator)?;
+        validate_creator_metadata(&metadata)?;
+
+        let current_ledger = env.ledger().sequence();
+        let extend_to = current_ledger
+            .checked_add(CREATOR_TTL_LEDGERS)
+            .ok_or(ContractError::Overflow)?;
+        let key = DataKey::CreatorMetadataV1(creator.clone());
+        env.storage().persistent().set(&key, &metadata);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, current_ledger, extend_to);
+        env.events()
+            .publish((events::CREATOR_METADATA_UPDATED_EVENT_NAME, creator), 1u32);
+        Ok(())
+    }
+
+    /// Returns optional metadata without changing the legacy `get_creator` response.
+    /// Creators without a V1 sidecar receive version `0` and empty fields.
+    pub fn get_creator_metadata(env: Env, creator: Address) -> CreatorMetadataView {
+        let key = DataKey::CreatorMetadataV1(creator);
+        match env
+            .storage()
+            .persistent()
+            .get::<DataKey, CreatorMetadataV1>(&key)
+        {
+            Some(metadata) => CreatorMetadataView {
+                schema_version: 1,
+                display_name: metadata.display_name,
+                bio: metadata.bio,
+                avatar_url: metadata.avatar_url,
+                social_links: metadata.social_links,
+                website_url: metadata.website_url,
+            },
+            None => empty_creator_metadata(&env),
+        }
     }
 
     /// Read-only view: returns stable creator details.
@@ -7690,9 +5901,9 @@ impl CreatorKeysContract {
     ///
     /// ```text
     /// let views = client.get_creators_batch(&vec![alice, bob, unknown]);
-    /// // views[0] → alice's details (is_registered: true)
-    /// // views[1] → bob's details   (is_registered: true)
-    /// // views[2] → default view    (is_registered: false, registered_at: 0)
+    /// // views[0] â†’ alice's details (is_registered: true)
+    /// // views[1] â†’ bob's details   (is_registered: true)
+    /// // views[2] â†’ default view    (is_registered: false, registered_at: 0)
     /// ```
     pub fn get_creators_batch(
         env: Env,
@@ -7830,7 +6041,7 @@ impl CreatorKeysContract {
     ///
     /// Soroban contract storage cannot be enumerated on-chain, so `holders` is
     /// supplied by the caller (e.g. sourced from an indexer) rather than read
-    /// from an on-chain registry — see [`MAX_SNAPSHOT_HOLDERS`] for why this
+    /// from an on-chain registry â€” see [`MAX_SNAPSHOT_HOLDERS`] for why this
     /// deviates from the issue's literal "iterate the holder registry"
     /// wording, and how a holder set larger than the cap should be handled.
     ///
@@ -7866,8 +6077,10 @@ impl CreatorKeysContract {
         let snapshot_ledger = env.ledger().sequence();
         let mut total_holders: u32 = 0;
         for holder in holders.iter() {
-            let balance_key = constants::storage::holder_balance_key(&creator, &holder);
-            let balance: u32 = env.storage().persistent().get(&balance_key).unwrap_or(0);
+            // Historical read: the snapshot records the balance in force at
+            // `snapshot_ledger`, not whatever the live entry says later.
+            let balance =
+                balance_checkpoints::balance_at_or_live(&env, &creator, &holder, snapshot_ledger);
             let staked_key = constants::storage::staked_balance(&creator, &holder);
             let staked_balance: u32 = env.storage().persistent().get(&staked_key).unwrap_or(0);
 
@@ -8180,6 +6393,261 @@ impl CreatorKeysContract {
         Ok(share)
     }
 
+    /// Distributes `amount` of accrued creator fees to all current key holders pro-rata (issue #1135).
+    ///
+    /// # Authorization
+    /// - Requires authentication by `key_id` (the creator).
+    ///
+    /// # Safety and Accounting
+    /// - Fails with [`ContractError::ProtocolPaused`] if the protocol is paused.
+    /// - Fails with [`ContractError::NotRegistered`] if `key_id` is not registered.
+    /// - Fails with [`ContractError::NoKeyHolders`] if total supply is zero or if eligible
+    ///   holders' total keys do not match supply.
+    /// - Fails with [`ContractError::ZeroDistributionAmount`] if `amount < supply as i128` (dust threshold).
+    /// - Fails with [`ContractError::InsufficientBalance`] if `creator_fee_balance < amount`.
+    /// - Fails with [`ContractError::SnapshotHolderLimitExceeded`] if eligible holders exceed [`MAX_SNAPSHOT_HOLDERS`].
+    /// - Floor-division dust stays in the creator's fee balance; only `total_allocated` is debited.
+    ///
+    /// # Returns
+    /// - The newly generated unique `distribution_id`.
+    pub fn distribute_revenue(
+        env: Env,
+        key_id: Address,
+        amount: i128,
+    ) -> Result<u32, ContractError> {
+        key_id.require_auth();
+        assert_not_paused(&env)?;
+
+        let profile = read_registered_creator_profile(&env, &key_id)?;
+        if profile.supply == 0 {
+            return Err(ContractError::NoKeyHolders);
+        }
+
+        let supply = profile.supply as i128;
+        if amount < supply {
+            return Err(ContractError::ZeroDistributionAmount);
+        }
+
+        let current_fees = read_creator_fee_recipient_balance(&env, &key_id);
+        if current_fees < amount {
+            return Err(ContractError::InsufficientBalance);
+        }
+
+        let total_holders = holder_registry_count_internal(&env, &key_id, true);
+
+        let mut eligible_holders = soroban_sdk::Vec::new(&env);
+        let mut eligible_balances = soroban_sdk::Vec::new(&env);
+        let mut total_eligible_keys: u32 = 0;
+
+        let snapshot_ledger = env.ledger().sequence();
+        let mut offset: u32 = 0;
+        while offset < total_holders {
+            let batch =
+                read_holder_registry_batch(&env, &key_id, offset, HOLDER_REGISTRY_BATCH_SIZE, true);
+            if batch.is_empty() {
+                break;
+            }
+            for holder in batch.iter() {
+                let balance = balance_checkpoints::balance_at_or_live(
+                    &env,
+                    &key_id,
+                    &holder,
+                    snapshot_ledger,
+                );
+
+                if balance > 0 {
+                    if eligible_holders.len() >= MAX_SNAPSHOT_HOLDERS {
+                        return Err(ContractError::SnapshotHolderLimitExceeded);
+                    }
+                    total_eligible_keys = total_eligible_keys
+                        .checked_add(balance)
+                        .ok_or(ContractError::Overflow)?;
+                    eligible_holders.push_back(holder);
+                    eligible_balances.push_back(balance);
+                }
+            }
+            offset = offset.saturating_add(HOLDER_REGISTRY_BATCH_SIZE);
+        }
+
+        if total_eligible_keys != profile.supply {
+            return Err(ContractError::NoKeyHolders);
+        }
+
+        let eligible_count = eligible_holders.len();
+        if eligible_count == 0 {
+            return Err(ContractError::NoKeyHolders);
+        }
+        if eligible_count > MAX_SNAPSHOT_HOLDERS {
+            return Err(ContractError::SnapshotHolderLimitExceeded);
+        }
+
+        // Allocate shares and compute sum
+        let mut total_allocated: i128 = 0;
+        let mut shares = soroban_sdk::Vec::new(&env);
+
+        for balance in eligible_balances.iter() {
+            let holder_keys = balance as i128;
+            let share = amount
+                .checked_mul(holder_keys)
+                .ok_or(ContractError::Overflow)?
+                / supply;
+            total_allocated = total_allocated
+                .checked_add(share)
+                .ok_or(ContractError::Overflow)?;
+            shares.push_back(share);
+        }
+
+        let remainder = amount
+            .checked_sub(total_allocated)
+            .ok_or(ContractError::Overflow)?;
+
+        // Debit creator fee balance by total_allocated
+        let updated_fees = current_fees
+            .checked_sub(total_allocated)
+            .ok_or(ContractError::InsufficientBalance)?;
+        let fee_balance_key = constants::storage::creator_fee_balance(&key_id);
+        env.storage()
+            .persistent()
+            .set(&fee_balance_key, &updated_fees);
+        extend_key_ttl_to_full_window(&env, &fee_balance_key);
+
+        // Advance global distribution counter
+        let global_count_key = RevenueShareKey::GlobalDistributionCount;
+        let current_count: u32 = env
+            .storage()
+            .persistent()
+            .get(&global_count_key)
+            .unwrap_or(0);
+        let distribution_id = current_count
+            .checked_add(1)
+            .ok_or(ContractError::Overflow)?;
+        env.storage()
+            .persistent()
+            .set(&global_count_key, &distribution_id);
+        extend_key_ttl_to_full_window(&env, &global_count_key);
+
+        // Persist per-holder snapshot shares
+        for i in 0..eligible_count {
+            let holder = eligible_holders.get(i).unwrap();
+            let share = shares.get(i).unwrap();
+            let share_key = RevenueShareKey::SnapshotShare(distribution_id, holder);
+            env.storage().persistent().set(&share_key, &share);
+            extend_key_ttl_to_full_window(&env, &share_key);
+        }
+
+        // Record distribution metadata
+        let meta = RevenueDistributionMeta {
+            key_id: key_id.clone(),
+            snapshot_ledger: env.ledger().sequence(),
+            total_amount: amount,
+            allocated_amount: total_allocated,
+            remainder,
+            total_entitled_keys: profile.supply,
+        };
+        let meta_key = RevenueShareKey::DistributionMeta(distribution_id);
+        env.storage().persistent().set(&meta_key, &meta);
+        extend_key_ttl_to_full_window(&env, &meta_key);
+
+        // Publish event
+        env.events().publish(
+            events::revenue_distributed_topics(&key_id, distribution_id),
+            events::RevenueDistributedEvent {
+                key_id: key_id.clone(),
+                distribution_id,
+                amount,
+                allocated_amount: total_allocated,
+                remainder,
+                total_eligible_keys: profile.supply,
+                eligible_count,
+            },
+        );
+
+        Ok(distribution_id)
+    }
+
+    /// Claims `claimant`'s allocated share for `distribution_id` and credits their pending dividend balance (issue #1135).
+    ///
+    /// # Authorization
+    /// - Requires authentication by `claimant`.
+    ///
+    /// # Safety and Accounting
+    /// - Fails with [`ContractError::ProtocolPaused`] if the protocol is paused.
+    /// - Fails with [`ContractError::SnapshotNotFound`] if `distribution_id` is invalid or missing.
+    /// - Fails with [`ContractError::AlreadyClaimed`] if the share was already claimed.
+    /// - Fails with [`ContractError::NoDividendClaimable`] if the claimant has no share (share == 0).
+    /// - Credits claimant's `holder_dividend_pending` using checked accumulation.
+    ///
+    /// # Returns
+    /// - The claimed share amount.
+    pub fn claim_revenue_share(
+        env: Env,
+        distribution_id: u32,
+        claimant: Address,
+    ) -> Result<i128, ContractError> {
+        claimant.require_auth();
+        assert_not_paused(&env)?;
+
+        let meta_key = RevenueShareKey::DistributionMeta(distribution_id);
+        let meta: RevenueDistributionMeta = env
+            .storage()
+            .persistent()
+            .get(&meta_key)
+            .ok_or(ContractError::SnapshotNotFound)?;
+
+        let claimed_key = RevenueShareKey::Claimed(distribution_id, claimant.clone());
+        if env.storage().persistent().has(&claimed_key) {
+            return Err(ContractError::AlreadyClaimed);
+        }
+
+        let share_key = RevenueShareKey::SnapshotShare(distribution_id, claimant.clone());
+        let share: i128 = env.storage().persistent().get(&share_key).unwrap_or(0);
+        if share == 0 {
+            return Err(ContractError::NoDividendClaimable);
+        }
+
+        // Mark as claimed
+        env.storage().persistent().set(&claimed_key, &true);
+        extend_key_ttl_to_full_window(&env, &claimed_key);
+
+        // Credit holder_dividend_pending for (meta.key_id, claimant)
+        let pending_key = constants::storage::holder_dividend_pending(&meta.key_id, &claimant);
+        let current_pending: i128 = env.storage().persistent().get(&pending_key).unwrap_or(0);
+        let new_pending = fee::checked_accumulate(current_pending, share)?;
+        env.storage().persistent().set(&pending_key, &new_pending);
+        extend_key_ttl_to_full_window(&env, &pending_key);
+
+        // Publish event
+        env.events().publish(
+            events::revenue_share_claimed_topics(distribution_id, &claimant),
+            events::RevenueShareClaimedEvent {
+                distribution_id,
+                key_id: meta.key_id,
+                claimant: claimant.clone(),
+                amount: share,
+            },
+        );
+
+        Ok(share)
+    }
+
+    /// Read-only view: returns both claimable and claimed amounts for a wallet in a distribution (issue #1135).
+    pub fn get_revenue_share(env: Env, distribution_id: u32, wallet: Address) -> RevenueShareView {
+        let share_key = RevenueShareKey::SnapshotShare(distribution_id, wallet.clone());
+        let share: i128 = env.storage().persistent().get(&share_key).unwrap_or(0);
+
+        let claimed_key = RevenueShareKey::Claimed(distribution_id, wallet);
+        let is_claimed: bool = env
+            .storage()
+            .persistent()
+            .get(&claimed_key)
+            .unwrap_or(false);
+
+        RevenueShareView {
+            claimable_amount: if is_claimed { 0 } else { share },
+            claimed_amount: if is_claimed { share } else { 0 },
+        }
+    }
+
     /// Read-only view: returns a holder's snapshotted balance, or `0` if the
     /// holder was not included in the snapshot's `holders` list.
     pub fn get_snapshot_balance(
@@ -8216,7 +6684,7 @@ impl CreatorKeysContract {
     /// entrypoint lets a registered creator set or change their co-creator split at any
     /// time. Once set, every subsequent buy and sell routes `share_bps` of the creator's
     /// fee to `co_creator` via the same [`credit_creator_fee`] path the registration-time
-    /// config already uses — this call only writes the config; splitting on trades is
+    /// config already uses â€” this call only writes the config; splitting on trades is
     /// unconditional on it existing, no extra plumbing needed.
     ///
     /// # Errors
@@ -8272,7 +6740,20 @@ impl CreatorKeysContract {
     ) -> Result<(), FeatureError> {
         caller.require_auth();
         if caller != creator {
-            return Err(FeatureError::Unauthorized);
+            // A role-based co-creator may be revoked by passing its wallet as
+            // `caller`; all other wallets remain unauthorized.
+            let role = crate::co_creators::remove_role_entry(&env, &creator, &caller)
+                .ok_or(FeatureError::Unauthorized)?;
+            env.events().publish(
+                events::co_creator_role_removed_topics(&creator, &caller),
+                events::CoCreatorRoleRemovedEvent {
+                    key_id: creator,
+                    wallet: caller,
+                    role,
+                    ledger: env.ledger().sequence(),
+                },
+            );
+            return Ok(());
         }
         let key = constants::storage::co_creator(&creator);
         let config: Option<CoCreatorConfig> = env.storage().persistent().get(&key);
@@ -8442,6 +6923,106 @@ impl CreatorKeysContract {
     /// Read-only view: returns a key's complete on-chain metadata.
     pub fn get_metadata(env: Env, key_id: Address) -> Option<KeyMetadata> {
         read_creator_metadata(&env, &key_id)
+    }
+
+    /// Posts an announcement to holders of `key_id`.
+    ///
+    /// The creator must authorize the call. The full announcement body is
+    /// referenced by its IPFS content hash; the title and category are kept
+    /// on-chain and included in the [`events::AnnouncementPostedEvent`].
+    ///
+    /// # Errors
+    /// - [`ContractError::NotRegistered`] if `key_id` is not a registered creator.
+    /// - [`ContractError::Overflow`] if the per-key announcement id is exhausted.
+    pub fn post_announcement(
+        env: Env,
+        key_id: Address,
+        title: String,
+        content_hash: String,
+        category: AnnouncementCategory,
+    ) -> Result<u32, ContractError> {
+        key_id.require_auth();
+        read_registered_creator_profile(&env, &key_id)?;
+
+        let count_key = AnnouncementKey::Count(key_id.clone());
+        let announcement_id: u32 = env.storage().persistent().get(&count_key).unwrap_or(0);
+        let next_count = announcement_id
+            .checked_add(1)
+            .ok_or(ContractError::Overflow)?;
+        let announcement = Announcement {
+            announcement_id,
+            key_id: key_id.clone(),
+            title,
+            content_hash,
+            category,
+            posted_at: env.ledger().timestamp(),
+        };
+        let record_key = AnnouncementKey::Record(key_id.clone(), announcement_id);
+
+        env.storage().persistent().set(&record_key, &announcement);
+        extend_key_ttl_to_full_window(&env, &record_key);
+        env.storage().persistent().set(&count_key, &next_count);
+        extend_key_ttl_to_full_window(&env, &count_key);
+
+        env.events().publish(
+            events::announcement_posted_topics(&key_id, announcement_id),
+            events::AnnouncementPostedEvent {
+                key_id,
+                announcement_id,
+                title: announcement.title.clone(),
+                content_hash: announcement.content_hash.clone(),
+                category: announcement.category,
+                posted_at: announcement.posted_at,
+            },
+        );
+
+        Ok(announcement_id)
+    }
+
+    /// Returns announcements in posting order, starting at `offset`.
+    ///
+    /// Pages may contain at most [`MAX_ANNOUNCEMENT_PAGE_SIZE`] records; a
+    /// zero-sized page and offsets beyond the end return an empty vector.
+    ///
+    /// # Errors
+    /// - [`ContractError::NotRegistered`] if `key_id` is not a registered creator.
+    /// - [`ContractError::AnnouncementPageSizeExceeded`] if `limit` exceeds the
+    ///   supported maximum.
+    /// - [`ContractError::AnnouncementRecordMissing`] if stored pagination
+    ///   metadata refers to a record that is unavailable.
+    pub fn get_announcements(
+        env: Env,
+        key_id: Address,
+        offset: u32,
+        limit: u32,
+    ) -> Result<Vec<Announcement>, ContractError> {
+        if limit > MAX_ANNOUNCEMENT_PAGE_SIZE {
+            return Err(ContractError::AnnouncementPageSizeExceeded);
+        }
+        read_registered_creator_profile(&env, &key_id)?;
+
+        let count_key = AnnouncementKey::Count(key_id.clone());
+        let count: u32 = env.storage().persistent().get(&count_key).unwrap_or(0);
+        if count > 0 {
+            extend_key_ttl_to_full_window(&env, &count_key);
+        }
+
+        let end = offset.saturating_add(limit).min(count);
+        let mut announcements = Vec::new(&env);
+        let mut announcement_id = offset;
+        while announcement_id < end {
+            let record_key = AnnouncementKey::Record(key_id.clone(), announcement_id);
+            let announcement = env
+                .storage()
+                .persistent()
+                .get::<AnnouncementKey, Announcement>(&record_key)
+                .ok_or(ContractError::AnnouncementRecordMissing)?;
+            extend_key_ttl_to_full_window(&env, &record_key);
+            announcements.push_back(announcement);
+            announcement_id += 1;
+        }
+
+        Ok(announcements)
     }
 
     /// Registers a creator key on their behalf with its full initial config:
@@ -8614,7 +7195,7 @@ impl CreatorKeysContract {
     }
 
     // =========================================================================
-    // Feature: update_config — admin-only bonding curve / fee config update
+    // Feature: update_config â€” admin-only bonding curve / fee config update
     // =========================================================================
 
     /// Updates protocol configuration parameters in a single admin call.
@@ -8630,10 +7211,10 @@ impl CreatorKeysContract {
     ///
     /// # Errors
     ///
-    /// - [`ContractError::Unauthorized`] — caller is not the protocol admin.
-    /// - [`ContractError::InvalidFeeConfig`] — fee bps are out of range.
-    /// - [`ContractError::ProtocolFeeExceedsCap`] — `protocol_bps > PROTOCOL_BPS_MAX`.
-    /// - [`ContractError::NotPositiveAmount`] — `curve_slope < 0`.
+    /// - [`ContractError::Unauthorized`] â€” caller is not the protocol admin.
+    /// - [`ContractError::InvalidFeeConfig`] â€” fee bps are out of range.
+    /// - [`ContractError::ProtocolFeeExceedsCap`] â€” `protocol_bps > PROTOCOL_BPS_MAX`.
+    /// - [`ContractError::NotPositiveAmount`] â€” `curve_slope < 0`.
     pub fn update_config(
         env: Env,
         admin: Address,
@@ -8693,7 +7274,7 @@ impl CreatorKeysContract {
     }
 
     // =========================================================================
-    // Feature: holder_count — get_holder_count() view alias
+    // Feature: holder_count â€” get_holder_count() view alias
     // =========================================================================
 
     // =========================================================================
@@ -8770,10 +7351,10 @@ impl CreatorKeysContract {
     ///
     /// # Errors
     ///
-    /// - [`ContractError::Unauthorized`] — caller is not the registered governance contract.
-    /// - [`ContractError::NotRegistered`] — `creator` has no profile.
-    /// - [`ContractError::SnapshotHolderLimitExceeded`] — `holders` exceeds `MAX_SNAPSHOT_HOLDERS`.
-    /// - [`ContractError::SnapshotAlreadyExists`] — `snapshot_id` already used for `creator`.
+    /// - [`ContractError::Unauthorized`] â€” caller is not the registered governance contract.
+    /// - [`ContractError::NotRegistered`] â€” `creator` has no profile.
+    /// - [`ContractError::SnapshotHolderLimitExceeded`] â€” `holders` exceeds `MAX_SNAPSHOT_HOLDERS`.
+    /// - [`ContractError::SnapshotAlreadyExists`] â€” `snapshot_id` already used for `creator`.
     pub fn take_snapshot_governance(
         env: Env,
         caller: Address,
@@ -8798,8 +7379,10 @@ impl CreatorKeysContract {
         let mut total_holders: u32 = 0;
 
         for holder in holders.iter() {
-            let balance_key = constants::storage::holder_balance_key(&creator, &holder);
-            let balance: u32 = env.storage().persistent().get(&balance_key).unwrap_or(0);
+            // Historical read so the governance snapshot matches the ledger
+            // recorded in its metadata even if the live entry changes later.
+            let balance =
+                balance_checkpoints::balance_at_or_live(&env, &creator, &holder, snapshot_ledger);
             let staked_key = constants::storage::staked_balance(&creator, &holder);
             let staked_balance: u32 = env.storage().persistent().get(&staked_key).unwrap_or(0);
 
@@ -8854,7 +7437,7 @@ impl CreatorKeysContract {
     }
 
     // =========================================================================
-    // Feature: leaderboard snapshot — top holder rankings (issue #924)
+    // Feature: leaderboard snapshot â€” top holder rankings (issue #924)
     // =========================================================================
 
     /// Records a ranked top-N holder snapshot for `creator` at the current
@@ -8863,8 +7446,8 @@ impl CreatorKeysContract {
     /// # Trust model (read before using this for rewards)
     ///
     /// Soroban contract storage cannot be enumerated on-chain (there is no
-    /// "iterate all keys with this prefix"), so — exactly as
-    /// [`Self::take_snapshot`] does for issue #778 — the candidate wallets are
+    /// "iterate all keys with this prefix"), so â€” exactly as
+    /// [`Self::take_snapshot`] does for issue #778 â€” the candidate wallets are
     /// supplied by the caller (e.g. sourced off-chain from an indexer) rather
     /// than read from an on-chain registry. **The resulting ranking is only as
     /// complete as the caller-supplied candidate set**: a caller that omits a
@@ -8883,12 +7466,12 @@ impl CreatorKeysContract {
     ///
     /// # Errors
     ///
-    /// - [`ContractError::Unauthorized`] — `caller` is neither the protocol
+    /// - [`ContractError::Unauthorized`] â€” `caller` is neither the protocol
     ///   admin nor the registered governance contract.
-    /// - [`ContractError::NotRegistered`] — `creator` has no profile.
-    /// - [`ContractError::SnapshotHolderLimitExceeded`] — `candidates` exceeds
+    /// - [`ContractError::NotRegistered`] â€” `creator` has no profile.
+    /// - [`ContractError::SnapshotHolderLimitExceeded`] â€” `candidates` exceeds
     ///   [`leaderboard::MAX_CANDIDATES`] entries.
-    /// - [`ContractError::SnapshotAlreadyExists`] — a snapshot was already
+    /// - [`ContractError::SnapshotAlreadyExists`] â€” a snapshot was already
     ///   recorded for `creator` at the current ledger.
     pub fn take_leaderboard_snapshot(
         env: Env,
@@ -8995,9 +7578,9 @@ impl CreatorKeysContract {
     ///
     /// # Errors
     ///
-    /// - [`ContractError::Unauthorized`] — `admin` is not the protocol admin.
-    /// - [`ContractError::NotPositiveAmount`] — `top_n` is `0`.
-    /// - [`ContractError::LimitTooHigh`] — `top_n` exceeds
+    /// - [`ContractError::Unauthorized`] â€” `admin` is not the protocol admin.
+    /// - [`ContractError::NotPositiveAmount`] â€” `top_n` is `0`.
+    /// - [`ContractError::LimitTooHigh`] â€” `top_n` exceeds
     ///   [`leaderboard::MAX_TOP_N`].
     pub fn set_leaderboard_config(
         env: Env,
@@ -9068,9 +7651,9 @@ impl CreatorKeysContract {
     ///
     /// # Errors
     ///
-    /// - [`ContractError::BatchClaimExceedsLimit`] — batch is empty or too large.
-    /// - [`ContractError::NotPositiveAmount`] — an order has `quantity == 0`.
-    /// - [`ContractError::SlippageExceeded`] — total order cost > `max_price`.
+    /// - [`ContractError::BatchClaimExceedsLimit`] â€” batch is empty or too large.
+    /// - [`ContractError::NotPositiveAmount`] â€” an order has `quantity == 0`.
+    /// - [`ContractError::SlippageExceeded`] â€” total order cost > `max_price`.
     /// - Any error that `buy_key` would return for an individual order.
     pub fn batch_buy_v2(
         env: Env,
@@ -9100,6 +7683,7 @@ impl CreatorKeysContract {
         for order in orders.iter() {
             let (creator, quantity, max_price) = order;
             emergency_pause::assert_trading_allowed(&env, &creator)?;
+            key_freeze::assert_key_not_frozen(&env, &creator)?;
 
             if quantity == 0 {
                 return Err(ContractError::NotPositiveAmount);
@@ -9116,9 +7700,11 @@ impl CreatorKeysContract {
 
             assert_position_not_frozen(&env, &buyer, &creator)?;
             let mut profile: CreatorProfile = read_registered_creator_profile(&env, &creator)?;
+            let supply_before = profile.supply;
             assert_whitelist_allows_buy(&env, &profile, &buyer)?;
 
             let mut order_price: i128 = 0;
+            let mut order_trade_fee_total: i128 = 0;
 
             let mut i = 0u32;
             while i < quantity {
@@ -9165,29 +7751,16 @@ impl CreatorKeysContract {
                 let new_balance = current_balance
                     .checked_add(1)
                     .ok_or(ContractError::Overflow)?;
-                env.storage().persistent().set(&balance_key, &new_balance);
-                extend_key_ttl_to_full_window(&env, &balance_key);
+                balance_checkpoints::write_holder_balance(&env, &creator, &buyer, new_balance);
+                append_holder_to_registry(&env, &creator, &buyer);
 
-                // Collect protocol trade fee and emit FeeCollected per key.
-                let trade_fee = compute_trade_fee(&env, price)?;
-                if trade_fee > 0 {
-                    if let Some((_, treasury)) = read_trade_fee_config(&env) {
-                        credit_treasury_balance(&env, trade_fee)?;
-                        credit_staking_rewards_pool(&env, &creator, trade_fee)?;
-                        env.events().publish(
-                            events::fee_collected_topics(&treasury),
-                            events::FeeCollectedEvent {
-                                treasury: treasury.clone(),
-                                amount: trade_fee,
-                                ledger: env.ledger().sequence(),
-                            },
-                        );
-                    }
-                }
-
-                // Collect creator / protocol fee split.
-                let net_amount = price
-                    .checked_sub(trade_fee)
+                // Collect the dynamic protocol fee and record volume once per key.
+                let net_amount = collect_protocol_trade_fee(&env, &creator, price)?;
+                let trade_fee = price
+                    .checked_sub(net_amount)
+                    .ok_or(ContractError::Overflow)?;
+                order_trade_fee_total = order_trade_fee_total
+                    .checked_add(trade_fee)
                     .ok_or(ContractError::Overflow)?;
                 if let Some(config) = read_protocol_fee_config(&env) {
                     let (creator_fee, protocol_fee) = fee::checked_compute_fee_split(
@@ -9239,7 +7812,6 @@ impl CreatorKeysContract {
             }
 
             // Emit BatchBuyFeeCollected summary per order.
-            let order_trade_fee = compute_trade_fee(&env, order_price).unwrap_or(0);
             env.events().publish(
                 events::batch_buy_fee_collected_topics(&creator, &buyer),
                 events::BatchBuyFeeCollectedEvent {
@@ -9247,7 +7819,7 @@ impl CreatorKeysContract {
                     buyer: buyer.clone(),
                     quantity,
                     total_price: order_price,
-                    fee_amount: order_trade_fee,
+                    fee_amount: order_trade_fee_total,
                     ledger: env.ledger().sequence(),
                 },
             );
@@ -9263,6 +7835,7 @@ impl CreatorKeysContract {
                     ledger: env.ledger().sequence(),
                 },
             );
+            price_alerts::check_price_alerts(&env, &creator, supply_before, profile.supply);
 
             total_price_paid = total_price_paid
                 .checked_add(order_price)
@@ -9338,6 +7911,85 @@ impl CreatorKeysContract {
     pub fn get_protocol_fee_bps(env: Env) -> Result<u32, ContractError> {
         let config = read_required_protocol_fee_config(&env)?;
         Ok(config.protocol_bps)
+    }
+
+    /// One-time initialization of protocol configuration (#584).
+    ///
+    /// Sets the protocol admin, protocol fee basis points, and protocol fee recipient.
+    /// Calling this on an already-initialized contract reverts with [`ContractError::AlreadyInitialized`].
+    ///
+    /// # Arguments
+    /// * `admin` - Protocol admin address. Must authorize the call.
+    /// * `fee_bps` - Protocol fee basis points (0..=PROTOCOL_BPS_MAX).
+    pub fn initialize(env: Env, admin: Address, fee_bps: u32) -> Result<(), ContractError> {
+        if env
+            .storage()
+            .persistent()
+            .has(&constants::storage::ADMIN_ADDRESS)
+            || read_protocol_fee_config(&env).is_some()
+        {
+            return Err(ContractError::AlreadyInitialized);
+        }
+
+        admin.require_auth();
+        validate_non_zero_address(&env, &admin)?;
+
+        let creator_bps = fee::BPS_MAX
+            .checked_sub(fee_bps)
+            .ok_or(ContractError::InvalidFeeConfig)?;
+        fee::assert_valid_fee_bps(creator_bps, fee_bps)?;
+
+        env.storage()
+            .persistent()
+            .set(&constants::storage::ADMIN_ADDRESS, &admin);
+        extend_key_ttl_to_full_window(&env, &constants::storage::ADMIN_ADDRESS);
+
+        let config = fee::FeeConfig {
+            creator_bps,
+            protocol_bps: fee_bps,
+        };
+        env.storage()
+            .persistent()
+            .set(&constants::storage::FEE_CONFIG, &config);
+        extend_key_ttl_to_full_window(&env, &constants::storage::FEE_CONFIG);
+
+        env.storage()
+            .persistent()
+            .set(&constants::storage::PROTOCOL_FEE_RECIPIENT, &admin);
+        extend_key_ttl_to_full_window(&env, &constants::storage::PROTOCOL_FEE_RECIPIENT);
+
+        env.events().publish(
+            (events::CONTRACT_INITIALIZED_EVENT_NAME, admin.clone()),
+            events::ContractInitializedEvent {
+                admin: admin.clone(),
+                protocol_fee_bps: fee_bps,
+                protocol_fee_recipient: admin.clone(),
+                initialized_at_ledger: env.ledger().sequence(),
+            },
+        );
+
+        env.events().publish(
+            (events::FEE_CONFIG_UPDATED_EVENT_NAME, admin),
+            events::FeeConfigUpdatedEvent {
+                old_bps: 0,
+                new_bps: creator_bps,
+                updated_at_ledger: env.ledger().sequence(),
+            },
+        );
+
+        let current_version = env
+            .storage()
+            .persistent()
+            .get(&constants::storage::PROTOCOL_STATE_VERSION)
+            .unwrap_or(PROTOCOL_STATE_VERSION_INITIAL);
+        let new_version = current_version
+            .checked_add(1)
+            .ok_or(ContractError::Overflow)?;
+        env.storage()
+            .persistent()
+            .set(&constants::storage::PROTOCOL_STATE_VERSION, &new_version);
+
+        Ok(())
     }
 
     /// Sets the global protocol/creator fee split. Contract initialization
@@ -9424,6 +8076,101 @@ impl CreatorKeysContract {
         Ok(())
     }
 
+    /// Sets the LP contract address for liquidity pool routing.
+    ///
+    /// Only callable by the protocol admin. When set, a configurable portion
+    /// of buy proceeds will be forwarded to this address.
+    ///
+    /// # Arguments
+    ///
+    /// * `admin` - The protocol admin address
+    /// * `lp_address` - The LP contract address (can be zero address to disable)
+    ///
+    /// # Errors
+    ///
+    /// - [`ContractError::Unauthorized`] if caller is not the protocol admin
+    pub fn set_lp_contract_address(
+        env: Env,
+        admin: Address,
+        lp_address: Address,
+    ) -> Result<(), ContractError> {
+        admin.require_auth();
+        assert_is_admin(&env, &admin)?;
+
+        env.storage()
+            .persistent()
+            .set(&constants::storage::LP_CONTRACT_ADDRESS, &lp_address);
+        extend_key_ttl_to_full_window(&env, &constants::storage::LP_CONTRACT_ADDRESS);
+        env.events().publish(
+            (
+                soroban_sdk::symbol_short!("addr_chg"),
+                Symbol::new(&env, "lp_contract"),
+            ),
+            lp_address,
+        );
+        Ok(())
+    }
+
+    /// Read-only view: the LP contract address (#1407). `None` until configured.
+    pub fn get_lp_contract_address(env: Env) -> Option<Address> {
+        env.storage()
+            .persistent()
+            .get(&constants::storage::LP_CONTRACT_ADDRESS)
+    }
+
+    /// Read-only view: the XLM token address used for performance bonds (#1407).
+    pub fn get_xlm_token_address(env: Env) -> Option<Address> {
+        performance_bonds::get_xlm_token_address(&env)
+    }
+
+    /// Claims the caller's deferred payout in `token` (#1404). The transfer must succeed:
+    /// a recipient that still cannot receive it keeps the amount deferred.
+    pub fn claim_unpaid(
+        env: Env,
+        recipient: Address,
+        token: Address,
+    ) -> Result<i128, ContractError> {
+        payouts::claim_deferred(&env, recipient, token)
+    }
+
+    /// Read-only view: the amount deferred for `recipient` in `token` (#1404).
+    pub fn get_deferred_payout(env: Env, recipient: Address, token: Address) -> i128 {
+        payouts::get_deferred_payout(&env, &recipient, &token)
+    }
+
+    /// Sets the LP allocation percentage in basis points.
+    ///
+    /// Only callable by the protocol admin. This percentage of buy proceeds
+    /// will be forwarded to the LP contract address on each buy.
+    ///
+    /// # Arguments
+    ///
+    /// * `admin` - The protocol admin address
+    /// * `allocation_bps` - The allocation percentage in basis points (0-10000)
+    ///
+    /// # Errors
+    ///
+    /// - [`ContractError::Unauthorized`] if caller is not the protocol admin
+    /// - [`ContractError::InvalidFeeConfig`] if allocation_bps exceeds 10000
+    pub fn set_lp_allocation_bps(
+        env: Env,
+        admin: Address,
+        allocation_bps: u32,
+    ) -> Result<(), ContractError> {
+        admin.require_auth();
+        assert_is_admin(&env, &admin)?;
+
+        if allocation_bps > bounds::LP_ALLOCATION_BPS_MAX {
+            return Err(ContractError::ParameterOutOfBounds);
+        }
+
+        env.storage()
+            .persistent()
+            .set(&constants::storage::LP_ALLOCATION_BPS, &allocation_bps);
+        extend_key_ttl_to_full_window(&env, &constants::storage::LP_ALLOCATION_BPS);
+        Ok(())
+    }
+
     /// Sets the per-key price. Contract initialization entrypoint.
     ///
     /// Parameter validation:
@@ -9483,8 +8230,16 @@ impl CreatorKeysContract {
     ///
     /// Only callable by an authorized admin. Stores the treasury address used
     /// for protocol fee routing.
-    pub fn set_treasury_address(env: Env, admin: Address, treasury: Address) {
+    /// Admin only. Points protocol fees at `treasury` (#1407). Before this change
+    /// any caller who authorised itself could set it; the admin check is now enforced.
+    pub fn set_treasury_address(
+        env: Env,
+        admin: Address,
+        treasury: Address,
+    ) -> Result<(), ContractError> {
         admin.require_auth();
+        assert_is_admin(&env, &admin)?;
+        validate_non_zero_address(&env, &treasury)?;
         if env
             .storage()
             .persistent()
@@ -9492,12 +8247,20 @@ impl CreatorKeysContract {
             .as_ref()
             == Some(&treasury)
         {
-            return;
+            return Ok(());
         }
         env.storage()
             .persistent()
             .set(&constants::storage::TREASURY_ADDRESS, &treasury);
         extend_key_ttl_to_full_window(&env, &constants::storage::TREASURY_ADDRESS);
+        env.events().publish(
+            (
+                soroban_sdk::symbol_short!("addr_chg"),
+                Symbol::new(&env, "treasury"),
+            ),
+            treasury,
+        );
+        Ok(())
     }
 
     /// Read-only view: returns the current protocol treasury address.
@@ -9509,6 +8272,178 @@ impl CreatorKeysContract {
         env.storage()
             .persistent()
             .get(&constants::storage::TREASURY_ADDRESS)
+    }
+
+    /// Configure the network-specific XLM Stellar Asset Contract used for bonds.
+    pub fn set_xlm_token_address(
+        env: Env,
+        admin: Address,
+        token_address: Address,
+    ) -> Result<(), BondError> {
+        performance_bonds::set_xlm_token_address(&env, &admin, &token_address)
+    }
+
+    /// Set the minimum XLM bond required from a key creator.
+    pub fn set_min_performance_bond(
+        env: Env,
+        admin: Address,
+        amount: i128,
+    ) -> Result<(), BondError> {
+        performance_bonds::set_minimum_bond(&env, &admin, amount)
+    }
+
+    /// Deposit XLM collateral for a registered key. Call atomically with key
+    /// registration so the key cannot trade before its bond is escrowed.
+    pub fn deposit_performance_bond(
+        env: Env,
+        key_id: Address,
+        amount: i128,
+    ) -> Result<(), BondError> {
+        let _guard = ReentrancyGuard::enter(&env);
+        performance_bonds::deposit(&env, &key_id, amount)
+    }
+
+    /// Return the deposited, slashed, and currently releasable XLM amounts.
+    pub fn get_bond_status(
+        env: Env,
+        key_id: Address,
+    ) -> Result<performance_bonds::BondStatus, BondError> {
+        performance_bonds::get_status(&env, &key_id)
+    }
+
+    /// Release any remaining bond after a key has been deprecated.
+    pub fn finalize_deprecation(env: Env, key_id: Address) -> Result<i128, BondError> {
+        let _guard = ReentrancyGuard::enter(&env);
+        if let Some(window) = env
+            .storage()
+            .persistent()
+            .get::<_, DeprecationWindow>(&FeatureKey::DeprecationWindow(key_id.clone()))
+        {
+            if env.ledger().timestamp() < window.window_expiry {
+                return Err(BondError::Unauthorized);
+            }
+            env.storage()
+                .persistent()
+                .set(&FeatureKey::FinalizedDeprecation(key_id), &true);
+            return Ok(0);
+        }
+        performance_bonds::finalize_deprecation(&env, &key_id)
+    }
+
+    /// Sum of reserves, fees, escrows and stakes the contract holds in `token` (#1238).
+    pub fn tracked_balance(env: Env, token: Address) -> Result<i128, token_rescue::RescueError> {
+        token_rescue::tracked_balance(&env, &token)
+    }
+
+    /// The `token` surplus the admin may rescue: contract balance minus tracked balance.
+    pub fn rescuable(env: Env, token: Address) -> Result<i128, token_rescue::RescueError> {
+        token_rescue::rescuable(&env, &token)
+    }
+
+    /// Amount of `token` above which a rescue requires the timelock delay.
+    pub fn get_rescue_threshold(env: Env, token: Address) -> Option<i128> {
+        token_rescue::rescue_threshold(&env, &token)
+    }
+
+    /// Sets the amount of `token` above which a rescue requires the timelock delay.
+    pub fn set_rescue_threshold(
+        env: Env,
+        admin: Address,
+        token: Address,
+        threshold: i128,
+    ) -> Result<(), token_rescue::RescueError> {
+        token_rescue::set_rescue_threshold(&env, &admin, &token, threshold)
+    }
+
+    /// Queues a rescue above the threshold; returns when it becomes executable.
+    pub fn queue_rescue(
+        env: Env,
+        admin: Address,
+        token: Address,
+        to: Address,
+        amount: i128,
+    ) -> Result<u64, token_rescue::RescueError> {
+        token_rescue::queue_rescue(&env, &admin, &token, &to, amount)
+    }
+
+    /// Cancels a queued rescue.
+    pub fn cancel_rescue(
+        env: Env,
+        admin: Address,
+        token: Address,
+        to: Address,
+        amount: i128,
+    ) -> Result<(), token_rescue::RescueError> {
+        token_rescue::cancel_rescue(&env, &admin, &token, &to, amount)
+    }
+
+    /// Moves `amount` of untracked `token` surplus to `to`.
+    ///
+    /// # Errors
+    ///
+    /// - [`token_rescue::RescueError::Unauthorized`] if `admin` is not the protocol admin.
+    /// - [`token_rescue::RescueError::NotRescuable`] if `amount` exceeds [`Self::rescuable`].
+    /// - [`token_rescue::RescueError::TimelockRequired`] /
+    ///   [`token_rescue::RescueError::TimelockNotElapsed`] if `amount` is above the
+    ///   threshold and no matching queued rescue has matured.
+    pub fn rescue(
+        env: Env,
+        admin: Address,
+        token: Address,
+        to: Address,
+        amount: i128,
+    ) -> Result<(), token_rescue::RescueError> {
+        token_rescue::rescue(&env, &admin, &token, &to, amount)
+    }
+
+    /// Stores the ed25519 public key allowed to sign balance attestations (#1236).
+    pub fn set_attester(
+        env: Env,
+        admin: Address,
+        public_key: BytesN<32>,
+    ) -> Result<(), balance_attestation::AttestationError> {
+        balance_attestation::set_attester(&env, &admin, &public_key)
+    }
+
+    /// Replaces the attester key, invalidating attestations signed by the old key.
+    pub fn rotate_attester(
+        env: Env,
+        admin: Address,
+        new_key: BytesN<32>,
+    ) -> Result<(), balance_attestation::AttestationError> {
+        balance_attestation::rotate_attester(&env, &admin, &new_key)
+    }
+
+    /// The currently trusted attester key, if any.
+    pub fn get_attester(env: Env) -> Option<BytesN<32>> {
+        balance_attestation::attester(&env)
+    }
+
+    /// Canonical bytes the attester signs for `holder`'s `balance` of `key_id` at `ledger`.
+    pub fn attestation_payload(
+        env: Env,
+        holder: Address,
+        key_id: Address,
+        balance: i128,
+        ledger: u32,
+    ) -> Bytes {
+        balance_attestation::attestation_payload(&env, &holder, &key_id, balance, ledger)
+    }
+
+    /// Verifies a balance attestation's signature and freshness.
+    ///
+    /// Returns `true` when valid. Expired or future-dated attestations return
+    /// an [`balance_attestation::AttestationError`]; an invalid signature aborts
+    /// the call, so any failed invocation means "not verified".
+    pub fn verify_attestation(
+        env: Env,
+        holder: Address,
+        key_id: Address,
+        balance: i128,
+        ledger: u32,
+        signature: BytesN<64>,
+    ) -> Result<bool, balance_attestation::AttestationError> {
+        balance_attestation::verify_attestation(&env, &holder, &key_id, balance, ledger, &signature)
     }
 
     /// Configures the protocol trade fee charged on every buy and sell.
@@ -9565,6 +8500,71 @@ impl CreatorKeysContract {
         }
     }
 
+    /// Configures or disables the external circuit breaker used by `swap`.
+    pub fn set_circuit_breaker(
+        env: Env,
+        admin: Address,
+        breaker: Option<Address>,
+    ) -> Result<(), ContractError> {
+        admin.require_auth();
+        assert_is_admin(&env, &admin)?;
+        if let Some(address) = breaker.as_ref() {
+            validate_non_zero_address(&env, address)?;
+            env.storage()
+                .persistent()
+                .set(&DataKey::CircuitBreakerAddress, address);
+            extend_key_ttl_to_full_window(&env, &DataKey::CircuitBreakerAddress);
+        } else {
+            env.storage()
+                .persistent()
+                .remove(&DataKey::CircuitBreakerAddress);
+        }
+        Ok(())
+    }
+
+    pub fn get_circuit_breaker(env: Env) -> Option<Address> {
+        env.storage()
+            .persistent()
+            .get(&DataKey::CircuitBreakerAddress)
+    }
+
+    /// Replaces ordered rolling-volume fee brackets. Accumulated volume is preserved.
+    pub fn set_volume_brackets(
+        env: Env,
+        admin: Address,
+        brackets: Vec<dynamic_fees::VolumeBracket>,
+    ) -> Result<(), ContractError> {
+        admin.require_auth();
+        assert_is_admin(&env, &admin)?;
+        dynamic_fees::validate_volume_brackets(&brackets)?;
+        dynamic_fees::set_volume_brackets(&env, &brackets);
+        Ok(())
+    }
+
+    /// Read-only view of the current swap fee for a registered key.
+    pub fn get_current_fee_bps(env: Env, key_id: Address) -> Result<u32, ContractError> {
+        dynamic_fees::current_fee_bps(&env, &key_id)
+    }
+
+    /// Read-only view of a key's active fee tier and the volume left to the next tier.
+    pub fn get_active_fee_tier(
+        env: Env,
+        key_id: Address,
+    ) -> Result<dynamic_fees::ActiveFeeTier, ContractError> {
+        dynamic_fees::active_fee_tier(&env, &key_id)
+    }
+
+    /// Read-only view of a key's rolling 24-hour gross trade volume.
+    pub fn get_key_rolling_volume(env: Env, key_id: Address) -> Result<i128, ContractError> {
+        read_registered_creator_profile(&env, &key_id)?;
+        dynamic_fees::rolling_volume(&env, &key_id)
+    }
+
+    /// Read-only view of the configured fee brackets, or the protocol defaults.
+    pub fn get_volume_brackets(env: Env) -> Vec<dynamic_fees::VolumeBracket> {
+        dynamic_fees::read_volume_brackets(&env)
+    }
+
     /// Sets the protocol admin address.
     ///
     /// Only callable by an authorized admin. Stores the admin address used
@@ -9595,6 +8595,13 @@ impl CreatorKeysContract {
             .persistent()
             .set(&constants::storage::ADMIN_ADDRESS, &new_admin);
         extend_key_ttl_to_full_window(&env, &constants::storage::ADMIN_ADDRESS);
+        env.events().publish(
+            (
+                soroban_sdk::symbol_short!("addr_chg"),
+                Symbol::new(&env, "protocol_admin"),
+            ),
+            new_admin,
+        );
         Ok(())
     }
 
@@ -9665,6 +8672,7 @@ impl CreatorKeysContract {
                 events::ProtocolFeeRecipientUpdatedEvent {
                     old_recipient: old,
                     new_recipient: recipient,
+                    updated_at_ledger: env.ledger().sequence(),
                 },
             );
         }
@@ -9714,6 +8722,89 @@ impl CreatorKeysContract {
     /// Does not mutate contract state or panic when uninitialized.
     pub fn get_retention_policy(env: Env) -> RetentionPolicy {
         read_retention_policy(&env)
+    }
+
+    /// Records an archive manifest for `creator` and moves it to the
+    /// `Archived` lifecycle state (#709).
+    ///
+    /// `creator` must authorize the call and be registered. Returns
+    /// [`ContractError::InvalidLifecycleState`] if a manifest already exists.
+    pub fn archive_creator(env: Env, creator: Address) -> Result<(), ContractError> {
+        creator.require_auth();
+        let profile = read_registered_creator_profile(&env, &creator)?;
+
+        let key = constants::storage::archive_manifest(&creator);
+        if env.storage().persistent().has(&key) {
+            return Err(ContractError::InvalidLifecycleState);
+        }
+
+        let manifest = ArchiveManifest {
+            state: CreatorLifecycle::Archived,
+            supply: profile.supply,
+            holder_count: profile.holder_count,
+        };
+        env.storage().persistent().set(&key, &manifest);
+        extend_key_ttl_to_full_window(&env, &key);
+
+        Ok(())
+    }
+
+    /// Moves `creator`'s archive from `Archived` to `Restoring` (#709).
+    ///
+    /// While `Restoring`, reads are served normally but buys are rejected with
+    /// [`ContractError::StateRestoring`].
+    pub fn begin_restore(env: Env, creator: Address) -> Result<(), ContractError> {
+        creator.require_auth();
+
+        let key = constants::storage::archive_manifest(&creator);
+        let mut manifest: ArchiveManifest = env
+            .storage()
+            .persistent()
+            .get(&key)
+            .ok_or(ContractError::InvalidLifecycleState)?;
+        if manifest.state != CreatorLifecycle::Archived {
+            return Err(ContractError::InvalidLifecycleState);
+        }
+
+        manifest.state = CreatorLifecycle::Restoring;
+        env.storage().persistent().set(&key, &manifest);
+        extend_key_ttl_to_full_window(&env, &key);
+
+        Ok(())
+    }
+
+    /// Replays the archived snapshot into the live creator profile and returns
+    /// the creator to `Active` (#709).
+    pub fn complete_restore(env: Env, creator: Address) -> Result<(), ContractError> {
+        creator.require_auth();
+
+        let key = constants::storage::archive_manifest(&creator);
+        let manifest: ArchiveManifest = env
+            .storage()
+            .persistent()
+            .get(&key)
+            .ok_or(ContractError::InvalidLifecycleState)?;
+        if manifest.state != CreatorLifecycle::Restoring {
+            return Err(ContractError::InvalidLifecycleState);
+        }
+
+        let mut profile = read_registered_creator_profile(&env, &creator)?;
+        profile.supply = manifest.supply;
+        profile.holder_count = manifest.holder_count;
+        let profile_key = constants::storage::creator(&creator);
+        env.storage().persistent().set(&profile_key, &profile);
+        extend_key_ttl_to_full_window(&env, &profile_key);
+        env.storage().persistent().remove(&key);
+
+        Ok(())
+    }
+
+    /// Read-only view: returns `creator`'s archive lifecycle state (#709).
+    ///
+    /// Defaults to [`CreatorLifecycle::Active`] when the creator has never been
+    /// archived.
+    pub fn get_creator_lifecycle(env: Env, creator: Address) -> CreatorLifecycle {
+        read_creator_lifecycle(&env, &creator)
     }
 
     /// Read-only view: returns whether protocol configuration has been initialized.
@@ -9794,7 +8885,7 @@ impl CreatorKeysContract {
     /// Returns a [`QuoteResponse`] containing the current price and fee breakdown.
     /// Fees are calculated based on the fixed key price, or the fixed auction price
     /// while a pre-launch auction configured via [`Self::configure_auction`] is still
-    /// active for `creator` — mirroring exactly what [`Self::buy_key`] would charge.
+    /// active for `creator` â€” mirroring exactly what [`Self::buy_key`] would charge.
     pub fn get_buy_quote(env: Env, creator: Address) -> Result<QuoteResponse, ContractError> {
         let Some(price) = resolve_buy_quote_price(&env, &creator)? else {
             return Ok(zero_quote_response());
@@ -9903,6 +8994,286 @@ impl CreatorKeysContract {
         checked_format_quote_response(price, creator_fee, protocol_fee, false)
     }
 
+    /// Read-only view: returns the bonding-curve price impact, in basis points,
+    /// of swapping `amount` keys in `direction` against the current supply.
+    ///
+    /// The impact is the absolute relative move of the curve's spot price
+    /// caused by the whole trade: the spot price at the live supply versus the
+    /// spot price once supply has shifted by `amount`. On a flat curve the
+    /// impact is always `0`; on a rising curve a buy moves the price up and a
+    /// sell moves it down. Use this view to derive a `max_slippage_bps` bound
+    /// before calling [`Self::swap`].
+    ///
+    /// # Errors
+    ///
+    /// - [`ContractError::KeyPriceNotSet`] if no base key price is configured.
+    /// - [`ContractError::NotRegistered`] if the creator is not registered.
+    /// - [`ContractError::InsufficientSupply`] for a sell larger than the live supply.
+    /// - [`ContractError::Overflow`] on arithmetic overflow.
+    pub fn get_price_impact(
+        env: Env,
+        creator: Address,
+        amount: u32,
+        direction: SwapDirection,
+    ) -> Result<u32, ContractError> {
+        let (_, _, impact_bps) = compute_swap_price_impact(&env, &creator, amount, direction)?;
+        Ok(impact_bps)
+    }
+
+    /// Executes a slippage-protected swap of `amount` keys in `direction`
+    /// against the creator's bonding curve.
+    ///
+    /// The pre-swap spot price and the post-swap spot price are both computed
+    /// before any state is committed. When `max_slippage_bps` is non-zero and
+    /// the resulting price impact exceeds it, the call reverts with
+    /// [`ContractError::SlippageExceeded`] after emitting a
+    /// [`events::SwapSlippageExceededEvent`] carrying the actual and maximum
+    /// basis-point values. A `max_slippage_bps` of `0` skips the check
+    /// entirely, letting advanced callers opt out of the guard. An impact
+    /// exactly equal to the tolerance is accepted; only a strictly larger
+    /// impact reverts.
+    ///
+    /// A buy fills completely or not at all: the exact curve cost of the whole
+    /// order is pre-computed and used as the payment budget for
+    /// [`Self::buy_keys`], and a partial fill caused by a per-creator cap
+    /// reverts with [`ContractError::SupplyCapExceeded`]. A sell is executed
+    /// through [`Self::batch_sell`] with a single order, so it inherits that
+    /// path's pre-flight balance checks, flash-loan guard, launch penalty and
+    /// the [`MAX_BATCH_SELL_SIZE`] ceiling on `amount`.
+    ///
+    /// Returns the gross curve cost paid for a buy, or the net seller proceeds
+    /// reported by the batch-sell path for a sell.
+    ///
+    /// # Errors
+    ///
+    /// - [`ContractError::NotPositiveAmount`] if `amount` is zero.
+    /// - [`ContractError::SlippageExceeded`] if the impact breaches
+    ///   `max_slippage_bps` (and the bound is non-zero).
+    /// - [`ContractError::KeyPriceNotSet`] if no base key price is configured.
+    /// - [`ContractError::NotRegistered`] if the creator is not registered.
+    /// - [`ContractError::InsufficientSupply`] for a sell larger than the live supply.
+    /// - [`ContractError::SupplyCapExceeded`] if a cap stopped the buy short of `amount`.
+    /// - [`ContractError::BatchSizeExceeded`] for a sell of more than
+    ///   [`MAX_BATCH_SELL_SIZE`] keys.
+    /// - Errors from the underlying buy/sell paths (pause, blacklist, balance,
+    ///   cooldown, circuit breaker, â€¦) propagate unchanged.
+    pub fn swap(
+        env: Env,
+        creator: Address,
+        trader: Address,
+        amount: u32,
+        direction: SwapDirection,
+        max_slippage_bps: u32,
+    ) -> Result<i128, ContractError> {
+        timed_pause::assert_not_paused(&env)?;
+        assert_not_paused(&env)?;
+        if amount == 0 {
+            return Err(ContractError::NotPositiveAmount);
+        }
+
+        let breaker: Option<Address> = env
+            .storage()
+            .persistent()
+            .get(&DataKey::CircuitBreakerAddress);
+        if let Some(address) = breaker.as_ref() {
+            if CircuitBreakerClient::new(&env, address).is_suspended(&creator) {
+                return Err(ContractError::CircuitBreakerActive);
+            }
+        }
+
+        // A frozen key rejects both swap directions (#1174).
+        key_freeze::assert_key_not_frozen(&env, &creator)?;
+
+        // Enforce per-key trade size limits before any price computation so a
+        // rejected trade reverts without side effects. When no limit is stored
+        // for this key the check is skipped.
+        if let Some(limit) = read_trade_limit(&env, &creator) {
+            let max = match direction {
+                SwapDirection::Buy => limit.max_buy,
+                SwapDirection::Sell => limit.max_sell,
+            };
+            if max != 0 && amount > max {
+                env.events().publish(
+                    events::trade_limit_exceeded_topics(&creator),
+                    events::TradeLimitExceededEvent {
+                        key_id: creator.clone(),
+                        direction,
+                        attempted: amount,
+                        max,
+                        ledger: env.ledger().sequence(),
+                    },
+                );
+                return Err(TradeLimitError::TradeLimitExceeded.into());
+            }
+        }
+
+        // Record the pre-swap price and compute the post-swap price before any
+        // state is committed, so a breach reverts without side effects.
+        let (pre_price, _, impact_bps) =
+            compute_swap_price_impact(&env, &creator, amount, direction)?;
+
+        // A configured floor blocks sells at or below the floor. Buys are
+        // deliberately unaffected.
+        if direction == SwapDirection::Sell {
+            assert_price_floor_not_breached(&env, &creator, pre_price)?;
+        }
+
+        // A zero tolerance skips the check entirely for advanced callers.
+        if max_slippage_bps > 0 && impact_bps > max_slippage_bps {
+            env.events().publish(
+                events::swap_slippage_exceeded_topics(&creator),
+                events::SwapSlippageExceededEvent {
+                    creator_id: creator.clone(),
+                    actual_bps: impact_bps,
+                    max_bps: max_slippage_bps,
+                    ledger: env.ledger().sequence(),
+                },
+            );
+            return Err(ContractError::SlippageExceeded);
+        }
+
+        let discount_wallet_key = FeatureKey::ActiveDiscountWallet;
+        env.storage().instance().set(&discount_wallet_key, &trader);
+        let result = (|| match direction {
+            SwapDirection::Buy => {
+                let base_price: i128 = env
+                    .storage()
+                    .persistent()
+                    .get(&constants::storage::KEY_PRICE)
+                    .ok_or(ContractError::KeyPriceNotSet)?;
+                let profile = read_registered_creator_profile(&env, &creator)?;
+                let start_supply = profile.supply;
+                let cost = compute_swap_buy_cost(&env, &creator, base_price, start_supply, amount)?;
+                let new_supply = Self::buy_keys(
+                    env.clone(),
+                    creator.clone(),
+                    trader.clone(),
+                    amount,
+                    cost,
+                    None,
+                )?;
+                let expected_supply = start_supply
+                    .checked_add(amount)
+                    .ok_or(ContractError::Overflow)?;
+                if new_supply != expected_supply {
+                    return Err(ContractError::SupplyCapExceeded);
+                }
+                if let Some(address) = breaker.as_ref() {
+                    record_breaker_swap(&env, address, &creator, cost, impact_bps);
+                }
+                Ok(cost)
+            }
+            SwapDirection::Sell => {
+                let (locked, _seconds_remaining) =
+                    Self::check_lockup(env.clone(), trader.clone(), creator.clone());
+                if locked {
+                    return Err(ContractError::LockupActive);
+                }
+                // batch_sell authorizes the seller once at its own frame, which
+                // avoids Soroban's one-`require_auth`-per-address-per-invocation
+                // limit that a loop of sell_key calls would trip on.
+                let mut orders = Vec::new(&env);
+                orders.push_back((creator.clone(), amount));
+                let results = Self::batch_sell(env.clone(), trader.clone(), orders)?;
+                let order = results.get(0).ok_or(ContractError::InsufficientSupply)?;
+                if let Some(address) = breaker.as_ref() {
+                    record_breaker_swap(&env, address, &creator, order.proceeds, impact_bps);
+                }
+                Ok(order.proceeds)
+            }
+        })();
+        env.storage().instance().remove(&discount_wallet_key);
+        if let Ok(notional) = result.as_ref() {
+            record_wallet_volume(&env, &trader, *notional)?;
+        }
+        result
+    }
+
+    /// Executes an atomic cross-key swap between two wallets.
+    ///
+    /// `wallet_a` gives `qty_a` of `key_a` and receives `qty_b` of `key_b` from
+    /// `wallet_b`, all in one transaction. Both legs are key transfers, so the
+    /// swap reverts as a whole if either leg fails â€” a partial swap cannot land.
+    ///
+    /// Each side is priced from its live bonding-curve spot price (the next-key
+    /// price at the current supply) before any transfer. Transfers do not move
+    /// supply, so the prices used for the check still hold when the legs execute.
+    /// The swap is rejected with [`ContractError::ParityDeviationExceeded`] when
+    /// the two values deviate by more than `max_parity_deviation_bps` basis
+    /// points of the larger side; a tolerance of `0` requires an exact match.
+    ///
+    /// Both wallets must authorize the call: each leg requires its sending
+    /// wallet's authorization. On success an [`events::AtomicSwapEvent`] is
+    /// emitted carrying both keys, quantities and prices.
+    #[allow(clippy::too_many_arguments)]
+    pub fn atomic_swap(
+        env: Env,
+        key_a: Address,
+        qty_a: u32,
+        wallet_a: Address,
+        key_b: Address,
+        qty_b: u32,
+        wallet_b: Address,
+        max_parity_deviation_bps: u32,
+    ) -> Result<(), ContractError> {
+        if qty_a == 0 || qty_b == 0 {
+            return Err(ContractError::ZeroTransferAmount);
+        }
+        if key_a == key_b {
+            return Err(ContractError::SelfTransfer);
+        }
+
+        let price_a = resolve_quote_inputs(&env, &key_a)?.unwrap_or(0);
+        let price_b = resolve_quote_inputs(&env, &key_b)?.unwrap_or(0);
+        let value_a = price_a
+            .checked_mul(i128::from(qty_a))
+            .ok_or(ContractError::Overflow)?;
+        let value_b = price_b
+            .checked_mul(i128::from(qty_b))
+            .ok_or(ContractError::Overflow)?;
+
+        // |value_a - value_b| / max(value_a, value_b) * 10_000 <= tolerance.
+        // Compared in basis points so a tolerance of 0 only passes on equality.
+        let (higher, lower) = if value_a >= value_b {
+            (value_a, value_b)
+        } else {
+            (value_b, value_a)
+        };
+        if higher > 0 {
+            let deviation_bps = (higher - lower)
+                .checked_mul(10_000)
+                .ok_or(ContractError::Overflow)?
+                / higher;
+            if deviation_bps > i128::from(max_parity_deviation_bps) {
+                return Err(ContractError::ParityDeviationExceeded);
+            }
+        }
+
+        Self::transfer_keys(
+            env.clone(),
+            key_a.clone(),
+            wallet_a.clone(),
+            wallet_b.clone(),
+            qty_a,
+        )?;
+        Self::transfer_keys(env.clone(), key_b.clone(), wallet_b, wallet_a, qty_b)?;
+
+        env.events().publish(
+            events::atomic_swap_topics(&key_a, &key_b),
+            events::AtomicSwapEvent {
+                key_a,
+                qty_a,
+                price_a,
+                key_b,
+                qty_b,
+                price_b,
+                ledger: env.ledger().sequence(),
+            },
+        );
+
+        Ok(())
+    }
+
     /// Deposits `amount` as a dividend for all current key holders of `creator`.
     ///
     /// The protocol fee is deducted first; the remainder is distributed proportionally
@@ -9929,7 +9300,7 @@ impl CreatorKeysContract {
 
         let config = read_required_effective_fee_config(&env)?;
         let (net_amount, protocol_amount) =
-            fee::compute_fee_split(amount, config.creator_bps, config.protocol_bps);
+            fee::compute_fee_split(amount, config.creator_bps, config.protocol_bps)?;
 
         credit_protocol_fee_recipient_balance(&env, protocol_amount)?;
 
@@ -9964,6 +9335,7 @@ impl CreatorKeysContract {
         creator: Address,
         holder: Address,
     ) -> Result<i128, ContractError> {
+        let _guard = ReentrancyGuard::enter(&env);
         holder.require_auth();
         assert_not_paused(&env)?;
 
@@ -10027,15 +9399,16 @@ impl CreatorKeysContract {
 
         let config = read_required_protocol_fee_config(&env)?;
         let (net_amount, protocol_amount) =
-            fee::compute_fee_split(total_amount, config.creator_bps, config.protocol_bps);
+            fee::compute_fee_split(total_amount, config.creator_bps, config.protocol_bps)?;
 
         credit_protocol_fee_recipient_balance(&env, protocol_amount)?;
 
         let per_key_net = net_amount / profile.supply as i128;
 
+        let snapshot_ledger = env.ledger().sequence();
         for holder in holders.iter() {
-            let balance_key = constants::storage::holder_balance_key(&creator, &holder);
-            let holder_balance: u32 = env.storage().persistent().get(&balance_key).unwrap_or(0);
+            let holder_balance =
+                balance_checkpoints::balance_at_or_live(&env, &creator, &holder, snapshot_ledger);
 
             if holder_balance == 0 {
                 continue;
@@ -10212,7 +9585,8 @@ impl CreatorKeysContract {
         let new_balance = current_balance
             .checked_add(locked.amount)
             .ok_or(ContractError::Overflow)?;
-        env.storage().persistent().set(&balance_key, &new_balance);
+        balance_checkpoints::write_holder_balance(&env, &creator, &creator, new_balance);
+        append_holder_to_registry(&env, &creator, &creator);
 
         // Update holder count if this is the creator's first key
         if current_balance == 0 {
@@ -10277,10 +9651,97 @@ impl CreatorKeysContract {
             events::ProtocolFeeRecipientUpdatedEvent {
                 old_recipient,
                 new_recipient,
+                updated_at_ledger: env.ledger().sequence(),
             },
         );
 
         Ok(())
+    }
+
+    /// Sets the per-key trade size limits enforced inside `swap`.
+    ///
+    /// Only callable by the protocol admin. `max_buy` and `max_sell` must each
+    /// be in `0..=MAX_TRADE_LIMIT`; a value of `0` disables the limit for that
+    /// direction. Replaces any previously stored limits for the key.
+    ///
+    /// Parameter validation:
+    /// - `admin`: must authorize the call (`require_auth`).
+    /// - `admin`: must be the current protocol admin, otherwise
+    ///   [`ContractError::Unauthorized`].
+    /// - `max_buy` / `max_sell`: must not exceed [`MAX_TRADE_LIMIT`], otherwise
+    ///   [`TradeLimitError::LimitTooHigh`].
+    pub fn set_trade_limit(
+        env: Env,
+        admin: Address,
+        key_id: Address,
+        max_buy: u32,
+        max_sell: u32,
+    ) -> Result<(), TradeLimitError> {
+        admin.require_auth();
+        assert_is_admin(&env, &admin).map_err(|_| TradeLimitError::Unauthorized)?;
+        if max_buy > MAX_TRADE_LIMIT || max_sell > MAX_TRADE_LIMIT {
+            return Err(TradeLimitError::LimitTooHigh);
+        }
+        let limit = TradeLimit { max_buy, max_sell };
+        let key = constants::storage::trade_limit(&key_id);
+        env.storage().persistent().set(&key, &limit);
+        extend_key_ttl_to_full_window(&env, &key);
+        env.events().publish(
+            events::trade_limit_updated_topics(&key_id),
+            events::TradeLimitUpdatedEvent {
+                key_id: key_id.clone(),
+                max_buy,
+                max_sell,
+                ledger: env.ledger().sequence(),
+            },
+        );
+        Ok(())
+    }
+
+    /// Read-only view: returns the per-key trade size limits for `key_id`.
+    ///
+    /// Returns `None` when no limit has been configured, meaning swaps for that
+    /// key are not quantity-limited.
+    pub fn get_trade_limits(env: Env, key_id: Address) -> Option<TradeLimit> {
+        env.storage()
+            .persistent()
+            .get(&constants::storage::trade_limit(&key_id))
+    }
+
+    /// Configures the minimum bonding-curve price at which `key_id` may be sold.
+    ///
+    /// Only the protocol admin may set or replace the floor. A floor of `0`
+    /// disables the guard. The attempted price and configured floor are
+    /// published in a `PriceFloorTriggeredEvent` when a sell is blocked,
+    /// because contract errors cannot carry data.
+    pub fn set_price_floor(
+        env: Env,
+        admin: Address,
+        key_id: Address,
+        floor_price: i128,
+    ) -> Result<(), ContractError> {
+        admin.require_auth();
+        assert_is_admin(&env, &admin)?;
+        if floor_price < 0 {
+            return Err(ContractError::NotPositiveAmount);
+        }
+        let key = constants::storage::price_floor(&key_id);
+        env.storage().persistent().set(&key, &floor_price);
+        extend_key_ttl_to_full_window(&env, &key);
+        env.events().publish(
+            events::price_floor_set_topics(&key_id),
+            events::PriceFloorSetEvent {
+                key_id: key_id.clone(),
+                floor_price,
+                ledger: env.ledger().sequence(),
+            },
+        );
+        Ok(())
+    }
+
+    /// Returns the configured sell price floor for `key_id`, or zero when unset.
+    pub fn get_price_floor(env: Env, key_id: Address) -> i128 {
+        read_price_floor(&env, &key_id).unwrap_or(0)
     }
 
     /// Updates the creator fee recipient address.
@@ -10363,10 +9824,63 @@ impl CreatorKeysContract {
             .get(&constants::storage::holder_cap_bps(&creator))
     }
 
+    /// Tightens the maximum share of the supply a single wallet may hold for
+    /// this creator's keys.
+    ///
+    /// Only callable by the key creator. The cap can only be reduced, never
+    /// raised above the value stored at launch. `new_cap_bps` must lie between
+    /// [`HOLDER_CAP_MIN_BPS`] (1%) and the *currently stored* cap, otherwise
+    /// [`ContractError::CapTooLow`] or [`ContractError::CapCannotIncrease`] is
+    /// returned. A caller that is not the key creator returns
+    /// [`ContractError::Unauthorized`].
+    ///
+    /// On success `holderCapBps` is updated in persistent storage with a TTL
+    /// bump and a [`events::HOLDER_CAP_UPDATED_EVENT_NAME`] event is emitted
+    /// carrying `key_id`, `old_cap_bps`, and `new_cap_bps`.
+    pub fn update_holder_cap(
+        env: Env,
+        key_id: Address,
+        caller: Address,
+        new_cap_bps: u32,
+    ) -> Result<(), ContractError> {
+        caller.require_auth();
+        if caller != key_id {
+            return Err(ContractError::Unauthorized);
+        }
+
+        let key = constants::storage::holder_cap_bps(&key_id);
+        let current_cap: u32 = env
+            .storage()
+            .persistent()
+            .get(&key)
+            .ok_or(ContractError::InvalidHolderCap)?;
+
+        if new_cap_bps < HOLDER_CAP_MIN_BPS {
+            return Err(ContractError::CapTooLow);
+        }
+        if new_cap_bps > current_cap {
+            return Err(ContractError::CapCannotIncrease);
+        }
+
+        let old_cap_bps = current_cap;
+        env.storage().persistent().set(&key, &new_cap_bps);
+        extend_key_ttl_to_full_window(&env, &key);
+
+        env.events().publish(
+            events::holder_cap_updated_topics(&key_id),
+            events::HolderCapUpdatedEvent {
+                key_id: key_id.clone(),
+                old_cap_bps,
+                new_cap_bps,
+            },
+        );
+        Ok(())
+    }
+
     /// Sets the per-wallet buy cooldown for a creator's keys.
     ///
     /// Only the key creator may call this. `cooldown_ledgers` must be in
-    /// the range `0..=720` (≈ 1 hour at 5 s/ledger); values above 720 return
+    /// the range `0..=720` (â‰ˆ 1 hour at 5 s/ledger); values above 720 return
     /// [`CooldownError::CooldownTooLong`]. A value of `0` disables the
     /// cooldown (the default when no cooldown has been configured).
     ///
@@ -10400,8 +9914,98 @@ impl CreatorKeysContract {
             .unwrap_or(0)
     }
 
-    /// Sets the maximum number of keys a single buy transaction may purchase
-    /// for this creator's keys.
+    // -------------------------------------------------------------------------
+    // Trade cooldown â€” timestamp-based, applies to both buy and sell (issue #974)
+    // -------------------------------------------------------------------------
+
+    /// Sets the per-wallet trade cooldown duration for a creator's keys.
+    ///
+    /// Once set, both `buy_key` and `sell_key` will reject trades by the same
+    /// wallet within `duration_secs` seconds of their last trade, returning
+    /// [`CooldownError::CooldownViolation`] and emitting a
+    /// [`events::COOLDOWN_VIOLATION_EVENT_NAME`] event that carries
+    /// `seconds_remaining`.
+    ///
+    /// Only the key creator may call this. `duration_secs` must be in
+    /// `0..=MAX_TRADE_COOLDOWN_SECS` (86 400 s = 24 h); values above that
+    /// return [`CooldownError::DurationTooLong`]. A value of `0` disables
+    /// the cooldown (the default when none has been configured).
+    pub fn set_cooldown(
+        env: Env,
+        key_id: Address,
+        duration_secs: u64,
+    ) -> Result<(), CooldownError> {
+        key_id.require_auth();
+        read_registered_creator_profile(&env, &key_id).map_err(|_| CooldownError::NotRegistered)?;
+        if duration_secs > MAX_TRADE_COOLDOWN_SECS {
+            return Err(CooldownError::DurationTooLong);
+        }
+        let key = constants::storage::cooldown_duration(&key_id);
+        env.storage().persistent().set(&key, &duration_secs);
+        extend_key_ttl_to_full_window(&env, &key);
+        env.events().publish(
+            events::cooldown_set_topics(&key_id),
+            events::CooldownSetEvent {
+                creator_id: key_id.clone(),
+                duration_secs,
+            },
+        );
+        Ok(())
+    }
+
+    /// Seconds remaining before `wallet` may trade `key_id` again.
+    ///
+    /// Returns `0` when no cooldown is configured or the cooldown window has
+    /// already elapsed. Convenience alias over `get_cooldown_status` for
+    /// callers that want the raw seconds instead of the full status struct.
+    pub fn get_cooldown_remaining(env: Env, key_id: Address, wallet: Address) -> u64 {
+        let status = Self::get_cooldown_status(env.clone(), key_id, wallet);
+        if !status.active {
+            return 0;
+        }
+        let now = env.ledger().timestamp();
+        status.expires_at.saturating_sub(now)
+    }
+
+    /// Returns the cooldown status for a specific wallet on a creator's key.
+    ///
+    /// - `active`: `true` when the wallet is currently within its cooldown window.
+    /// - `expires_at`: Unix timestamp at which the cooldown expires
+    ///   (`0` when no cooldown is active or none is configured).
+    pub fn get_cooldown_status(env: Env, key_id: Address, wallet: Address) -> CooldownStatus {
+        let duration_secs: u64 = env
+            .storage()
+            .persistent()
+            .get(&constants::storage::cooldown_duration(&key_id))
+            .unwrap_or(0);
+
+        if duration_secs == 0 {
+            return CooldownStatus {
+                active: false,
+                expires_at: 0,
+            };
+        }
+
+        let last_ts: Option<u64> = env
+            .storage()
+            .persistent()
+            .get(&constants::storage::last_trade_timestamp(&key_id, &wallet));
+
+        match last_ts {
+            None => CooldownStatus {
+                active: false,
+                expires_at: 0,
+            },
+            Some(last) => {
+                let expires_at = last.saturating_add(duration_secs);
+                let now = env.ledger().timestamp();
+                CooldownStatus {
+                    active: now < expires_at,
+                    expires_at,
+                }
+            }
+        }
+    }
     ///
     /// Only callable by the key creator. `max_qty` must be in 1..=10 000.
     /// A value of 0 disables the limit (no per-tx cap).
@@ -10438,6 +10042,81 @@ impl CreatorKeysContract {
             .get(&constants::storage::max_buy_quantity(&creator))
     }
 
+    // -------------------------------------------------------------------------
+    // Launch window anti-sniper caps
+    // -------------------------------------------------------------------------
+
+    /// Configures the launch window with per-wallet purchase caps and ramped limits.
+    ///
+    /// Only callable by the key creator before or during the launch window.
+    /// `window_ledgers` is the duration of the window in ledgers.
+    /// `start_cap` is the initial per-wallet cap (in keys) at window start.
+    /// `end_cap` is the final per-wallet cap at window end.
+    /// The cap increases monotonically (linearly) from start_cap to end_cap.
+    ///
+    /// After the window ends, no per-wallet cap applies unless reconfigured.
+    pub fn set_launch_window(
+        env: Env,
+        creator: Address,
+        window_ledgers: u32,
+        start_cap: u32,
+        end_cap: u32,
+    ) -> Result<(), ContractError> {
+        creator.require_auth();
+        launch_window::set_launch_window(&env, &creator, window_ledgers, start_cap, end_cap)
+    }
+
+    /// Read-only view: returns the current per-wallet purchase cap during the launch window.
+    ///
+    /// Returns `None` if outside the launch window (no cap applies).
+    /// Otherwise, returns the current cap in keys, interpolated between start_cap and end_cap.
+    pub fn get_launch_window_cap(env: Env, creator: Address) -> Option<u32> {
+        launch_window::max_buy_now(&env, &creator)
+    }
+
+    /// Read-only view: returns cumulative purchases for a wallet during the launch window.
+    pub fn get_cumulative_window_purchases(env: Env, creator: Address, wallet: Address) -> u32 {
+        launch_window::get_cumulative_purchases(&env, &creator, &wallet)
+    }
+
+    /// Enables or disables whitelist bypass for launch window caps.
+    ///
+    /// Only callable by the key creator. When enabled, the creator and whitelisted
+    /// addresses can bypass the launch window purchase cap.
+    pub fn set_launch_window_bypass_enabled(
+        env: Env,
+        creator: Address,
+        enabled: bool,
+    ) -> Result<(), ContractError> {
+        creator.require_auth();
+        launch_window::set_bypass_enabled(&env, &creator, enabled)
+    }
+
+    /// Adds an address to the launch window whitelist bypass.
+    ///
+    /// Only callable by the key creator. Whitelisted addresses bypass launch window caps.
+    /// Bypass must be enabled first via `set_launch_window_bypass_enabled`.
+    pub fn add_launch_window_whitelist(
+        env: Env,
+        creator: Address,
+        address: Address,
+    ) -> Result<(), ContractError> {
+        creator.require_auth();
+        launch_window::add_to_whitelist(&env, &creator, &address)
+    }
+
+    /// Removes an address from the launch window whitelist bypass.
+    ///
+    /// Only callable by the key creator.
+    pub fn remove_launch_window_whitelist(
+        env: Env,
+        creator: Address,
+        address: Address,
+    ) -> Result<(), ContractError> {
+        creator.require_auth();
+        launch_window::remove_from_whitelist(&env, &creator, &address)
+    }
+
     /// Sets the launch penalty basis points for a creator's keys.
     ///
     /// Only callable by the key creator. `penalty_bps` must be in 0..=2000.
@@ -10468,6 +10147,80 @@ impl CreatorKeysContract {
             .get(&constants::storage::launch_penalty_bps(&creator))
     }
 
+    /// Sets the price ceiling for a creator's key to protect against abnormal spikes.
+    ///
+    /// When enabled, if a buy would cause the post-trade price to exceed the ceiling,
+    /// the buy is rejected and a cool-off period starts. During cool-off, further buys
+    /// are blocked, but sells are always allowed.
+    ///
+    /// Only the creator may call this. After launch, the ceiling can only be raised or kept,
+    /// never lowered. Returns `Err(ContractError::Unauthorized)` if caller is not the creator.
+    pub fn set_price_ceiling(
+        env: Env,
+        creator: Address,
+        ceiling: i128,
+        cooloff_ledgers: u32,
+    ) -> Result<(), ContractError> {
+        creator.require_auth();
+        read_registered_creator_profile(&env, &creator)?;
+
+        // Check if a ceiling already exists; if so, ensure we're not lowering it
+        if let Some(existing) = env
+            .storage()
+            .persistent()
+            .get::<DataKey, PriceCeilingConfig>(&constants::storage::price_ceiling_config(&creator))
+        {
+            if ceiling < existing.ceiling {
+                return Err(ContractError::Unauthorized); // Cannot lower ceiling after launch
+            }
+        }
+
+        let config = PriceCeilingConfig {
+            ceiling,
+            cooloff_ledgers,
+        };
+        let key = constants::storage::price_ceiling_config(&creator);
+        env.storage().persistent().set(&key, &config);
+        extend_key_ttl_to_full_window(&env, &key);
+
+        env.events().publish(
+            events::ceiling_set_topics(&creator),
+            events::CeilingSetEvent {
+                creator_id: creator,
+                ceiling,
+                cooloff_ledgers,
+            },
+        );
+        Ok(())
+    }
+
+    /// Returns the price ceiling status for a creator's key.
+    ///
+    /// Returns ceiling price, active cool-off flag, and the cool-off end ledger.
+    /// If no ceiling is configured, ceiling is `0`, active is `false`.
+    pub fn ceiling_status(env: Env, creator: Address) -> (i128, bool, u32) {
+        let config: Option<PriceCeilingConfig> = env
+            .storage()
+            .persistent()
+            .get(&constants::storage::price_ceiling_config(&creator));
+
+        let ceiling = config.as_ref().map(|c| c.ceiling).unwrap_or(0);
+
+        let status: Option<PriceCeilingStatus> = env
+            .storage()
+            .persistent()
+            .get(&constants::storage::price_ceiling_status(&creator));
+
+        match status {
+            Some(s) => {
+                let now = env.ledger().sequence();
+                let is_active = s.active && now < s.cooloff_end_ledger;
+                (ceiling, is_active, s.cooloff_end_ledger)
+            }
+            None => (ceiling, false, 0),
+        }
+    }
+
     /// Returns the ledger sequence at which the first key was bought.
     pub fn get_created_at_ledger(env: Env, creator: Address) -> Option<u32> {
         env.storage()
@@ -10494,6 +10247,9 @@ impl CreatorKeysContract {
         if duration_secs == 0 {
             return Err(ContractError::NotPositiveAmount);
         }
+        if duration_secs > bounds::LOCKUP_DURATION_SECS_MAX {
+            return Err(ContractError::ParameterOutOfBounds);
+        }
         env.storage()
             .persistent()
             .set(&constants::storage::LOCKUP_DURATION_SECS, &duration_secs);
@@ -10508,6 +10264,70 @@ impl CreatorKeysContract {
     /// has been called.
     pub fn get_lockup_duration(env: Env) -> u64 {
         read_lockup_duration_secs(&env).unwrap_or(DEFAULT_LOCKUP_DURATION_SECS)
+    }
+
+    /// Creates or replaces the investor lock-up for `(wallet, key_id)`.
+    ///
+    /// The wallet must authorize the call; an investment escrow can create the
+    /// lock-up as part of an investment transaction carrying the wallet's
+    /// authorization. The unlock timestamp is an absolute ledger timestamp.
+    pub fn create_lockup(
+        env: Env,
+        wallet: Address,
+        key_id: Address,
+        unlock_timestamp: u64,
+    ) -> Result<(), ContractError> {
+        wallet.require_auth();
+        let storage_key = constants::storage::investor_lockup(&wallet, &key_id);
+        env.storage()
+            .persistent()
+            .set(&storage_key, &unlock_timestamp);
+        extend_key_ttl_to_full_window(&env, &storage_key);
+        env.events().publish(
+            events::lockup_created_topics(&wallet, &key_id),
+            events::LockupCreatedEvent {
+                wallet,
+                key_id,
+                unlock_timestamp,
+            },
+        );
+        Ok(())
+    }
+
+    /// Returns whether the investor lock-up is active and its remaining seconds.
+    ///
+    /// The unlock timestamp is inclusive: at or after that timestamp the
+    /// lock-up is no longer active and `seconds_remaining` is zero.
+    pub fn check_lockup(env: Env, wallet: Address, key_id: Address) -> (bool, u64) {
+        investor_lockup_status(&env, &wallet, &key_id)
+    }
+
+    /// Immediately removes an investor lock-up as an admin emergency override.
+    pub fn emergency_unlock(
+        env: Env,
+        admin: Address,
+        wallet: Address,
+        key_id: Address,
+    ) -> Result<(), ContractError> {
+        admin.require_auth();
+        assert_is_admin(&env, &admin)?;
+        let storage_key = constants::storage::investor_lockup(&wallet, &key_id);
+        let unlock_timestamp: u64 = env
+            .storage()
+            .persistent()
+            .get(&storage_key)
+            .ok_or(ContractError::LockupNotFound)?;
+        env.storage().persistent().remove(&storage_key);
+        env.events().publish(
+            events::lockup_released_topics(&wallet, &key_id),
+            events::LockupReleasedEvent {
+                wallet,
+                key_id,
+                unlock_timestamp,
+                released_at: env.ledger().timestamp(),
+            },
+        );
+        Ok(())
     }
 
     pub fn set_flash_loan_guard_ledgers(
@@ -10551,7 +10371,7 @@ impl CreatorKeysContract {
             .storage()
             .persistent()
             .get(&constants::storage::curve_preset(&creator))
-            .unwrap_or(CurvePreset::Flat);
+            .unwrap_or(CurvePreset::Linear);
         Ok(preset)
     }
 
@@ -10570,6 +10390,7 @@ impl CreatorKeysContract {
     /// - [`ContractError::CooldownActive`] if the sender is inside the creator's buy cooldown.
     /// - [`ContractError::FrozenPosition`] if the sender's frozen keys block the transfer.
     /// - [`ContractError::InsufficientBalance`] if the sender holds fewer keys than `amount`.
+    /// - [`ContractError::TransferAlreadyAccepted`] if called during a receiver callback.
     pub fn transfer_keys(
         env: Env,
         creator: Address,
@@ -10577,8 +10398,12 @@ impl CreatorKeysContract {
         to: Address,
         amount: u32,
     ) -> Result<(), ContractError> {
+        if key_receiver_callback_active(&env) {
+            return Err(ContractError::TransferAlreadyAccepted);
+        }
         from.require_auth();
         assert_not_paused(&env)?;
+        key_freeze::assert_key_not_frozen(&env, &creator)?;
         assert_position_not_frozen(&env, &creator, &from)?;
 
         if amount == 0 {
@@ -10590,6 +10415,13 @@ impl CreatorKeysContract {
         validate_non_zero_address(&env, &to)?;
 
         let mut profile: CreatorProfile = read_registered_creator_profile(&env, &creator)?;
+        if env
+            .storage()
+            .persistent()
+            .has(&FeatureKey::DeprecationWindow(creator.clone()))
+        {
+            return Err(ContractError::KeyDeprecated);
+        }
 
         // Reject transfers while the sender is inside the creator's buy cooldown window.
         let cooldown_ledgers: u32 = env
@@ -10636,10 +10468,7 @@ impl CreatorKeysContract {
         let new_from_balance = from_balance
             .checked_sub(amount)
             .ok_or(ContractError::InsufficientBalance)?;
-        env.storage()
-            .persistent()
-            .set(&from_balance_key, &new_from_balance);
-        extend_key_ttl_to_full_window(&env, &from_balance_key);
+        balance_checkpoints::write_holder_balance(&env, &creator, &from, new_from_balance);
 
         // Decrement holder count if sender balance reaches zero.
         if new_from_balance == 0 {
@@ -10647,6 +10476,7 @@ impl CreatorKeysContract {
                 .holder_count
                 .checked_sub(1)
                 .ok_or(ContractError::Overflow)?;
+            vote_delegation::prune_if_zero_balance(&env, &creator, &from);
         }
 
         // Update recipient balance.
@@ -10654,10 +10484,8 @@ impl CreatorKeysContract {
             .checked_add(amount)
             .ok_or(ContractError::Overflow)?;
         assert_within_holding_cap(&env, &creator, new_to_balance)?;
-        env.storage()
-            .persistent()
-            .set(&to_balance_key, &new_to_balance);
-        extend_key_ttl_to_full_window(&env, &to_balance_key);
+        balance_checkpoints::write_holder_balance(&env, &creator, &to, new_to_balance);
+        append_holder_to_registry(&env, &creator, &to);
         propagate_flash_loan_guard_ledger(&env, &creator, &from, &to);
 
         // Increment holder count if recipient had zero balance before.
@@ -10687,6 +10515,222 @@ impl CreatorKeysContract {
             },
         );
 
+        Ok(())
+    }
+
+    /// Returns whether the prolonged-pause emergency escape is enabled.
+    pub fn escape_enabled(env: Env) -> bool {
+        escape_enabled(&env)
+    }
+
+    /// Funds a key's reserve used for emergency pro-rata redemption.
+    pub fn fund_escape_reserve(
+        env: Env,
+        admin: Address,
+        key_id: Address,
+        amount: i128,
+    ) -> Result<i128, ContractError> {
+        admin.require_auth();
+        assert_is_admin(&env, &admin)?;
+        read_registered_creator_profile(&env, &key_id)?;
+        if amount <= 0 {
+            return Err(ContractError::NotPositiveAmount);
+        }
+        let reserve_key = DataKey::EscapeReserve(key_id);
+        let current: i128 = env.storage().persistent().get(&reserve_key).unwrap_or(0);
+        let updated = current.checked_add(amount).ok_or(ContractError::Overflow)?;
+        env.storage().persistent().set(&reserve_key, &updated);
+        extend_key_ttl_to_full_window(&env, &reserve_key);
+        Ok(updated)
+    }
+
+    /// Returns the reserve available for emergency redemption of a key.
+    pub fn get_escape_reserve(env: Env, key_id: Address) -> i128 {
+        let reserve_key = DataKey::EscapeReserve(key_id.clone());
+        let escape_reserve: i128 = env.storage().persistent().get(&reserve_key).unwrap_or(0);
+        if escape_reserve > 0 {
+            return escape_reserve;
+        }
+        env.storage()
+            .persistent()
+            .get(&RetirementKey::Pool(key_id))
+            .unwrap_or(0)
+    }
+
+    /// Burns `amount` key units and pays the holder its pro-rata reserve share.
+    ///
+    /// Available only after [`ESCAPE_DELAY_LEDGERS`] ledgers of a continuous
+    /// protocol pause. The call is exact-once: the holder balance and creator
+    /// supply are reduced atomically before the pending payout is credited.
+    pub fn escape_redeem(
+        env: Env,
+        holder: Address,
+        key_id: Address,
+        amount: u32,
+    ) -> Result<i128, ContractError> {
+        holder.require_auth();
+        if !escape_enabled(&env) {
+            return Err(ContractError::EscapeNotEnabled);
+        }
+        if amount == 0 {
+            return Err(ContractError::ZeroTransferAmount);
+        }
+
+        let mut profile = read_registered_creator_profile(&env, &key_id)?;
+        let holder_key = constants::storage::holder_balance_key(&key_id, &holder);
+        let holder_balance: u32 = env.storage().persistent().get(&holder_key).unwrap_or(0);
+        if holder_balance < amount {
+            return Err(ContractError::InsufficientBalance);
+        }
+        if profile.supply < amount {
+            return Err(ContractError::InsufficientSupply);
+        }
+
+        let reserve_key = DataKey::EscapeReserve(key_id.clone());
+        let mut reserve: i128 = env.storage().persistent().get(&reserve_key).unwrap_or(0);
+        if reserve == 0 {
+            let retirement_pool_key = RetirementKey::Pool(key_id.clone());
+            reserve = env
+                .storage()
+                .persistent()
+                .get(&retirement_pool_key)
+                .unwrap_or(0);
+        }
+
+        let payout = if profile.supply == amount {
+            reserve
+        } else {
+            reserve
+                .checked_mul(amount as i128)
+                .ok_or(ContractError::Overflow)?
+                .checked_div(profile.supply as i128)
+                .ok_or(ContractError::Overflow)?
+        };
+        if payout < 0 || payout > reserve {
+            return Err(ContractError::Overflow);
+        }
+
+        let remaining_holder = holder_balance
+            .checked_sub(amount)
+            .ok_or(ContractError::InsufficientBalance)?;
+        let remaining_supply = profile
+            .supply
+            .checked_sub(amount)
+            .ok_or(ContractError::InsufficientSupply)?;
+
+        if remaining_holder == 0 {
+            env.storage().persistent().remove(&holder_key);
+            profile.holder_count = profile.holder_count.saturating_sub(1);
+            vote_delegation::prune_if_zero_balance(&env, &key_id, &holder);
+        } else {
+            env.storage()
+                .persistent()
+                .set(&holder_key, &remaining_holder);
+            extend_key_ttl_to_full_window(&env, &holder_key);
+        }
+
+        profile.supply = remaining_supply;
+        env.storage()
+            .persistent()
+            .set(&constants::storage::creator(&key_id), &profile);
+        extend_key_ttl_to_full_window(&env, &constants::storage::creator(&key_id));
+
+        let remaining_reserve = reserve
+            .checked_sub(payout)
+            .ok_or(ContractError::InsufficientEscrow)?;
+        if remaining_reserve == 0 {
+            env.storage().persistent().remove(&reserve_key);
+            env.storage()
+                .persistent()
+                .remove(&RetirementKey::Pool(key_id.clone()));
+        } else {
+            env.storage()
+                .persistent()
+                .set(&reserve_key, &remaining_reserve);
+            extend_key_ttl_to_full_window(&env, &reserve_key);
+            env.storage()
+                .persistent()
+                .set(&RetirementKey::Pool(key_id.clone()), &remaining_reserve);
+        }
+
+        credit_holder_pending_dividend(&env, &key_id, &holder, payout)?;
+
+        env.events().publish(
+            events::escape_redeemed_topics(&holder, &key_id),
+            events::EscapeRedeemedEvent {
+                holder,
+                key_id,
+                amount,
+                payout,
+            },
+        );
+        Ok(payout)
+    }
+
+    /// Transfers keys and invokes the receiver callback when `to` is a contract.
+    ///
+    /// Callback data is limited to [`MAX_KEY_RECEIVER_DATA_LEN`] bytes. Soroban
+    /// enforces CPU and memory budgets transaction-wide, so receiver code must
+    /// remain lightweight; a receiver that exhausts the transaction budget
+    /// causes the transfer to fail atomically.
+    ///
+    /// # Errors
+    ///
+    /// Returns the same transfer errors as [`Self::transfer_keys`], plus
+    /// [`ContractError::BatchTooLarge`] for oversized callback data,
+    /// [`ContractError::TransferNotAccepted`] when the receiver does not return
+    /// [`KEY_RECEIVED_ACK`], and [`ContractError::TransferAlreadyAccepted`] for
+    /// reentrant transfers during the callback.
+    pub fn transfer_and_call(
+        env: Env,
+        creator: Address,
+        from: Address,
+        to: Address,
+        amount: u32,
+        data: Bytes,
+    ) -> Result<(), ContractError> {
+        if data.len() > MAX_KEY_RECEIVER_DATA_LEN {
+            return Err(ContractError::BatchTooLarge);
+        }
+        if key_receiver_callback_active(&env) {
+            return Err(ContractError::TransferAlreadyAccepted);
+        }
+
+        Self::transfer_keys(
+            env.clone(),
+            creator.clone(),
+            from.clone(),
+            to.clone(),
+            amount,
+        )?;
+
+        if is_contract_address(&env, &to) {
+            env.storage().instance()
+                .set(&DataKey::KeyReceiverCallbackActive, &true);
+            let acknowledgement =
+                KeyReceiverClient::new(&env, &to).on_key_received(&from, &creator, &amount, &data);
+            env.storage().instance()
+                .remove(&DataKey::KeyReceiverCallbackActive);
+            if acknowledgement != KEY_RECEIVED_ACK {
+                return Err(ContractError::TransferNotAccepted);
+            }
+        }
+
+        let data_hash = env.crypto().sha256(&data);
+        env.events().publish(
+            (
+                Symbol::new(&env, events::TRANSFER_CALLED_EVENT_NAME),
+                creator.clone(),
+                to.clone(),
+            ),
+            events::TransferCalledEvent {
+                creator_id: creator,
+                from,
+                recipient: to,
+                amount,
+                data_hash: data_hash.into(),
+            },
+        );
         Ok(())
     }
 
@@ -10720,14 +10764,19 @@ impl CreatorKeysContract {
     ///   (self-transfer is not allowed inside a batch).
     /// - [`ContractError::InsufficientBalance`] if the sender's available
     ///   balance is less than the sum of all requested quantities.
+    /// - [`ContractError::TransferAlreadyAccepted`] if called during a receiver callback.
     pub fn batch_transfer_keys(
         env: Env,
         creator: Address,
         from: Address,
         transfers: Vec<(Address, u32)>,
     ) -> Result<(), ContractError> {
+        if key_receiver_callback_active(&env) {
+            return Err(ContractError::TransferAlreadyAccepted);
+        }
         from.require_auth();
         assert_not_paused(&env)?;
+        key_freeze::assert_key_not_frozen(&env, &creator)?;
         assert_position_not_frozen(&env, &creator, &from)?;
 
         if transfers.len() > MAX_BATCH_TRANSFER_SIZE {
@@ -10781,10 +10830,8 @@ impl CreatorKeysContract {
             // Increment the recipient balance.
             let new_to_balance = to_balance.checked_add(qty).ok_or(ContractError::Overflow)?;
             assert_within_holding_cap(&env, &creator, new_to_balance)?;
-            env.storage()
-                .persistent()
-                .set(&to_balance_key, &new_to_balance);
-            extend_key_ttl_to_full_window(&env, &to_balance_key);
+            balance_checkpoints::write_holder_balance(&env, &creator, &to, new_to_balance);
+            append_holder_to_registry(&env, &creator, &to);
             propagate_flash_loan_guard_ledger(&env, &creator, &from, &to);
 
             // Increment holder count when the recipient had zero balance before.
@@ -10797,10 +10844,7 @@ impl CreatorKeysContract {
         }
 
         // Write the final sender balance.
-        env.storage()
-            .persistent()
-            .set(&from_balance_key, &remaining_from_balance);
-        extend_key_ttl_to_full_window(&env, &from_balance_key);
+        balance_checkpoints::write_holder_balance(&env, &creator, &from, remaining_from_balance);
 
         // Decrement holder count if the sender balance reaches zero.
         if remaining_from_balance == 0 {
@@ -10826,6 +10870,112 @@ impl CreatorKeysContract {
         );
 
         Ok(())
+    }
+
+    // =========================================================================
+    // Feature: key ownership handover with an acceptance window and timelock (#1098)
+    // =========================================================================
+
+    /// Proposes handing the management rights of `key_id` over to `new_owner`.
+    ///
+    /// Only the wallet that currently manages the key may propose (the
+    /// registered creator until a handover has executed), and `new_owner` must
+    /// differ from it. The proposal is live for
+    /// [`key_ownership_transfer::ACCEPTANCE_WINDOW_SECS`] (48h) and emits
+    /// [`events::TransferProposedEvent`], which is what the key's holders see
+    /// during the notification period.
+    ///
+    /// Returns the `proposal_id` to use with [`Self::accept_transfer`],
+    /// [`Self::execute_transfer`] and [`Self::cancel_transfer`].
+    ///
+    /// # Errors
+    ///
+    /// - [`ContractError::NotRegistered`] if the key is not registered.
+    /// - [`ContractError::SelfTransfer`] if `new_owner` already manages the key.
+    /// - [`ContractError::TransferAlreadyPending`] if the key already has a
+    ///   live proposal (an expired, unaccepted one is replaced silently).
+    /// - [`ContractError::Overflow`] on timestamp arithmetic overflow.
+    pub fn propose_transfer(
+        env: Env,
+        key_id: Address,
+        new_owner: Address,
+    ) -> Result<u32, ContractError> {
+        key_ownership_transfer::propose_transfer(&env, &key_id, &new_owner)
+    }
+
+    /// Accepts ownership-transfer proposal `proposal_id` as the proposed new
+    /// owner.
+    ///
+    /// Restricted to `new_owner` and only valid strictly before the proposal's
+    /// 48h `expires_at`. Returns the timestamp at which
+    /// [`Self::execute_transfer`] becomes callable (24h later) and emits
+    /// [`events::TransferAcceptedEvent`].
+    ///
+    /// # Errors
+    ///
+    /// - [`ContractError::TransferProposalNotFound`] if the id is unknown.
+    /// - [`ContractError::TransferAlreadyAccepted`] on a second acceptance.
+    /// - [`ContractError::TransferWindowExpired`] once 48h have elapsed.
+    /// - [`ContractError::Overflow`] on timestamp arithmetic overflow.
+    pub fn accept_transfer(env: Env, proposal_id: u32) -> Result<u64, ContractError> {
+        key_ownership_transfer::accept_transfer(&env, proposal_id)
+    }
+
+    /// Finalises accepted ownership-transfer `proposal_id`, making `new_owner`
+    /// the wallet that manages `key_id`.
+    ///
+    /// Callable by anyone once the 24h timelock after acceptance has elapsed;
+    /// the proposal already carries the current owner's proposal and the new
+    /// owner's acceptance. Emits [`events::TransferExecutedEvent`] and deletes
+    /// the proposal.
+    ///
+    /// # Errors
+    ///
+    /// - [`ContractError::TransferProposalNotFound`] if the id is unknown.
+    /// - [`ContractError::TransferNotAccepted`] if the new owner never accepted
+    ///   (also what an expired, unaccepted proposal reports).
+    /// - [`ContractError::TimelockNotElapsed`] before 24h have elapsed.
+    /// - [`ContractError::Unauthorized`] if the key's owner changed since the
+    ///   proposal was raised.
+    pub fn execute_transfer(env: Env, proposal_id: u32) -> Result<(), ContractError> {
+        key_ownership_transfer::execute_transfer(&env, proposal_id)
+    }
+
+    /// Cancels ownership-transfer `proposal_id` before it executes.
+    ///
+    /// Restricted to the wallet that currently manages the key â€” the proposer â€”
+    /// and allowed at any point before execution, including after the new owner
+    /// accepted.
+    ///
+    /// # Errors
+    ///
+    /// - [`ContractError::TransferProposalNotFound`] if the id is unknown.
+    /// - [`ContractError::Unauthorized`] if the caller does not manage the key
+    ///   or is not the owner that raised the proposal.
+    pub fn cancel_transfer(env: Env, proposal_id: u32) -> Result<(), ContractError> {
+        key_ownership_transfer::cancel_transfer(&env, proposal_id)
+    }
+
+    /// Read-only view: the wallet that currently manages `key_id`.
+    ///
+    /// Returns `key_id` itself â€” the registered creator address â€” until an
+    /// ownership handover has been executed.
+    pub fn get_key_owner(env: Env, key_id: Address) -> Address {
+        key_ownership_transfer::get_key_owner(&env, &key_id)
+    }
+
+    /// Read-only view: the ownership-transfer proposal stored under
+    /// `proposal_id`.
+    ///
+    /// # Errors
+    ///
+    /// - [`ContractError::TransferProposalNotFound`] if the id is unknown or the
+    ///   proposal has already been executed or cancelled.
+    pub fn get_transfer_proposal(
+        env: Env,
+        proposal_id: u32,
+    ) -> Result<key_ownership_transfer::OwnershipTransferProposal, ContractError> {
+        key_ownership_transfer::get_transfer_proposal(&env, proposal_id)
     }
 
     /// Withdraws `amount` from the protocol treasury to `recipient`.
@@ -10965,6 +11115,7 @@ impl CreatorKeysContract {
         holder: Address,
         amount: u32,
     ) -> Result<(), ContractError> {
+        let _guard = ReentrancyGuard::enter(&env);
         holder.require_auth();
         assert_not_paused(&env)?;
 
@@ -11041,11 +11192,13 @@ impl CreatorKeysContract {
             .get(&staked_balance_key)
             .unwrap_or(0);
 
-        total_balance.saturating_sub(staked_balance)
+        total_balance
+            .saturating_sub(staked_balance)
+            .saturating_sub(vested_airdrop::locked_balance(&env, &creator, &holder))
     }
 
     // =========================================================================
-    // #806 — Staking lifecycle
+    // #806 â€” Staking lifecycle
     // =========================================================================
 
     /// Returns the next sequential stake id for a `(creator, holder)` pair.
@@ -11058,6 +11211,42 @@ impl CreatorKeysContract {
             .persistent()
             .extend_ttl(&id_key, CREATOR_TTL_LEDGERS, CREATOR_TTL_LEDGERS);
         Ok(next)
+    }
+
+    /// Sets ordered minimum lock lengths and their reward multipliers in bps.
+    /// Existing positions retain their multiplier.
+    pub fn set_staking_multiplier_tiers(
+        env: Env,
+        admin: Address,
+        tiers: Vec<StakingMultiplierTier>,
+    ) -> Result<(), ContractError> {
+        admin.require_auth();
+        assert_is_admin(&env, &admin)?;
+        if tiers.is_empty() {
+            return Err(ContractError::InvalidLockPeriod);
+        }
+        let mut previous_lock = 0;
+        let mut previous_multiplier = 0;
+        for tier in tiers.iter() {
+            if (previous_lock == 0 && tier.min_lock_ledgers != 1)
+                || tier.min_lock_ledgers <= previous_lock
+                || tier.multiplier_bps < staking::MULTIPLIER_BASE_BPS
+                || tier.multiplier_bps < previous_multiplier
+            {
+                return Err(ContractError::InvalidLockPeriod);
+            }
+            previous_lock = tier.min_lock_ledgers;
+            previous_multiplier = tier.multiplier_bps;
+        }
+        env.storage()
+            .persistent()
+            .set(&DataKey::StakingMultiplierTiers, &tiers);
+        extend_key_ttl_to_full_window(&env, &DataKey::StakingMultiplierTiers);
+        Ok(())
+    }
+
+    pub fn get_staking_multiplier_tiers(env: Env) -> Vec<StakingMultiplierTier> {
+        read_staking_multiplier_tiers(&env)
     }
 
     /// Locks `amount` keys into a staking position that matures
@@ -11110,6 +11299,8 @@ impl CreatorKeysContract {
             stake_id,
             amount,
             unlock_ledger,
+            lock_ledgers,
+            multiplier_bps: staking_multiplier_bps(&env, lock_ledgers),
         };
         let position_key = constants::storage::staking_position(&creator, &holder, stake_id);
         env.storage().persistent().set(&position_key, &position);
@@ -11135,10 +11326,15 @@ impl CreatorKeysContract {
                 .unwrap_or(StakingRewardsState {
                     pool: 0,
                     total_staked: 0,
+                    total_weight: 0,
                 });
         state.total_staked = state
             .total_staked
             .checked_add(amount)
+            .ok_or(StakingError::Overflow)?;
+        state.total_weight = state
+            .total_weight
+            .checked_add(staking_position_weight(&position))
             .ok_or(StakingError::Overflow)?;
         env.storage().persistent().set(&pool_key, &state);
         extend_key_ttl_to_full_window(&env, &pool_key);
@@ -11183,10 +11379,29 @@ impl CreatorKeysContract {
             .get(&position_key)
             .ok_or(StakingError::PositionNotFound)?;
 
+        let previous_weight = staking_position_weight(&position);
+        position.lock_ledgers = position
+            .lock_ledgers
+            .checked_add(additional_ledgers)
+            .ok_or(StakingError::Overflow)?;
+        position.multiplier_bps = staking_multiplier_bps(&env, position.lock_ledgers);
         position.unlock_ledger = position
             .unlock_ledger
             .checked_add(additional_ledgers)
             .ok_or(StakingError::Overflow)?;
+        let pool_key = constants::storage::staking_rewards_pool(&creator);
+        let mut state: StakingRewardsState = env
+            .storage()
+            .persistent()
+            .get(&pool_key)
+            .ok_or(StakingError::PositionNotFound)?;
+        state.total_weight = state
+            .total_weight
+            .checked_sub(previous_weight)
+            .and_then(|weight| weight.checked_add(staking_position_weight(&position)))
+            .ok_or(StakingError::Overflow)?;
+        env.storage().persistent().set(&pool_key, &state);
+        extend_key_ttl_to_full_window(&env, &pool_key);
         env.storage().persistent().set(&position_key, &position);
         extend_key_ttl_to_full_window(&env, &position_key);
 
@@ -11204,7 +11419,7 @@ impl CreatorKeysContract {
         Ok(position.unlock_ledger)
     }
 
-    /// Sets early exit penalty basis points for `key_id` (0 to 5000 bps, i.e. 0%–50%).
+    /// Sets early exit penalty basis points for `key_id` (0 to 5000 bps, i.e. 0%â€“50%).
     ///
     /// Callable by the key creator. Default is 2000 bps (20%).
     /// Panics with `PenaltyTooHigh` if `penalty_bps > 5000`.
@@ -11249,8 +11464,7 @@ impl CreatorKeysContract {
         }
 
         let penalty_bps = Self::get_early_exit_penalty_bps(env.clone(), actual_key_id.clone());
-        let penalty_quantity = common::checked_mul_bps_floor_u32(staked_quantity, penalty_bps)
-            .expect("early exit penalty overflow");
+        let penalty_quantity = ((staked_quantity as u64) * (penalty_bps as u64) / 10000) as u32;
         let returned_quantity = staked_quantity - penalty_quantity;
 
         // Clear staked balance for wallet
@@ -11279,11 +11493,12 @@ impl CreatorKeysContract {
         let balance_key = constants::storage::holder_balance_key(&actual_key_id, &actual_wallet);
         let current_balance: u32 = env.storage().persistent().get(&balance_key).unwrap_or(0);
         let new_balance = current_balance.saturating_sub(penalty_quantity);
-        if new_balance == 0 {
-            env.storage().persistent().remove(&balance_key);
-        } else {
-            env.storage().persistent().set(&balance_key, &new_balance);
-        }
+        balance_checkpoints::write_holder_balance(
+            &env,
+            &actual_key_id,
+            &actual_wallet,
+            new_balance,
+        );
 
         // Add penalty_quantity to staking_rewards pool for key_id
         let pool_key = constants::storage::staking_rewards_pool(&actual_key_id);
@@ -11294,6 +11509,7 @@ impl CreatorKeysContract {
                 .unwrap_or(StakingRewardsState {
                     pool: 0,
                     total_staked: 0,
+                    total_weight: 0,
                 });
         state.pool = state.pool.saturating_add(penalty_quantity as i128);
         env.storage().persistent().set(&pool_key, &state);
@@ -11339,12 +11555,16 @@ impl CreatorKeysContract {
                 .unwrap_or(StakingRewardsState {
                     pool: 0,
                     total_staked: 0,
+                    total_weight: 0,
                 });
 
         // Pro-rata share of the current pool this position would have earned at
         // maturity. Guard division by zero.
-        let reward_share = if state.total_staked > 0 {
-            (i128::from(position.amount) * state.pool) / i128::from(state.total_staked)
+        let reward_share = if state.total_weight > 0 {
+            staking_position_weight(&position)
+                .checked_mul(state.pool)
+                .ok_or(StakingError::Overflow)?
+                / state.total_weight
         } else {
             0
         };
@@ -11364,6 +11584,10 @@ impl CreatorKeysContract {
         state.total_staked = state
             .total_staked
             .checked_sub(position.amount)
+            .ok_or(StakingError::Overflow)?;
+        state.total_weight = state
+            .total_weight
+            .checked_sub(staking_position_weight(&position))
             .ok_or(StakingError::Overflow)?;
         if state.total_staked == 0 && state.pool == 0 {
             env.storage().persistent().remove(&pool_key);
@@ -11408,6 +11632,7 @@ impl CreatorKeysContract {
         holder: Address,
         stake_id: u32,
     ) -> Result<StakeRewardClaim, StakingError> {
+        let _guard = ReentrancyGuard::enter(&env);
         holder.require_auth();
         assert_not_paused(&env).map_err(map_staking_error)?;
 
@@ -11430,10 +11655,14 @@ impl CreatorKeysContract {
                 .unwrap_or(StakingRewardsState {
                     pool: 0,
                     total_staked: 0,
+                    total_weight: 0,
                 });
 
-        let reward = if state.total_staked > 0 {
-            (i128::from(position.amount) * state.pool) / i128::from(state.total_staked)
+        let reward = if state.total_weight > 0 {
+            staking_position_weight(&position)
+                .checked_mul(state.pool)
+                .ok_or(StakingError::Overflow)?
+                / state.total_weight
         } else {
             0
         };
@@ -11444,6 +11673,10 @@ impl CreatorKeysContract {
         state.total_staked = state
             .total_staked
             .checked_sub(position.amount)
+            .ok_or(StakingError::Overflow)?;
+        state.total_weight = state
+            .total_weight
+            .checked_sub(staking_position_weight(&position))
             .ok_or(StakingError::Overflow)?;
         if state.total_staked == 0 && state.pool == 0 {
             env.storage().persistent().remove(&pool_key);
@@ -11492,6 +11725,23 @@ impl CreatorKeysContract {
             ))
     }
 
+    /// Returns exact position weight in 1/10,000 key units.
+    pub fn get_staking_weight(
+        env: Env,
+        creator: Address,
+        holder: Address,
+        stake_id: u32,
+    ) -> Result<i128, StakingError> {
+        let position: StakePosition = env
+            .storage()
+            .persistent()
+            .get(&constants::storage::staking_position(
+                &creator, &holder, stake_id,
+            ))
+            .ok_or(StakingError::PositionNotFound)?;
+        Ok(staking_position_weight(&position))
+    }
+
     /// Read-only view: returns the current staking rewards pool for `creator`.
     pub fn get_staking_rewards_pool(env: Env, creator: Address) -> i128 {
         env.storage()
@@ -11505,18 +11755,30 @@ impl CreatorKeysContract {
 
     /// Read-only view: returns the total number of keys currently staked for
     /// `creator` across all holders.
+    ///
+    /// Two staking flows maintain separate aggregates and are summed here so
+    /// the view reflects both:
+    /// - `stake_keys_locked` / `early_unstake` / `claim_stake_reward` maintain
+    ///   `StakingRewardsState::total_staked` alongside the rewards pool.
+    /// - `stake_keys` / `unstake_keys` maintain `DataKey::TotalStaked`.
+    ///
+    /// Reading only the former made this view report `0` for keys staked
+    /// through the simple flow.
     pub fn get_total_staked(env: Env, creator: Address) -> u32 {
-        env.storage()
+        let locked_total: u32 = env
+            .storage()
             .persistent()
             .get::<DataKey, StakingRewardsState>(&constants::storage::staking_rewards_pool(
                 &creator,
             ))
             .map(|state| state.total_staked)
-            .unwrap_or(0)
+            .unwrap_or(0);
+        let simple_total: u32 = read_total_staked(&env, &creator);
+        locked_total.saturating_add(simple_total)
     }
 
     // =========================================================================
-    // #766 — Supply cap configuration
+    // #766 â€” Supply cap configuration
     // =========================================================================
 
     /// Sets or updates the supply cap for a creator's keys.
@@ -11560,7 +11822,7 @@ impl CreatorKeysContract {
     }
 
     // =========================================================================
-    // #761 — Multi-sig pause/unpause
+    // #761 â€” Multi-sig pause/unpause
     // =========================================================================
 
     /// Sets the multisig admin list for a creator (up to 3 addresses).
@@ -11739,10 +12001,8 @@ impl CreatorKeysContract {
             return Err(ContractError::ProposalNotFound);
         }
 
-        // Threshold reached — execute pause
-        env.storage()
-            .persistent()
-            .set(&constants::storage::PAUSED, &true);
+        // Threshold reached â€” execute pause
+        set_protocol_paused(&env, true);
 
         // Reset all proposals
         for admin in config.admins.iter() {
@@ -11763,7 +12023,7 @@ impl CreatorKeysContract {
     }
 
     // =========================================================================
-    // #784 — Global emergency pause
+    // #784 â€” Global emergency pause
     // =========================================================================
 
     /// Configures the admin set authorised to trigger the global emergency pause.
@@ -11806,6 +12066,51 @@ impl CreatorKeysContract {
     /// Read-only view: whether the protocol-wide emergency trading halt is active.
     pub fn get_global_trading_paused(env: Env) -> bool {
         is_global_trading_paused(&env)
+    }
+
+    /// Read-only view: aggregated protocol configuration for the server's
+    /// `GET /protocol/status` endpoint (issue #792).
+    ///
+    /// Returns the global trading-paused flag, protocol fee basis points,
+    /// treasury address, sell-lockup duration, and minimum investment amount
+    /// in a single RPC call. Requires no authentication and never panics:
+    /// unset config entries fall back to their documented defaults (see
+    /// [`ProtocolStatus`]). The TTL of every persistent entry read here is
+    /// bumped so actively polled config never expires; extending a key that
+    /// has not been set is a no-op.
+    pub fn get_protocol_status(env: Env) -> ProtocolStatus {
+        let global_trading_paused = is_global_trading_paused(&env);
+        bump_persistent_ttl(&env, &constants::storage::GLOBAL_TRADING_PAUSED);
+
+        let protocol_fee_bps = read_protocol_fee_config(&env)
+            .map(|config| config.protocol_bps)
+            .unwrap_or(DEFAULT_PROTOCOL_FEE_BPS);
+        bump_persistent_ttl(&env, &constants::storage::FEE_CONFIG);
+
+        let treasury_address = env
+            .storage()
+            .persistent()
+            .get::<DataKey, Address>(&constants::storage::TREASURY_ADDRESS);
+        bump_persistent_ttl(&env, &constants::storage::TREASURY_ADDRESS);
+
+        let lockup_duration_seconds =
+            read_lockup_duration_secs(&env).unwrap_or(DEFAULT_LOCKUP_DURATION_SECS);
+        bump_persistent_ttl(&env, &constants::storage::LOCKUP_DURATION_SECS);
+
+        let min_investment_amount = env
+            .storage()
+            .persistent()
+            .get::<DataKey, i128>(&constants::storage::MIN_INVESTMENT_AMOUNT)
+            .unwrap_or(0);
+        bump_persistent_ttl(&env, &constants::storage::MIN_INVESTMENT_AMOUNT);
+
+        ProtocolStatus {
+            global_trading_paused,
+            protocol_fee_bps,
+            treasury_address,
+            lockup_duration_seconds,
+            min_investment_amount,
+        }
     }
 
     /// Casts a vote to activate the global emergency pause (#784).
@@ -11887,7 +12192,7 @@ impl CreatorKeysContract {
     }
 
     // =========================================================================
-    // #1000 — Emergency platform pause
+    // #1000 â€” Emergency platform pause
     // =========================================================================
 
     /// Halts every bonding-curve buy and sell across all keys in one call.
@@ -11949,7 +12254,60 @@ impl CreatorKeysContract {
     }
 
     // =========================================================================
-    // #763 — Vesting schedule
+    // #1030 â€” Price alerts
+    // =========================================================================
+
+    /// Registers a price alert for `wallet` on `key_id` and returns its id.
+    ///
+    /// The alert fires on the first buy or sell that moves the key's spot
+    /// price across `target_price` in `direction`: for
+    /// [`price_alerts::AlertDirection::Above`] when the price goes from below
+    /// the target to at or above it, for
+    /// [`price_alerts::AlertDirection::Below`] when it goes from above the
+    /// target to at or below it. Firing emits
+    /// [`events::PriceAlertTriggeredEvent`] and deactivates the alert for good.
+    /// `wallet` must authorize the call. Emits
+    /// [`events::PriceAlertRegisteredEvent`].
+    ///
+    /// # Errors
+    ///
+    /// - [`ContractError::NotRegistered`] if `key_id` is not a registered creator.
+    /// - [`ContractError::NotPositiveAmount`] if `target_price <= 0`.
+    /// - [`ContractError::WalletAlertLimitReached`] if `wallet` already holds
+    ///   [`price_alerts::MAX_ACTIVE_ALERTS_PER_WALLET`] active alerts.
+    /// - [`ContractError::KeyAlertLimitReached`] if `key_id` already has
+    ///   [`price_alerts::MAX_ACTIVE_ALERTS_PER_KEY`] active alerts.
+    pub fn register_alert(
+        env: Env,
+        key_id: Address,
+        wallet: Address,
+        direction: price_alerts::AlertDirection,
+        target_price: i128,
+    ) -> Result<u64, ContractError> {
+        price_alerts::register_alert(&env, &key_id, &wallet, direction, target_price)
+    }
+
+    /// Cancels one of `wallet`'s active price alerts, freeing its slot.
+    /// `wallet` must authorize the call. Emits
+    /// [`events::PriceAlertCancelledEvent`].
+    ///
+    /// # Errors
+    ///
+    /// - [`ContractError::AlertNotFound`] if `wallet` has no active alert with
+    ///   `alert_id` (it never existed, belongs to another wallet, or has
+    ///   already fired or been cancelled).
+    pub fn cancel_alert(env: Env, wallet: Address, alert_id: u64) -> Result<(), ContractError> {
+        price_alerts::cancel_alert(&env, &wallet, alert_id)
+    }
+
+    /// Read-only view: `wallet`'s active price alerts, in registration order.
+    /// Alerts that have fired or been cancelled are never returned.
+    pub fn get_alerts(env: Env, wallet: Address) -> Vec<price_alerts::PriceAlert> {
+        price_alerts::get_alerts(&env, &wallet)
+    }
+
+    // =========================================================================
+    // #763 â€” Vesting schedule
     // =========================================================================
 
     /// Creates a vesting schedule for a beneficiary.
@@ -12004,12 +12362,12 @@ impl CreatorKeysContract {
         Ok(())
     }
 
-    /// Claims currently vested keys for the beneficiary.
+    /// Claims currently vested keys for the beneficiary of a legacy schedule.
     ///
     /// Computes vested amount as `total_keys * elapsed / period` (floored),
     /// subtracting already-claimed keys. Returns `AlreadyClaimed` if no
     /// new keys have vested.
-    pub fn claim_vested(
+    pub fn claim_scheduled_vesting(
         env: Env,
         creator: Address,
         beneficiary: Address,
@@ -12064,7 +12422,8 @@ impl CreatorKeysContract {
         let new_balance = current_balance
             .checked_add(claimable)
             .ok_or(ContractError::Overflow)?;
-        env.storage().persistent().set(&balance_key, &new_balance);
+        balance_checkpoints::write_holder_balance(&env, &creator, &beneficiary, new_balance);
+        append_holder_to_registry(&env, &creator, &beneficiary);
 
         // Update holder count if first keys
         if current_balance == 0 {
@@ -12088,6 +12447,111 @@ impl CreatorKeysContract {
         );
 
         Ok(claimable)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_vesting_cliff(
+        env: Env,
+        creator: Address,
+        caller: Address,
+        beneficiary: Address,
+        total_allocation: i128,
+        cliff_timestamp: u64,
+        start_timestamp: u64,
+        duration_secs: u64,
+    ) -> Result<(), ContractError> {
+        caller.require_auth();
+        if caller != creator {
+            return Err(ContractError::Unauthorized);
+        }
+        if total_allocation <= 0 {
+            return Err(ContractError::NotPositiveAmount);
+        }
+        let key = constants::storage::vesting_cliff_config(&creator, &beneficiary);
+        if env.storage().persistent().has(&key) {
+            return Err(ContractError::AlreadyRegistered);
+        }
+        let config = vesting::VestingConfig {
+            total_allocation,
+            cliff_timestamp,
+            start_timestamp,
+            duration_secs,
+            claimed_amount: 0,
+        };
+        env.storage().persistent().set(&key, &config);
+        extend_key_ttl_to_full_window(&env, &key);
+        Ok(())
+    }
+
+    pub fn claim_vested_cliff(
+        env: Env,
+        creator: Address,
+        beneficiary: Address,
+    ) -> Result<i128, ContractError> {
+        beneficiary.require_auth();
+        let key = constants::storage::vesting_cliff_config(&creator, &beneficiary);
+        let mut config: vesting::VestingConfig = env
+            .storage()
+            .persistent()
+            .get(&key)
+            .ok_or(ContractError::NotRegistered)?;
+        let now = env.ledger().timestamp();
+        let claimable =
+            vesting::claimable_amount(&env, &config, now).map_err(|_| ContractError::Overflow)?;
+        if claimable == 0 {
+            return Err(ContractError::NoDividendClaimable);
+        }
+        config.claimed_amount = config
+            .claimed_amount
+            .checked_add(claimable)
+            .ok_or(ContractError::Overflow)?;
+        env.storage().persistent().set(&key, &config);
+        extend_key_ttl_to_full_window(&env, &key);
+
+        let balance_key = constants::storage::holder_balance_key(&creator, &beneficiary);
+        let current_balance: u32 = env.storage().persistent().get(&balance_key).unwrap_or(0);
+        let claimable_u32 = u32::try_from(claimable).map_err(|_| ContractError::Overflow)?;
+        let new_balance = current_balance
+            .checked_add(claimable_u32)
+            .ok_or(ContractError::Overflow)?;
+        balance_checkpoints::write_holder_balance(&env, &creator, &beneficiary, new_balance);
+        append_holder_to_registry(&env, &creator, &beneficiary);
+
+        if current_balance == 0 {
+            let mut profile = read_registered_creator_profile(&env, &creator)?;
+            profile.holder_count = profile
+                .holder_count
+                .checked_add(1)
+                .ok_or(ContractError::Overflow)?;
+            let profile_key = constants::storage::creator(&creator);
+            env.storage().persistent().set(&profile_key, &profile);
+        }
+
+        env.events().publish(
+            events::vesting_cliff_claimed_topics(&creator, &beneficiary),
+            events::VestingCliffClaimedEvent {
+                creator_id: creator,
+                beneficiary,
+                amount: claimable,
+                ledger: env.ledger().sequence(),
+            },
+        );
+        Ok(claimable)
+    }
+
+    pub fn get_vesting_info(
+        env: Env,
+        creator: Address,
+        beneficiary: Address,
+    ) -> Result<vesting::VestingInfo, ContractError> {
+        let key = constants::storage::vesting_cliff_config(&creator, &beneficiary);
+        let config: vesting::VestingConfig = env
+            .storage()
+            .persistent()
+            .get(&key)
+            .ok_or(ContractError::NotRegistered)?;
+        let now = env.ledger().timestamp();
+        vesting::get_vesting_info(&env, &config, now).map_err(|_| ContractError::Overflow)
     }
 
     pub fn set_circuit_breaker_threshold(
@@ -12335,7 +12799,7 @@ impl CreatorKeysContract {
             .get(&constants::storage::max_keys_per_wallet(&creator))
     }
 
-    /// Creator or admin toggles early-access mode. While on, only whitelisted
+    /// Creator toggles early-access mode. While on, only whitelisted
     /// wallets may buy; turning it off opens trading to everyone. Shares the
     /// flag used by `enable_whitelist` / `disable_whitelist`.
     pub fn set_early_access_mode(
@@ -12345,13 +12809,20 @@ impl CreatorKeysContract {
         enabled: bool,
     ) -> Result<(), ContractError> {
         caller.require_auth();
-        assert_creator_or_admin(&env, &caller, &creator)?;
+        read_registered_creator_profile(&env, &creator)?;
+        if caller != creator {
+            return Err(ContractError::Unauthorized);
+        }
         if enabled && is_whitelist_permanently_disabled(&env, &creator) {
             return Err(ContractError::WhitelistPermanentlyDisabled);
         }
         let mode_key = constants::storage::whitelist_mode(&creator);
         env.storage().persistent().set(&mode_key, &enabled);
         extend_key_ttl_to_full_window(&env, &mode_key);
+        env.events().publish(
+            events::early_access_mode_changed_topics(&creator),
+            events::EarlyAccessModeChangedEvent { creator, enabled },
+        );
         Ok(())
     }
 
@@ -12481,7 +12952,7 @@ impl CreatorKeysContract {
         let new_balance = current_balance
             .checked_sub(quantity)
             .ok_or(ContractError::Overflow)?;
-        env.storage().persistent().set(&balance_key, &new_balance);
+        balance_checkpoints::write_holder_balance(&env, &key_id, &caller, new_balance);
 
         let new_supply = profile
             .supply
@@ -12535,7 +13006,7 @@ impl CreatorKeysContract {
     }
 
     // =========================================================================
-    // #768 — Time-locked admin config changes
+    // #768 â€” Time-locked admin config changes
     // =========================================================================
 
     /// Proposes a config change that cannot execute until 48 hours have elapsed.
@@ -12681,7 +13152,7 @@ impl CreatorKeysContract {
     }
 
     // =========================================================================
-    // #765 — Snapshot voting weight capture
+    // #765 â€” Snapshot voting weight capture
     // =========================================================================
 
     /// Casts a vote using the holder's balance snapshot from the proposal
@@ -12712,7 +13183,9 @@ impl CreatorKeysContract {
         }
 
         let delegate_key = constants::storage::delegate(&creator_id, &voter);
-        if env.storage().persistent().has(&delegate_key) {
+        if env.storage().persistent().has(&delegate_key)
+            || vote_delegation::has_active_delegation(&env, &creator_id, &voter)
+        {
             return Err(PollError::Unauthorized);
         }
 
@@ -12725,8 +13198,7 @@ impl CreatorKeysContract {
         {
             snap
         } else {
-            let balance_key = constants::storage::holder_balance_key(&creator_id, &voter);
-            let balance: u32 = env.storage().persistent().get(&balance_key).unwrap_or(0);
+            let balance = vote_delegation::get_voting_weight(&env, &voter, &creator_id);
             if balance == 0 {
                 return Err(PollError::NotAHolder);
             }
@@ -12848,6 +13320,50 @@ impl CreatorKeysContract {
             .get(&constants::storage::delegate(&creator_id, &delegator))
     }
 
+    /// Assigns governance voting weight of `key_id` held by `holder` to `delegate_wallet` (Issue #1116).
+    ///
+    /// Requires authorization from `holder` (`require_auth`).
+    /// Verifies `holder` holds keys of `key_id`.
+    /// Rejects self-delegation, delegating an already-delegated key,
+    /// and re-delegation (delegates cannot delegate, delegators cannot receive delegation).
+    pub fn delegate_votes(
+        env: Env,
+        holder: Address,
+        key_id: Address,
+        delegate_wallet: Address,
+    ) -> Result<(), ContractError> {
+        vote_delegation::delegate_votes(&env, &holder, &key_id, &delegate_wallet)
+    }
+
+    /// Revokes an existing vote delegation for `key_id`, returning voting weight to `holder` (Issue #1116).
+    ///
+    /// Requires authorization from `holder` (`require_auth`).
+    /// Fails cleanly with `NoDelegation` if no active delegation exists.
+    pub fn revoke_delegation(
+        env: Env,
+        holder: Address,
+        key_id: Address,
+    ) -> Result<(), ContractError> {
+        vote_delegation::revoke_delegation(&env, &holder, &key_id)
+    }
+
+    /// Read-only view: returns the wallet's own weight plus any weight delegated to it for `key_id` (Issue #1116).
+    ///
+    /// If `wallet` has delegated its votes, returns `0`.
+    pub fn get_voting_weight(env: Env, wallet: Address, key_id: Address) -> u32 {
+        vote_delegation::get_voting_weight(&env, &wallet, &key_id)
+    }
+
+    /// Read-only view: returns the current proxy vote delegate for `holder` on `key_id`.
+    pub fn get_vote_delegate(env: Env, holder: Address, key_id: Address) -> Option<Address> {
+        vote_delegation::get_vote_delegate(&env, &holder, &key_id)
+    }
+
+    /// Read-only view: returns all delegators who have delegated to `delegate` on `key_id`.
+    pub fn get_vote_delegators(env: Env, delegate: Address, key_id: Address) -> Vec<Address> {
+        vote_delegation::get_vote_delegators(&env, &delegate, &key_id)
+    }
+
     /// Casts a vote on behalf of delegators using their delegated weight.
     pub fn cast_delegated_vote(
         env: Env,
@@ -12963,8 +13479,8 @@ impl CreatorKeysContract {
     // Governance Quorum Requirement
     // =========================================================================
 
-    /// Sets the minimum quorum threshold in basis points (100–5000, corresponding
-    /// to 1%–50% of circulating key supply) required for creator proposals/polls
+    /// Sets the minimum quorum threshold in basis points (100â€“5000, corresponding
+    /// to 1%â€“50% of circulating key supply) required for creator proposals/polls
     /// to pass and be closed.
     ///
     /// Callable only by the registered creator.
@@ -12982,7 +13498,7 @@ impl CreatorKeysContract {
             return Err(PollError::Unauthorized);
         }
 
-        if quorum_bps > 5000 {
+        if quorum_bps > bounds::QUORUM_BPS_MAX {
             return Err(PollError::QuorumTooHigh);
         }
         if quorum_bps < 100 {
@@ -13054,8 +13570,10 @@ impl CreatorKeysContract {
             }
         }
 
-        Ok(())
-    }
+        let penalty_bps = Self::get_early_exit_penalty_bps(env.clone(), actual_key_id.clone());
+        let penalty_quantity = common::checked_mul_bps_floor_u32(staked_quantity, penalty_bps)
+            .expect("early exit penalty overflow");
+        let returned_quantity = staked_quantity - penalty_quantity;
 
     /// Executes multiple key purchases across different creators in a single transaction.
     pub fn batch_buy(
@@ -13084,12 +13602,14 @@ impl CreatorKeysContract {
         for order in orders.iter() {
             let (creator, quantity) = order;
             emergency_pause::assert_trading_allowed(&env, &creator)?;
+            key_freeze::assert_key_not_frozen(&env, &creator)?;
             if quantity == 0 {
                 return Err(ContractError::NotPositiveAmount);
             }
 
             assert_position_not_frozen(&env, &creator, &buyer)?;
             let mut profile: CreatorProfile = read_registered_creator_profile(&env, &creator)?;
+            let supply_before = profile.supply;
             assert_whitelist_allows_buy(&env, &profile, &buyer)?;
 
             let mut order_price: i128 = 0;
@@ -13147,8 +13667,8 @@ impl CreatorKeysContract {
                 let new_balance = current_balance
                     .checked_add(1)
                     .ok_or(ContractError::Overflow)?;
-                env.storage().persistent().set(&balance_key, &new_balance);
-                extend_key_ttl_to_full_window(&env, &balance_key);
+                balance_checkpoints::write_holder_balance(&env, &creator, &buyer, new_balance);
+                append_holder_to_registry(&env, &creator, &buyer);
 
                 i += 1;
             }
@@ -13170,6 +13690,7 @@ impl CreatorKeysContract {
                     ledger: env.ledger().sequence(),
                 },
             );
+            price_alerts::check_price_alerts(&env, &creator, supply_before, profile.supply);
 
             total_price_paid = total_price_paid
                 .checked_add(order_price)
@@ -13201,6 +13722,252 @@ impl CreatorKeysContract {
     /// has sufficient liquid balance (excluding frozen and staked keys) for all orders.
     /// Each sell is processed sequentially using the bonding curve logic.
     /// If any single order fails, the entire batch reverts atomically.
+    pub fn batch_sell_v2(
+        env: Env,
+        seller: Address,
+        orders: soroban_sdk::Vec<(Address, u32, Option<i128>)>,
+    ) -> Result<soroban_sdk::Vec<BatchSellOrderResult>, ContractError> {
+        seller.require_auth();
+        assert_global_trading_not_halted(&env)?;
+        assert_not_paused(&env)?;
+        assert_not_blacklisted(&env, &seller)?;
+
+        if orders.is_empty() || orders.len() > MAX_BATCH_SELL_SIZE as u32 {
+            return Err(ContractError::BatchSizeExceeded);
+        }
+
+        let base_price: i128 = env
+            .storage()
+            .persistent()
+            .get(&constants::storage::KEY_PRICE)
+            .ok_or(ContractError::KeyPriceNotSet)?;
+        bump_persistent_ttl(&env, &constants::storage::KEY_PRICE);
+
+        let mut results = soroban_sdk::Vec::new(&env);
+        let mut event_order_tuples = soroban_sdk::Vec::new(&env);
+        let mut total_proceeds: i128 = 0;
+
+        for order in orders.iter() {
+            let (creator, quantity, min_proceeds) = order;
+            key_freeze::assert_key_not_frozen(&env, &creator)?;
+            if quantity == 0 {
+                return Err(ContractError::NotPositiveAmount);
+            }
+            if env
+                .storage()
+                .persistent()
+                .has(&constants::storage::deprecated_key(&creator))
+            {
+                return Err(ContractError::KeyDeprecated);
+            }
+
+            assert_position_not_frozen(&env, &creator, &seller)?;
+            let mut profile: CreatorProfile = read_registered_creator_profile(&env, &creator)?;
+            let supply_before = profile.supply;
+
+            let mut order_proceeds: i128 = 0;
+            let mut i = 0u32;
+            while i < quantity {
+                // Check the seller's balance before touching supply. A holder
+                // asking for more keys than they own is a user error and must
+                // report `InsufficientBalance` exactly like `batch_sell()`;
+                // decrementing supply first made a zeroed supply reach
+                // `checked_sub(1)` and surface the internal `SellUnderflow`
+                // instead. `SellUnderflow` therefore stays reserved for a
+                // genuinely inconsistent state (balance held, supply already 0).
+                let balance_key = constants::storage::holder_balance_key(&creator, &seller);
+                let current_balance: u32 =
+                    env.storage().persistent().get(&balance_key).unwrap_or(0);
+                if current_balance == 0 {
+                    return Err(ContractError::InsufficientBalance);
+                }
+
+                let sell_supply = profile
+                    .supply
+                    .checked_sub(1)
+                    .ok_or(ContractError::SellUnderflow)?;
+                let curve_price =
+                    compute_bonding_curve_price(&env, &creator, base_price, sell_supply)?;
+                let price = apply_spread(&env, &creator, curve_price)?;
+
+                let staked_balance_key = constants::storage::staked_balance(&creator, &seller);
+                let staked_balance: u32 = env
+                    .storage()
+                    .persistent()
+                    .get(&staked_balance_key)
+                    .unwrap_or(0);
+                let liquid_balance = current_balance
+                    .saturating_sub(staked_balance)
+                    .saturating_sub(read_self_frozen_balance(&env, &creator, &seller))
+                    .saturating_sub(vested_airdrop::locked_balance(&env, &creator, &seller));
+                if liquid_balance == 0 {
+                    return Err(ContractError::InsufficientBalance);
+                }
+
+                assert_flash_loan_guard(&env, &creator, &seller)?;
+                if let Some(lockup_secs) = read_lockup_duration_secs(&env) {
+                    let last_buy_key = constants::storage::last_buy_timestamp(&creator, &seller);
+                    if let Some(last_buy_ts) = env
+                        .storage()
+                        .persistent()
+                        .get::<DataKey, u64>(&last_buy_key)
+                    {
+                        let now = env.ledger().timestamp();
+                        let unlock_at = last_buy_ts
+                            .checked_add(lockup_secs)
+                            .ok_or(ContractError::Overflow)?;
+                        if now < unlock_at {
+                            env.events().publish(
+                                events::lockup_blocked_topics(&creator, &seller),
+                                events::LockupBlockedEvent {
+                                    creator_id: creator.clone(),
+                                    seller: seller.clone(),
+                                    last_buy_timestamp: last_buy_ts,
+                                    unlock_at,
+                                    current_timestamp: now,
+                                },
+                            );
+                            return Err(ContractError::AllocationLocked);
+                        }
+                    }
+                }
+
+                assert_sell_proceeds_slippage(&env, &creator, price, min_proceeds)?;
+
+                settle_holder_dividends(&env, &creator, &seller, current_balance)?;
+                let new_balance = current_balance
+                    .checked_sub(1)
+                    .ok_or(ContractError::SellUnderflow)?;
+                profile.supply = sell_supply;
+
+                if new_balance == 0 {
+                    profile.holder_count = profile
+                        .holder_count
+                        .checked_sub(1)
+                        .ok_or(ContractError::SellUnderflow)?;
+                }
+
+                let key = constants::storage::creator(&creator);
+                env.storage().persistent().set(&key, &profile);
+                write_creator_supply(&env, &creator, profile.supply);
+                balance_checkpoints::write_holder_balance(&env, &creator, &seller, new_balance);
+                if new_balance == 0 {
+                    env.storage()
+                        .persistent()
+                        .remove(&constants::storage::last_buy_timestamp(&creator, &seller));
+                }
+
+                let gross_proceeds = compute_sell_proceeds(&env, &creator, price)?;
+                let (proceeds, tax_amount, _pool_balance_after) =
+                    Self::collect_sell_tax(&env, &creator, gross_proceeds)?;
+                if tax_amount > 0 {
+                    let pool: Address = env
+                        .storage()
+                        .persistent()
+                        .get(&constants::storage::BUYBACK_POOL_ADDRESS)
+                        .unwrap_or_else(|| zero_address(&env));
+                    env.events().publish(
+                        events::sell_tax_collected_topics(&creator, &seller),
+                        events::SellTaxCollectedEvent {
+                            creator: creator.clone(),
+                            seller: seller.clone(),
+                            amount: tax_amount,
+                            pool,
+                            tax_bps: Self::get_sell_tax_bps(env.clone(), creator.clone()),
+                            gross_proceeds,
+                            net_proceeds: proceeds,
+                            pool_balance: _pool_balance_after,
+                            ledger: env.ledger().sequence(),
+                        },
+                    );
+                }
+
+                if let Some(created_at) = env
+                    .storage()
+                    .persistent()
+                    .get::<DataKey, u32>(&constants::storage::created_at_ledger(&creator))
+                {
+                    let current_ledger = env.ledger().sequence();
+                    if current_ledger.checked_sub(created_at).unwrap_or(u32::MAX)
+                        < crate::LAUNCH_PENALTY_WINDOW_LEDGERS
+                    {
+                        let penalty_bps: u32 = env
+                            .storage()
+                            .persistent()
+                            .get::<DataKey, u32>(&constants::storage::launch_penalty_bps(&creator))
+                            .unwrap_or(crate::DEFAULT_LAUNCH_PENALTY_BPS);
+                        let capped_bps = penalty_bps.min(crate::MAX_LAUNCH_PENALTY_BPS);
+                        if capped_bps > 0 {
+                            let penalty_amount =
+                                crate::fee::apply_percentage_fee(proceeds, capped_bps)
+                                    .ok_or(ContractError::Overflow)?;
+                            if penalty_amount > 0 {
+                                credit_creator_fee_balance(&env, &creator, penalty_amount)?;
+                                env.events().publish(
+                                    events::launch_penalty_applied_topics(&creator, &seller),
+                                    events::LaunchPenaltyAppliedEvent {
+                                        creator_id: creator.clone(),
+                                        seller: seller.clone(),
+                                        penalty_bps: capped_bps,
+                                        penalty_amount,
+                                        ledger: env.ledger().sequence(),
+                                    },
+                                );
+                            }
+                        }
+                    }
+                }
+
+                accrue_sell_trade_fees(&env, &creator, price)?;
+                order_proceeds = order_proceeds
+                    .checked_add(proceeds)
+                    .ok_or(ContractError::Overflow)?;
+
+                i += 1;
+            }
+
+            extend_creator_ttl(&env, &creator);
+
+            let sell_event_data = events::KeysSoldEvent {
+                seller: seller.clone(),
+                creator_id: creator.clone(),
+                quantity,
+                proceeds: order_proceeds,
+                new_supply: profile.supply,
+                ledger: env.ledger().sequence(),
+            };
+
+            env.events().publish(
+                (events::SELL_EVENT_NAME, creator.clone(), seller.clone()),
+                sell_event_data,
+            );
+            price_alerts::check_price_alerts(&env, &creator, supply_before, profile.supply);
+
+            total_proceeds = total_proceeds
+                .checked_add(order_proceeds)
+                .ok_or(ContractError::Overflow)?;
+            event_order_tuples.push_back((creator.clone(), quantity, order_proceeds));
+
+            results.push_back(BatchSellOrderResult {
+                key_id: creator,
+                quantity,
+                proceeds: order_proceeds,
+            });
+        }
+
+        env.events().publish(
+            events::batch_sell_completed_topics(&seller),
+            events::BatchSellCompletedEvent {
+                seller: seller.clone(),
+                orders: event_order_tuples,
+                total_proceeds,
+                ledger: env.ledger().sequence(),
+            },
+        );
+
+        Ok(results)
+    }
+
     pub fn batch_sell(
         env: Env,
         seller: Address,
@@ -13220,6 +13987,7 @@ impl CreatorKeysContract {
         for i in 0..orders.len() {
             let (creator, qty) = orders.get(i).unwrap();
             emergency_pause::assert_trading_allowed(&env, &creator)?;
+            key_freeze::assert_key_not_frozen(&env, &creator)?;
             if qty == 0 {
                 return Err(ContractError::NotPositiveAmount);
             }
@@ -13242,6 +14010,8 @@ impl CreatorKeysContract {
             if available_holder_balance(&env, &creator, &seller) < total_qty_for_creator {
                 return Err(ContractError::InsufficientBalance);
             }
+
+            enforce_investor_lockup(&env, &seller, &creator)?;
 
             assert_flash_loan_guard(&env, &creator, &seller)?;
 
@@ -13288,6 +14058,8 @@ impl CreatorKeysContract {
         for order in orders.iter() {
             let (creator, quantity) = order;
             let mut profile: CreatorProfile = read_registered_creator_profile(&env, &creator)?;
+            let supply_before = profile.supply;
+            enforce_investor_lockup(&env, &seller, &creator)?;
 
             let mut order_proceeds: i128 = 0;
             let mut i = 0u32;
@@ -13324,19 +14096,15 @@ impl CreatorKeysContract {
                 env.storage().persistent().set(&key, &profile);
 
                 write_creator_supply(&env, &creator, profile.supply);
+                balance_checkpoints::write_holder_balance(&env, &creator, &seller, new_balance);
                 if new_balance == 0 {
-                    env.storage().persistent().remove(&balance_key);
                     env.storage()
                         .persistent()
                         .remove(&constants::storage::last_buy_timestamp(&creator, &seller));
-                } else {
-                    env.storage().persistent().set(&balance_key, &new_balance);
-                    extend_key_ttl_to_full_window(&env, &balance_key);
                 }
 
+                let proceeds = compute_sell_proceeds(&env, &creator, price)?;
                 accrue_sell_trade_fees(&env, &creator, price)?;
-
-                let proceeds = compute_sell_proceeds(&env, price).unwrap_or(0);
 
                 if let Some(created_at) = env
                     .storage()
@@ -13355,7 +14123,8 @@ impl CreatorKeysContract {
                         let capped_bps = penalty_bps.min(crate::MAX_LAUNCH_PENALTY_BPS);
                         if capped_bps > 0 {
                             let penalty_amount =
-                                crate::fee::apply_percentage_fee(proceeds, capped_bps).unwrap_or(0);
+                                crate::fee::apply_percentage_fee(proceeds, capped_bps)
+                                    .ok_or(ContractError::Overflow)?;
                             if penalty_amount > 0 {
                                 credit_creator_fee_balance(&env, &creator, penalty_amount)?;
                                 env.events().publish(
@@ -13395,6 +14164,7 @@ impl CreatorKeysContract {
                 (events::SELL_EVENT_NAME, creator.clone(), seller.clone()),
                 sell_event_data,
             );
+            price_alerts::check_price_alerts(&env, &creator, supply_before, profile.supply);
 
             total_proceeds = total_proceeds
                 .checked_add(order_proceeds)
@@ -13422,7 +14192,1254 @@ impl CreatorKeysContract {
         Ok(results)
     }
 
-    /// Set royalty configuration for a creator's keys.
+    pub fn set_royalty_rate(
+        env: Env,
+        key_id: Address,
+        creator: Address,
+        rate_bps: u32,
+    ) -> Result<(), ContractError> {
+        creator.require_auth();
+        if key_id != creator {
+            return Err(ContractError::Unauthorized);
+        }
+        if rate_bps > MAX_KEY_ROYALTY_BPS {
+            return Err(ContractError::RoyaltyTooHigh);
+        }
+        read_registered_creator_profile(&env, &key_id)?;
+        env.storage()
+            .persistent()
+            .set(&FeatureKey::RoyaltyRate(key_id.clone()), &rate_bps);
+        extend_key_ttl_to_full_window(&env, &FeatureKey::RoyaltyRate(key_id));
+        Ok(())
+    }
+
+    pub fn set_discount_tiers(
+        env: Env,
+        admin: Address,
+        tiers: Vec<FeeDiscountTier>,
+    ) -> Result<(), ContractError> {
+        admin.require_auth();
+        assert_is_admin(&env, &admin)?;
+        validate_discount_tiers(&tiers)?;
+        env.storage()
+            .persistent()
+            .set(&FeatureKey::DiscountTiers, &tiers);
+        extend_key_ttl_to_full_window(&env, &FeatureKey::DiscountTiers);
+        Ok(())
+    }
+
+    pub fn get_fee_discount(env: Env, wallet: Address) -> u32 {
+        get_fee_discount_for_wallet(&env, &wallet)
+    }
+
+    pub fn get_wallet_rolling_volume(env: Env, wallet: Address) -> i128 {
+        wallet_rolling_volume(&env, &wallet)
+    }
+
+    pub fn batch_trade(
+        env: Env,
+        trader: Address,
+        orders: Vec<(Address, bool, i128)>,
+    ) -> Result<u32, ContractError> {
+        if orders.len() > 20 {
+            return Err(ContractError::BatchTooLarge);
+        }
+        let mut total_value: i128 = 0;
+        for (creator, is_buy, amount) in orders.iter() {
+            if is_buy {
+                Self::buy_key(env.clone(), creator, trader.clone(), amount, None)?;
+                total_value += amount;
+            } else {
+                Self::sell_key(env.clone(), creator, trader.clone(), None)?;
+            }
+        }
+        env.events().publish(
+            (Symbol::new(&env, "BatchTradeExecuted"), trader),
+            (orders.len(), total_value),
+        );
+        Ok(orders.len())
+    }
+
+    pub fn get_royalty_rate(env: Env, key_id: Address) -> u32 {
+        env.storage()
+            .persistent()
+            .get(&FeatureKey::RoyaltyRate(key_id))
+            .unwrap_or(0)
+    }
+
+    /// Settles a key resale in the contract's internal proceeds ledger.
+    pub fn secondary_market_buy(
+        env: Env,
+        key_id: Address,
+        buyer: Address,
+        seller: Address,
+        quantity: u32,
+        sale_price: i128,
+    ) -> Result<SecondarySaleResult, ContractError> {
+        buyer.require_auth();
+        seller.require_auth();
+        assert_not_paused(&env)?;
+        if buyer == seller {
+            return Err(ContractError::SelfTransfer);
+        }
+        if quantity == 0 || sale_price <= 0 {
+            return Err(ContractError::NotPositiveAmount);
+        }
+        let mut profile = read_registered_creator_profile(&env, &key_id)?;
+        let seller_balance_key = constants::storage::holder_balance_key(&key_id, &seller);
+        let seller_balance: u32 = env
+            .storage()
+            .persistent()
+            .get(&seller_balance_key)
+            .unwrap_or(0);
+        if available_holder_balance(&env, &key_id, &seller) < quantity {
+            return Err(ContractError::InsufficientBalance);
+        }
+        let buyer_balance_key = constants::storage::holder_balance_key(&key_id, &buyer);
+        let buyer_balance: u32 = env
+            .storage()
+            .persistent()
+            .get(&buyer_balance_key)
+            .unwrap_or(0);
+        settle_holder_dividends(&env, &key_id, &seller, seller_balance)?;
+        settle_holder_dividends(&env, &key_id, &buyer, buyer_balance)?;
+
+        let royalty_bps: u32 = env
+            .storage()
+            .persistent()
+            .get(&FeatureKey::RoyaltyRate(key_id.clone()))
+            .unwrap_or(0);
+        let royalty_amount =
+            fee::apply_percentage_fee(sale_price, royalty_bps).ok_or(ContractError::Overflow)?;
+        let seller_proceeds = sale_price
+            .checked_sub(royalty_amount)
+            .ok_or(ContractError::Overflow)?;
+        let updated_seller = seller_balance
+            .checked_sub(quantity)
+            .ok_or(ContractError::InsufficientBalance)?;
+        let updated_buyer = buyer_balance
+            .checked_add(quantity)
+            .ok_or(ContractError::Overflow)?;
+        assert_within_holding_cap(&env, &key_id, updated_buyer)?;
+
+        env.storage()
+            .persistent()
+            .set(&seller_balance_key, &updated_seller);
+        env.storage()
+            .persistent()
+            .set(&buyer_balance_key, &updated_buyer);
+        extend_key_ttl_to_full_window(&env, &seller_balance_key);
+        extend_key_ttl_to_full_window(&env, &buyer_balance_key);
+        append_holder_to_registry(&env, &key_id, &buyer);
+        if updated_seller == 0 {
+            profile.holder_count = profile
+                .holder_count
+                .checked_sub(1)
+                .ok_or(ContractError::Overflow)?;
+        }
+        if buyer_balance == 0 {
+            profile.holder_count = profile
+                .holder_count
+                .checked_add(1)
+                .ok_or(ContractError::Overflow)?;
+        }
+        env.storage()
+            .persistent()
+            .set(&constants::storage::creator(&key_id), &profile);
+
+        let royalty_key = FeatureKey::RoyaltyBalance(key_id.clone());
+        let current_royalty: i128 = env.storage().persistent().get(&royalty_key).unwrap_or(0);
+        env.storage().persistent().set(
+            &royalty_key,
+            &current_royalty
+                .checked_add(royalty_amount)
+                .ok_or(ContractError::Overflow)?,
+        );
+        let proceeds_key = FeatureKey::SellerProceeds(key_id.clone(), seller.clone());
+        let current_proceeds: i128 = env.storage().persistent().get(&proceeds_key).unwrap_or(0);
+        env.storage().persistent().set(
+            &proceeds_key,
+            &current_proceeds
+                .checked_add(seller_proceeds)
+                .ok_or(ContractError::Overflow)?,
+        );
+        env.events().publish(
+            (Symbol::new(&env, "RoyaltyPaid"), key_id, buyer, seller),
+            royalty_amount,
+        );
+        Ok(SecondarySaleResult {
+            seller_proceeds,
+            royalty_amount,
+        })
+    }
+
+    pub fn claim_royalties(
+        env: Env,
+        key_id: Address,
+        creator: Address,
+    ) -> Result<i128, ContractError> {
+        let _guard = ReentrancyGuard::enter(&env);
+        creator.require_auth();
+        if key_id != creator {
+            return Err(ContractError::Unauthorized);
+        }
+        read_registered_creator_profile(&env, &key_id)?;
+        let key = FeatureKey::RoyaltyBalance(key_id);
+        let amount: i128 = env.storage().persistent().get(&key).unwrap_or(0);
+        if amount == 0 {
+            return Err(ContractError::NoDividendClaimable);
+        }
+        env.storage().persistent().remove(&key);
+        Ok(amount)
+    }
+
+    pub fn claim_secondary_proceeds(
+        env: Env,
+        key_id: Address,
+        seller: Address,
+    ) -> Result<i128, ContractError> {
+        let _guard = ReentrancyGuard::enter(&env);
+        seller.require_auth();
+        let key = FeatureKey::SellerProceeds(key_id, seller);
+        let amount: i128 = env.storage().persistent().get(&key).unwrap_or(0);
+        if amount == 0 {
+            return Err(ContractError::NoDividendClaimable);
+        }
+        env.storage().persistent().remove(&key);
+        Ok(amount)
+    }
+
+    pub fn propose_split(
+        env: Env,
+        key_id: Address,
+        creator: Address,
+        ratio: u32,
+    ) -> Result<u32, ContractError> {
+        creator.require_auth();
+        if key_id != creator || ratio < 2 {
+            return Err(ContractError::InvalidFeeConfig);
+        }
+        let profile = read_registered_creator_profile(&env, &key_id)?;
+        let pending_key = FeatureKey::PendingSplit(key_id.clone());
+        if env.storage().persistent().has(&pending_key) {
+            return Err(ContractError::AlreadyRegistered);
+        }
+        let proposal_id: u32 = env
+            .storage()
+            .persistent()
+            .get(&FeatureKey::NextSplitProposalId)
+            .unwrap_or(0);
+        let next_id = proposal_id.checked_add(1).ok_or(ContractError::Overflow)?;
+        let proposed_at = env.ledger().timestamp();
+        let execution_after = proposed_at
+            .checked_add(24 * 60 * 60)
+            .ok_or(ContractError::Overflow)?;
+        let proposal = SplitProposal {
+            proposal_id,
+            key_id: key_id.clone(),
+            ratio,
+            proposed_at,
+            execution_after,
+            executed: false,
+        };
+        env.storage()
+            .persistent()
+            .set(&FeatureKey::SplitProposal(proposal_id), &proposal);
+        env.storage().persistent().set(&pending_key, &proposal_id);
+        env.storage()
+            .persistent()
+            .set(&FeatureKey::NextSplitProposalId, &next_id);
+        env.events().publish(
+            (Symbol::new(&env, "SplitProposed"), key_id),
+            (proposal_id, ratio, profile.supply, execution_after),
+        );
+        Ok(proposal_id)
+    }
+
+    pub fn get_split_proposal(env: Env, proposal_id: u32) -> Option<SplitProposal> {
+        env.storage()
+            .persistent()
+            .get(&FeatureKey::SplitProposal(proposal_id))
+    }
+
+    pub fn execute_split(env: Env, proposal_id: u32) -> Result<u32, ContractError> {
+        let proposal_key = FeatureKey::SplitProposal(proposal_id);
+        let mut proposal: SplitProposal = env
+            .storage()
+            .persistent()
+            .get(&proposal_key)
+            .ok_or(ContractError::ProposalNotFound)?;
+        if proposal.executed {
+            return Err(ContractError::ActionNotPending);
+        }
+        if env.ledger().timestamp() < proposal.execution_after {
+            return Err(ContractError::TimelockNotElapsed);
+        }
+
+        let mut profile = read_registered_creator_profile(&env, &proposal.key_id)?;
+        let new_supply = profile
+            .supply
+            .checked_mul(proposal.ratio)
+            .ok_or(ContractError::Overflow)?;
+        let total_holders = holder_registry_count_internal(&env, &proposal.key_id, false);
+        if total_holders == 0 {
+            return Err(ContractError::NoKeyHolders);
+        }
+        let mut offset: u32 = 0;
+        while offset < total_holders {
+            let batch = read_holder_registry_batch(
+                &env,
+                &proposal.key_id,
+                offset,
+                HOLDER_REGISTRY_BATCH_SIZE,
+                false,
+            );
+            if batch.is_empty() {
+                break;
+            }
+            for holder in batch.iter() {
+                let balance_key = constants::storage::holder_balance_key(&proposal.key_id, &holder);
+                let balance: u32 = env.storage().persistent().get(&balance_key).unwrap_or(0);
+                settle_holder_dividends(&env, &proposal.key_id, &holder, balance)?;
+                let scaled_balance = balance
+                    .checked_mul(proposal.ratio)
+                    .ok_or(ContractError::Overflow)?;
+                env.storage()
+                    .persistent()
+                    .set(&balance_key, &scaled_balance);
+                extend_key_ttl_to_full_window(&env, &balance_key);
+
+                let staked_key = constants::storage::staked_balance(&proposal.key_id, &holder);
+                let staked: u32 = env.storage().persistent().get(&staked_key).unwrap_or(0);
+                if staked > 0 {
+                    env.storage().persistent().set(
+                        &staked_key,
+                        &staked
+                            .checked_mul(proposal.ratio)
+                            .ok_or(ContractError::Overflow)?,
+                    );
+                    let next_stake_id: u32 = env
+                        .storage()
+                        .persistent()
+                        .get(&constants::storage::next_stake_id(
+                            &proposal.key_id,
+                            &holder,
+                        ))
+                        .unwrap_or(0);
+                    for stake_id in 0..next_stake_id {
+                        let position_key = constants::storage::staking_position(
+                            &proposal.key_id,
+                            &holder,
+                            stake_id,
+                        );
+                        if let Some(mut position) = env
+                            .storage()
+                            .persistent()
+                            .get::<_, StakePosition>(&position_key)
+                        {
+                            position.amount = position
+                                .amount
+                                .checked_mul(proposal.ratio)
+                                .ok_or(ContractError::Overflow)?;
+                            env.storage().persistent().set(&position_key, &position);
+                            if let Some(token_id) = env.storage().persistent().get::<_, u64>(
+                                &constants::storage::stake_nft_id(
+                                    &proposal.key_id,
+                                    stake_id,
+                                    &holder,
+                                ),
+                            ) {
+                                let nft_key = constants::storage::stake_nft(token_id);
+                                if let Some(mut record) = env
+                                    .storage()
+                                    .persistent()
+                                    .get::<_, StakeNftRecord>(&nft_key)
+                                {
+                                    record.amount = position.amount;
+                                    env.storage().persistent().set(&nft_key, &record);
+                                }
+                            }
+                        }
+                    }
+                }
+                append_holder_to_registry(&env, &proposal.key_id, &holder);
+            }
+            offset = offset.saturating_add(HOLDER_REGISTRY_BATCH_SIZE);
+        }
+
+        let split_divisor_key = FeatureKey::SplitPriceDivisor(proposal.key_id.clone());
+        let current_divisor: u32 = env
+            .storage()
+            .persistent()
+            .get(&split_divisor_key)
+            .unwrap_or(1);
+        let new_divisor = current_divisor
+            .checked_mul(proposal.ratio)
+            .ok_or(ContractError::Overflow)?;
+        env.storage()
+            .persistent()
+            .set(&split_divisor_key, &new_divisor);
+        extend_key_ttl_to_full_window(&env, &split_divisor_key);
+
+        if let Some(mut max_supply) = env
+            .storage()
+            .persistent()
+            .get::<_, u32>(&constants::storage::max_supply(&proposal.key_id))
+        {
+            max_supply = max_supply
+                .checked_mul(proposal.ratio)
+                .ok_or(ContractError::Overflow)?;
+            env.storage().persistent().set(
+                &constants::storage::max_supply(&proposal.key_id),
+                &max_supply,
+            );
+        }
+        if let Some(mut allocation) = env
+            .storage()
+            .persistent()
+            .get::<_, LockedAllocation>(&constants::storage::locked_allocation(&proposal.key_id))
+        {
+            if !allocation.claimed {
+                allocation.amount = allocation
+                    .amount
+                    .checked_mul(proposal.ratio)
+                    .ok_or(ContractError::Overflow)?;
+                env.storage().persistent().set(
+                    &constants::storage::locked_allocation(&proposal.key_id),
+                    &allocation,
+                );
+            }
+        }
+        if let Some(mut staking) = env.storage().persistent().get::<_, StakingRewardsState>(
+            &constants::storage::staking_rewards_pool(&proposal.key_id),
+        ) {
+            staking.total_staked = staking
+                .total_staked
+                .checked_mul(proposal.ratio)
+                .ok_or(ContractError::Overflow)?;
+            staking.total_weight = staking
+                .total_weight
+                .checked_mul(i128::from(proposal.ratio))
+                .ok_or(ContractError::Overflow)?;
+            env.storage().persistent().set(
+                &constants::storage::staking_rewards_pool(&proposal.key_id),
+                &staking,
+            );
+        }
+        profile.supply = new_supply;
+        env.storage()
+            .persistent()
+            .set(&constants::storage::creator(&proposal.key_id), &profile);
+        proposal.executed = true;
+        env.storage().persistent().set(&proposal_key, &proposal);
+        env.storage()
+            .persistent()
+            .remove(&FeatureKey::PendingSplit(proposal.key_id.clone()));
+        env.events().publish(
+            (Symbol::new(&env, "SplitExecuted"), proposal.key_id),
+            (proposal_id, proposal.ratio, new_supply),
+        );
+        Ok(new_supply)
+    }
+
+    fn scale_merge_u32(value: u32, ratio_bps: u32) -> Result<u32, ContractError> {
+        u32::try_from(
+            u64::from(value)
+                .checked_mul(u64::from(ratio_bps))
+                .ok_or(ContractError::Overflow)?
+                / 10_000,
+        )
+        .map_err(|_| ContractError::Overflow)
+    }
+
+    fn scale_merge_i128(value: i128, ratio_bps: u32) -> Result<i128, ContractError> {
+        value
+            .checked_mul(i128::from(ratio_bps))
+            .ok_or(ContractError::Overflow)
+            .map(|scaled| scaled / 10_000)
+    }
+
+    fn read_merge_stake_positions(
+        env: &Env,
+        key_id: &Address,
+        holder: &Address,
+    ) -> Vec<StakePosition> {
+        let next_stake_id: u32 = env
+            .storage()
+            .persistent()
+            .get(&constants::storage::next_stake_id(key_id, holder))
+            .unwrap_or(0);
+        let mut positions = Vec::new(env);
+        for stake_id in 0..next_stake_id {
+            if let Some(position) = env.storage().persistent().get::<_, StakePosition>(
+                &constants::storage::staking_position(key_id, holder, stake_id),
+            ) {
+                positions.push_back(position);
+            }
+        }
+        positions
+    }
+
+    fn scale_merge_stakes(
+        env: &Env,
+        source: &Address,
+        target: &Address,
+        holder: &Address,
+        ratio_bps: u32,
+    ) -> Result<(), ContractError> {
+        let next_source: u32 = env
+            .storage()
+            .persistent()
+            .get(&constants::storage::next_stake_id(source, holder))
+            .unwrap_or(0);
+        let mut next_target: u32 = env
+            .storage()
+            .persistent()
+            .get(&constants::storage::next_stake_id(target, holder))
+            .unwrap_or(0);
+        for stake_id in 0..next_source {
+            let source_position_key =
+                constants::storage::staking_position(source, holder, stake_id);
+            let Some(mut position) = env
+                .storage()
+                .persistent()
+                .get::<_, StakePosition>(&source_position_key)
+            else {
+                continue;
+            };
+            position.amount = Self::scale_merge_u32(position.amount, ratio_bps)?;
+            let source_nft_key = constants::storage::stake_nft_id(source, stake_id, holder);
+            let token_id: Option<u64> = env.storage().persistent().get(&source_nft_key);
+            if source == target {
+                env.storage()
+                    .persistent()
+                    .set(&source_position_key, &position);
+                if let Some(token_id) = token_id {
+                    let nft_key = constants::storage::stake_nft(token_id);
+                    if let Some(mut record) = env
+                        .storage()
+                        .persistent()
+                        .get::<_, StakeNftRecord>(&nft_key)
+                    {
+                        record.amount = position.amount;
+                        env.storage().persistent().set(&nft_key, &record);
+                    }
+                }
+            } else {
+                let target_stake_id = next_target;
+                next_target = next_target.checked_add(1).ok_or(ContractError::Overflow)?;
+                position.stake_id = target_stake_id;
+                let target_position_key =
+                    constants::storage::staking_position(target, holder, target_stake_id);
+                env.storage()
+                    .persistent()
+                    .set(&target_position_key, &position);
+                extend_key_ttl_to_full_window(env, &target_position_key);
+                env.storage().persistent().remove(&source_position_key);
+                if let Some(token_id) = token_id {
+                    let nft_key = constants::storage::stake_nft(token_id);
+                    if let Some(mut record) = env
+                        .storage()
+                        .persistent()
+                        .get::<_, StakeNftRecord>(&nft_key)
+                    {
+                        record.creator = target.clone();
+                        record.stake_id = target_stake_id;
+                        record.amount = position.amount;
+                        env.storage().persistent().set(&nft_key, &record);
+                    }
+                    env.storage().persistent().remove(&source_nft_key);
+                    env.storage().persistent().set(
+                        &constants::storage::stake_nft_id(target, target_stake_id, holder),
+                        &token_id,
+                    );
+                }
+            }
+        }
+        if source != target {
+            env.storage().persistent().set(
+                &constants::storage::next_stake_id(target, holder),
+                &next_target,
+            );
+            env.storage()
+                .persistent()
+                .remove(&constants::storage::next_stake_id(source, holder));
+        }
+        Ok(())
+    }
+
+    pub fn propose_merge(
+        env: Env,
+        key_a: Address,
+        key_b: Address,
+        creator_a: Address,
+        creator_b: Address,
+        ratio_a_bps: u32,
+        ratio_b_bps: u32,
+    ) -> Result<u32, ContractError> {
+        creator_a.require_auth();
+        creator_b.require_auth();
+        if key_a == key_b
+            || creator_a != key_a
+            || creator_b != key_b
+            || ratio_a_bps == 0
+            || ratio_b_bps == 0
+            || ratio_a_bps > 100_000
+            || ratio_b_bps > 100_000
+        {
+            return Err(ContractError::InvalidFeeConfig);
+        }
+        if env.storage().persistent().has(
+            &key_ownership_transfer::OwnershipDataKey::ActiveProposal(key_a.clone()),
+        ) || env.storage().persistent().has(
+            &key_ownership_transfer::OwnershipDataKey::ActiveProposal(key_b.clone()),
+        ) {
+            return Err(ContractError::ActionNotPending);
+        }
+        let profile_a = read_registered_creator_profile(&env, &key_a)?;
+        let profile_b = read_registered_creator_profile(&env, &key_b)?;
+        let total_supply = u64::from(profile_a.supply)
+            .checked_add(u64::from(profile_b.supply))
+            .ok_or(ContractError::Overflow)?;
+        if total_supply == 0 {
+            return Err(ContractError::NoKeyHolders);
+        }
+        let proposal_id: u32 = env
+            .storage()
+            .persistent()
+            .get(&FeatureKey::NextMergeProposalId)
+            .unwrap_or(0);
+        let next_id = proposal_id.checked_add(1).ok_or(ContractError::Overflow)?;
+        let mut holders: Vec<Address> = read_holder_registry(&env, &key_a);
+        let b_total = holder_registry_count_internal(&env, &key_b, false);
+        let mut b_offset: u32 = 0;
+        while b_offset < b_total {
+            let batch = read_holder_registry_batch(
+                &env,
+                &key_b,
+                b_offset,
+                HOLDER_REGISTRY_BATCH_SIZE,
+                false,
+            );
+            if batch.is_empty() {
+                break;
+            }
+            for holder in batch.iter() {
+                if !holders.contains(&holder) {
+                    holders.push_back(holder);
+                }
+            }
+            b_offset = b_offset.saturating_add(HOLDER_REGISTRY_BATCH_SIZE);
+        }
+        if vote_delegation::key_has_active_delegations(&env, &key_a)
+            || vote_delegation::key_has_active_delegations(&env, &key_b)
+        {
+            return Err(ContractError::ActionNotPending);
+        }
+        let proposal = MergeProposal {
+            proposal_id,
+            key_a: key_a.clone(),
+            key_b: key_b.clone(),
+            ratio_a_bps,
+            ratio_b_bps,
+            votes_for: 0,
+            votes_against: 0,
+            total_voted_weight: 0,
+            total_supply,
+            executed: false,
+        };
+        for key_id in [&key_a, &key_b] {
+            let reward_pool: StakingRewardsState = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::staking_rewards_pool(key_id))
+                .unwrap_or(StakingRewardsState {
+                    pool: 0,
+                    total_staked: 0,
+                    total_weight: 0,
+                });
+            let total_staked: u32 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::total_staked(key_id))
+                .unwrap_or(0);
+            env.storage().persistent().set(
+                &FeatureKey::MergeSnapshotRewardPool(proposal_id, key_id.clone()),
+                &reward_pool,
+            );
+            env.storage().persistent().set(
+                &FeatureKey::MergeSnapshotTotalStaked(proposal_id, key_id.clone()),
+                &total_staked,
+            );
+        }
+        for holder in holders.iter() {
+            let balance_a: u32 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::holder_balance_key(&key_a, &holder))
+                .unwrap_or(0);
+            let balance_b: u32 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::holder_balance_key(&key_b, &holder))
+                .unwrap_or(0);
+            let weight = u64::from(balance_a)
+                .checked_add(u64::from(balance_b))
+                .ok_or(ContractError::Overflow)?;
+            env.storage().persistent().set(
+                &FeatureKey::MergeSnapshotWeight(proposal_id, holder.clone()),
+                &weight,
+            );
+            env.storage().persistent().set(
+                &FeatureKey::MergeSnapshotBalance(proposal_id, key_a.clone(), holder.clone()),
+                &balance_a,
+            );
+            env.storage().persistent().set(
+                &FeatureKey::MergeSnapshotBalance(proposal_id, key_b.clone(), holder.clone()),
+                &balance_b,
+            );
+            let staked_a: u32 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::staked_balance(&key_a, &holder))
+                .unwrap_or(0);
+            let staked_b: u32 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::staked_balance(&key_b, &holder))
+                .unwrap_or(0);
+            env.storage().persistent().set(
+                &FeatureKey::MergeSnapshotStakedBalance(proposal_id, key_a.clone(), holder.clone()),
+                &staked_a,
+            );
+            env.storage().persistent().set(
+                &FeatureKey::MergeSnapshotStakedBalance(proposal_id, key_b.clone(), holder.clone()),
+                &staked_b,
+            );
+            for key_id in [&key_a, &key_b] {
+                env.storage().persistent().set(
+                    &FeatureKey::MergeSnapshotStakePositions(
+                        proposal_id,
+                        key_id.clone(),
+                        holder.clone(),
+                    ),
+                    &Self::read_merge_stake_positions(&env, key_id, &holder),
+                );
+                let unlock_ledger: u32 = env
+                    .storage()
+                    .persistent()
+                    .get(&constants::storage::stake_unlock_ledger(key_id, &holder))
+                    .unwrap_or(0);
+                env.storage().persistent().set(
+                    &FeatureKey::MergeSnapshotStakeUnlock(
+                        proposal_id,
+                        key_id.clone(),
+                        holder.clone(),
+                    ),
+                    &unlock_ledger,
+                );
+            }
+        }
+        env.storage()
+            .persistent()
+            .set(&FeatureKey::MergeProposal(proposal_id), &proposal);
+        env.storage()
+            .persistent()
+            .set(&FeatureKey::MergeHolders(proposal_id), &holders);
+        env.storage()
+            .persistent()
+            .set(&FeatureKey::NextMergeProposalId, &next_id);
+        env.events().publish(
+            (
+                Symbol::new(&env, "MergeProposed"),
+                proposal_id,
+                key_a,
+                key_b,
+            ),
+            (ratio_a_bps, ratio_b_bps, total_supply),
+        );
+        Ok(proposal_id)
+    }
+
+    pub fn vote_merge(
+        env: Env,
+        proposal_id: u32,
+        holder: Address,
+        support: bool,
+    ) -> Result<(), ContractError> {
+        holder.require_auth();
+        let proposal_key = FeatureKey::MergeProposal(proposal_id);
+        let mut proposal: MergeProposal = env
+            .storage()
+            .persistent()
+            .get(&proposal_key)
+            .ok_or(ContractError::ProposalNotFound)?;
+        if proposal.executed {
+            return Err(ContractError::ActionNotPending);
+        }
+        if env.storage().persistent().has(
+            &key_ownership_transfer::OwnershipDataKey::ActiveProposal(proposal.key_a.clone()),
+        ) || env.storage().persistent().has(
+            &key_ownership_transfer::OwnershipDataKey::ActiveProposal(proposal.key_b.clone()),
+        ) {
+            return Err(ContractError::ActionNotPending);
+        }
+        let weight: u64 = env
+            .storage()
+            .persistent()
+            .get(&FeatureKey::MergeSnapshotWeight(
+                proposal_id,
+                holder.clone(),
+            ))
+            .unwrap_or(0);
+        if weight == 0 {
+            return Err(ContractError::InsufficientBalance);
+        }
+        let vote_key = FeatureKey::MergeVote(proposal_id, holder.clone());
+        if let Some(previous) = env.storage().persistent().get::<_, MergeVote>(&vote_key) {
+            if previous.support {
+                proposal.votes_for = proposal
+                    .votes_for
+                    .checked_sub(previous.weight)
+                    .ok_or(ContractError::Overflow)?;
+            } else {
+                proposal.votes_against = proposal
+                    .votes_against
+                    .checked_sub(previous.weight)
+                    .ok_or(ContractError::Overflow)?;
+            }
+            proposal.total_voted_weight = proposal
+                .total_voted_weight
+                .checked_sub(previous.weight)
+                .ok_or(ContractError::Overflow)?;
+        }
+        if support {
+            proposal.votes_for = proposal
+                .votes_for
+                .checked_add(weight)
+                .ok_or(ContractError::Overflow)?;
+        } else {
+            proposal.votes_against = proposal
+                .votes_against
+                .checked_add(weight)
+                .ok_or(ContractError::Overflow)?;
+        }
+        proposal.total_voted_weight = proposal
+            .total_voted_weight
+            .checked_add(weight)
+            .ok_or(ContractError::Overflow)?;
+        env.storage().persistent().set(&proposal_key, &proposal);
+        env.storage()
+            .persistent()
+            .set(&vote_key, &MergeVote { support, weight });
+        env.events().publish(
+            (Symbol::new(&env, "MergeVoteCast"), proposal_id, holder),
+            (support, weight, proposal.votes_for, proposal.votes_against),
+        );
+        Ok(())
+    }
+
+    pub fn get_merge_proposal(env: Env, proposal_id: u32) -> Option<MergeProposal> {
+        env.storage()
+            .persistent()
+            .get(&FeatureKey::MergeProposal(proposal_id))
+    }
+
+    pub fn execute_merge(env: Env, proposal_id: u32) -> Result<u32, ContractError> {
+        let proposal_key = FeatureKey::MergeProposal(proposal_id);
+        let mut proposal: MergeProposal = env
+            .storage()
+            .persistent()
+            .get(&proposal_key)
+            .ok_or(ContractError::ProposalNotFound)?;
+        if proposal.executed {
+            return Err(ContractError::ActionNotPending);
+        }
+        if env.storage().persistent().has(
+            &key_ownership_transfer::OwnershipDataKey::ActiveProposal(proposal.key_a.clone()),
+        ) || env.storage().persistent().has(
+            &key_ownership_transfer::OwnershipDataKey::ActiveProposal(proposal.key_b.clone()),
+        ) {
+            return Err(ContractError::ActionNotPending);
+        }
+        if u128::from(proposal.votes_for) * 10_000 < u128::from(proposal.total_supply) * 6_600 {
+            return Err(ContractError::Unauthorized);
+        }
+        let mut profile_a = read_registered_creator_profile(&env, &proposal.key_a)?;
+        let mut profile_b = read_registered_creator_profile(&env, &proposal.key_b)?;
+        let holders: Vec<Address> = env
+            .storage()
+            .persistent()
+            .get(&FeatureKey::MergeHolders(proposal_id))
+            .ok_or(ContractError::NoKeyHolders)?;
+        if vote_delegation::key_has_active_delegations(&env, &proposal.key_a)
+            || vote_delegation::key_has_active_delegations(&env, &proposal.key_b)
+        {
+            return Err(ContractError::ActionNotPending);
+        }
+        for key_id in [&proposal.key_a, &proposal.key_b] {
+            let reward_pool: StakingRewardsState = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::staking_rewards_pool(key_id))
+                .unwrap_or(StakingRewardsState {
+                    pool: 0,
+                    total_staked: 0,
+                    total_weight: 0,
+                });
+            let total_staked: u32 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::total_staked(key_id))
+                .unwrap_or(0);
+            let snapshot_reward_pool: Option<StakingRewardsState> =
+                env.storage()
+                    .persistent()
+                    .get(&FeatureKey::MergeSnapshotRewardPool(
+                        proposal_id,
+                        key_id.clone(),
+                    ));
+            let snapshot_total_staked: Option<u32> =
+                env.storage()
+                    .persistent()
+                    .get(&FeatureKey::MergeSnapshotTotalStaked(
+                        proposal_id,
+                        key_id.clone(),
+                    ));
+            if snapshot_reward_pool != Some(reward_pool)
+                || snapshot_total_staked != Some(total_staked)
+            {
+                return Err(ContractError::ActionNotPending);
+            }
+        }
+        // A vote authorizes the exact holder set and per-key balances observed
+        // at proposal time. Trading/transfers after the vote invalidate the
+        // proposal; a fresh proposal is required rather than silently merging
+        // balances that were never represented in the vote snapshot.
+        let current_supply = u64::from(profile_a.supply)
+            .checked_add(u64::from(profile_b.supply))
+            .ok_or(ContractError::Overflow)?;
+        if current_supply != proposal.total_supply {
+            return Err(ContractError::ActionNotPending);
+        }
+        let mut current_holders = read_holder_registry(&env, &proposal.key_a);
+        let b_total = holder_registry_count_internal(&env, &proposal.key_b, false);
+        let mut b_offset: u32 = 0;
+        while b_offset < b_total {
+            let batch = read_holder_registry_batch(
+                &env,
+                &proposal.key_b,
+                b_offset,
+                HOLDER_REGISTRY_BATCH_SIZE,
+                false,
+            );
+            if batch.is_empty() {
+                break;
+            }
+            for holder in batch.iter() {
+                if !current_holders.contains(&holder) {
+                    current_holders.push_back(holder);
+                }
+            }
+            b_offset = b_offset.saturating_add(HOLDER_REGISTRY_BATCH_SIZE);
+        }
+        if current_holders.len() != holders.len() {
+            return Err(ContractError::ActionNotPending);
+        }
+        for holder in holders.iter() {
+            if !current_holders.contains(&holder) {
+                return Err(ContractError::ActionNotPending);
+            }
+            let balance_a_key = constants::storage::holder_balance_key(&proposal.key_a, &holder);
+            let balance_b_key = constants::storage::holder_balance_key(&proposal.key_b, &holder);
+            let balance_a: u32 = env.storage().persistent().get(&balance_a_key).unwrap_or(0);
+            let balance_b: u32 = env.storage().persistent().get(&balance_b_key).unwrap_or(0);
+            let snapshot_a: Option<u32> =
+                env.storage()
+                    .persistent()
+                    .get(&FeatureKey::MergeSnapshotBalance(
+                        proposal_id,
+                        proposal.key_a.clone(),
+                        holder.clone(),
+                    ));
+            let snapshot_b: Option<u32> =
+                env.storage()
+                    .persistent()
+                    .get(&FeatureKey::MergeSnapshotBalance(
+                        proposal_id,
+                        proposal.key_b.clone(),
+                        holder.clone(),
+                    ));
+            if snapshot_a != Some(balance_a) || snapshot_b != Some(balance_b) {
+                return Err(ContractError::ActionNotPending);
+            }
+            let staked_a: u32 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::staked_balance(
+                    &proposal.key_a,
+                    &holder,
+                ))
+                .unwrap_or(0);
+            let staked_b: u32 = env
+                .storage()
+                .persistent()
+                .get(&constants::storage::staked_balance(
+                    &proposal.key_b,
+                    &holder,
+                ))
+                .unwrap_or(0);
+            let snapshot_staked_a: Option<u32> =
+                env.storage()
+                    .persistent()
+                    .get(&FeatureKey::MergeSnapshotStakedBalance(
+                        proposal_id,
+                        proposal.key_a.clone(),
+                        holder.clone(),
+                    ));
+            let snapshot_staked_b: Option<u32> =
+                env.storage()
+                    .persistent()
+                    .get(&FeatureKey::MergeSnapshotStakedBalance(
+                        proposal_id,
+                        proposal.key_b.clone(),
+                        holder.clone(),
+                    ));
+            if snapshot_staked_a != Some(staked_a) || snapshot_staked_b != Some(staked_b) {
+                return Err(ContractError::ActionNotPending);
+            }
+            for key_id in [&proposal.key_a, &proposal.key_b] {
+                let positions = Self::read_merge_stake_positions(&env, key_id, &holder);
+                let snapshot_positions: Option<Vec<StakePosition>> = env
+                    .storage()
+                    .persistent()
+                    .get(&FeatureKey::MergeSnapshotStakePositions(
+                        proposal_id,
+                        key_id.clone(),
+                        holder.clone(),
+                    ));
+                let unlock_ledger: u32 = env
+                    .storage()
+                    .persistent()
+                    .get(&constants::storage::stake_unlock_ledger(key_id, &holder))
+                    .unwrap_or(0);
+                let snapshot_unlock_ledger: Option<u32> =
+                    env.storage()
+                        .persistent()
+                        .get(&FeatureKey::MergeSnapshotStakeUnlock(
+                            proposal_id,
+                            key_id.clone(),
+                            holder.clone(),
+                        ));
+                if snapshot_positions != Some(positions)
+                    || snapshot_unlock_ledger != Some(unlock_ledger)
+                {
+                    return Err(ContractError::ActionNotPending);
+                }
+            }
+        }
+        let mut merged_supply = 0u32;
+        for holder in holders.iter() {
+            let balance_a_key = constants::storage::holder_balance_key(&proposal.key_a, &holder);
+            let balance_b_key = constants::storage::holder_balance_key(&proposal.key_b, &holder);
+            let balance_a: u32 = env.storage().persistent().get(&balance_a_key).unwrap_or(0);
+            let balance_b: u32 = env.storage().persistent().get(&balance_b_key).unwrap_or(0);
+            if balance_a == 0 && balance_b == 0 {
+                continue;
+            }
+            settle_holder_dividends(&env, &proposal.key_a, &holder, balance_a)?;
+            settle_holder_dividends(&env, &proposal.key_b, &holder, balance_b)?;
+            let scaled_a = u32::try_from(
+                u64::from(balance_a)
+                    .checked_mul(u64::from(proposal.ratio_a_bps))
+                    .ok_or(ContractError::Overflow)?
+                    / 10_000,
+            )
+            .map_err(|_| ContractError::Overflow)?;
+            let scaled_b = u32::try_from(
+                u64::from(balance_b)
+                    .checked_mul(u64::from(proposal.ratio_b_bps))
+                    .ok_or(ContractError::Overflow)?
+                    / 10_000,
+            )
+            .map_err(|_| ContractError::Overflow)?;
+            let merged = scaled_a
+                .checked_add(scaled_b)
+                .ok_or(ContractError::Overflow)?;
+            if merged > 0 {
+                env.storage().persistent().set(&balance_a_key, &merged);
+                append_holder_to_registry(&env, &proposal.key_a, &holder);
+                merged_supply = merged_supply
+                    .checked_add(merged)
+                    .ok_or(ContractError::Overflow)?;
+            } else {
+                env.storage().persistent().remove(&balance_a_key);
+            }
+            env.storage().persistent().remove(&balance_b_key);
+
+            let staked_a_key = constants::storage::staked_balance(&proposal.key_a, &holder);
+            let staked_b_key = constants::storage::staked_balance(&proposal.key_b, &holder);
+            let staked_a: u32 = env.storage().persistent().get(&staked_a_key).unwrap_or(0);
+            let staked_b: u32 = env.storage().persistent().get(&staked_b_key).unwrap_or(0);
+            let new_staked_a = u32::try_from(
+                u64::from(staked_a)
+                    .checked_mul(u64::from(proposal.ratio_a_bps))
+                    .and_then(|a| {
+                        u64::from(staked_b)
+                            .checked_mul(u64::from(proposal.ratio_b_bps))
+                            .and_then(|b| a.checked_add(b))
+                    })
+                    .ok_or(ContractError::Overflow)?
+                    / 10_000,
+            )
+            .map_err(|_| ContractError::Overflow)?;
+            if new_staked_a > 0 {
+                env.storage().persistent().set(&staked_a_key, &new_staked_a);
+            } else {
+                env.storage().persistent().remove(&staked_a_key);
+            }
+            env.storage().persistent().remove(&staked_b_key);
+            let unlock_a_key = constants::storage::stake_unlock_ledger(&proposal.key_a, &holder);
+            let unlock_b_key = constants::storage::stake_unlock_ledger(&proposal.key_b, &holder);
+            let unlock_a: u32 = env.storage().persistent().get(&unlock_a_key).unwrap_or(0);
+            let unlock_b: u32 = env.storage().persistent().get(&unlock_b_key).unwrap_or(0);
+            let merged_unlock = unlock_a.max(unlock_b);
+            if new_staked_a > 0 && merged_unlock > 0 {
+                env.storage()
+                    .persistent()
+                    .set(&unlock_a_key, &merged_unlock);
+            } else {
+                env.storage().persistent().remove(&unlock_a_key);
+            }
+            env.storage().persistent().remove(&unlock_b_key);
+            Self::scale_merge_stakes(
+                &env,
+                &proposal.key_a,
+                &proposal.key_a,
+                &holder,
+                proposal.ratio_a_bps,
+            )?;
+            Self::scale_merge_stakes(
+                &env,
+                &proposal.key_b,
+                &proposal.key_a,
+                &holder,
+                proposal.ratio_b_bps,
+            )?;
+        }
+
+        let total_staked_a_key = constants::storage::total_staked(&proposal.key_a);
+        let total_staked_b_key = constants::storage::total_staked(&proposal.key_b);
+        let simple_staked_a: u32 = env
+            .storage()
+            .persistent()
+            .get(&total_staked_a_key)
+            .unwrap_or(0);
+        let simple_staked_b: u32 = env
+            .storage()
+            .persistent()
+            .get(&total_staked_b_key)
+            .unwrap_or(0);
+        let merged_simple_staked = Self::scale_merge_u32(simple_staked_a, proposal.ratio_a_bps)?
+            .checked_add(Self::scale_merge_u32(
+                simple_staked_b,
+                proposal.ratio_b_bps,
+            )?)
+            .ok_or(ContractError::Overflow)?;
+        if merged_simple_staked > 0 {
+            env.storage()
+                .persistent()
+                .set(&total_staked_a_key, &merged_simple_staked);
+        } else {
+            env.storage().persistent().remove(&total_staked_a_key);
+        }
+        env.storage().persistent().remove(&total_staked_b_key);
+
+        profile_a.supply = merged_supply;
+        profile_a.holder_count = holders
+            .iter()
+            .filter(|holder| {
+                env.storage()
+                    .persistent()
+                    .get::<_, u32>(&constants::storage::holder_balance_key(
+                        &proposal.key_a,
+                        holder,
+                    ))
+                    .unwrap_or(0)
+                    > 0
+            })
+            .count() as u32;
+        profile_b.supply = 0;
+        profile_b.holder_count = 0;
+        env.storage()
+            .persistent()
+            .set(&constants::storage::creator(&proposal.key_a), &profile_a);
+        env.storage()
+            .persistent()
+            .set(&constants::storage::creator(&proposal.key_b), &profile_b);
+        let pool_a_key = constants::storage::staking_rewards_pool(&proposal.key_a);
+        let pool_b_key = constants::storage::staking_rewards_pool(&proposal.key_b);
+        let pool_b = env
+            .storage()
+            .persistent()
+            .get::<_, StakingRewardsState>(&pool_b_key);
+        let pool_a = env
+            .storage()
+            .persistent()
+            .get::<_, StakingRewardsState>(&pool_a_key);
+        if pool_a.is_some() || pool_b.is_some() {
+            let pool_a = pool_a.unwrap_or(StakingRewardsState {
+                pool: 0,
+                total_staked: 0,
+                total_weight: 0,
+            });
+            let pool_b = pool_b.unwrap_or(StakingRewardsState {
+                pool: 0,
+                total_staked: 0,
+                total_weight: 0,
+            });
+            let mut merged_pool = StakingRewardsState {
+                pool: pool_a
+                    .pool
+                    .checked_add(pool_b.pool)
+                    .ok_or(ContractError::Overflow)?,
+                total_staked: Self::scale_merge_u32(pool_a.total_staked, proposal.ratio_a_bps)?
+                    .checked_add(Self::scale_merge_u32(
+                        pool_b.total_staked,
+                        proposal.ratio_b_bps,
+                    )?)
+                    .ok_or(ContractError::Overflow)?,
+                total_weight: Self::scale_merge_i128(pool_a.total_weight, proposal.ratio_a_bps)?
+                    .checked_add(Self::scale_merge_i128(
+                        pool_b.total_weight,
+                        proposal.ratio_b_bps,
+                    )?)
+                    .ok_or(ContractError::Overflow)?,
+            };
+            if merged_pool.total_staked == 0 {
+                merged_pool.total_weight = 0;
+            }
+            env.storage().persistent().set(&pool_a_key, &merged_pool);
+            env.storage().persistent().remove(&pool_b_key);
+        }
+        env.storage()
+            .persistent()
+            .set(&constants::storage::deprecated_key(&proposal.key_b), &0i128);
+        proposal.executed = true;
+        env.storage().persistent().set(&proposal_key, &proposal);
+        env.events().publish(
+            (
+                Symbol::new(&env, "MergeExecuted"),
+                proposal_id,
+                proposal.key_a.clone(),
+                proposal.key_b.clone(),
+            ),
+            (proposal.ratio_a_bps, proposal.ratio_b_bps, merged_supply),
+        );
+        Ok(merged_supply)
+    }
+
+    /// Set royalty configuration for a creator's primary-market buys and sells.
     pub fn set_royalty(
         env: Env,
         creator: Address,
@@ -13509,6 +15526,63 @@ impl CreatorKeysContract {
         read_curve_exponent(&env, &creator)
     }
 
+    /// Sets a graduated bonding curve with supply milestones for a creator.
+    ///
+    /// Requires authorization from `creator`. Milestones must have 1..=5 tiers,
+    /// thresholds must be strictly ascending, and exponents must be in 1..=5.
+    pub fn set_graduated_curve(
+        env: Env,
+        creator: Address,
+        milestones: Vec<(u32, u32)>,
+    ) -> Result<(), CurveConfigError> {
+        creator.require_auth();
+        write_graduated_curve(&env, &creator, milestones)
+    }
+
+    /// Configures the graduated bonding curve for a key before its first sale.
+    ///
+    /// Each milestone is a `(supply_threshold, exponent)` pair. Supply below the
+    /// first threshold is priced with the base exponent (`1`); reaching a
+    /// threshold switches the curve to that milestone's steeper exponent.
+    ///
+    /// Milestones must have 1..=5 tiers, thresholds must be strictly ascending,
+    /// and exponents must be in `1..=5`.
+    ///
+    /// # Panics
+    ///
+    /// Panics with [`CurveConfigError::CurveAlreadyActive`] once any key has
+    /// been sold. Repricing a curve that holders already bought into would let
+    /// a creator change what those buyers paid.
+    pub fn configure_graduated_curve(
+        env: Env,
+        key_id: Address,
+        milestones: Vec<(u32, u32)>,
+    ) -> Result<(), CurveConfigError> {
+        key_id.require_auth();
+
+        // The first-sale marker is written when the first key is bought.
+        if env
+            .storage()
+            .persistent()
+            .has(&constants::storage::created_at_ledger(&key_id))
+        {
+            soroban_sdk::panic_with_error!(&env, CurveConfigError::CurveAlreadyActive);
+        }
+
+        write_graduated_curve(&env, &key_id, milestones)
+    }
+
+    /// Read-only view: returns the graduated bonding curve milestones for a creator, if set.
+    pub fn get_graduated_curve(env: Env, creator: Address) -> Option<Vec<(u32, u32)>> {
+        read_graduated_curve(&env, &creator)
+    }
+
+    /// Read-only view: returns the active graduated exponent for a creator at a given supply.
+    pub fn get_graduated_exponent(env: Env, creator: Address, supply: u32) -> Option<u32> {
+        let milestones = read_graduated_curve(&env, &creator)?;
+        Some(graduated_exponent_for_supply(&milestones, supply))
+    }
+
     pub fn get_stake_unlock_ledger(env: Env, creator: Address, holder: Address) -> Option<u32> {
         env.storage()
             .persistent()
@@ -13524,6 +15598,8 @@ impl CreatorKeysContract {
         assert_not_paused(&env)?;
         assert_not_blacklisted(&env, &caller)?;
         assert_before_global_deadline(&env)?;
+        // A frozen key rejects the reinvestment buy (#1174).
+        key_freeze::assert_key_not_frozen(&env, &key_id)?;
 
         let claimable = compute_claimable_dividend(&env, &key_id, &caller);
         if claimable <= 0 {
@@ -13549,6 +15625,7 @@ impl CreatorKeysContract {
         bump_persistent_ttl(&env, &constants::storage::KEY_PRICE);
 
         let mut profile: CreatorProfile = read_registered_creator_profile(&env, &key_id)?;
+        let supply_before = profile.supply;
         assert_whitelist_allows_buy(&env, &profile, &caller)?;
 
         let balance_key = constants::storage::holder_balance_key(&key_id, &caller);
@@ -13679,6 +15756,7 @@ impl CreatorKeysContract {
                 .persistent()
                 .set(&balance_key, &current_balance);
             extend_key_ttl_to_full_window(&env, &balance_key);
+            append_holder_to_registry(&env, &key_id, &caller);
 
             let last_buy_key = constants::storage::last_buy_timestamp(&key_id, &caller);
             env.storage()
@@ -13687,6 +15765,7 @@ impl CreatorKeysContract {
             extend_key_ttl_to_full_window(&env, &last_buy_key);
 
             extend_creator_ttl(&env, &key_id);
+            price_alerts::check_price_alerts(&env, &key_id, supply_before, profile.supply);
         }
 
         let remainder_returned = remaining;
@@ -13762,7 +15841,10 @@ impl CreatorKeysContract {
             };
 
             let (creator_fee, protocol_fee) =
-                fee::compute_fee_split(price, config.creator_bps, config.protocol_bps);
+                match fee::compute_fee_split(price, config.creator_bps, config.protocol_bps) {
+                    Ok(split) => split,
+                    Err(_) => soroban_sdk::panic_with_error!(&env, ContractError::Overflow),
+                };
 
             total_cost = total_cost
                 .checked_add(price)
@@ -13839,7 +15921,10 @@ impl CreatorKeysContract {
                 .expect("bonding curve price overflow");
 
             let (creator_fee, protocol_fee) =
-                fee::compute_fee_split(price, config.creator_bps, config.protocol_bps);
+                match fee::compute_fee_split(price, config.creator_bps, config.protocol_bps) {
+                    Ok(split) => split,
+                    Err(_) => soroban_sdk::panic_with_error!(&env, ContractError::Overflow),
+                };
 
             let net_price = price
                 .checked_sub(creator_fee)
@@ -13982,9 +16067,95 @@ impl CreatorKeysContract {
             .unwrap_or(0)
     }
 
+    /// Read-only view: the average price for `creator`'s key over the last
+    /// `window_ledgers` ledgers (issue #802).
+    ///
+    /// The TWAP is the simple arithmetic mean of every price snapshot recorded
+    /// by a buy or sell whose ledger falls inside the window. When fewer than
+    /// two snapshots fall inside the window the current bonding-curve spot price
+    /// is returned instead. This view never panics regardless of how many
+    /// snapshots exist: missing pricing state simply falls back to the base key
+    /// price, and the ring buffer's TTL is bumped on every read.
+    pub fn get_twap(env: Env, creator: Address, window_ledgers: u32) -> i128 {
+        match compute_simple_twap(&env, &creator, window_ledgers) {
+            Some(twap) => twap,
+            None => current_spot_price(&env, &creator),
+        }
+    }
+
     /// Read-only view: number of price snapshots currently stored for `creator`.
     pub fn get_price_snapshot_count(env: Env, creator: Address) -> u32 {
         read_price_history(&env, &creator).len()
+    }
+
+    // â”€â”€ TWAP ring-buffer oracle â€” public entrypoints â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+    /// Sets the protocol-wide TWAP snapshot ring-buffer capacity (admin-only).
+    ///
+    /// Every creator's snapshot buffer will be capped to `size` entries after
+    /// this call. New entries evict the oldest when the buffer is full.
+    ///
+    /// - The default capacity is [`DEFAULT_TWAP_BUFFER_SIZE`] (100).
+    /// - A `size` of `0` is rejected with [`ContractError::NotPositiveAmount`].
+    ///
+    /// # Errors
+    ///
+    /// - [`ContractError::Unauthorized`] if `admin` is not the protocol admin.
+    /// - [`ContractError::NotPositiveAmount`] if `size` is `0`.
+    pub fn set_twap_buffer_size(env: Env, admin: Address, size: u32) -> Result<(), ContractError> {
+        admin.require_auth();
+        assert_is_admin(&env, &admin)?;
+        if size == 0 {
+            return Err(ContractError::NotPositiveAmount);
+        }
+        env.storage()
+            .persistent()
+            .set(&constants::storage::TWAP_BUFFER_SIZE, &size);
+        extend_key_ttl_to_full_window(&env, &constants::storage::TWAP_BUFFER_SIZE);
+        Ok(())
+    }
+
+    /// Returns the configured TWAP snapshot ring-buffer capacity, or the
+    /// default ([`DEFAULT_TWAP_BUFFER_SIZE`]) when none has been set.
+    pub fn get_twap_buffer_size(env: Env) -> u32 {
+        twap_buffer_capacity(&env)
+    }
+
+    /// Returns the time-weighted average price for `creator` over the last
+    /// `window_seconds` seconds.
+    ///
+    /// ### TWAP formula
+    ///
+    /// ```text
+    /// TWAP = sum(price_i * delta_t_i) / total_window_time
+    /// ```
+    ///
+    /// where each `price_i` is a bonding-curve spot price recorded at trade
+    /// time and `delta_t_i` is the seconds that price was active before the
+    /// next trade.
+    ///
+    /// ### Window clamping
+    ///
+    /// When `window_seconds` exceeds the age of the oldest stored snapshot,
+    /// the TWAP is computed over the full available history rather than
+    /// returning an error. When fewer than two snapshots exist, the single
+    /// stored price is returned as-is.
+    ///
+    /// ### Returns
+    ///
+    /// `0` when no trades have been recorded yet for `creator`.
+    pub fn get_twap_seconds(env: Env, creator: Address, window_seconds: u64) -> i128 {
+        compute_twap_seconds(&env, &creator, window_seconds).unwrap_or(0)
+    }
+
+    /// Returns all TWAP snapshots currently stored for `creator` (read-only).
+    ///
+    /// Useful for off-chain indexers that want to reconstruct the full
+    /// cumulative price-time series. The buffer is in ascending timestamp order
+    /// and contains at most [`DEFAULT_TWAP_BUFFER_SIZE`] (or the admin-set
+    /// capacity) entries.
+    pub fn get_twap_snapshots(env: Env, creator: Address) -> Vec<TwapPriceSnapshot> {
+        read_twap_buffer(&env, &creator)
     }
 
     /// Adds `caller` to the price-oracle approve allowlist (admin-only).
@@ -14054,7 +16225,7 @@ impl CreatorKeysContract {
     }
 
     // =========================================================================
-    // #905 — External price oracle feed
+    // #905 â€” External price oracle feed
     // =========================================================================
 
     /// Sets the address authorised to publish oracle prices (admin-only).
@@ -14074,6 +16245,13 @@ impl CreatorKeysContract {
             .persistent()
             .set(&constants::storage::ORACLE_ADDRESS, &oracle);
         extend_key_ttl_to_full_window(&env, &constants::storage::ORACLE_ADDRESS);
+        env.events().publish(
+            (
+                soroban_sdk::symbol_short!("addr_chg"),
+                Symbol::new(&env, "oracle"),
+            ),
+            oracle,
+        );
         Ok(())
     }
 
@@ -14100,6 +16278,9 @@ impl CreatorKeysContract {
 
         if threshold_secs == 0 {
             return Err(ContractError::NotPositiveAmount);
+        }
+        if threshold_secs > bounds::ORACLE_STALENESS_SECS_MAX {
+            return Err(ContractError::ParameterOutOfBounds);
         }
         env.storage()
             .persistent()
@@ -14181,8 +16362,204 @@ impl CreatorKeysContract {
         })
     }
 
+    /// Configures the bounded set of oracle feeds used for median aggregation.
+    pub fn set_oracle_set(
+        env: Env,
+        admin: Address,
+        feeds: Vec<Address>,
+        min_sources: u32,
+        max_deviation_bps: u32,
+        max_age_ledgers: u32,
+    ) -> Result<(), ContractError> {
+        admin.require_auth();
+        assert_is_admin(&env, &admin)?;
+        if feeds.is_empty()
+            || feeds.len() > 7
+            || min_sources == 0
+            || min_sources > feeds.len()
+            || max_age_ledgers == 0
+        {
+            return Err(ContractError::InvalidOracleSet);
+        }
+        let cfg = OracleSetConfig {
+            feeds,
+            min_sources,
+            max_deviation_bps,
+            max_age_ledgers,
+        };
+        env.storage().instance().set(&DataKey::OracleSet, &cfg);
+        Ok(())
+    }
+
+    /// Publishes a feed price for an asset. Feed authorization requires the feed to
+    /// belong to the configured oracle set.
+    pub fn set_feed_price(
+        env: Env,
+        feed: Address,
+        asset: Address,
+        price: i128,
+    ) -> Result<(), ContractError> {
+        feed.require_auth();
+        if price <= 0 {
+            return Err(ContractError::NotPositiveAmount);
+        }
+        let cfg: OracleSetConfig = env
+            .storage()
+            .instance()
+            .get(&DataKey::OracleSet)
+            .ok_or(ContractError::InvalidOracleSet)?;
+        if !cfg.feeds.iter().any(|f| f == feed) {
+            return Err(ContractError::Unauthorized);
+        }
+        let ledger = env.ledger().sequence();
+        env.storage().persistent().set(
+            &DataKey::FeedPrice(feed, asset),
+            &OraclePrice {
+                price,
+                updated_at: ledger as u64,
+            },
+        );
+        Ok(())
+    }
+
+    /// Returns the median of fresh, non-outlier feed reports for an asset.
+    pub fn aggregate_price(env: Env, asset: Address) -> Result<i128, ContractError> {
+        let cfg: OracleSetConfig = env
+            .storage()
+            .instance()
+            .get(&DataKey::OracleSet)
+            .ok_or(ContractError::InvalidOracleSet)?;
+        let now = env.ledger().sequence();
+        let mut samples = Vec::new(&env);
+        for feed in cfg.feeds.iter() {
+            if let Some(p) = env
+                .storage()
+                .persistent()
+                .get::<DataKey, OraclePrice>(&DataKey::FeedPrice(feed.clone(), asset.clone()))
+            {
+                let age = now.saturating_sub(p.updated_at as u32);
+                if age <= cfg.max_age_ledgers {
+                    samples.push_back(p.price);
+                }
+            }
+        }
+        if samples.is_empty() {
+            return Err(ContractError::QuorumNotMet);
+        }
+        let mut sorted = Vec::new(&env);
+        for v in samples.iter() {
+            sorted.push_back(v);
+        }
+        for i in 1..sorted.len() {
+            let mut j = i;
+            while j > 0 && sorted.get(j).unwrap() < sorted.get(j - 1).unwrap() {
+                let a = sorted.get(j).unwrap();
+                let b = sorted.get(j - 1).unwrap();
+                sorted.set(j - 1, a);
+                sorted.set(j, b);
+                j -= 1;
+            }
+        }
+        let median = if sorted.len() % 2 == 1 {
+            sorted.get(sorted.len() / 2).unwrap()
+        } else {
+            let a = sorted.get(sorted.len() / 2 - 1).unwrap();
+            let b = sorted.get(sorted.len() / 2).unwrap();
+            (a + b) / 2
+        };
+        let mut remaining = Vec::new(&env);
+        for v in sorted.iter() {
+            let deviation = if v >= median { v - median } else { median - v };
+            let limit = median.saturating_mul(cfg.max_deviation_bps as i128) / 10_000;
+            if deviation <= limit {
+                remaining.push_back(v);
+            } else {
+                // Feed identity is unavailable after sorting; oracle_report emits identities.
+            }
+        }
+        if remaining.len() < cfg.min_sources {
+            return Err(ContractError::QuorumNotMet);
+        }
+        let n = remaining.len();
+        if n % 2 == 1 {
+            Ok(remaining.get(n / 2).unwrap())
+        } else {
+            let a = remaining.get(n / 2 - 1).unwrap();
+            let b = remaining.get(n / 2).unwrap();
+            Ok((a + b) / 2)
+        }
+    }
+
+    /// Read-only report of each configured feed for an asset.
+    pub fn oracle_report(env: Env, asset: Address) -> Vec<OracleReport> {
+        let cfg: OracleSetConfig = match env.storage().instance().get(&DataKey::OracleSet) {
+            Some(c) => c,
+            None => return Vec::new(&env),
+        };
+        let now = env.ledger().sequence();
+        let mut reports = Vec::new(&env);
+        let mut values = Vec::new(&env);
+        for feed in cfg.feeds.iter() {
+            if let Some(p) = env
+                .storage()
+                .persistent()
+                .get::<DataKey, OraclePrice>(&DataKey::FeedPrice(feed.clone(), asset.clone()))
+            {
+                let age = now.saturating_sub(p.updated_at as u32);
+                if age <= cfg.max_age_ledgers {
+                    values.push_back(p.price);
+                }
+            }
+        }
+        for i in 1..values.len() {
+            let mut j = i;
+            while j > 0 && values.get(j).unwrap() < values.get(j - 1).unwrap() {
+                let a = values.get(j).unwrap();
+                let b = values.get(j - 1).unwrap();
+                values.set(j - 1, a);
+                values.set(j, b);
+                j -= 1;
+            }
+        }
+        let median = if values.is_empty() {
+            0
+        } else if values.len() % 2 == 1 {
+            values.get(values.len() / 2).unwrap()
+        } else {
+            (values.get(values.len() / 2 - 1).unwrap() + values.get(values.len() / 2).unwrap()) / 2
+        };
+        for feed in cfg.feeds.iter() {
+            let p: Option<OraclePrice> = env
+                .storage()
+                .persistent()
+                .get(&DataKey::FeedPrice(feed.clone(), asset.clone()));
+            let (value, age) = match p {
+                Some(v) => (v.price, now.saturating_sub(v.updated_at as u32)),
+                None => (0, cfg.max_age_ledgers.saturating_add(1)),
+            };
+            let limit = median.saturating_mul(cfg.max_deviation_bps as i128) / 10_000;
+            let deviation = if value >= median {
+                value - median
+            } else {
+                median - value
+            };
+            let used = value > 0 && age <= cfg.max_age_ledgers && deviation <= limit;
+            if !used && value > 0 && age <= cfg.max_age_ledgers {
+                env.events()
+                    .publish((Symbol::new(&env, "oracle_outlier"), feed.clone()), ());
+            }
+            reports.push_back(OracleReport {
+                feed,
+                value,
+                age_ledgers: age,
+                used,
+            });
+        }
+        reports
+    }
+
     // =========================================================================
-    // #904 — Time-locked admin actions
+    // #904 â€” Time-locked admin actions
     // =========================================================================
 
     /// Sets the delay in seconds applied to newly proposed actions (admin-only).
@@ -14242,7 +16619,7 @@ impl CreatorKeysContract {
     /// configured delay.
     ///
     /// Shared by [`propose_action`] and [`upgrade`] so both paths produce an
-    /// identical action record, event and id sequence — there is no way to
+    /// identical action record, event and id sequence â€” there is no way to
     /// queue an action that bypasses the timelock.
     fn schedule_timelocked_action(
         env: &Env,
@@ -14505,7 +16882,7 @@ impl CreatorKeysContract {
     }
 
     // =========================================================================
-    // #908 — Multi-key staking vault
+    // #908 â€” Multi-key staking vault
     // =========================================================================
 
     /// Deposits keys from several creators into the holder's vault position.
@@ -14550,7 +16927,10 @@ impl CreatorKeysContract {
                 .get(&constants::storage::key_balance(&creator, &holder))
                 .unwrap_or(0);
             let staked = Self::get_staked_balance(env.clone(), creator.clone(), holder.clone());
-            if total_balance.saturating_sub(staked) < amount {
+            let liquid = total_balance
+                .saturating_sub(staked)
+                .saturating_sub(vested_airdrop::locked_balance(&env, &creator, &holder));
+            if liquid < amount {
                 return Err(ContractError::InsufficientBalance);
             }
 
@@ -14775,14 +17155,14 @@ impl CreatorKeysContract {
     ///
     /// - [`ContractError::NotRegistered`] if `key_id` has not been registered.
     pub fn get_key_stats(env: Env, key_id: Address) -> Result<KeyStatsView, ContractError> {
-        // Require registration — this is the KeyNotFound guard.
+        // Require registration â€” this is the KeyNotFound guard.
         let profile = read_registered_creator_profile(&env, &key_id)?;
 
-        // ── Creator profile key ────────────────────────────────────────────
+        // â”€â”€ Creator profile key â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         let creator_key = constants::storage::creator(&key_id);
         bump_persistent_ttl(&env, &creator_key);
 
-        // ── Current bonding-curve price ────────────────────────────────────
+        // â”€â”€ Current bonding-curve price â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         // Read the global base price; fall back to 0 when unset so we never panic.
         let base_price: i128 = env
             .storage()
@@ -14812,21 +17192,21 @@ impl CreatorKeysContract {
             0
         };
 
-        // ── Supply cap ─────────────────────────────────────────────────────
+        // â”€â”€ Supply cap â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         let supply_cap_key = constants::storage::max_supply(&key_id);
         let supply_cap: u32 = env.storage().persistent().get(&supply_cap_key).unwrap_or(0);
         if supply_cap > 0 {
             bump_persistent_ttl(&env, &supply_cap_key);
         }
 
-        // ── Holder cap bps ─────────────────────────────────────────────────
+        // â”€â”€ Holder cap bps â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         let holder_cap_key = constants::storage::holder_cap_bps(&key_id);
         let holder_cap_bps: u32 = env.storage().persistent().get(&holder_cap_key).unwrap_or(0);
         if holder_cap_bps > 0 {
             bump_persistent_ttl(&env, &holder_cap_key);
         }
 
-        // ── Circuit-breaker threshold ──────────────────────────────────────
+        // â”€â”€ Circuit-breaker threshold â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         // Default is 30 when the key has never been written to storage.
         // Only bump TTL when the entry actually exists to avoid a MissingValue panic.
         let circuit_breaker_threshold_bps: u32 = env
@@ -14842,7 +17222,7 @@ impl CreatorKeysContract {
             bump_persistent_ttl(&env, &constants::storage::CIRCUIT_BREAKER_THRESHOLD);
         }
 
-        // ── Sell lockup duration ───────────────────────────────────────────
+        // â”€â”€ Sell lockup duration â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         let lockup_duration_seconds: u64 = env
             .storage()
             .persistent()
@@ -14852,7 +17232,7 @@ impl CreatorKeysContract {
             bump_persistent_ttl(&env, &constants::storage::LOCKUP_DURATION_SECS);
         }
 
-        // ── Launch penalty ─────────────────────────────────────────────────
+        // â”€â”€ Launch penalty â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         let launch_penalty_key = constants::storage::launch_penalty_bps(&key_id);
         let launch_penalty_bps: u32 = env
             .storage()
@@ -14863,7 +17243,7 @@ impl CreatorKeysContract {
             bump_persistent_ttl(&env, &launch_penalty_key);
         }
 
-        // ── Buy cooldown ───────────────────────────────────────────────────
+        // â”€â”€ Buy cooldown â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         let buy_cooldown_key = constants::storage::buy_cooldown(&key_id);
         let buy_cooldown_ledgers: u32 = env
             .storage()
@@ -14874,7 +17254,7 @@ impl CreatorKeysContract {
             bump_persistent_ttl(&env, &buy_cooldown_key);
         }
 
-        // ── Max buy quantity ───────────────────────────────────────────────
+        // â”€â”€ Max buy quantity â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         let max_buy_qty_key = constants::storage::max_buy_quantity(&key_id);
         let max_buy_quantity: u32 = env
             .storage()
@@ -14885,7 +17265,7 @@ impl CreatorKeysContract {
             bump_persistent_ttl(&env, &max_buy_qty_key);
         }
 
-        // ── Auction config ─────────────────────────────────────────────────
+        // â”€â”€ Auction config â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         let auction_key = constants::storage::auction_config(&key_id);
         let auction_cfg: Option<AuctionConfig> = env.storage().persistent().get(&auction_key);
         let (has_auction, auction_price, auction_supply, auction_sold) =
@@ -14901,7 +17281,7 @@ impl CreatorKeysContract {
                 (false, 0, 0, 0)
             };
 
-        // ── Trading paused (global OR per-key) ────────────────────────────
+        // â”€â”€ Trading paused (global OR per-key) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         // Both flags default to `false` when absent; only bump TTL when the entry
         // exists so we do not panic with MissingValue on a fresh deployment.
         let trading_paused = is_paused(&env) || is_global_trading_paused(&env);
@@ -14954,6 +17334,13 @@ impl CreatorKeysContract {
         env.storage()
             .persistent()
             .set(&constants::storage::fee_router(), &router);
+        env.events().publish(
+            (
+                soroban_sdk::symbol_short!("addr_chg"),
+                Symbol::new(&env, "fee_router"),
+            ),
+            router,
+        );
         Ok(())
     }
 
@@ -15178,7 +17565,7 @@ impl CreatorKeysContract {
     }
 
     /// Read-only view: aggregates the market-facing state of a creator's key in a
-    /// single call — supply, holder count, spread-aware buy/sell prices and volume.
+    /// single call â€” supply, holder count, spread-aware buy/sell prices and volume.
     ///
     /// Distinct from [`KeyStatsView`], which reports creator-configured limits
     /// (caps, cooldowns, auction terms) rather than live market data.
@@ -15240,6 +17627,567 @@ impl CreatorKeysContract {
         })
     }
 
+    // =========================================================================
+    // Hardened governance v2 — replay-safe, policy-gated, signer-versioned
+    //
+    // Additive layer: the #768 `TimelockProposal` and #904 `TimelockAction`
+    // entrypoints above keep their exact storage layout, errors and payload
+    // semantics. Everything below uses new `DataKey` variants and a versioned
+    // `GovernanceActionV2` structure, so no deployed state is reinterpreted.
+    // =========================================================================
+
+    /// Returns the v2 encoding schema version (currently `2`).
+    pub fn governance_schema_version(_env: Env) -> u32 {
+        governance_v2::GOVERNANCE_SCHEMA_VERSION
+    }
+
+    /// Compute the canonical 32-byte action id without writing state.
+    ///
+    /// Clients can use this to verify the id stored on-chain for a descriptor.
+    pub fn hash_governance_action_v2(env: Env, action: GovernanceActionV2) -> BytesN<32> {
+        governance_v2::hash_action(&env, &action)
+    }
+
+    /// Return the exact canonical preimage (domain-separated, fixed field
+    /// order, length-prefixed). Exposed for golden vectors and client audits.
+    pub fn encode_governance_action_v2(env: Env, action: GovernanceActionV2) -> Bytes {
+        governance_v2::canonical_encode(&env, &action)
+    }
+
+    /// Configure the versioned governance multisig (protocol admin only).
+    ///
+    /// Every update bumps `version`. Approvals cast under the previous version
+    /// or threshold become **stale** and are never migrated; affected admins
+    /// must approve again under the new configuration.
+    ///
+    /// # Errors
+    ///
+    /// - [`GovernanceError::UnauthorizedActor`] if `admin` is not the protocol admin.
+    /// - [`GovernanceError::InvalidMultisigConfig`] on empty/duplicate admins or bad threshold.
+    pub fn set_governance_multisig(
+        env: Env,
+        admin: Address,
+        admins: Vec<Address>,
+        threshold: u32,
+    ) -> Result<(), GovernanceError> {
+        admin.require_auth();
+        if !governance_v2::is_protocol_admin(&env, &admin) {
+            return Err(GovernanceError::UnauthorizedActor);
+        }
+
+        let current = governance_v2::read_multisig_config(&env);
+        let config = MultisigConfigV2 {
+            admins,
+            threshold,
+            version: current.version.saturating_add(1),
+        };
+        governance_v2::validate_multisig_config(&config)?;
+
+        let key = constants::storage::GOV_MULTISIG_CONFIG;
+        env.storage().persistent().set(&key, &config);
+        extend_key_ttl_to_full_window(&env, &key);
+
+        env.events().publish(
+            events::gov_address_topics(events::GOV_MULTISIG_UPDATED_EVENT_NAME, &admin),
+            events::MultisigConfigUpdatedEvent {
+                admin: admin.clone(),
+                version: config.version,
+                threshold: config.threshold,
+                admin_count: config.admins.len(),
+            },
+        );
+        Ok(())
+    }
+
+    /// Read the current versioned governance multisig configuration.
+    pub fn get_governance_multisig_v2(env: Env) -> Option<MultisigConfigV2> {
+        env.storage()
+            .persistent()
+            .get(&constants::storage::GOV_MULTISIG_CONFIG)
+    }
+
+    /// Queue a `(target, selector)` rule change. Policy updates use the same
+    /// timelock delay as actions and are applied by `execute_policy_update_v2`.
+    ///
+    /// # Errors
+    ///
+    /// - [`GovernanceError::UnauthorizedActor`] for a non-admin caller.
+    /// - [`GovernanceError::PolicyUpdatePending`] if another update is queued.
+    pub fn propose_policy_update_v2(
+        env: Env,
+        admin: Address,
+        target: Address,
+        selector: BytesN<4>,
+        allowed: bool,
+    ) -> Result<(), GovernanceError> {
+        admin.require_auth();
+        if !governance_v2::is_protocol_admin(&env, &admin) {
+            return Err(GovernanceError::UnauthorizedActor);
+        }
+        let key = constants::storage::GOV_POLICY_UPDATE;
+        if env.storage().persistent().has(&key) {
+            return Err(GovernanceError::PolicyUpdatePending);
+        }
+
+        let proposed_at = env.ledger().timestamp();
+        let execution_not_before = proposed_at
+            .checked_add(Self::get_timelock_delay(env.clone()))
+            .ok_or(GovernanceError::MalformedAction)?;
+        let update = PolicyUpdate {
+            rule: PolicyRule {
+                target: target.clone(),
+                selector: selector.clone(),
+            },
+            allowed,
+            proposer: admin.clone(),
+            proposed_at,
+            execution_not_before,
+        };
+        env.storage().persistent().set(&key, &update);
+        extend_key_ttl_to_full_window(&env, &key);
+
+        env.events().publish(
+            events::gov_address_topics(events::GOV_POLICY_PROPOSED_EVENT_NAME, &admin),
+            events::PolicyUpdateProposedEvent {
+                proposer: admin,
+                target,
+                selector,
+                allowed,
+                proposed_at,
+                execution_not_before,
+            },
+        );
+        Ok(())
+    }
+
+    /// Read the currently queued policy update, if any.
+    pub fn get_policy_update_v2(env: Env) -> Option<PolicyUpdate> {
+        env.storage()
+            .persistent()
+            .get(&constants::storage::GOV_POLICY_UPDATE)
+    }
+
+    /// Apply a matured policy update (protocol admin only). Revoking a rule
+    /// immediately affects every queued action targeting that pair.
+    pub fn execute_policy_update_v2(env: Env, admin: Address) -> Result<(), GovernanceError> {
+        admin.require_auth();
+        if !governance_v2::is_protocol_admin(&env, &admin) {
+            return Err(GovernanceError::UnauthorizedActor);
+        }
+        let key = constants::storage::GOV_POLICY_UPDATE;
+        let update: PolicyUpdate = env
+            .storage()
+            .persistent()
+            .get(&key)
+            .ok_or(GovernanceError::NoPolicyUpdate)?;
+        let now = env.ledger().timestamp();
+        if now < update.execution_not_before {
+            return Err(GovernanceError::TimelockNotElapsed);
+        }
+
+        let rule_key =
+            constants::storage::gov_policy_rule(&update.rule.target, &update.rule.selector);
+        env.storage().persistent().set(&rule_key, &update.allowed);
+        extend_key_ttl_to_full_window(&env, &rule_key);
+        env.storage()
+            .persistent()
+            .set(&constants::storage::GOV_POLICY_ENABLED, &true);
+        env.storage().persistent().remove(&key);
+
+        env.events().publish(
+            events::gov_address_topics(events::GOV_POLICY_EXECUTED_EVENT_NAME, &update.proposer),
+            events::PolicyUpdateExecutedEvent {
+                target: update.rule.target,
+                selector: update.rule.selector,
+                allowed: update.allowed,
+                executed_at: now,
+            },
+        );
+        Ok(())
+    }
+
+    /// Discard the queued policy update without applying it (protocol admin only).
+    pub fn cancel_policy_update_v2(env: Env, admin: Address) -> Result<(), GovernanceError> {
+        admin.require_auth();
+        if !governance_v2::is_protocol_admin(&env, &admin) {
+            return Err(GovernanceError::UnauthorizedActor);
+        }
+        let key = constants::storage::GOV_POLICY_UPDATE;
+        if !env.storage().persistent().has(&key) {
+            return Err(GovernanceError::NoPolicyUpdate);
+        }
+        env.storage().persistent().remove(&key);
+        Ok(())
+    }
+
+    /// Read-only rule lookup: `Some(true)` allowed, `Some(false)` revoked,
+    /// `None` no rule configured (execution is denied).
+    pub fn is_policy_allowed_v2(env: Env, target: Address, selector: BytesN<4>) -> Option<bool> {
+        env.storage()
+            .persistent()
+            .get(&constants::storage::gov_policy_rule(&target, &selector))
+    }
+
+    /// Propose a v2 action and return its canonical id.
+    ///
+    /// The action id is the SHA-256 of `encode_governance_action_v2`, so it is
+    /// impossible to replay the id against a different network, target,
+    /// selector, argument set, proposer or expiry. The proposer's `nonce` must
+    /// equal its next stored nonce, which prevents id collisions between
+    /// otherwise identical proposals.
+    ///
+    /// # Errors
+    ///
+    /// - [`GovernanceError::MalformedAction`] / [`GovernanceError::UnsupportedActionVersion`].
+    /// - [`GovernanceError::NonceMismatch`] / [`GovernanceError::ActionAlreadyExists`].
+    /// - [`GovernanceError::UnauthorizedActor`] if the proposer is not a governance actor.
+    pub fn propose_governance_action_v2(
+        env: Env,
+        proposer: Address,
+        action: GovernanceActionV2,
+    ) -> Result<BytesN<32>, GovernanceError> {
+        proposer.require_auth();
+        governance_v2::validate_action(&env, &action)?;
+        if action.proposer != proposer {
+            return Err(GovernanceError::UnauthorizedActor);
+        }
+
+        let config = governance_v2::read_multisig_config(&env);
+        if !governance_v2::is_governance_actor(&env, &proposer, &config) {
+            return Err(GovernanceError::UnauthorizedActor);
+        }
+
+        let nonce_key = constants::storage::gov_action_nonce(&proposer);
+        let expected_nonce: u64 = env.storage().persistent().get(&nonce_key).unwrap_or(1u64);
+        if action.nonce != expected_nonce {
+            return Err(GovernanceError::NonceMismatch);
+        }
+
+        let now = env.ledger().timestamp();
+        if now >= action.expiry {
+            return Err(GovernanceError::ActionExpired);
+        }
+
+        let hash = governance_v2::hash_action(&env, &action);
+        if env
+            .storage()
+            .persistent()
+            .has(&constants::storage::gov_action_record(&hash))
+        {
+            return Err(GovernanceError::ActionAlreadyExists);
+        }
+
+        let execution_not_before = now
+            .checked_add(Self::get_timelock_delay(env.clone()))
+            .ok_or(GovernanceError::MalformedAction)?;
+        let record = ActionRecordV2 {
+            action,
+            action_hash: hash.clone(),
+            proposed_at: now,
+            execution_not_before,
+            state: ActionState::Pending,
+            approval_count: 0,
+            reason: None,
+            actor: None,
+        };
+        governance_v2::write_record(&env, &hash, &record);
+
+        env.storage()
+            .persistent()
+            .set(&nonce_key, &expected_nonce.saturating_add(1));
+        extend_key_ttl_to_full_window(&env, &nonce_key);
+
+        env.events().publish(
+            events::gov_action_topics(events::GOV_ACTION_PROPOSED_EVENT_NAME, &hash),
+            events::GovernanceActionProposedEvent {
+                action_hash: hash.clone(),
+                proposer,
+                target: record.action.target.clone(),
+                selector: record.action.selector.clone(),
+                network_id: record.action.network_id.clone(),
+                nonce: record.action.nonce,
+                expiry: record.action.expiry,
+                proposed_at: now,
+                execution_not_before,
+            },
+        );
+        Ok(hash)
+    }
+
+    /// Approve a pending action (current multisig admins only).
+    ///
+    /// The approval is snapshotted with the current config `version` and
+    /// `threshold`. A signer-set change invalidates prior approvals; an admin
+    /// whose approval went stale may approve again under the new version.
+    ///
+    /// # Errors
+    ///
+    /// - [`GovernanceError::UnauthorizedActor`] if not a current multisig admin.
+    /// - [`GovernanceError::ActionNotPending`] / [`GovernanceError::DuplicateApproval`].
+    pub fn approve_governance_action_v2(
+        env: Env,
+        approver: Address,
+        action_hash: BytesN<32>,
+    ) -> Result<(), GovernanceError> {
+        approver.require_auth();
+        let config = governance_v2::read_multisig_config(&env);
+        if !config.admins.iter().any(|admin| admin == approver) {
+            return Err(GovernanceError::UnauthorizedActor);
+        }
+
+        let mut record = governance_v2::read_record(&env, &action_hash)?;
+        if record.state != ActionState::Pending {
+            return Err(GovernanceError::ActionNotPending);
+        }
+
+        let approval_key = constants::storage::gov_multisig_approval(&action_hash, &approver);
+        let fresh = MultisigApprovalV2 {
+            approver: approver.clone(),
+            config_version: config.version,
+            threshold: config.threshold,
+        };
+        if let Some(existing) = env
+            .storage()
+            .persistent()
+            .get::<_, MultisigApprovalV2>(&approval_key)
+        {
+            if existing.config_version == config.version && existing.threshold == config.threshold {
+                return Err(GovernanceError::DuplicateApproval);
+            }
+            // Stale approval from an older signer set: overwrite it.
+        }
+        env.storage().persistent().set(&approval_key, &fresh);
+        extend_key_ttl_to_full_window(&env, &approval_key);
+
+        let count = governance_v2::count_valid_approvals(&env, &action_hash, &config);
+        record.approval_count = count;
+        if count >= config.threshold {
+            record.state = ActionState::Ready;
+        }
+        governance_v2::write_record(&env, &action_hash, &record);
+
+        env.events().publish(
+            events::gov_action_topics(events::GOV_ACTION_APPROVED_EVENT_NAME, &action_hash),
+            events::GovernanceActionApprovedEvent {
+                action_hash: action_hash.clone(),
+                approver,
+                approval_count: count,
+                threshold: config.threshold,
+                config_version: config.version,
+            },
+        );
+        Ok(())
+    }
+
+    /// Execute a ready action. Execution is restricted to governance actors,
+    /// re-checks the target/selector policy at execution time, and is one-shot.
+    ///
+    /// All failure paths are non-mutating: a denied or expired action stays in
+    /// its prior state so it can be retried after the policy is restored (or
+    /// explicitly terminalised via `mark_policy_denied_v2` / `expire_governance_action_v2`).
+    ///
+    /// # Errors
+    ///
+    /// - [`GovernanceError::ThresholdNotReached`] while approvals are pending.
+    /// - [`GovernanceError::TimelockNotElapsed`] before `execution_not_before`.
+    /// - [`GovernanceError::ActionExpired`] / [`GovernanceError::TargetDenied`] /
+    ///   [`GovernanceError::PolicyNotConfigured`] on stale or denied actions.
+    pub fn execute_governance_action_v2(
+        env: Env,
+        caller: Address,
+        action_hash: BytesN<32>,
+    ) -> Result<(), GovernanceError> {
+        caller.require_auth();
+        let config = governance_v2::read_multisig_config(&env);
+        if !governance_v2::is_governance_actor(&env, &caller, &config) {
+            return Err(GovernanceError::UnauthorizedActor);
+        }
+
+        let record = governance_v2::read_record(&env, &action_hash)?;
+        match record.state {
+            ActionState::Ready => {}
+            ActionState::Pending => return Err(GovernanceError::ThresholdNotReached),
+            _ => return Err(GovernanceError::ActionNotPending),
+        }
+
+        let now = env.ledger().timestamp();
+        if now >= record.action.expiry {
+            return Err(GovernanceError::ActionExpired);
+        }
+        if now < record.execution_not_before {
+            return Err(GovernanceError::TimelockNotElapsed);
+        }
+        governance_v2::check_policy(&env, &record.action.target, &record.action.selector)?;
+
+        let mut record = record;
+        record.state = ActionState::Executed;
+        record.actor = Some(caller.clone());
+        governance_v2::write_record(&env, &action_hash, &record);
+
+        env.events().publish(
+            events::gov_action_topics(events::GOV_ACTION_EXECUTED_EVENT_NAME, &action_hash),
+            events::GovernanceActionExecutedEvent {
+                action_hash: action_hash.clone(),
+                caller,
+                executed_at: now,
+            },
+        );
+        Ok(())
+    }
+
+    /// Cancel a pending/ready action with a machine-readable reason.
+    ///
+    /// The protocol admin may use any reason; the original proposer may cancel
+    /// with [`CancellationReason::Admin`] or [`CancellationReason::Superseded`].
+    /// Cancellation is terminal and cannot be undone; a fresh action (new
+    /// nonce) is required to resubmit.
+    pub fn cancel_governance_action_v2(
+        env: Env,
+        caller: Address,
+        action_hash: BytesN<32>,
+        reason: CancellationReason,
+    ) -> Result<(), GovernanceError> {
+        caller.require_auth();
+        let mut record = governance_v2::read_record(&env, &action_hash)?;
+        if record.state != ActionState::Pending && record.state != ActionState::Ready {
+            return Err(GovernanceError::ActionNotPending);
+        }
+
+        let is_admin = governance_v2::is_protocol_admin(&env, &caller);
+        let is_proposer = record.action.proposer == caller;
+        if !is_admin && !is_proposer {
+            return Err(GovernanceError::UnauthorizedActor);
+        }
+        if !is_admin
+            && reason != CancellationReason::Admin
+            && reason != CancellationReason::Superseded
+        {
+            return Err(GovernanceError::UnauthorizedActor);
+        }
+
+        record.state = ActionState::Cancelled;
+        record.reason = Some(reason as u32);
+        record.actor = Some(caller.clone());
+        governance_v2::write_record(&env, &action_hash, &record);
+
+        env.events().publish(
+            events::gov_action_topics(events::GOV_ACTION_CANCELLED_EVENT_NAME, &action_hash),
+            events::GovernanceActionCancelledEvent {
+                action_hash: action_hash.clone(),
+                cancelled_by: caller,
+                reason: reason as u32,
+                cancelled_at: env.ledger().timestamp(),
+            },
+        );
+        Ok(())
+    }
+
+    /// Terminalise an action whose expiry timestamp has passed. Permissionless.
+    ///
+    /// # Errors
+    ///
+    /// - [`GovernanceError::NotExpiredYet`] if the expiry has not passed.
+    /// - [`GovernanceError::ActionNotPending`] if already terminal.
+    pub fn expire_governance_action_v2(
+        env: Env,
+        action_hash: BytesN<32>,
+    ) -> Result<(), GovernanceError> {
+        let mut record = governance_v2::read_record(&env, &action_hash)?;
+        if record.state != ActionState::Pending && record.state != ActionState::Ready {
+            return Err(GovernanceError::ActionNotPending);
+        }
+        let now = env.ledger().timestamp();
+        if now <= record.action.expiry {
+            return Err(GovernanceError::NotExpiredYet);
+        }
+
+        record.state = ActionState::Expired;
+        record.reason = Some(CancellationReason::Expired as u32);
+        record.actor = None;
+        governance_v2::write_record(&env, &action_hash, &record);
+
+        env.events().publish(
+            events::gov_action_topics(events::GOV_ACTION_EXPIRED_EVENT_NAME, &action_hash),
+            events::GovernanceActionExpiredEvent {
+                action_hash: action_hash.clone(),
+                expired_at: now,
+            },
+        );
+        Ok(())
+    }
+
+    /// Record a policy denial as a terminal state with an event.
+    ///
+    /// Succeeds only when the `(target, selector)` rule is absent or revoked.
+    /// If the rule currently allows execution the function returns
+    /// [`GovernanceError::TargetDenied`] — use `execute_governance_action_v2`
+    /// instead.
+    pub fn mark_policy_denied_v2(env: Env, action_hash: BytesN<32>) -> Result<(), GovernanceError> {
+        let mut record = governance_v2::read_record(&env, &action_hash)?;
+        if record.state != ActionState::Pending && record.state != ActionState::Ready {
+            return Err(GovernanceError::ActionNotPending);
+        }
+        // Only mark as Denied when the policy does NOT allow execution.
+        // `check_policy` returns Ok when allowed, Err when denied/absent.
+        if governance_v2::check_policy(&env, &record.action.target, &record.action.selector).is_ok()
+        {
+            return Err(GovernanceError::TargetDenied);
+        }
+
+        record.state = ActionState::Denied;
+        record.reason = Some(CancellationReason::PolicyRevoked as u32);
+        governance_v2::write_record(&env, &action_hash, &record);
+
+        let now = env.ledger().timestamp();
+        env.events().publish(
+            events::gov_action_topics(events::GOV_ACTION_DENIED_EVENT_NAME, &action_hash),
+            events::GovernanceActionDeniedEvent {
+                action_hash: action_hash.clone(),
+                target: record.action.target.clone(),
+                selector: record.action.selector.clone(),
+                denied_at: now,
+            },
+        );
+        Ok(())
+    }
+
+    /// Read-only view of a v2 action record by canonical id.
+    pub fn get_governance_action_v2(env: Env, action_hash: BytesN<32>) -> Option<ActionRecordV2> {
+        env.storage()
+            .persistent()
+            .get(&constants::storage::gov_action_record(&action_hash))
+    }
+
+    /// Read-only view of the next nonce for a proposer.
+    pub fn get_governance_action_nonce_v2(env: Env, proposer: Address) -> u64 {
+        env.storage()
+            .persistent()
+            .get(&constants::storage::gov_action_nonce(&proposer))
+            .unwrap_or(1u64)
+    }
+
+    /// Read-only view of an approval snapshot for `(action, approver)`.
+    pub fn get_governance_approval_v2(
+        env: Env,
+        action_hash: BytesN<32>,
+        approver: Address,
+    ) -> Option<MultisigApprovalV2> {
+        env.storage()
+            .persistent()
+            .get(&constants::storage::gov_multisig_approval(
+                &action_hash,
+                &approver,
+            ))
+    }
+
+    /// Whether any policy rule has been applied yet.
+    pub fn is_governance_policy_enabled_v2(env: Env) -> bool {
+        env.storage()
+            .persistent()
+            .get(&constants::storage::GOV_POLICY_ENABLED)
+            .unwrap_or(false)
+    }
+
     /// Read-only view: returns how many distinct wallets have traded a
     /// creator's keys.
     ///
@@ -15262,7 +18210,7 @@ impl CreatorKeysContract {
     /// Read-only view: returns whether `wallet` has ever traded `key_id`.
     ///
     /// True from the wallet's first buy or sell onwards. Selling a position
-    /// down to zero does not reset it — the flag records that a trade happened,
+    /// down to zero does not reset it â€” the flag records that a trade happened,
     /// not that a balance is held.
     ///
     /// # Errors
@@ -15301,9 +18249,10 @@ impl CreatorKeysContract {
             .storage()
             .persistent()
             .has(&constants::storage::deprecated_key(&creator));
+        let weighted_rating = Self::get_weighted_reputation(env, creator.clone());
 
         Ok(ReputationView {
-            creator,
+            creator: creator.clone(),
             score,
             key_launches: breakdown.key_launches,
             milestones_reached: breakdown.milestones_reached,
@@ -15311,6 +18260,9 @@ impl CreatorKeysContract {
             governance_violations: breakdown.governance_violations,
             deprecated,
             breakdown,
+            rating_score: weighted_rating.score,
+            total_ratings: weighted_rating.total_ratings,
+            last_updated_ledger: weighted_rating.last_updated_ledger,
         })
     }
 
@@ -15426,7 +18378,7 @@ impl CreatorKeysContract {
     /// recipient's per-wallet holding cap, and dividend settlement for both
     /// sides. A holder-count-changed event is emitted on the same zero-boundary
     /// crossings as the direct transfer path. Supply and holder counts are
-    /// untouched by minting or burning — ownership simply moves.
+    /// untouched by minting or burning â€” ownership simply moves.
     ///
     /// The allowance is decremented in the same call that moves the keys, so a
     /// spender can never spend the same allowance twice.
@@ -15445,6 +18397,7 @@ impl CreatorKeysContract {
     /// - [`AllowanceError::InsufficientAllowance`] if the remaining allowance is
     ///   below `amount`.
     /// - [`AllowanceError::HoldingCapExceeded`] if `to` would exceed the cap.
+    /// - [`AllowanceError::CallbackInProgress`] if called during a receiver callback.
     pub fn transfer_from(
         env: Env,
         spender: Address,
@@ -15453,8 +18406,13 @@ impl CreatorKeysContract {
         key_id: Address,
         amount: u32,
     ) -> Result<(), AllowanceError> {
+        if key_receiver_callback_active(&env) {
+            return Err(AllowanceError::CallbackInProgress);
+        }
         spender.require_auth();
         assert_not_paused(&env).map_err(|_| AllowanceError::ProtocolPaused)?;
+        // A frozen key rejects delegated transfers too (#1174).
+        key_freeze::assert_key_not_frozen(&env, &key_id).map_err(|_| AllowanceError::KeyFrozen)?;
 
         if amount == 0 {
             return Err(AllowanceError::ZeroAmount);
@@ -15540,6 +18498,7 @@ impl CreatorKeysContract {
             .set(&to_balance_key, &new_to_balance);
         extend_key_ttl_to_full_window(&env, &from_balance_key);
         extend_key_ttl_to_full_window(&env, &to_balance_key);
+        append_holder_to_registry(&env, &key_id, &to);
         propagate_flash_loan_guard_ledger(&env, &key_id, &from, &to);
 
         // The two adjustments below are mutually exclusive: `amount > 0` and
@@ -15839,11 +18798,7 @@ impl CreatorKeysContract {
         let participation_bps = if circulating_supply == 0 {
             0
         } else {
-            common::checked_ratio_to_bps_floor_u128(
-                poll.total_weight as u128,
-                circulating_supply as u128,
-            )
-            .expect("participation bps overflow") as u32
+            ((poll.total_weight as u128 * 10_000) / circulating_supply as u128) as u32
         };
 
         let eligible = is_escalation_eligible(
@@ -16016,6 +18971,11 @@ impl CreatorKeysContract {
         lp_reward::get_lp_position(&env, lp_id)
     }
 
+    /// Returns pending rewards for a given LP position.
+    pub fn get_lp_rewards(env: Env, lp_id: u64) -> Result<i128, lp_reward::LpRewardError> {
+        lp_reward::get_lp_rewards(&env, lp_id)
+    }
+
     /// Accrues fee rewards to key pair pool proportional to trading volume.
     pub fn accrue_lp_trading_fee(
         env: Env,
@@ -16034,879 +18994,832 @@ impl CreatorKeysContract {
     pub fn get_lp_pool_rewards(env: Env, key_id: Address) -> i128 {
         lp_reward::get_pool_rewards(&env, key_id)
     }
-}
 
-// ============================================================================
-// STAKING & STAKE RECEIPT NFT (Feature 1)
-// ============================================================================
+    /// Sets the reward rate (in basis points) for `key_id`'s LP pool.
+    ///
+    /// Restricted to the creator that owns `key_id`. Rate changes only affect
+    /// future fee accruals â€” existing positions are not retroactively adjusted.
+    /// `new_rate_bps` must be between [`lp_reward::MIN_REWARD_RATE_BPS`] and
+    /// [`lp_reward::MAX_REWARD_RATE_BPS`] inclusive.
+    pub fn set_reward_rate(
+        env: Env,
+        key_id: Address,
+        caller: Address,
+        new_rate_bps: u32,
+    ) -> Result<(), lp_reward::LpRewardError> {
+        read_registered_creator_profile(&env, &key_id)
+            .map_err(|_| lp_reward::LpRewardError::Unauthorized)?;
+        lp_reward::set_reward_rate(&env, key_id, caller, new_rate_bps)
+    }
 
-pub fn stake_key(
-    env: Env,
-    creator: Address,
-    staker: Address,
-    amount: u32,
-    lock_ledgers: u32,
-) -> Result<u32, ContractError> {
-    staker.require_auth();
-    assert_not_paused(&env)?;
-    read_registered_creator_profile(&env, &creator)?;
-    if amount == 0 {
-        return Err(ContractError::NotPositiveAmount);
+    /// Returns the current reward rate and the timestamp at which it was last set for `key_id`.
+    pub fn get_reward_rate(env: Env, key_id: Address) -> lp_reward::RewardRate {
+        lp_reward::get_reward_rate(&env, key_id)
     }
-    if lock_ledgers == 0 {
-        return Err(ContractError::InvalidLockPeriod);
-    }
-    let bal_key = constants::storage::holder_balance_key(&creator, &staker);
-    let liquid: u32 = env.storage().persistent().get(&bal_key).unwrap_or(0);
-    if liquid < amount {
-        return Err(ContractError::InsufficientBalance);
-    }
-    settle_holder_dividends(&env, &creator, &staker, liquid)?;
-    let mut profile = read_registered_creator_profile(&env, &creator)?;
-    let new_l = liquid
-        .checked_sub(amount)
-        .ok_or(ContractError::InsufficientBalance)?;
-    if new_l == 0 {
-        profile.holder_count = profile
-            .holder_count
-            .checked_sub(1)
-            .ok_or(ContractError::SellUnderflow)?;
-    }
-    env.storage().persistent().set(&bal_key, &new_l);
-    env.storage()
-        .persistent()
-        .set(&constants::storage::creator(&creator), &profile);
-    let staked = read_staked_keys(&env, &creator, &staker);
-    write_staked_keys(
-        &env,
-        &creator,
-        &staker,
-        staked.checked_add(amount).ok_or(ContractError::Overflow)?,
-    );
-    let cur = env.ledger().sequence();
-    let unlock = cur
-        .checked_add(lock_ledgers)
-        .ok_or(ContractError::Overflow)?;
-    let sid = assign_stake_id(&env, &creator, &staker)?;
-    let pos = StakePosition {
-        stake_id: sid,
-        amount,
-        unlock_ledger: unlock,
-    };
-    write_position(&env, &creator, &staker, &pos);
-    let tid = assign_token_id(&env)?;
-    let rec = StakeNftRecord {
-        token_id: tid,
-        creator: creator.clone(),
-        stake_id: sid,
-        owner: staker.clone(),
-        amount,
-        unlock_ledger: unlock,
-    };
-    env.storage()
-        .persistent()
-        .set(&constants::storage::stake_nft(tid), &rec);
-    env.storage().persistent().set(
-        &constants::storage::stake_nft_id(&creator, sid, &staker),
-        &tid,
-    );
-    change_nft_holder_count(&env, &staker, 1)?;
-    change_nft_total_supply(&env, 1)?;
-    write_creator_supply(&env, &creator, profile.supply);
-    extend_stake_ttl(&env, &creator, &staker, sid, tid);
-    extend_creator_ttl(&env, &creator);
-    env.events().publish(
-        events::stake_nft_minted_topics(&creator, &staker),
-        events::StakeNftMintedEvent {
-            token_id: tid,
-            creator,
-            stake_id: sid,
-            owner: staker,
-            amount,
-            unlock_ledger: unlock,
-            ledger: cur,
-        },
-    );
-    Ok(sid)
-}
 
-pub fn unstake_key(
-    env: Env,
-    creator: Address,
-    holder: Address,
-    stake_id: u32,
-) -> Result<u32, ContractError> {
-    holder.require_auth();
-    assert_not_paused(&env)?;
-    let pos = read_position(&env, &creator, &holder, stake_id)
-        .ok_or(ContractError::StakePositionNotFound)?;
-    if env.ledger().sequence() < pos.unlock_ledger {
-        return Err(ContractError::StakeStillLocked);
+    /// Sets the trusted forwarder address that may submit buys on behalf of users.
+    ///
+    /// Only callable by the protocol admin. The forwarder is allowed to call
+    /// [`CreatorKeysContract::forward_buy`] to execute key purchases using
+    /// pre-signed ed25519 payloads from buyers.
+    pub fn set_trusted_forwarder(
+        env: Env,
+        admin: Address,
+        forwarder: Address,
+    ) -> Result<(), ContractError> {
+        assert_is_admin(&env, &admin)?;
+        let key = constants::storage::trusted_forwarder();
+        env.storage().persistent().set(&key, &forwarder);
+        extend_key_ttl_to_full_window(&env, &key);
+        Ok(())
     }
-    let balance_key = constants::storage::holder_balance_key(&creator, &holder);
-    let liquid: u32 = env.storage().persistent().get(&balance_key).unwrap_or(0);
-    settle_holder_dividends(&env, &creator, &holder, liquid)?;
-    let sup = read_registered_creator_profile(&env, &creator)?.supply;
-    burn_receipt(&env, &creator, &holder, &pos);
-    Ok(sup)
-}
 
-pub fn get_stake_position(
-    env: Env,
-    creator: Address,
-    owner: Address,
-    stake_id: u32,
-) -> Option<StakePosition> {
-    read_position(&env, &creator, &owner, stake_id)
-}
-pub fn get_stake_nft(env: Env, token_id: u64) -> Option<StakeNftRecord> {
-    read_nft(&env, token_id)
-}
-pub fn get_staked_keys(env: Env, creator: Address, owner: Address) -> u32 {
-    read_staked_keys(&env, &creator, &owner)
-}
-pub fn get_stake_nft_id(env: Env, creator: Address, stake_id: u32, owner: Address) -> Option<u64> {
-    read_nft_id(&env, &creator, stake_id, &owner)
-}
+    /// Read-only view: returns the current trusted forwarder address, if set.
+    pub fn get_trusted_forwarder(env: Env) -> Option<Address> {
+        let key = constants::storage::trusted_forwarder();
+        env.storage().persistent().get(&key)
+    }
 
-pub fn name(_env: Env) -> String {
-    String::from_str(&_env, STAKE_NFT_NAME)
-}
-pub fn symbol(_env: Env) -> String {
-    String::from_str(&_env, STAKE_NFT_SYMBOL)
-}
-pub fn decimals(_env: Env) -> u32 {
-    STAKE_NFT_DECIMALS
-}
-pub fn total_supply(env: Env) -> i128 {
-    read_nft_total_supply(&env)
-}
-pub fn balance(env: Env, owner: Address) -> i128 {
-    read_nft_balance(&env, &owner)
-}
-pub fn allowance(env: Env, owner: Address, spender: Address) -> i128 {
-    read_allowance(&env, &owner, &spender)
-}
+    /// Read-only view: returns the trusted-forwarder nonce for `wallet`, which
+    /// is the `nonce` its next [`Self::forward_buy`] must carry.
+    ///
+    /// Starts at `0` for wallets with no forwarded history and increases by one
+    /// after each successful `forward_buy`. Requires no authorization and never
+    /// panics: a missing entry reads as `0`. When the entry exists, its TTL is
+    /// extended to the full [`CREATOR_TTL_LEDGERS`] window; when it does not,
+    /// there is no entry to extend and nothing is written.
+    pub fn get_nonce(env: Env, wallet: Address) -> u64 {
+        read_forwarder_nonce(&env, &wallet)
+    }
 
-pub fn approve(
-    env: Env,
-    owner: Address,
-    spender: Address,
-    amount: i128,
-    exp: u32,
-) -> Result<i128, ContractError> {
-    owner.require_auth();
-    if amount < 0 {
-        return Err(ContractError::InvalidTokenAmount);
-    }
-    let eff = if exp <= env.ledger().sequence() {
-        0
-    } else {
-        amount
-    };
-    write_allowance(
-        &env,
-        &owner,
-        &spender,
-        &TokenAllowance {
-            amount: eff,
-            expiration_ledger: exp,
-        },
-    );
-    Ok(eff)
-}
-
-pub fn transfer(
-    env: Env,
-    from: Address,
-    to: Address,
-    token_id: u64,
-    amount: i128,
-    spender: Address,
-) -> Result<Vec<Address>, ContractError> {
-    assert_not_paused(&env)?;
-    if amount != 1 {
-        return Err(ContractError::InvalidTokenAmount);
-    }
-    let rec = read_nft(&env, token_id).ok_or(ContractError::StakeNftNotFound)?;
-    if rec.owner != from {
-        return Err(ContractError::StakeNftNotOwned);
-    }
-    if from == to {
-        return Err(ContractError::SelfStakeNftTransfer);
-    }
-    let used = consume_allowance(&env, &from, &spender, amount)?;
-    if !used && spender != from {
-        return Err(ContractError::SpenderNotAuthorized);
-    }
-    if used {
-        spender.require_auth();
-    }
-    let pos = read_position(&env, &rec.creator, &from, rec.stake_id)
-        .ok_or(ContractError::StakePositionNotFound)?;
-    let from_balance_key = constants::storage::holder_balance_key(&rec.creator, &from);
-    let from_balance: u32 = env
-        .storage()
-        .persistent()
-        .get(&from_balance_key)
-        .unwrap_or(0);
-    let to_balance_key = constants::storage::holder_balance_key(&rec.creator, &to);
-    let to_balance: u32 = env.storage().persistent().get(&to_balance_key).unwrap_or(0);
-    settle_holder_dividends(&env, &rec.creator, &from, from_balance)?;
-    settle_holder_dividends(&env, &rec.creator, &to, to_balance)?;
-    let fs = read_staked_keys(&env, &rec.creator, &from);
-    write_staked_keys(
-        &env,
-        &rec.creator,
-        &from,
-        fs.checked_sub(pos.amount)
-            .ok_or(ContractError::InsufficientBalance)?,
-    );
-    let ts = read_staked_keys(&env, &rec.creator, &to);
-    write_staked_keys(
-        &env,
-        &rec.creator,
-        &to,
-        ts.checked_add(pos.amount).ok_or(ContractError::Overflow)?,
-    );
-    env.storage()
-        .persistent()
-        .remove(&constants::storage::stake_position(
-            &rec.creator,
-            &from,
-            pos.stake_id,
-        ));
-    write_position(&env, &rec.creator, &to, &pos);
-    env.storage()
-        .persistent()
-        .remove(&constants::storage::stake_nft_id(
-            &rec.creator,
-            pos.stake_id,
-            &from,
-        ));
-    env.storage().persistent().set(
-        &constants::storage::stake_nft_id(&rec.creator, pos.stake_id, &to),
-        &token_id,
-    );
-    let creator_clone = rec.creator.clone();
-    let upd = StakeNftRecord {
-        token_id,
-        creator: creator_clone.clone(),
-        stake_id: rec.stake_id,
-        owner: to.clone(),
-        amount: rec.amount,
-        unlock_ledger: rec.unlock_ledger,
-    };
-    env.storage()
-        .persistent()
-        .set(&constants::storage::stake_nft(token_id), &upd);
-    change_nft_holder_count(&env, &from, -1)?;
-    change_nft_holder_count(&env, &to, 1)?;
-    extend_stake_ttl(&env, &creator_clone, &from, rec.stake_id, token_id);
-    extend_stake_ttl(&env, &creator_clone, &to, rec.stake_id, token_id);
-    extend_creator_ttl(&env, &rec.creator);
-    env.events().publish(
-        events::stake_nft_transferred_topics(&from, &to),
-        events::StakeNftTransferredEvent {
-            token_id,
-            creator: rec.creator,
-            stake_id: rec.stake_id,
-            from,
-            to,
-            amount,
-            ledger: env.ledger().sequence(),
-        },
-    );
-    Ok(Vec::new(&env))
-}
-
-pub fn burn(
-    env: Env,
-    from: Address,
-    token_id: u64,
-    amount: i128,
-    auth: Address,
-) -> Result<i128, ContractError> {
-    assert_not_paused(&env)?;
-    if amount != 1 {
-        return Err(ContractError::InvalidTokenAmount);
-    }
-    let rec = read_nft(&env, token_id).ok_or(ContractError::StakeNftNotFound)?;
-    if rec.owner != from {
-        return Err(ContractError::StakeNftNotOwned);
-    }
-    let used = consume_allowance(&env, &from, &auth, amount)?;
-    if !used && auth != from {
-        return Err(ContractError::SpenderNotAuthorized);
-    }
-    if used {
-        auth.require_auth();
-    }
-    if env.ledger().sequence() < rec.unlock_ledger {
-        return Err(ContractError::StakeStillLocked);
-    }
-    let from_balance_key = constants::storage::holder_balance_key(&rec.creator, &from);
-    let from_balance: u32 = env
-        .storage()
-        .persistent()
-        .get(&from_balance_key)
-        .unwrap_or(0);
-    settle_holder_dividends(&env, &rec.creator, &from, from_balance)?;
-    burn_receipt(
-        &env,
-        &rec.creator,
-        &from,
-        &StakePosition {
-            stake_id: rec.stake_id,
-            amount: rec.amount,
-            unlock_ledger: rec.unlock_ledger,
-        },
-    );
-    extend_creator_ttl(&env, &rec.creator);
-    Ok(read_nft_total_supply(&env))
-}
-
-pub fn burn_from(
-    env: Env,
-    from: Address,
-    token_id: u64,
-    amount: i128,
-    spender: Address,
-) -> Result<i128, ContractError> {
-    assert_not_paused(&env)?;
-    spender.require_auth();
-    if amount != 1 {
-        return Err(ContractError::InvalidTokenAmount);
-    }
-    let rec = read_nft(&env, token_id).ok_or(ContractError::StakeNftNotFound)?;
-    if rec.owner != from {
-        return Err(ContractError::StakeNftNotOwned);
-    }
-    let bk = constants::storage::stake_nft_burned(&spender, token_id);
-    if env.storage().persistent().has(&bk) {
-        return Err(ContractError::StakeNftNotFound);
-    }
-    let cur = read_allowance(&env, &from, &spender);
-    if cur < amount {
-        return Err(ContractError::InsufficientAllowance);
-    }
-    let ex = env
-        .storage()
-        .persistent()
-        .get::<DataKey, TokenAllowance>(&constants::storage::stake_nft_allowance(&from, &spender))
-        .map(|s| s.expiration_ledger)
-        .unwrap_or(0);
-    write_allowance(
-        &env,
-        &from,
-        &spender,
-        &TokenAllowance {
-            amount: cur - amount,
-            expiration_ledger: ex,
-        },
-    );
-    env.storage().persistent().set(
-        &constants::storage::stake_nft_burned(&spender, token_id),
-        &true,
-    );
-    if env.ledger().sequence() < rec.unlock_ledger {
-        return Err(ContractError::StakeStillLocked);
-    }
-    let from_balance_key = constants::storage::holder_balance_key(&rec.creator, &from);
-    let from_balance: u32 = env
-        .storage()
-        .persistent()
-        .get(&from_balance_key)
-        .unwrap_or(0);
-    settle_holder_dividends(&env, &rec.creator, &from, from_balance)?;
-    burn_receipt(
-        &env,
-        &rec.creator,
-        &from,
-        &StakePosition {
-            stake_id: rec.stake_id,
-            amount: rec.amount,
-            unlock_ledger: rec.unlock_ledger,
-        },
-    );
-    extend_creator_ttl(&env, &rec.creator);
-    Ok(read_nft_total_supply(&env))
-}
-
-// ============================================================================
-// VAULT REBALANCING (Feature 2)
-// ============================================================================
-
-pub fn set_target_weights(
-    env: Env,
-    admin: Address,
-    creator: Address,
-    weights: Vec<TargetWeight>,
-) -> Result<(), ContractError> {
-    admin.require_auth();
-    assert_is_admin_or_governance(&env, &admin)?;
-    validate_target_weights(&weights)?;
-    let prev = read_target_weights(&env, &creator);
-    env.storage().persistent().set(
-        &constants::storage::vault_target_weights(&creator),
-        &weights,
-    );
-    let mut a = Vec::new(&env);
-    let mut m = false;
-    for w in weights.iter() {
-        let mut c = 0;
-        for o in prev.iter() {
-            if o.key == w.key {
-                c = 0;
-                m = true;
-            }
+    /// Proposes creator-owned curve parameters that become active after 48 hours.
+    pub fn propose_curve_update(
+        env: Env,
+        key_id: Address,
+        creator: Address,
+        new_slope: i128,
+        new_intercept: i128,
+    ) -> Result<u32, ContractError> {
+        creator.require_auth();
+        assert_not_paused(&env)?;
+        if creator != key_id {
+            return Err(ContractError::Unauthorized);
         }
-        a.push_back(VaultAllocation {
-            key: w.key,
-            units: c,
-            value: 0,
-        });
-    }
-    if !m {
-        a = zero_allocations(&env, &weights);
-    }
-    write_allocations(&env, &creator, &a);
-    Ok(())
-}
-
-pub fn set_vault_key_price(
-    env: Env,
-    admin: Address,
-    creator: Address,
-    key: Address,
-    price: i128,
-) -> Result<(), ContractError> {
-    admin.require_auth();
-    assert_is_admin_or_governance(&env, &admin)?;
-    if price <= 0 {
-        return Err(ContractError::InvalidTargetWeights);
-    }
-    env.storage()
-        .persistent()
-        .set(&constants::storage::vault_key_price(&creator, &key), &price);
-    Ok(())
-}
-
-pub fn set_vault_tolerance_bps(
-    env: Env,
-    admin: Address,
-    creator: Address,
-    tol: u32,
-) -> Result<(), ContractError> {
-    admin.require_auth();
-    assert_is_admin_or_governance(&env, &admin)?;
-    if tol > fee::BPS_MAX {
-        return Err(ContractError::InvalidTargetWeights);
-    }
-    env.storage()
-        .persistent()
-        .set(&constants::storage::vault_tolerance_bps(&creator), &tol);
-    Ok(())
-}
-
-pub fn seed_vault_allocations(
-    env: Env,
-    admin: Address,
-    creator: Address,
-    allocs: Vec<VaultAllocation>,
-) -> Result<(), ContractError> {
-    admin.require_auth();
-    assert_is_admin_or_governance(&env, &admin)?;
-    let w = read_target_weights(&env, &creator);
-    if w.is_empty() || allocs.len() != w.len() {
-        return Err(ContractError::VaultWeightsNotSet);
-    }
-    let mut n = Vec::new(&env);
-    for (i, a) in allocs.iter().enumerate() {
-        let wt = w.get(i as u32).ok_or(ContractError::InvalidTargetWeights)?;
-        if a.key != wt.key {
-            return Err(ContractError::InvalidTargetWeights);
+        read_registered_creator_profile(&env, &key_id)?;
+        if new_slope < 0 || new_intercept <= 0 {
+            return Err(ContractError::NotPositiveAmount);
         }
-        if a.units < 0 {
-            return Err(ContractError::InvalidTargetWeights);
+        let pending_key = FeatureKey::PendingCurveUpdate(key_id.clone());
+        if env.storage().persistent().has(&pending_key) {
+            return Err(ContractError::AllocationLocked);
         }
-        let p =
-            read_key_price(&env, &creator, &wt.key).ok_or(ContractError::InvalidTargetWeights)?;
-        n.push_back(VaultAllocation {
-            key: a.key,
-            units: a.units,
-            value: a.units.checked_mul(p).ok_or(ContractError::Overflow)?,
-        });
-    }
-    write_allocations(&env, &creator, &n);
-    Ok(())
-}
-
-pub fn rebalance(
-    env: Env,
-    admin: Address,
-    creator: Address,
-    max_slip: u32,
-) -> Result<VaultRebalanceSummary, ContractError> {
-    admin.require_auth();
-    assert_is_admin_or_governance(&env, &admin)?;
-    let w = read_target_weights(&env, &creator);
-    if w.is_empty() {
-        return Err(ContractError::VaultWeightsNotSet);
-    }
-    let p = resolve_prices(&env, &creator, &w)?;
-    let u = resolve_units(&env, &w, &read_allocations(&env, &creator))?;
-    let priced = value_allocations(&env, &w, &u, &p)?;
-    let tot = total_value_of(&priced)?;
-    let tgt = compute_target_values(&env, &w, tot)?;
-    let mut tu = Vec::new(&env);
-    for i in 0..w.len() {
-        tu.push_back(
-            tgt.get(i)
-                .unwrap_or(0)
-                .checked_div(p.get(i).unwrap_or(1))
-                .ok_or(ContractError::Overflow)?,
-        );
-    }
-    let (tr, su) = match_sellers_to_buyers(&env, &w, &u, &p, &tu, max_slip)?;
-    let al = value_allocations(&env, &w, &su, &p)?;
-    let tv = total_value_of(&al)?;
-    write_allocations(&env, &creator, &al);
-    env.events().publish(
-        events::rebalance_executed_topics(&creator),
-        events::RebalanceExecutedEvent {
-            creator: creator.clone(),
-            trades: tr.clone(),
-            allocations: al.clone(),
-            total_value: tv,
-            max_slippage_bps: max_slip,
-            ledger: env.ledger().sequence(),
-        },
-    );
-    Ok(VaultRebalanceSummary {
-        creator,
-        trades: tr,
-        allocations: al,
-        total_value: tv,
-        max_slippage_bps: max_slip,
-    })
-}
-
-pub fn get_target_weights(env: Env, creator: Address) -> Vec<TargetWeight> {
-    read_target_weights(&env, &creator)
-}
-pub fn get_vault_allocations(env: Env, creator: Address) -> Vec<VaultAllocation> {
-    read_allocations(&env, &creator)
-}
-pub fn get_vault_total_value(env: Env, creator: Address) -> i128 {
-    let w = read_target_weights(&env, &creator);
-    if w.is_empty() {
-        return 0;
-    }
-    let Ok(p) = resolve_prices(&env, &creator, &w) else {
-        return 0;
-    };
-    let a = read_allocations(&env, &creator);
-    let mut t: i128 = 0;
-    for (i, al) in a.iter().enumerate() {
-        t = t
-            .checked_add(
-                al.units
-                    .checked_mul(p.get(i as u32).unwrap_or(0))
+        const DELAY_SECONDS: u64 = 48 * 60 * 60;
+        let eta = env
+            .ledger()
+            .timestamp()
+            .checked_add(DELAY_SECONDS)
+            .ok_or(ContractError::Overflow)?;
+        let proposal_id: u32 = env
+            .storage()
+            .persistent()
+            .get(&FeatureKey::NextCurveUpdateId)
+            .unwrap_or(1);
+        let (old_slope, old_intercept) = env
+            .storage()
+            .persistent()
+            .get::<_, CurveParameters>(&FeatureKey::CreatorCurveParameters(key_id.clone()))
+            .map(|p| (p.slope, p.intercept))
+            .unwrap_or((
+                resolve_curve_slope(&env, &key_id),
+                env.storage()
+                    .persistent()
+                    .get(&constants::storage::KEY_PRICE)
                     .unwrap_or(0),
-            )
-            .unwrap_or(0);
-    }
-    t
-}
-pub fn get_vault_key_price(env: Env, creator: Address, key: Address) -> Option<i128> {
-    read_key_price(&env, &creator, &key)
-}
-pub fn get_vault_tolerance_bps(env: Env, creator: Address) -> u32 {
-    read_tolerance_bps(&env, &creator)
-}
-pub fn get_vault_drift(env: Env, creator: Address) -> Vec<VaultDrift> {
-    let w = read_target_weights(&env, &creator);
-    if w.is_empty() {
-        return Vec::new(&env);
-    }
-    let Ok(p) = resolve_prices(&env, &creator, &w) else {
-        return Vec::new(&env);
-    };
-    let Ok(u) = resolve_units(&env, &w, &read_allocations(&env, &creator)) else {
-        return Vec::new(&env);
-    };
-    let Ok(a) = value_allocations(&env, &w, &u, &p) else {
-        return Vec::new(&env);
-    };
-    let tv = total_value_of(&a).unwrap_or(0);
-    let Ok(tgt) = compute_target_values(&env, &w, tv) else {
-        return Vec::new(&env);
-    };
-    let mut d = Vec::new(&env);
-    for (i, w) in w.iter().enumerate() {
-        let cv = a.get(i as u32).map(|x| x.value).unwrap_or(0);
-        let tv = tgt.get(i as u32).unwrap_or(0);
-        let diff = cv - tv;
-        let mag = if diff < 0 { -diff } else { diff };
-        let drift = if tv > 0 {
-            mag.checked_mul(i128::from(fee::BPS_MAX)).unwrap_or(0) / tv
-        } else {
-            0
+            ));
+        let proposal = CurveUpdateProposal {
+            proposal_id,
+            key_id: key_id.clone(),
+            creator: creator.clone(),
+            new_slope,
+            new_intercept,
+            old_slope,
+            old_intercept,
+            eta,
+            cancelled: false,
+            executed: false,
         };
-        d.push_back(VaultDrift {
-            key: w.key,
-            weight_bps: w.weight_bps,
-            target_value: tv,
-            current_value: cv,
-            drift_bps: drift,
-        });
-    }
-    d
-}
-pub fn is_vault_within_tolerance(env: Env, creator: Address) -> bool {
-    let t = i128::from(read_tolerance_bps(&env, &creator));
-    let d = get_vault_drift(env.clone(), creator.clone());
-    if d.is_empty() {
-        return false;
-    }
-    for x in d.iter() {
-        if x.drift_bps > t {
-            return false;
-        }
-    }
-    true
-}
-
-pub fn get_governance_address(env: Env) -> Option<Address> {
-    read_governance_address(&env)
-}
-pub fn set_governance_address(env: Env, admin: Address, gov: Address) -> Result<(), ContractError> {
-    admin.require_auth();
-    assert_is_admin_or_governance(&env, &admin)?;
-    validate_non_zero_address(&env, &gov)?;
-    env.storage()
-        .persistent()
-        .set(&constants::storage::GOVERNANCE_ADDRESS, &gov);
-    Ok(())
-}
-
-// ============================================================================
-// DYNAMIC FEE TIERS (Feature 3)
-// ============================================================================
-
-pub fn set_fee_tiers(env: Env, admin: Address, tiers: Vec<FeeTier>) -> Result<(), ContractError> {
-    admin.require_auth();
-    assert_is_admin_or_governance(&env, &admin)?;
-    if tiers.is_empty() {
         env.storage()
             .persistent()
-            .remove(&constants::storage::FEE_TIERS);
-        return Ok(());
+            .set(&FeatureKey::CurveUpdateProposal(proposal_id), &proposal);
+        env.storage().persistent().set(&pending_key, &proposal_id);
+        env.storage().persistent().set(
+            &FeatureKey::NextCurveUpdateId,
+            &proposal_id.checked_add(1).ok_or(ContractError::Overflow)?,
+        );
+        env.events().publish(
+            (
+                Symbol::new(&env, "CurveUpdateProposed"),
+                key_id,
+                proposal_id,
+            ),
+            (creator, new_slope, new_intercept, eta),
+        );
+        Ok(proposal_id)
     }
-    validate_fee_tiers(&tiers)?;
-    env.storage()
-        .persistent()
-        .set(&constants::storage::FEE_TIERS, &tiers);
-    Ok(())
-}
 
-pub fn get_current_fee(env: Env) -> u32 {
-    current_protocol_bps(&env)
-}
-pub fn get_dynamic_fee_view(env: Env) -> DynamicFeeView {
-    let s = read_protocol_fee_config(&env);
-    let p = current_protocol_bps(&env);
-    let t = read_fee_tiers(&env);
-    DynamicFeeView {
-        protocol_bps: p,
-        creator_bps: if s.is_some() { fee::BPS_MAX - p } else { 0 },
-        rolling_volume: rolling_volume(&env),
-        tier_index: active_tier_index(&t, rolling_volume(&env)),
-        is_configured: !t.is_empty(),
+    /// Applies a curve update after its 48-hour notice period.
+    pub fn execute_curve_update(env: Env, proposal_id: u32) -> Result<(), ContractError> {
+        let key = FeatureKey::CurveUpdateProposal(proposal_id);
+        let mut proposal: CurveUpdateProposal = env
+            .storage()
+            .persistent()
+            .get(&key)
+            .ok_or(ContractError::NotRegistered)?;
+        if proposal.cancelled || proposal.executed {
+            return Err(ContractError::ActionNotPending);
+        }
+        if env.ledger().timestamp() < proposal.eta {
+            return Err(ContractError::TimelockNotElapsed);
+        }
+        let pending_key = FeatureKey::PendingCurveUpdate(proposal.key_id.clone());
+        if env.storage().persistent().get::<_, u32>(&pending_key) != Some(proposal_id) {
+            return Err(ContractError::ActionNotPending);
+        }
+        let params = CurveParameters {
+            slope: proposal.new_slope,
+            intercept: proposal.new_intercept,
+        };
+        env.storage().persistent().set(
+            &FeatureKey::CreatorCurveParameters(proposal.key_id.clone()),
+            &params,
+        );
+        env.storage().persistent().remove(&pending_key);
+        proposal.executed = true;
+        env.storage().persistent().set(&key, &proposal);
+        env.events().publish(
+            (
+                Symbol::new(&env, "CurveUpdateExecuted"),
+                proposal.key_id,
+                proposal_id,
+            ),
+            (
+                proposal.old_slope,
+                proposal.old_intercept,
+                proposal.new_slope,
+                proposal.new_intercept,
+            ),
+        );
+        Ok(())
     }
-}
-pub fn get_fee_tiers(env: Env) -> Vec<FeeTier> {
-    read_fee_tiers(&env)
-}
-pub fn get_rolling_volume(env: Env) -> i128 {
-    rolling_volume(&env)
-}
-pub fn get_volume_buckets(env: Env) -> Vec<VolumeBucket> {
-    read_volume_buckets(&env)
-}
 
-// ============================================================================
-// BONDING CURVE RESET (Feature 4)
-// ============================================================================
+    /// Cancels a pending curve update. Only the key creator may cancel it.
+    pub fn cancel_curve_update(
+        env: Env,
+        proposal_id: u32,
+        creator: Address,
+    ) -> Result<(), ContractError> {
+        creator.require_auth();
+        let key = FeatureKey::CurveUpdateProposal(proposal_id);
+        let mut proposal: CurveUpdateProposal = env
+            .storage()
+            .persistent()
+            .get(&key)
+            .ok_or(ContractError::NotRegistered)?;
+        if proposal.creator != creator {
+            return Err(ContractError::Unauthorized);
+        }
+        if proposal.cancelled || proposal.executed {
+            return Err(ContractError::ActionNotPending);
+        }
+        proposal.cancelled = true;
+        env.storage().persistent().set(&key, &proposal);
+        env.storage()
+            .persistent()
+            .remove(&FeatureKey::PendingCurveUpdate(proposal.key_id));
+        Ok(())
+    }
 
-pub fn reset_curve(
-    env: Env,
-    admin: Address,
-    creator: Address,
-    reset: u32,
-    curve: CurveConfig,
-) -> Result<u32, ContractError> {
-    admin.require_auth();
-    creator.require_auth();
-    assert_is_admin(&env, &admin)?;
-    assert_not_paused(&env)?;
-    if curve.slope < 0 {
-        return Err(ContractError::NotPositiveAmount);
+    /// Executes a key purchase on behalf of a buyer, callable only by the
+    /// trusted forwarder.
+    ///
+    /// The buyer authorizes the purchase off-chain by signing a message with
+    /// their ed25519 key; the forwarder submits it and pays the transaction
+    /// fee. The signature is the buyer's authorization: `buyer.require_auth()`
+    /// is not called, so no Soroban auth entry from the buyer is needed.
+    ///
+    /// # Order of checks
+    ///
+    /// 1. The caller must be the trusted forwarder (`require_auth`).
+    /// 2. `public_key` must be the key of the `buyer` account, otherwise
+    ///    [`ContractError::InvalidSignature`]. `buyer` must therefore be an
+    ///    account (`G...`) address. The signed message is then rebuilt from
+    ///    the call arguments and the signature is verified; a mismatch traps
+    ///    with a host crypto error.
+    /// 3. `nonce` must equal [`Self::get_nonce`] for `buyer`, otherwise
+    ///    [`ContractError::NonceAlreadyUsed`] (both replayed and future nonces).
+    /// 4. The buyer's nonce is incremented and its TTL extended.
+    /// 5. The purchase executes. If it fails, the whole invocation reverts,
+    ///    including the nonce increment, so the nonce can be reused.
+    ///
+    /// # Signed message
+    ///
+    /// The buyer signs (raw ed25519, no pre-hashing) the XDR encoding of the
+    /// `ScVal` vector `[contract_address, creator, buyer, quantity, nonce]`:
+    ///
+    /// ```text
+    /// 00 00 00 10            ScValType::Vec
+    /// 00 00 00 01            vector present
+    /// 00 00 00 05            5 elements
+    /// <ScVal::Address>       this contract's address
+    /// <ScVal::Address>       creator
+    /// <ScVal::Address>       buyer
+    /// 00 00 00 03  <4 bytes> ScVal::U32 quantity, big-endian
+    /// 00 00 00 05  <8 bytes> ScVal::U64 nonce, big-endian
+    /// ```
+    ///
+    /// Each `ScVal::Address` is `00 00 00 12` followed by either
+    /// `00 00 00 00  00 00 00 00  <32-byte ed25519 key>` for an account (`G...`)
+    /// or `00 00 00 01  <32-byte contract hash>` for a contract (`C...`).
+    /// With `@stellar/stellar-sdk` this is
+    /// `xdr.ScVal.scvVec([contract, creator, buyer].map(a => new Address(a).toScVal())
+    /// .concat([xdr.ScVal.scvU32(quantity), xdr.ScVal.scvU64(new xdr.Uint64(nonce))])).toXDR()`.
+    pub fn forward_buy(
+        env: Env,
+        creator: Address,
+        buyer: Address,
+        public_key: BytesN<32>,
+        quantity: u32,
+        nonce: u64,
+        signature: BytesN<64>,
+    ) -> Result<(), ContractError> {
+        // Only the trusted forwarder may call this function.
+        let forwarder_key = constants::storage::trusted_forwarder();
+        let forwarder: Address = env
+            .storage()
+            .persistent()
+            .get(&forwarder_key)
+            .ok_or(ContractError::Unauthorized)?;
+        forwarder.require_auth();
+
+        // Only the buyer's own key can authorize a purchase for the buyer;
+        // otherwise anyone could sign with their own key and act as any buyer.
+        if buyer.clone().to_xdr(&env) != account_address_xdr(&env, &public_key) {
+            return Err(ContractError::InvalidSignature);
+        }
+
+        // The signature binds the buyer's consent to this deployment, creator,
+        // buyer, quantity and nonce.
+        let msg = forward_buy_message(&env, &creator, &buyer, quantity, nonce);
+        env.crypto().ed25519_verify(&public_key, &msg, &signature);
+
+        // Replay protection: only the wallet's current nonce is accepted, and it
+        // is consumed before any other state changes (checks-effects-interactions).
+        if nonce != read_forwarder_nonce(&env, &buyer) {
+            return Err(ContractError::NonceAlreadyUsed);
+        }
+        increment_forwarder_nonce(&env, &buyer)?;
+
+        // Resolve the per-key price from the bonding curve and compute
+        // total payment for the requested quantity.
+        let per_key_price =
+            resolve_buy_quote_price(&env, &creator)?.ok_or(ContractError::KeyPriceNotSet)?;
+        let payment = per_key_price
+            .checked_mul(i128::from(quantity))
+            .ok_or(ContractError::Overflow)?;
+        let _price = Self::execute_buy(
+            env.clone(),
+            creator.clone(),
+            buyer.clone(),
+            payment,
+            None,
+            None,
+            None,
+        )?;
+
+        // Emit a forwarded-buy event for downstream indexers.
+        env.events().publish(
+            (
+                events::FORWARDED_BUY_EVENT_NAME,
+                forwarder.clone(),
+                buyer.clone(),
+            ),
+            events::ForwardedBuyEvent {
+                forwarder,
+                buyer,
+                creator_id: creator,
+                quantity,
+                ledger: env.ledger().sequence(),
+            },
+        );
+
+        Ok(())
     }
-    let p = read_registered_creator_profile(&env, &creator)?;
-    if p.supply != 0 {
-        return Err(ContractError::InsufficientSupply);
+
+    // -----------------------------------------------------------------------
+    // Feature: redeemable event pass keys (issue #1257)
+    // -----------------------------------------------------------------------
+
+    /// Creates a redeemable event pass for `key_id`.
+    ///
+    /// The caller must be the key's creator and authorise the call. The event
+    /// accepts redemptions between `start_ledger` and `end_ledger` (inclusive)
+    /// and at most `max_redemptions` total redemptions. A holder may redeem
+    /// at most once per event. When `lock_on_redeem` is set, the holder's
+    /// redeemed keys are locked until `end_ledger`.
+    ///
+    /// # Errors
+    /// - [`EventError::Unauthorized`] if `creator` does not own `key_id`.
+    /// - [`EventError::EventClosed`] if an event with `event_id` already exists.
+    pub fn create_event(env: Env, params: EventParams) -> Result<(), EventError> {
+        let creator = params.creator.clone();
+        let key_id = params.key_id.clone();
+        creator.require_auth();
+
+        // Only the key's creator may create events for it.
+        let creator_profile: Option<CreatorProfile> = env
+            .storage()
+            .persistent()
+            .get(&constants::storage::creator(&key_id));
+        let Some(profile) = creator_profile else {
+            return Err(EventError::Unauthorized);
+        };
+        if profile.creator != creator {
+            return Err(EventError::Unauthorized);
+        }
+
+        let config_key = constants::storage::event_config(&key_id, &params.event_id);
+        if env.storage().persistent().has(&config_key) {
+            return Err(EventError::EventClosed);
+        }
+
+        let current_ledger = env.ledger().sequence();
+        let config = EventConfig {
+            creator: creator.clone(),
+            key_id: key_id.clone(),
+            event_id: params.event_id,
+            min_balance: params.min_balance,
+            max_redemptions: params.max_redemptions,
+            start_ledger: params.start_ledger,
+            end_ledger: params.end_ledger,
+            lock_on_redeem: params.lock_on_redeem,
+            closed: false,
+            created_at_ledger: current_ledger,
+        };
+        env.storage().persistent().set(&config_key, &config);
+        env.storage().persistent().set(
+            &constants::storage::event_redeemed_count(&key_id, &params.event_id),
+            &0u32,
+        );
+
+        env.events().publish(
+            events::event_created_topics(&creator, &key_id, params.event_id),
+            events::EventCreatedEvent {
+                creator: creator.clone(),
+                key_id: key_id.clone(),
+                event_id: params.event_id,
+                min_balance: params.min_balance,
+                max_redemptions: params.max_redemptions,
+                start_ledger: params.start_ledger,
+                end_ledger: params.end_ledger,
+                lock_on_redeem: params.lock_on_redeem,
+                ledger: current_ledger,
+            },
+        );
+
+        Ok(())
     }
-    if reset > p.supply {
-        return Err(ContractError::NotPositiveAmount);
+
+    pub fn set_fee_tiers(
+        env: Env,
+        admin: Address,
+        tiers: Vec<FeeTier>,
+    ) -> Result<(), ContractError> {
+        set_fee_tiers(env, admin, tiers)
     }
-    let old = p.supply;
-    env.storage()
-        .persistent()
-        .set(&constants::storage::curve_preset(&creator), &curve.preset);
-    env.storage().persistent().set(
-        &constants::storage::creator_curve_slope(&creator),
-        &curve.slope,
-    );
-    write_creator_supply(&env, &creator, reset);
-    let c = read_reset_count(&env, &creator)
-        .checked_add(1)
-        .ok_or(ContractError::Overflow)?;
-    env.storage()
-        .persistent()
-        .set(&constants::storage::curve_reset_count(&creator), &c);
-    extend_creator_ttl(&env, &creator);
-    env.events().publish(
-        events::curve_reset_topics(&creator),
-        events::CurveResetEvent {
-            creator,
-            old_supply: old,
-            new_supply: reset,
-            preset: curve.preset,
-            slope: curve.slope,
-            reset_count: c,
-            ledger: env.ledger().sequence(),
-        },
-    );
-    Ok(reset)
-}
-pub fn get_curve_reset_count(env: Env, creator: Address) -> u32 {
-    read_reset_count(&env, &creator)
-}
-pub fn get_creator_curve_slope(env: Env, creator: Address) -> Option<i128> {
-    read_creator_slope(&env, &creator)
+
+    pub fn get_current_fee(env: Env) -> u32 {
+        get_current_fee(env)
+    }
+
+    pub fn apply_trade_volume(env: Env, vol: i128) -> Result<u32, ContractError> {
+        apply_trade_volume(&env, vol)
+    }
+
+    pub fn get_dynamic_fee_view(env: Env) -> DynamicFeeView {
+        get_dynamic_fee_view(env)
+    }
+
+    // --- Multi-asset payment support (Issue #1259) ---
+    pub fn allowlist_token(env: Env, admin: Address, token: Address) -> Result<(), ContractError> {
+        multi_asset_payment::allowlist_token(&env, &admin, &token)
+    }
+
+    pub fn remove_allowlisted_token(
+        env: Env,
+        admin: Address,
+        token: Address,
+    ) -> Result<(), ContractError> {
+        multi_asset_payment::remove_allowlisted_token(&env, &admin, &token)
+    }
+
+    pub fn is_token_allowlisted(env: Env, token: Address) -> bool {
+        multi_asset_payment::is_token_allowlisted(&env, &token)
+    }
+
+    pub fn add_payment_asset(
+        env: Env,
+        admin: Address,
+        token: Address,
+        decimals: u32,
+        rate_oracle: Address,
+    ) -> Result<(), ContractError> {
+        multi_asset_payment::add_payment_asset(&env, &admin, &token, decimals, &rate_oracle)
+    }
+
+    pub fn remove_payment_asset(
+        env: Env,
+        admin: Address,
+        token: Address,
+    ) -> Result<(), ContractError> {
+        multi_asset_payment::remove_payment_asset(&env, &admin, &token)
+    }
+
+    pub fn to_internal(_env: Env, amount: i128, decimals: u32) -> Result<i128, ContractError> {
+        multi_asset_payment::to_internal(amount, decimals)
+    }
+
+    pub fn from_internal(_env: Env, amount: i128, decimals: u32) -> Result<i128, ContractError> {
+        multi_asset_payment::from_internal(amount, decimals)
+    }
+
+    pub fn buy_with(
+        env: Env,
+        buyer: Address,
+        key_id: Address,
+        amount: u32,
+        token: Address,
+        max_pay: i128,
+    ) -> Result<u32, ContractError> {
+        multi_asset_payment::buy_with(&env, &buyer, &key_id, amount, &token, max_pay)
+    }
+
+    pub fn sell_with(
+        env: Env,
+        seller: Address,
+        key_id: Address,
+        amount: u32,
+        token: Address,
+        min_receive: i128,
+    ) -> Result<u32, ContractError> {
+        multi_asset_payment::sell_with(&env, &seller, &key_id, amount, &token, min_receive)
+    }
+
+    pub fn payment_assets(env: Env) -> Vec<multi_asset_payment::PaymentAssetInfo> {
+        multi_asset_payment::payment_assets(&env)
+    }
+
+    pub fn set_payment_asset_rate(
+        env: Env,
+        oracle: Address,
+        token: Address,
+        rate: i128,
+    ) -> Result<(), ContractError> {
+        multi_asset_payment::set_asset_rate(&env, &oracle, &token, rate)
+    }
+
+    pub fn set_payment_asset_staleness(
+        env: Env,
+        admin: Address,
+        token: Address,
+        threshold_secs: u64,
+    ) -> Result<(), ContractError> {
+        multi_asset_payment::set_asset_staleness(&env, &admin, &token, threshold_secs)
+    }
+
+        let participation_bps = if circulating_supply == 0 {
+            0
+        } else {
+            common::checked_ratio_to_bps_floor_u128(
+                poll.total_weight as u128,
+                circulating_supply as u128,
+            )
+            .expect("participation bps overflow") as u32
+        };
+
+    pub fn redeem_payment_asset(
+        env: Env,
+        admin: Address,
+        token: Address,
+        amount: i128,
+    ) -> Result<i128, ContractError> {
+        multi_asset_payment::redeem_payment_asset(&env, &admin, &token, amount)
+    }
+
+    pub fn get_payment_asset_reserve(env: Env, token: Address) -> i128 {
+        multi_asset_payment::get_asset_reserve(&env, &token)
+    }
+
+    pub fn get_payment_base_reserve(env: Env) -> i128 {
+        multi_asset_payment::get_base_reserve(&env)
+    }
+
+    /// Redeems an event pass for `holder`.
+    ///
+    /// Checks that the holder's available balance is at least `min_balance`,
+    /// the current ledger is within the event window, capacity remains, and
+    /// the holder has not already redeemed. Records the redemption and emits
+    /// [`events::RedeemedEvent`]. When `lock_on_redeem` is set, the holder's redeemed
+    /// keys are locked until `end_ledger`.
+    ///
+    /// # Errors
+    /// - [`EventError::EventNotFound`] if the event does not exist.
+    /// - [`EventError::EventClosed`] if the event was closed early.
+    /// - [`EventError::EventNotActive`] if outside the redemption window.
+    /// - [`EventError::InsufficientBalance`] if the holder's balance is below
+    ///   `min_balance`.
+    /// - [`EventError::CapacityExceeded`] if the event is at capacity.
+    /// - [`EventError::AlreadyRedeemed`] if the holder already redeemed.
+    pub fn redeem_event(
+        env: Env,
+        holder: Address,
+        key_id: Address,
+        event_id: u32,
+    ) -> Result<(), EventError> {
+        let config_key = constants::storage::event_config(&key_id, &event_id);
+        let config: EventConfig = env
+            .storage()
+            .persistent()
+            .get(&config_key)
+            .ok_or(EventError::EventNotFound)?;
+
+        if config.closed {
+            return Err(EventError::EventClosed);
+        }
+
+        let current_ledger = env.ledger().sequence();
+        if current_ledger < config.start_ledger || current_ledger > config.end_ledger {
+            return Err(EventError::EventNotActive);
+        }
+
+        let balance = available_holder_balance(&env, &key_id, &holder);
+        if balance < config.min_balance {
+            return Err(EventError::InsufficientBalance);
+        }
+
+        let redeemed_key = constants::storage::event_redemption(&key_id, &event_id, &holder);
+        if env.storage().persistent().has(&redeemed_key) {
+            return Err(EventError::AlreadyRedeemed);
+        }
+
+        let count_key = constants::storage::event_redeemed_count(&key_id, &event_id);
+        let count: u32 = env.storage().persistent().get(&count_key).unwrap_or(0);
+        if count >= config.max_redemptions {
+            return Err(EventError::CapacityExceeded);
+        }
+
+        env.storage().persistent().set(&redeemed_key, &true);
+        let new_count = count.checked_add(1).ok_or(EventError::Overflow)?;
+        env.storage().persistent().set(&count_key, &new_count);
+
+        if config.lock_on_redeem {
+            let lock_key = constants::storage::event_lock_until(&key_id, &holder);
+            env.storage()
+                .persistent()
+                .set(&lock_key, &config.end_ledger);
+        }
+
+        env.events().publish(
+            events::redeemed_topics(&key_id, event_id, &holder),
+            events::RedeemedEvent {
+                key_id: key_id.clone(),
+                event_id,
+                holder: holder.clone(),
+                ledger: current_ledger,
+            },
+        );
+
+        Ok(())
+    }
+
+    /// Returns whether `holder` has already redeemed `event_id` for `key_id`.
+    pub fn redemption_of(env: Env, key_id: Address, event_id: u32, holder: Address) -> bool {
+        let key = constants::storage::event_redemption(&key_id, &event_id, &holder);
+        env.storage().persistent().has(&key)
+    }
+
+    /// Returns the number of redemptions recorded for `event_id` on `key_id`.
+    pub fn redeemed_count(env: Env, key_id: Address, event_id: u32) -> u32 {
+        let key = constants::storage::event_redeemed_count(&key_id, &event_id);
+        env.storage().persistent().get(&key).unwrap_or(0)
+    }
+
+    /// Closes an event early, stopping further redemptions.
+    ///
+    /// Only the key's creator may close the event. Emits [`EventClosedEvent`].
+    ///
+    /// # Errors
+    /// - [`EventError::EventNotFound`] if the event does not exist.
+    /// - [`EventError::EventClosed`] if the event is already closed.
+    /// - [`EventError::Unauthorized`] if `creator` does not own `key_id`.
+    pub fn close_event(
+        env: Env,
+        creator: Address,
+        key_id: Address,
+        event_id: u32,
+    ) -> Result<(), EventError> {
+        creator.require_auth();
+
+        let config_key = constants::storage::event_config(&key_id, &event_id);
+        let mut config: EventConfig = env
+            .storage()
+            .persistent()
+            .get(&config_key)
+            .ok_or(EventError::EventNotFound)?;
+
+        if config.closed {
+            return Err(EventError::EventClosed);
+        }
+        if config.creator != creator {
+            return Err(EventError::Unauthorized);
+        }
+
+        config.closed = true;
+        env.storage().persistent().set(&config_key, &config);
+
+        env.events().publish(
+            events::event_closed_topics(&creator, &key_id, event_id),
+            events::EventClosedEvent {
+                creator: creator.clone(),
+                key_id: key_id.clone(),
+                event_id,
+                ledger: env.ledger().sequence(),
+            },
+        );
+
+        Ok(())
+    }
+
+    // ── Vested Merkle airdrops (#1291) ────────────────────────────────
+
+    /// Creates a non-revocable vested airdrop. Use
+    /// [`Self::create_revocable_vested_airdrop`] to enable revocation.
+    pub fn create_vested_airdrop(
+        env: Env,
+        creator: Address,
+        key_id: Address,
+        root: BytesN<32>,
+        total: u32,
+        cliff_ledgers: u32,
+        vest_ledgers: u32,
+    ) -> Result<u32, ContractError> {
+        vested_airdrop::create_vested_airdrop(
+            &env,
+            &creator,
+            &key_id,
+            root,
+            total,
+            cliff_ledgers,
+            vest_ledgers,
+        )
+    }
+
+    /// Creates a vested airdrop with an explicit revocability flag.
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_revocable_vested_airdrop(
+        env: Env,
+        creator: Address,
+        key_id: Address,
+        root: BytesN<32>,
+        total: u32,
+        cliff_ledgers: u32,
+        vest_ledgers: u32,
+        revocable: bool,
+    ) -> Result<u32, ContractError> {
+        vested_airdrop::create_vested_airdrop_with_revocability(
+            &env,
+            &creator,
+            &key_id,
+            root,
+            total,
+            cliff_ledgers,
+            vest_ledgers,
+            revocable,
+        )
+    }
+
+    /// Claims a Merkle leaf into a locked vesting position.
+    ///
+    /// The legacy scheduled-vesting claim remains available as
+    /// [`Self::claim_scheduled_vesting`].
+    pub fn claim_vested(
+        env: Env,
+        claimer: Address,
+        airdrop_id: u32,
+        amount: u32,
+        proof: Vec<BytesN<32>>,
+    ) -> Result<u32, ContractError> {
+        vested_airdrop::claim_vested(&env, &claimer, airdrop_id, amount, &proof)
+    }
+
+    /// Releases the vested portion of `position_id` for sale and transfer.
+    pub fn release(env: Env, holder: Address, position_id: u32) -> Result<u32, ContractError> {
+        vested_airdrop::release(&env, &holder, position_id)
+    }
+
+    /// Read-only view of the currently vested amount of a position.
+    pub fn vested_amount(env: Env, position_id: u32) -> u32 {
+        vested_airdrop::vested_amount(&env, position_id)
+    }
+
+    /// Revokes only unvested keys, if the creator enabled revocability.
+    pub fn revoke_unvested(
+        env: Env,
+        creator: Address,
+        position_id: u32,
+    ) -> Result<u32, ContractError> {
+        vested_airdrop::revoke_unvested(&env, &creator, position_id)
+    }
+
+    pub fn get_vested_position(
+        env: Env,
+        position_id: u32,
+    ) -> Option<vested_airdrop::VestedPosition> {
+        vested_airdrop::get_position(&env, position_id)
+    }
+
+    pub fn get_vested_airdrop(env: Env, airdrop_id: u32) -> Option<vested_airdrop::VestedAirdrop> {
+        vested_airdrop::get_airdrop(&env, airdrop_id)
+    }
+
+    pub fn get_locked_key_balance(env: Env, key_id: Address, holder: Address) -> u32 {
+        vested_airdrop::locked_balance(&env, &key_id, &holder)
+    }
 }
 
 // ============================================================================
 // STAKING & STAKE RECEIPT NFT (Feature 1)
 // ============================================================================
 
-/// A minted stake receipt NFT record.
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct StakeNftRecord {
-    pub token_id: u64,
-    pub creator: Address,
-    pub stake_id: u32,
-    pub owner: Address,
-    pub amount: u32,
-    pub unlock_ledger: u32,
-}
 
-/// A token-level allowance created by the SEP-41 `approve` entrypoint.
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct TokenAllowance {
-    pub amount: i128,
-    pub expiration_ledger: u32,
-}
+
+
+
+
+
+
 
 // ============================================================================
 // VAULT REBALANCING (Feature 2)
 // ============================================================================
 
-/// One key's target share of vault value.
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct TargetWeight {
-    pub key: Address,
-    pub weight_bps: u32,
-}
 
-/// One key's current holding in the vault.
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct VaultAllocation {
-    pub key: Address,
-    pub units: i128,
-    pub value: i128,
-}
 
-/// Per-key divergence between current and target value.
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct VaultDrift {
-    pub key: Address,
-    pub weight_bps: u32,
-    pub target_value: i128,
-    pub current_value: i128,
-    pub drift_bps: i128,
-}
 
-/// Result of a successful rebalance call.
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct VaultRebalanceSummary {
-    pub creator: Address,
-    pub trades: Vec<events::RebalanceTrade>,
-    pub allocations: Vec<VaultAllocation>,
-    pub total_value: i128,
-    pub max_slippage_bps: u32,
-}
+
+
+
 
 // ============================================================================
 // DYNAMIC FEE TIERS (Feature 3)
 // ============================================================================
 
-/// One dynamic fee tier.
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct FeeTier {
-    pub volume_threshold: i128,
-    pub protocol_bps: u32,
-}
 
-/// One slice of the rolling volume window.
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct VolumeBucket {
-    pub bucket_start: u32,
-    pub volume: i128,
-}
 
-/// Non-optional view of the active dynamic fee.
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct DynamicFeeView {
-    pub protocol_bps: u32,
-    pub creator_bps: u32,
-    pub rolling_volume: i128,
-    pub tier_index: u32,
-    pub is_configured: bool,
-}
+
+
+
+
 
 // ============================================================================
 // BONDING CURVE RESET (Feature 4)
 // ============================================================================
 
-/// Curve parameters applied from a reset point onwards.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct CurveConfig {
-    pub preset: CurvePreset,
-    pub slope: i128,
-}
+
+// ============================================================================
+// STAKING & STAKE RECEIPT NFT (Feature 1)
+// ============================================================================
+
+
+
+// ============================================================================
+// VAULT REBALANCING (Feature 2)
+// ============================================================================
+
+
+
+
+
+// ============================================================================
+// DYNAMIC FEE TIERS (Feature 3)
+// ============================================================================
+
+
+
+
+// ============================================================================
+// BONDING CURVE RESET (Feature 4)
+// ============================================================================
+
 
 // ============================================================================
 // HELPER FUNCTIONS FOR NEW FEATURES
@@ -16914,691 +19827,75 @@ pub struct CurveConfig {
 
 // --- Staking helpers ---
 
-fn read_position(
-    env: &Env,
-    creator: &Address,
-    owner: &Address,
-    stake_id: u32,
-) -> Option<StakePosition> {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::stake_position(
-            creator, owner, stake_id,
-        ))
-}
 
-fn write_position(env: &Env, creator: &Address, owner: &Address, position: &StakePosition) {
-    env.storage().persistent().set(
-        &constants::storage::stake_position(creator, owner, position.stake_id),
-        position,
-    );
-}
 
-fn read_nft(env: &Env, token_id: u64) -> Option<StakeNftRecord> {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::stake_nft(token_id))
-}
 
-fn read_nft_id(env: &Env, creator: &Address, stake_id: u32, owner: &Address) -> Option<u64> {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::stake_nft_id(creator, stake_id, owner))
-}
 
-pub fn read_nft_balance(env: &Env, owner: &Address) -> i128 {
-    let count: u32 = env
-        .storage()
-        .persistent()
-        .get(&constants::storage::stake_nft_holder_count(owner))
-        .unwrap_or(0);
-    i128::from(count)
-}
 
-pub fn read_nft_total_supply(env: &Env) -> i128 {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::STAKE_NFT_TOTAL_SUPPLY)
-        .unwrap_or(0)
-}
 
-fn read_allowance(env: &Env, owner: &Address, spender: &Address) -> i128 {
-    let stored: Option<TokenAllowance> = env
-        .storage()
-        .persistent()
-        .get(&constants::storage::stake_nft_allowance(owner, spender));
-    match stored {
-        Some(allowance) if allowance.expiration_ledger > env.ledger().sequence() => {
-            allowance.amount
-        }
-        _ => 0,
-    }
-}
 
-fn write_allowance(env: &Env, owner: &Address, spender: &Address, allowance: &TokenAllowance) {
-    let key = constants::storage::stake_nft_allowance(owner, spender);
-    if allowance.amount == 0 {
-        env.storage().persistent().remove(&key);
-    } else {
-        env.storage().persistent().set(&key, allowance);
-    }
-}
 
-fn consume_allowance(
-    env: &Env,
-    owner: &Address,
-    spender: &Address,
-    amount: i128,
-) -> Result<bool, ContractError> {
-    if spender == owner {
-        return Ok(false);
-    }
-    let current = read_allowance(env, owner, spender);
-    if current == 0 {
-        return Ok(false);
-    }
-    if current < amount {
-        return Err(ContractError::InsufficientAllowance);
-    }
-    let expiry = env
-        .storage()
-        .persistent()
-        .get::<DataKey, TokenAllowance>(&constants::storage::stake_nft_allowance(owner, spender))
-        .map(|s| s.expiration_ledger)
-        .unwrap_or(0);
-    write_allowance(
-        env,
-        owner,
-        spender,
-        &TokenAllowance {
-            amount: current - amount,
-            expiration_ledger: expiry,
-        },
-    );
-    Ok(true)
-}
 
-fn change_nft_holder_count(env: &Env, owner: &Address, delta: i128) -> Result<(), ContractError> {
-    let key = constants::storage::stake_nft_holder_count(owner);
-    let current: u32 = env.storage().persistent().get(&key).unwrap_or(0);
-    let updated = i128::from(current)
-        .checked_add(delta)
-        .ok_or(ContractError::Overflow)?;
-    if updated < 0 {
-        return Err(ContractError::InsufficientAllowance);
-    }
-    env.storage().persistent().set(
-        &key,
-        &u32::try_from(updated).map_err(|_| ContractError::Overflow)?,
-    );
-    Ok(())
-}
 
-fn change_nft_total_supply(env: &Env, delta: i128) -> Result<(), ContractError> {
-    let current = read_nft_total_supply(env);
-    let updated = current.checked_add(delta).ok_or(ContractError::Overflow)?;
-    if updated < 0 {
-        return Err(ContractError::InsufficientAllowance);
-    }
-    env.storage()
-        .persistent()
-        .set(&constants::storage::STAKE_NFT_TOTAL_SUPPLY, &updated);
-    Ok(())
-}
 
-fn extend_stake_ttl(env: &Env, creator: &Address, owner: &Address, stake_id: u32, token_id: u64) {
-    let current = env.ledger().sequence();
-    let extend_to = current + STAKE_TTL_LEDGERS;
-    let p = env.storage().persistent();
-    for key in [
-        constants::storage::staked_keys(creator, owner),
-        constants::storage::stake_position(creator, owner, stake_id),
-        constants::storage::stake_nft_id(creator, stake_id, owner),
-        constants::storage::stake_nft(token_id),
-    ] {
-        if p.has(&key) {
-            p.extend_ttl(&key, current, extend_to);
-        }
-    }
-    // `next_stake_id` lives in `StakingKey` rather than `DataKey`, so it cannot
-    // share the array above.
-    let next_id_key = constants::storage::next_stake_id(creator, owner);
-    if p.has(&next_id_key) {
-        p.extend_ttl(&next_id_key, current, extend_to);
-    }
-}
 
-fn assign_stake_id(env: &Env, creator: &Address, owner: &Address) -> Result<u32, ContractError> {
-    let key = constants::storage::next_stake_id(creator, owner);
-    let stake_id: u32 = env.storage().persistent().get(&key).unwrap_or(1);
-    let next = stake_id.checked_add(1).ok_or(ContractError::Overflow)?;
-    env.storage().persistent().set(&key, &next);
-    Ok(stake_id)
-}
 
-fn assign_token_id(env: &Env) -> Result<u64, ContractError> {
-    let key = constants::storage::NEXT_STAKE_NFT_ID;
-    let token_id: u64 = env.storage().persistent().get(&key).unwrap_or(1);
-    let next = token_id.checked_add(1).ok_or(ContractError::Overflow)?;
-    env.storage().persistent().set(&key, &next);
-    Ok(token_id)
-}
 
-fn release_position(
-    env: &Env,
-    creator: &Address,
-    owner: &Address,
-    position: &StakePosition,
-) -> Result<(), ContractError> {
-    let mut profile = read_registered_creator_profile(env, creator)?;
-    let staked = read_staked_keys(env, creator, owner);
-    let remaining = staked
-        .checked_sub(position.amount)
-        .ok_or(ContractError::InsufficientBalance)?;
-    write_staked_keys(env, creator, owner, remaining);
-    let bal_key = constants::storage::holder_balance_key(creator, owner);
-    let liquid: u32 = env.storage().persistent().get(&bal_key).unwrap_or(0);
-    let new_liquid = liquid
-        .checked_add(position.amount)
-        .ok_or(ContractError::Overflow)?;
-    if liquid == 0 {
-        profile.holder_count = profile
-            .holder_count
-            .checked_add(1)
-            .ok_or(ContractError::SellUnderflow)?;
-    }
-    env.storage().persistent().set(&bal_key, &new_liquid);
-    env.storage()
-        .persistent()
-        .set(&constants::storage::creator(creator), &profile);
-    env.storage()
-        .persistent()
-        .remove(&constants::storage::stake_position(
-            creator,
-            owner,
-            position.stake_id,
-        ));
-    Ok(())
-}
 
-fn burn_receipt(env: &Env, creator: &Address, owner: &Address, position: &StakePosition) {
-    let Some(token_id) = read_nft_id(env, creator, position.stake_id, owner) else {
-        return;
-    };
-    release_position(env, creator, owner, position).expect("release_position");
-    env.storage()
-        .persistent()
-        .remove(&constants::storage::stake_nft_id(
-            creator,
-            position.stake_id,
-            owner,
-        ));
-    env.storage()
-        .persistent()
-        .remove(&constants::storage::stake_nft(token_id));
-    change_nft_holder_count(env, owner, -1).expect("holder count underflow");
-    change_nft_total_supply(env, -1).expect("total supply underflow");
-    extend_stake_ttl(env, creator, owner, position.stake_id, token_id);
-}
 
 // --- Vault helpers ---
 
-pub fn read_target_weights(env: &Env, creator: &Address) -> Vec<TargetWeight> {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::vault_target_weights(creator))
-        .unwrap_or(Vec::new(env))
-}
 
-pub fn read_allocations(env: &Env, creator: &Address) -> Vec<VaultAllocation> {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::vault_allocations(creator))
-        .unwrap_or(Vec::new(env))
-}
 
-pub fn read_key_price(env: &Env, creator: &Address, key: &Address) -> Option<i128> {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::vault_key_price(creator, key))
-}
 
-pub fn read_tolerance_bps(env: &Env, creator: &Address) -> u32 {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::vault_tolerance_bps(creator))
-        .unwrap_or(DEFAULT_VAULT_TOLERANCE_BPS)
-}
 
-fn write_allocations(env: &Env, creator: &Address, allocations: &Vec<VaultAllocation>) {
-    env.storage()
-        .persistent()
-        .set(&constants::storage::vault_allocations(creator), allocations);
-}
 
-fn validate_target_weights(weights: &Vec<TargetWeight>) -> Result<(), ContractError> {
-    if weights.is_empty() || weights.len() > MAX_VAULT_KEYS {
-        return Err(ContractError::InvalidTargetWeights);
-    }
-    let mut total_bps: u32 = 0;
-    for (i, w) in weights.iter().enumerate() {
-        if w.weight_bps == 0 {
-            return Err(ContractError::InvalidTargetWeights);
-        }
-        total_bps = total_bps
-            .checked_add(w.weight_bps)
-            .ok_or(ContractError::TargetWeightsNotNormalized)?;
-        for o in weights.iter().take(i) {
-            if o.key == w.key {
-                return Err(ContractError::InvalidTargetWeights);
-            }
-        }
-    }
-    if total_bps != fee::BPS_MAX {
-        return Err(ContractError::TargetWeightsNotNormalized);
-    }
-    Ok(())
-}
 
-fn resolve_prices(
-    env: &Env,
-    creator: &Address,
-    weights: &Vec<TargetWeight>,
-) -> Result<Vec<i128>, ContractError> {
-    let mut prices = Vec::new(env);
-    for w in weights.iter() {
-        let p = read_key_price(env, creator, &w.key).ok_or(ContractError::InvalidTargetWeights)?;
-        if p <= 0 {
-            return Err(ContractError::InvalidTargetWeights);
-        }
-        prices.push_back(p);
-    }
-    Ok(prices)
-}
 
-fn zero_allocations(env: &Env, weights: &Vec<TargetWeight>) -> Vec<VaultAllocation> {
-    let mut a = Vec::new(env);
-    for w in weights.iter() {
-        a.push_back(VaultAllocation {
-            key: w.key,
-            units: 0,
-            value: 0,
-        });
-    }
-    a
-}
 
-fn compute_target_values(
-    env: &Env,
-    weights: &Vec<TargetWeight>,
-    total: i128,
-) -> Result<Vec<i128>, ContractError> {
-    let mut t = Vec::new(env);
-    for w in weights.iter() {
-        let val = total
-            .checked_mul(i128::from(w.weight_bps))
-            .ok_or(ContractError::Overflow)?;
-        t.push_back(val / i128::from(fee::BPS_MAX));
-    }
-    Ok(t)
-}
 
-fn value_allocations(
-    env: &Env,
-    weights: &Vec<TargetWeight>,
-    units: &Vec<i128>,
-    prices: &Vec<i128>,
-) -> Result<Vec<VaultAllocation>, ContractError> {
-    let mut a = Vec::new(env);
-    for i in 0..weights.len() {
-        let k = weights.get(i).ok_or(ContractError::InvalidTargetWeights)?;
-        let u = units.get(i).unwrap_or(0);
-        let p = prices.get(i).unwrap_or(0);
-        a.push_back(VaultAllocation {
-            key: k.key,
-            units: u,
-            value: u.checked_mul(p).ok_or(ContractError::Overflow)?,
-        });
-    }
-    Ok(a)
-}
 
-fn total_value_of(a: &Vec<VaultAllocation>) -> Result<i128, ContractError> {
-    let mut tot: i128 = 0;
-    for x in a.iter() {
-        tot = tot.checked_add(x.value).ok_or(ContractError::Overflow)?;
-    }
-    Ok(tot)
-}
 
-fn compute_slippage_bps(ref_p: i128, exec_p: i128) -> Result<u32, ContractError> {
-    let diff = ref_p.checked_sub(exec_p).ok_or(ContractError::Overflow)?;
-    let mag = if diff < 0 { -diff } else { diff };
-    let scaled = mag
-        .checked_mul(i128::from(fee::BPS_MAX))
-        .ok_or(ContractError::Overflow)?;
-    let bps = scaled.checked_div(ref_p).ok_or(ContractError::Overflow)?;
-    u32::try_from(bps).map_err(|_| ContractError::Overflow)
-}
 
-fn resolve_units(
-    env: &Env,
-    weights: &Vec<TargetWeight>,
-    stored: &Vec<VaultAllocation>,
-) -> Result<Vec<i128>, ContractError> {
-    let mut u = Vec::new(env);
-    for i in 0..weights.len() {
-        let k = weights
-            .get(i)
-            .ok_or(ContractError::InvalidTargetWeights)?
-            .key;
-        let mut uk = 0;
-        for a in stored.iter() {
-            if a.key == k {
-                uk = a.units;
-            }
-        }
-        u.push_back(uk);
-    }
-    Ok(u)
-}
 
-const NO_INDEX: i128 = -1;
 
-fn find_nonzero(b: &Vec<i128>) -> i128 {
-    for i in 0..b.len() {
-        if b.get(i).unwrap_or(0) > 0 {
-            return i128::from(i);
-        }
-    }
-    NO_INDEX
-}
 
-fn min_of(l: i128, r: i128) -> i128 {
-    if l < r {
-        l
-    } else {
-        r
-    }
-}
 
-fn match_sellers_to_buyers(
-    env: &Env,
-    weights: &Vec<TargetWeight>,
-    units: &Vec<i128>,
-    prices: &Vec<i128>,
-    target_units: &Vec<i128>,
-    max_slippage_bps: u32,
-) -> Result<(Vec<events::RebalanceTrade>, Vec<i128>), ContractError> {
-    let count = weights.len();
-    let mut updated = units.clone();
-    let mut trades = Vec::new(env);
-    let mut sell = Vec::new(env);
-    let mut buy = Vec::new(env);
-    for i in 0..count {
-        let cur = units.get(i).unwrap_or(0);
-        let tgt = target_units.get(i).unwrap_or(0);
-        let p = prices.get(i).unwrap_or(0);
-        let d = tgt - cur;
-        if d < 0 {
-            sell.push_back(d.checked_mul(p).ok_or(ContractError::Overflow)?);
-            buy.push_back(0);
-        } else {
-            sell.push_back(0);
-            buy.push_back(d.checked_mul(p).ok_or(ContractError::Overflow)?);
-        }
-    }
-    let max_p = count.saturating_mul(2).saturating_add(2);
-    let mut pass = 0;
-    while pass < max_p {
-        let s = find_nonzero(&sell);
-        if s == NO_INDEX {
-            break;
-        }
-        let b = find_nonzero(&buy);
-        if b == NO_INDEX {
-            break;
-        }
-        let si = u32::try_from(s).map_err(|_| ContractError::Overflow)?;
-        let bi = u32::try_from(b).map_err(|_| ContractError::Overflow)?;
-        let sp = prices.get(si).unwrap_or(0);
-        let bp = prices.get(bi).unwrap_or(0);
-        let avail = min_of(sell.get(si).unwrap_or(0), buy.get(bi).unwrap_or(0));
-        if avail <= 0 {
-            break;
-        }
-        let slp = compute_slippage_bps(sp, bp)?;
-        if slp > max_slippage_bps {
-            return Err(ContractError::SlippageExceeded);
-        }
-        let uo = (avail / sp).min(-sell.get(si).unwrap_or(0) / sp);
-        let ui = (avail / bp).min(buy.get(bi).unwrap_or(0) / bp);
-        if uo <= 0 || ui <= 0 {
-            sell.set(si, 0);
-            buy.set(bi, 0);
-            pass += 1;
-            continue;
-        }
-        let vo = uo.checked_mul(sp).ok_or(ContractError::Overflow)?;
-        let vi = ui.checked_mul(bp).ok_or(ContractError::Overflow)?;
-        let mv = min_of(vo, vi);
-        let nu = updated
-            .get(si)
-            .unwrap_or(0)
-            .checked_add(uo)
-            .ok_or(ContractError::Overflow)?;
-        updated.set(si, nu);
-        let nu = updated
-            .get(bi)
-            .unwrap_or(0)
-            .checked_add(ui)
-            .ok_or(ContractError::Overflow)?;
-        updated.set(bi, nu);
-        sell.set(si, sell.get(si).unwrap_or(0) - mv);
-        buy.set(bi, buy.get(bi).unwrap_or(0) - mv);
-        trades.push_back(events::RebalanceTrade {
-            from_key: weights
-                .get(si)
-                .ok_or(ContractError::InvalidTargetWeights)?
-                .key,
-            to_key: weights
-                .get(bi)
-                .ok_or(ContractError::InvalidTargetWeights)?
-                .key,
-            amount: mv,
-            reference_price: sp,
-            execution_price: bp,
-            slippage_bps: slp,
-        });
-        pass += 1;
-    }
-    Ok((trades, updated))
-}
 
 // --- Dynamic fee helpers ---
 
-pub fn read_fee_tiers(env: &Env) -> Vec<FeeTier> {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::FEE_TIERS)
-        .unwrap_or(Vec::new(env))
-}
 
-fn read_volume_buckets(env: &Env) -> Vec<VolumeBucket> {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::FEE_VOLUME_BUCKETS)
-        .unwrap_or(Vec::new(env))
-}
 
-fn bucket_start_for(seq: u32) -> u32 {
-    seq - (seq % VOLUME_BUCKET_LEDGERS)
-}
 
-fn validate_fee_tiers(t: &Vec<FeeTier>) -> Result<(), ContractError> {
-    if t.is_empty() {
-        return Err(ContractError::InvalidTargetWeights);
-    }
-    if t.len() > MAX_FEE_TIERS {
-        return Err(ContractError::DiscountTierLimitExceeded);
-    }
-    let mut prev: Option<i128> = None;
-    for tier in t.iter() {
-        if tier.protocol_bps > fee::BPS_MAX {
-            return Err(ContractError::InvalidTargetWeights);
-        }
-        if let Some(p) = prev {
-            if tier.volume_threshold <= p {
-                return Err(ContractError::InvalidTargetWeights);
-            }
-        }
-        prev = Some(tier.volume_threshold);
-    }
-    if t.get(0).map(|x| x.volume_threshold) != Some(0) {
-        return Err(ContractError::InvalidTargetWeights);
-    }
-    Ok(())
-}
 
-pub fn rolling_volume(env: &Env) -> i128 {
-    let cutoff = env
-        .ledger()
-        .sequence()
-        .saturating_sub(ROLLING_WINDOW_LEDGERS);
-    let mut tot: i128 = 0;
-    for b in read_volume_buckets(env).iter() {
-        if b.bucket_start >= cutoff {
-            tot = tot.saturating_add(b.volume);
-        }
-    }
-    tot
-}
 
-fn active_tier_index(tiers: &Vec<FeeTier>, vol: i128) -> u32 {
-    let mut idx: u32 = 0;
-    for (pos, tier) in tiers.iter().enumerate() {
-        if vol >= tier.volume_threshold {
-            idx = pos as u32;
-        } else {
-            break;
-        }
-    }
-    idx
-}
 
-pub fn current_protocol_bps(env: &Env) -> u32 {
-    let tiers = read_fee_tiers(env);
-    let flat = read_protocol_fee_config(env).map(|c| c.protocol_bps);
-    if tiers.is_empty() {
-        return flat.unwrap_or(0);
-    }
-    let idx = active_tier_index(&tiers, rolling_volume(env));
-    tiers
-        .get(idx)
-        .map(|t| t.protocol_bps)
-        .unwrap_or_else(|| flat.unwrap_or(0))
-}
 
-fn effective_fee_config(env: &Env) -> Option<fee::FeeConfig> {
-    let stored = read_protocol_fee_config(env)?;
-    if read_fee_tiers(env).is_empty() {
-        return Some(stored);
-    }
-    Some(fee::FeeConfig {
-        creator_bps: fee::BPS_MAX - current_protocol_bps(env),
-        protocol_bps: current_protocol_bps(env),
-    })
-}
 
-fn record_volume(env: &Env, vol: i128) -> Result<(), ContractError> {
-    if vol <= 0 {
-        return Ok(());
-    }
-    let seq = env.ledger().sequence();
-    let bs = bucket_start_for(seq);
-    let cutoff = seq.saturating_sub(ROLLING_WINDOW_LEDGERS);
-    let buckets = read_volume_buckets(env);
-    let mut upd = Vec::new(env);
-    let mut found = false;
-    for b in buckets.iter() {
-        if b.bucket_start == bs {
-            upd.push_back(VolumeBucket {
-                bucket_start: bs,
-                volume: b.volume.checked_add(vol).ok_or(ContractError::Overflow)?,
-            });
-            found = true;
-        } else if b.bucket_start > cutoff {
-            upd.push_back(b);
-        }
-    }
-    if !found {
-        upd.push_back(VolumeBucket {
-            bucket_start: bs,
-            volume: vol,
-        });
-    }
-    env.storage()
-        .persistent()
-        .set(&constants::storage::FEE_VOLUME_BUCKETS, &upd);
-    Ok(())
-}
 
-pub fn apply_trade_volume(env: &Env, vol: i128) -> Result<u32, ContractError> {
-    let tiers = read_fee_tiers(env);
-    if tiers.is_empty() {
-        return Ok(read_protocol_fee_config(env)
-            .map(|c| c.protocol_bps)
-            .unwrap_or(0));
-    }
-    let prev_idx: u32 = env
-        .storage()
-        .persistent()
-        .get(&constants::storage::ACTIVE_FEE_TIER_INDEX)
-        .unwrap_or(events::NO_FEE_TIER_INDEX);
-    let prev_bps = tiers.get(prev_idx).map(|t| t.protocol_bps).unwrap_or(0);
-    record_volume(env, vol)?;
-    let new_idx = active_tier_index(&tiers, rolling_volume(env));
-    let new_bps = tiers.get(new_idx).map(|t| t.protocol_bps).unwrap_or(0);
-    if new_idx != prev_idx {
-        env.storage()
-            .persistent()
-            .set(&constants::storage::ACTIVE_FEE_TIER_INDEX, &new_idx);
-        env.events().publish(
-            (events::FEE_TIER_CHANGED_EVENT_NAME,),
-            events::FeeTierChangedEvent {
-                old_tier_index: prev_idx,
-                new_tier_index: new_idx,
-                old_protocol_bps: prev_bps,
-                new_protocol_bps: new_bps,
-                ledger: env.ledger().sequence(),
-            },
-        );
-    }
-    Ok(new_bps)
-}
+
 
 // --- Curve reset helpers ---
 
-pub fn read_creator_slope(env: &Env, creator: &Address) -> Option<i128> {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::creator_curve_slope(creator))
-}
 
-pub fn read_reset_count(env: &Env, creator: &Address) -> u32 {
-    env.storage()
-        .persistent()
-        .get(&constants::storage::curve_reset_count(creator))
-        .unwrap_or(0)
-}
 
 #[cfg(test)]
 mod tests {
-    use super::fee;
+    use super::{checked_whitelist_expiry, fee, ContractError};
+
+    #[test]
+    fn whitelist_expiry_uses_checked_absolute_ledger_addition() {
+        assert_eq!(checked_whitelist_expiry(100, 0), Ok(100));
+        assert_eq!(checked_whitelist_expiry(u32::MAX - 1, 1), Ok(u32::MAX));
+        assert_eq!(
+            checked_whitelist_expiry(u32::MAX, 1),
+            Err(ContractError::Overflow)
+        );
+    }
 
     #[test]
     fn test_fee_split_90_10_1000() {
-        let (creator, protocol) = fee::compute_fee_split(1000, 9000, 1000);
+        let (creator, protocol) = fee::compute_fee_split(1000, 9000, 1000).unwrap();
         assert_eq!(creator, 900);
         assert_eq!(protocol, 100);
         assert_eq!(creator + protocol, 1000);
@@ -17606,7 +19903,7 @@ mod tests {
 
     #[test]
     fn test_fee_split_100_creator() {
-        let (creator, protocol) = fee::compute_fee_split(1000, 10000, 0);
+        let (creator, protocol) = fee::compute_fee_split(1000, 10000, 0).unwrap();
         assert_eq!(creator, 1000);
         assert_eq!(protocol, 0);
         assert_eq!(creator + protocol, 1000);
@@ -17614,7 +19911,7 @@ mod tests {
 
     #[test]
     fn test_fee_split_100_protocol() {
-        let (creator, protocol) = fee::compute_fee_split(1000, 0, 10000);
+        let (creator, protocol) = fee::compute_fee_split(1000, 0, 10000).unwrap();
         assert_eq!(creator, 0);
         assert_eq!(protocol, 1000);
         assert_eq!(creator + protocol, 1000);
@@ -17623,7 +19920,7 @@ mod tests {
     #[test]
     fn test_fee_split_remainder_to_creator() {
         // 999 * 1000 / 10000 = 99 (protocol floor), creator gets remainder
-        let (creator, protocol) = fee::compute_fee_split(999, 9000, 1000);
+        let (creator, protocol) = fee::compute_fee_split(999, 9000, 1000).unwrap();
         assert_eq!(creator, 900);
         assert_eq!(protocol, 99);
         assert_eq!(creator + protocol, 999);
@@ -17631,7 +19928,7 @@ mod tests {
 
     #[test]
     fn test_fee_split_zero_total() {
-        let (creator, protocol) = fee::compute_fee_split(0, 9000, 1000);
+        let (creator, protocol) = fee::compute_fee_split(0, 9000, 1000).unwrap();
         assert_eq!(creator, 0);
         assert_eq!(protocol, 0);
     }
@@ -17639,7 +19936,7 @@ mod tests {
     #[test]
     fn test_fee_split_dust_total_one() {
         // 1 * 1000 / 10000 = 0 protocol, creator gets full amount
-        let (creator, protocol) = fee::compute_fee_split(1, 9000, 1000);
+        let (creator, protocol) = fee::compute_fee_split(1, 9000, 1000).unwrap();
         assert_eq!(creator, 1);
         assert_eq!(protocol, 0);
         assert_eq!(creator + protocol, 1);
@@ -17648,7 +19945,7 @@ mod tests {
     #[test]
     fn test_fee_split_balance_conservation() {
         for total in [100_i128, 1, 999, 10000, 1234567] {
-            let (creator, protocol) = fee::compute_fee_split(total, 9000, 1000);
+            let (creator, protocol) = fee::compute_fee_split(total, 9000, 1000).unwrap();
             assert_eq!(creator + protocol, total, "total={}", total);
         }
     }
@@ -17767,11 +20064,10 @@ mod tests {
     }
 
     #[test]
-    fn test_normalize_quote_amount_rejects_large_amount() {
-        let large = super::fee::MAX_SAFE_AMOUNT + 1;
+    fn test_normalize_quote_amount_accepts_maximum_amount() {
         assert_eq!(
-            super::normalize_quote_amount(large),
-            Err(super::ContractError::Overflow)
+            super::normalize_quote_amount(i128::MAX),
+            Ok(Some(i128::MAX))
         );
     }
 
@@ -17837,7 +20133,10 @@ mod tests {
     #[test]
     fn test_apply_percentage_fee_overflow() {
         // Multiplication overflows before division
-        assert_eq!(fee::apply_percentage_fee(i128::MAX, 2), None);
+        assert_eq!(
+            fee::apply_percentage_fee(i128::MAX, 2),
+            Some(i128::MAX / 5_000)
+        );
     }
 
     #[test]
@@ -17908,7 +20207,7 @@ mod tests {
     }
 
     /// Edge case: verifies `checked_fee_sum` at the boundary where one component
-    /// is exactly `i128::MAX` and the other is zero — the only non-overflowing
+    /// is exactly `i128::MAX` and the other is zero â€” the only non-overflowing
     /// case at that boundary.
     #[test]
     fn test_checked_fee_sum_boundary_max_plus_zero() {
@@ -17927,15 +20226,15 @@ mod tests {
     /// When the product `amount * bps < 10_000`, the result truncates to zero.
     #[test]
     fn test_apply_percentage_fee_truncation_1_stroop() {
-        // 1 * 1000 / 10_000 = 0.1 → truncated to 0
-        // At 1 stroop with 10% bps, the fee is zero — value is silently lost.
+        // 1 * 1000 / 10_000 = 0.1 â†’ truncated to 0
+        // At 1 stroop with 10% bps, the fee is zero â€” value is silently lost.
         let result = fee::apply_percentage_fee(1, 1000);
         assert_eq!(result, Some(0), "1 stroop at 1000 bps truncates to 0");
     }
 
     #[test]
     fn test_apply_percentage_fee_truncation_10_stroops() {
-        // 10 * 1000 / 10_000 = 1.0 → exactly 1
+        // 10 * 1000 / 10_000 = 1.0 â†’ exactly 1
         // At 10 stroops with 10% bps, the fee is exactly 1.
         let result = fee::apply_percentage_fee(10, 1000);
         assert_eq!(result, Some(1), "10 stroops at 1000 bps yields 1");
@@ -17943,7 +20242,7 @@ mod tests {
 
     #[test]
     fn test_apply_percentage_fee_truncation_100_stroops() {
-        // 100 * 1000 / 10_000 = 10.0 → exactly 10
+        // 100 * 1000 / 10_000 = 10.0 â†’ exactly 10
         let result = fee::apply_percentage_fee(100, 1000);
         assert_eq!(result, Some(10), "100 stroops at 1000 bps yields 10");
     }
@@ -17952,7 +20251,7 @@ mod tests {
     fn test_fee_split_truncation_1_stroop() {
         // 1 * 1000 / 10_000 = 0 protocol, 1 creator (remainder to creator)
         // Truncation causes the full amount to go to creator.
-        let (creator, protocol) = fee::compute_fee_split(1, 9000, 1000);
+        let (creator, protocol) = fee::compute_fee_split(1, 9000, 1000).unwrap();
         assert_eq!(protocol, 0, "1 stroop: protocol fee truncated to 0");
         assert_eq!(creator, 1, "1 stroop: creator gets full amount");
         assert_eq!(creator + protocol, 1, "conservation holds");
@@ -17961,7 +20260,7 @@ mod tests {
     #[test]
     fn test_fee_split_truncation_10_stroops() {
         // 10 * 1000 / 10_000 = 1 protocol, 9 creator
-        let (creator, protocol) = fee::compute_fee_split(10, 9000, 1000);
+        let (creator, protocol) = fee::compute_fee_split(10, 9000, 1000).unwrap();
         assert_eq!(protocol, 1, "10 stroops: protocol fee is 1");
         assert_eq!(creator, 9, "10 stroops: creator gets 9");
         assert_eq!(creator + protocol, 10, "conservation holds");
@@ -17970,7 +20269,7 @@ mod tests {
     #[test]
     fn test_fee_split_truncation_100_stroops() {
         // 100 * 1000 / 10_000 = 10 protocol, 90 creator
-        let (creator, protocol) = fee::compute_fee_split(100, 9000, 1000);
+        let (creator, protocol) = fee::compute_fee_split(100, 9000, 1000).unwrap();
         assert_eq!(protocol, 10, "100 stroops: protocol fee is 10");
         assert_eq!(creator, 90, "100 stroops: creator gets 90");
         assert_eq!(creator + protocol, 100, "conservation holds");
@@ -18340,7 +20639,7 @@ mod tests {
             super::write_creator_fee_recipient(&env, &creator, &recipient_b);
             super::write_creator_fee_recipient(&env, &creator, &recipient_c);
 
-            // Read the full profile directly — the fee_recipient field must be C,
+            // Read the full profile directly â€” the fee_recipient field must be C,
             // not an accumulation of all three addresses.
             let stored: super::CreatorProfile = env
                 .storage()
@@ -18601,7 +20900,7 @@ mod tests {
     fn test_creator_fee_500_bps_on_1000_returns_50() {
         // 500 bps = 5%; protocol_bps=500, creator_bps=9500
         // creator_fee = price - protocol_fee = 1000 - 50 = 950
-        // But the issue asks for the fee amount at 500 bps on 1000 → 50
+        // But the issue asks for the fee amount at 500 bps on 1000 â†’ 50
         // apply_percentage_fee computes: 1000 * 500 / 10000 = 50
         assert_eq!(fee::apply_percentage_fee(1000, 500), Some(50));
     }
@@ -18613,7 +20912,7 @@ mod tests {
 
     #[test]
     fn test_creator_fee_100_bps_on_999_floors_to_9() {
-        // 999 * 100 / 10000 = 9.99 → floor = 9
+        // 999 * 100 / 10000 = 9.99 â†’ floor = 9
         assert_eq!(fee::apply_percentage_fee(999, 100), Some(9));
     }
 
@@ -18700,10 +20999,43 @@ mod tests {
         assert!(!policy.compression_enabled);
         assert_eq!(policy.batch_size, 500);
     }
+
+    // --- re-initialization unit tests (#584) ---
+
+    #[test]
+    fn test_initialize_sets_protocol_config_and_reinitialization_reverts() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let contract_id = env.register(super::CreatorKeysContract, ());
+        let client = super::CreatorKeysContractClient::new(&env, &contract_id);
+        let admin_a = Address::generate(&env);
+        let admin_b = Address::generate(&env);
+
+        client.initialize(&admin_a, &300u32);
+
+        assert_eq!(client.get_protocol_admin(), Some(admin_a.clone()));
+        assert_eq!(client.get_protocol_fee_bps(), 300u32);
+        assert_eq!(client.get_protocol_fee_recipient(), Some(admin_a.clone()));
+        assert!(client.is_protocol_config_initialized());
+
+        let err = client.try_initialize(&admin_b, &500u32);
+        assert_eq!(err, Err(Ok(super::ContractError::AlreadyInitialized)));
+
+        assert_eq!(client.get_protocol_admin(), Some(admin_a.clone()));
+        assert_eq!(client.get_protocol_fee_bps(), 300u32);
+        assert_eq!(client.get_protocol_fee_recipient(), Some(admin_a));
+        assert!(client.is_protocol_config_initialized());
+    }
 }
 
 #[cfg(test)]
 mod test_issues;
+
+#[cfg(test)]
+mod test_parameter_bounds;
+
+#[cfg(test)]
+mod test_string_limits;
 
 #[cfg(test)]
 mod test;
@@ -18716,6 +21048,9 @@ mod test_issues_884_885_887_889;
 
 #[cfg(test)]
 mod test_staking_lifecycle;
+
+#[cfg(test)]
+mod test_staking_multipliers;
 
 #[cfg(test)]
 mod test_issues_904_905_906_908;
@@ -18737,3 +21072,76 @@ mod test_issue_998;
 
 #[cfg(test)]
 mod test_issue_1000;
+
+#[cfg(test)]
+mod test_proxy;
+
+#[cfg(test)]
+mod test_upgrade_rehearsal;
+
+#[cfg(test)]
+mod test_announcements;
+
+// --- Social recovery (guardian-based recovery) ---
+
+impl CreatorKeysContract {
+    /// Registers guardians for a holder's recovery process.
+    /// `guardians` must be 3-7 addresses, and `threshold` must be >= 2 and <= guardians.len().
+    pub fn set_guardians(
+        env: Env,
+        owner: Address,
+        guardians: Vec<Address>,
+        threshold: u32,
+    ) -> Result<(), ContractError> {
+        social_recovery::set_guardians(&env, &owner, guardians, threshold)
+    }
+
+    /// Initiates a recovery process, starting with the first guardian's approval.
+    /// Sets a delay period during which the owner can cancel.
+    pub fn initiate_recovery(
+        env: Env,
+        guardian: Address,
+        owner: Address,
+        new_address: Address,
+    ) -> Result<(), ContractError> {
+        social_recovery::initiate_recovery(&env, &guardian, &owner, &new_address)
+    }
+
+    /// Adds an approval from a guardian to an existing recovery process.
+    /// Requires the guardian to be in the owner's registered guardian set.
+    pub fn approve_recovery(
+        env: Env,
+        guardian: Address,
+        owner: Address,
+    ) -> Result<(), ContractError> {
+        social_recovery::approve_recovery(&env, &guardian, &owner)
+    }
+
+    /// Executes the recovery if the delay has elapsed and threshold is met.
+    /// After execution, the owner should initiate balance transfers via other methods.
+    pub fn execute_recovery(env: Env, owner: Address) -> Result<(), ContractError> {
+        social_recovery::execute_recovery(&env, &owner)
+    }
+
+    /// Cancels an active recovery process during the delay period.
+    /// Only the original owner can cancel.
+    pub fn cancel_recovery(env: Env, owner: Address) -> Result<(), ContractError> {
+        social_recovery::cancel_recovery(&env, &owner)
+    }
+}
+
+
+#[cfg(test)]
+mod test_community_polls;
+#[cfg(test)]
+mod test_issue_1056;
+#[cfg(test)]
+mod test_issue_1172;
+#[cfg(test)]
+mod test_issue_1177;
+#[cfg(test)]
+mod test_issue_1259;
+#[cfg(test)]
+mod test_issue_1394;
+#[cfg(test)]
+mod test_issues_1072_1186_1250_1251;

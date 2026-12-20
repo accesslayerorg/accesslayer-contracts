@@ -1,4 +1,11 @@
+#![cfg_attr(
+    not(test),
+    deny(clippy::arithmetic_side_effects, clippy::cast_possible_truncation)
+)]
+
 use crate::ContractError;
+use crate::growing_storage::GrowingStorage;
+use common::math::{checked_mul_div, RoundingDirection};
 use soroban_sdk::{contracttype, symbol_short, Address, Env, Symbol};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -61,15 +68,19 @@ pub fn propose_curve_migration(
         timelock_ledgers,
         is_executed: false,
     };
+    let executes_at = proposal
+        .proposed_at_ledger
+        .checked_add(timelock_ledgers)
+        .ok_or(ContractError::Overflow)?;
 
-    env.storage().instance().set(
+    env.growing().set(
         &EmdevelopaDataKey::CurveMigration(creator.clone()),
         &proposal,
     );
 
     env.events().publish(
         (CURVE_MIGRATION_PROPOSED_EVENT, creator.clone()),
-        (new_slope, proposal.proposed_at_ledger + timelock_ledgers),
+        (new_slope, executes_at),
     );
 
     Ok(())
@@ -84,9 +95,7 @@ pub fn execute_curve_migration(
     admin.require_auth();
 
     let migration_key = EmdevelopaDataKey::CurveMigration(creator.clone());
-    let mut proposal: CurveMigrationProposal = env
-        .storage()
-        .instance()
+    let mut proposal: CurveMigrationProposal = env.growing()
         .get(&migration_key)
         .ok_or(ContractError::Unauthorized)?;
 
@@ -95,12 +104,16 @@ pub fn execute_curve_migration(
     }
 
     let current_ledger = env.ledger().sequence();
-    if current_ledger < proposal.proposed_at_ledger + proposal.timelock_ledgers {
+    let executes_at = proposal
+        .proposed_at_ledger
+        .checked_add(proposal.timelock_ledgers)
+        .ok_or(ContractError::Overflow)?;
+    if current_ledger < executes_at {
         return Err(ContractError::AllocationLocked);
     }
 
     proposal.is_executed = true;
-    env.storage().instance().set(&migration_key, &proposal);
+    env.growing().set(&migration_key, &proposal);
 
     env.events().publish(
         (CURVE_MIGRATION_EXECUTED_EVENT, creator.clone()),
@@ -125,7 +138,11 @@ pub fn subscribe_key_access(
     }
 
     let sub_key = EmdevelopaDataKey::Subscription(creator.clone(), subscriber.clone());
-    let expires_at = env.ledger().sequence() + duration_ledgers;
+    let expires_at = env
+        .ledger()
+        .sequence()
+        .checked_add(duration_ledgers)
+        .ok_or(ContractError::Overflow)?;
 
     let sub = KeySubscription {
         min_keys_required: min_keys,
@@ -133,7 +150,7 @@ pub fn subscribe_key_access(
         is_active: true,
     };
 
-    env.storage().instance().set(&sub_key, &sub);
+    env.growing().set(&sub_key, &sub);
 
     env.events().publish(
         (
@@ -155,7 +172,7 @@ pub fn is_subscribed(
     subscriber_balance: u32,
 ) -> bool {
     let sub_key = EmdevelopaDataKey::Subscription(creator.clone(), subscriber.clone());
-    if let Some(sub) = env.storage().instance().get::<_, KeySubscription>(&sub_key) {
+    if let Some(sub) = env.growing().get::<_, KeySubscription>(&sub_key) {
         if sub.is_active
             && env.ledger().sequence() <= sub.expires_at_ledger
             && subscriber_balance >= sub.min_keys_required
@@ -190,6 +207,9 @@ pub fn execute_atomic_swap(
     }
     if key_a == key_b {
         return Err(ContractError::SelfTransfer);
+    }
+    if fee_bps > 10_000 {
+        return Err(ContractError::InvalidFeeConfig);
     }
 
     let fee_a = common::checked_mul_bps_floor_u32(amount_a, fee_bps)
@@ -229,8 +249,7 @@ pub fn configure_payment_asset(
         is_enabled,
     };
 
-    env.storage()
-        .instance()
+    env.storage().instance()
         .set(&EmdevelopaDataKey::PaymentAsset(asset.clone()), &config);
 
     env.events().publish(
@@ -247,9 +266,7 @@ pub fn convert_payment_asset_to_xlm(
     asset: &Address,
     asset_amount: i128,
 ) -> Result<i128, ContractError> {
-    let config: PaymentAssetConfig = env
-        .storage()
-        .instance()
+    let config: PaymentAssetConfig = env.storage().instance()
         .get(&EmdevelopaDataKey::PaymentAsset(asset.clone()))
         .ok_or(ContractError::Unauthorized)?;
 
@@ -257,6 +274,13 @@ pub fn convert_payment_asset_to_xlm(
         return Err(ContractError::Unauthorized);
     }
 
-    let xlm_equivalent = (asset_amount * config.oracle_rate_xlm_scaled) / 10_000_000;
+    let xlm_equivalent = checked_mul_div(
+        env,
+        asset_amount,
+        config.oracle_rate_xlm_scaled,
+        10_000_000,
+        RoundingDirection::Down,
+    )
+    .map_err(|_| ContractError::Overflow)?;
     Ok(xlm_equivalent)
 }

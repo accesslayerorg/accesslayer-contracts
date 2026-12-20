@@ -3,6 +3,13 @@
 version = 4
 
 [[package]]
+name = "access-control"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "ahash"
 version = "0.8.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -151,10 +158,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "auto-invest-registry"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "autocfg"
 version = "1.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c08606f8c3cbf4ce6ec8e28fb0014a2c086708fe954eaa885384a6165172e7e8"
+
+[[package]]
+name = "badge-contract"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
 
 [[package]]
 name = "base16ct"
@@ -181,12 +203,29 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 
 [[package]]
+name = "batch-trade-contract"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "block-buffer"
 version = "0.10.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3078c7629b62d3f0439517fa394996acacc5cbc91c5a20d8c658e77abd503a71"
 dependencies = [
  "generic-array",
+]
+
+[[package]]
+name = "bounty-board"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
+ "test-utils",
 ]
 
 [[package]]
@@ -246,6 +285,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2459377285ad874054d797f3ccebf984978aa39129f6eafde5cdc8315b612f8"
 
 [[package]]
+name = "consumer-contract"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "creator-keys",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "core-foundation-sys"
 version = "0.8.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -277,6 +325,7 @@ version = "0.1.0"
 dependencies = [
  "common",
  "soroban-sdk",
+ "test-utils",
 ]
 
 [[package]]
@@ -284,6 +333,13 @@ name = "creator-keys-factory"
 version = "0.1.0"
 dependencies = [
  "creator-keys",
+ "soroban-sdk",
+]
+
+[[package]]
+name = "creator-penalty"
+version = "0.1.0"
+dependencies = [
  "soroban-sdk",
 ]
 
@@ -476,6 +532,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "dividend-contract"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "creator-keys",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "downcast-rs"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -566,6 +631,14 @@ name = "ethnum"
 version = "1.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "40404c3f5f511ec4da6fe866ddf6a717c309fdbb69fbbad7b0f3edab8f2e835f"
+
+[[package]]
+name = "fee-discount-contract"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
+]
 
 [[package]]
 name = "ff"
@@ -676,6 +749,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "holder-insurance-pool"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
+]
+
+[[package]]
+name = "holder-milestones"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
+]
+
+[[package]]
+name = "holder-rewards"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
+ "test-utils",
+]
+
+[[package]]
 name = "iana-time-zone"
 version = "0.1.65"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -781,6 +879,97 @@ dependencies = [
 ]
 
 [[package]]
+name = "keeper-registry"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
+ "test-utils",
+]
+
+[[package]]
+name = "key-analytics"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
+]
+
+[[package]]
+name = "key-discovery-registry"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
+name = "key-dividend-contract"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
+ "test-utils",
+]
+
+[[package]]
+name = "key-health-score"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
+name = "key-insurance"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
+name = "key-liquidity-depth"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
+name = "key-reputation"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
+name = "key-spotlight"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
+name = "key-staking-contract"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
+]
+
+[[package]]
+name = "launch-auction"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
+]
+
+[[package]]
+name = "leaderboard-contract"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "libc"
 version = "0.2.183"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -811,6 +1000,22 @@ name = "memchr"
 version = "2.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8ca58f447f06ed17d5fc4043ce1b10dd205e060fb3ce5b979b8ed8e59ff3f79"
+
+[[package]]
+name = "multisig-admin"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
+]
+
+[[package]]
+name = "nonce-registry"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
+]
 
 [[package]]
 name = "num-bigint"
@@ -882,6 +1087,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "57c0d7b74b563b49d38dae00a0c37d4d6de9b432382b2892f0574ddcae73fd0a"
 
 [[package]]
+name = "personhood-hook"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "pkcs8"
 version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -904,6 +1117,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "85eae3c4ed2f50dcfe72643da4befc30deadb458a9b590d720cde2f2b1e97da9"
 dependencies = [
  "zerocopy",
+]
+
+[[package]]
+name = "presale-reservations"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
+ "test-utils",
 ]
 
 [[package]]
@@ -932,6 +1154,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8fd00f0bb2e90d81d1044c2b32617f68fcb9fa3bb7640c23e9c748e53fb30934"
 dependencies = [
  "unicode-ident",
+]
+
+[[package]]
+name = "protocol-config-snapshot"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
+]
+
+[[package]]
+name = "protocol-fee-contract"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
 ]
 
 [[package]]
@@ -974,6 +1212,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "rating-contract"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "ref-cast"
 version = "1.0.25"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -995,6 +1240,13 @@ dependencies = [
 
 [[package]]
 name = "referral-contract"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
+name = "reserve-contract"
 version = "0.1.0"
 dependencies = [
  "soroban-sdk",
@@ -1026,6 +1278,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b39cdef0fa800fc44525c84ccb54a029961a8215f9619753635a9c0d2538d46d"
 
 [[package]]
+name = "safe-mode-contract"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "schemars"
 version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1047,6 +1307,22 @@ dependencies = [
  "ref-cast",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "sealed-launch-auction"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
+]
+
+[[package]]
+name = "seasonal-rewards"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
 ]
 
 [[package]]
@@ -1143,6 +1419,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "session-nonce"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "sha2"
 version = "0.10.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1180,10 +1464,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "signed-quote-execution"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "ed25519-dalek",
+ "soroban-sdk",
+ "test-utils",
+]
+
+[[package]]
 name = "smallvec"
 version = "1.15.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "67b1b7a3b5fe4f1376887184045fcf45c69e92af734b7aaddc05fb777b6fbd03"
+
+[[package]]
+name = "social-metadata-contract"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
+]
 
 [[package]]
 name = "soroban-builtin-sdk-macros"
@@ -1391,6 +1693,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sponsored-transactions"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "static_assertions"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1424,10 +1734,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "storage-cleanup"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "strsim"
 version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
+
+[[package]]
+name = "subscription-contract"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
+]
 
 [[package]]
 name = "subtle"
@@ -1455,6 +1780,14 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "test-utils"
+version = "0.1.0"
+dependencies = [
+ "ed25519-dalek",
+ "soroban-sdk",
 ]
 
 [[package]]
@@ -1525,6 +1858,22 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+
+[[package]]
+name = "vesting-contract"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
+]
+
+[[package]]
+name = "vote-escrow-contract"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
+]
 
 [[package]]
 name = "wasi"
