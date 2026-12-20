@@ -192,8 +192,10 @@ pub fn execute_atomic_swap(
         return Err(ContractError::SelfTransfer);
     }
 
-    let fee_a = ((amount_a as u64 * fee_bps as u64) / 10_000) as u32;
-    let fee_b = ((amount_b as u64 * fee_bps as u64) / 10_000) as u32;
+    let fee_a = common::checked_mul_bps_floor_u32(amount_a, fee_bps)
+        .ok_or(ContractError::InvalidFeeConfig)?;
+    let fee_b = common::checked_mul_bps_floor_u32(amount_b, fee_bps)
+        .ok_or(ContractError::InvalidFeeConfig)?;
 
     let net_a = amount_a.saturating_sub(fee_a);
     let net_b = amount_b.saturating_sub(fee_b);

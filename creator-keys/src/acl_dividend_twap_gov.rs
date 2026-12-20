@@ -819,7 +819,7 @@ pub fn create_proposal(
     if params.proposer_balance < params.min_holding_threshold || params.min_holding_threshold < 0 {
         return Err(ContractError::InsufficientBalance);
     }
-    if params.voting_duration_ledgers == 0 || params.pass_threshold_bps > 10_000 {
+    if params.voting_duration_ledgers == 0 || !common::is_valid_bps(params.pass_threshold_bps) {
         return Err(ContractError::InvalidFeeConfig);
     }
 
@@ -941,8 +941,9 @@ pub fn execute_proposal(
 
     let is_quorum_met = proposal.total_voted_weight >= proposal.min_quorum_weight;
     let is_approval_met = if proposal.total_voted_weight > 0 {
-        ((proposal.votes_for * 10_000) / proposal.total_voted_weight) as u32
-            >= proposal.pass_threshold_bps
+        common::checked_ratio_to_bps_floor_i128(proposal.votes_for, proposal.total_voted_weight)
+            .map(|bps| bps as u32 >= proposal.pass_threshold_bps)
+            .unwrap_or(false)
     } else {
         false
     };
@@ -977,8 +978,9 @@ pub fn get_proposal(env: &Env, proposal_id: u32) -> Result<Proposal, ContractErr
     if proposal.status == ProposalStatus::Active && current_ledger > proposal.end_ledger {
         let is_quorum_met = proposal.total_voted_weight >= proposal.min_quorum_weight;
         let is_approval_met = if proposal.total_voted_weight > 0 {
-            ((proposal.votes_for * 10_000) / proposal.total_voted_weight) as u32
-                >= proposal.pass_threshold_bps
+            common::checked_ratio_to_bps_floor_i128(proposal.votes_for, proposal.total_voted_weight)
+                .map(|bps| bps as u32 >= proposal.pass_threshold_bps)
+                .unwrap_or(false)
         } else {
             false
         };

@@ -372,8 +372,8 @@ pub mod fee {
 
     use soroban_sdk::contracttype;
 
-    /// Basis points per 100% (10000 = 100%).
-    pub const BPS_MAX: u32 = 10_000;
+    /// Basis points per 100% (re-exported from `common::BPS_DENOMINATOR`).
+    pub const BPS_MAX: u32 = common::BPS_DENOMINATOR;
 
     /// Maximum safe amount to prevent overflow in fee calculations.
     pub const MAX_SAFE_AMOUNT: i128 = i128::MAX / BPS_MAX as i128;
@@ -382,7 +382,7 @@ pub mod fee {
     ///
     /// Caps the on-chain configured protocol take at 50% so fee settings stay within
     /// expected economic bounds before they affect market logic.
-    pub const PROTOCOL_BPS_MAX: u32 = 10_000;
+    pub const PROTOCOL_BPS_MAX: u32 = common::BPS_DENOMINATOR;
 
     #[derive(Clone, Eq, PartialEq)]
     #[contracttype]
@@ -399,10 +399,7 @@ pub mod fee {
         let Some(sum) = creator_bps.checked_add(protocol_bps) else {
             return false;
         };
-        if sum == 0 || sum > BPS_MAX {
-            return false;
-        }
-        true
+        sum > 0 && sum <= BPS_MAX
     }
 
     /// Shared guard for fee config updates that need structured contract errors.
@@ -428,11 +425,13 @@ pub mod fee {
         if total <= 0 {
             return (0, 0);
         }
-        let protocol_amount = (total * protocol_bps as i128) / BPS_MAX as i128;
+        let protocol_amount = common::checked_mul_bps_floor_i128(total, protocol_bps)
+            .expect("protocol fee calculation overflow");
         let creator_amount = if creator_bps.saturating_add(protocol_bps) == BPS_MAX {
             total - protocol_amount
         } else {
-            (total * creator_bps as i128) / BPS_MAX as i128
+            common::checked_mul_bps_floor_i128(total, creator_bps)
+                .expect("creator fee calculation overflow")
         };
         (creator_amount, protocol_amount)
     }
@@ -445,7 +444,7 @@ pub mod fee {
         if amount <= 0 {
             return Some(0);
         }
-        checked_div_i128(amount.checked_mul(bps as i128)?, BPS_MAX as i128)
+        common::checked_mul_bps_floor_i128(amount, bps)
     }
 
     /// Computes the net buyback cost after deducting the protocol fee.
@@ -1517,7 +1516,7 @@ pub const MIN_ESCALATION_THRESHOLD_BPS: u32 = 100;
 /// Ceiling on the escalation threshold (100% of quorum). A threshold of
 /// 10 000 means "extend only once the proposal has fully reached quorum",
 /// which effectively disables the mechanism without turning it off.
-pub const MAX_ESCALATION_THRESHOLD_BPS: u32 = 10_000;
+pub const MAX_ESCALATION_THRESHOLD_BPS: u32 = common::BPS_DENOMINATOR;
 
 /// Upper bound on the number of extensions a single proposal may consume,
 /// preventing indefinite postponement of a vote.
@@ -5008,13 +5007,12 @@ fn escalation_participation_bps(
     if circulating_supply == 0 {
         return Ok(0);
     }
-    let bps = (total_weight as u128)
-        .checked_mul(10_000)
-        .ok_or(EscalationError::Overflow)?
-        / circulating_supply as u128;
+    let bps =
+        common::checked_ratio_to_bps_floor_u128(total_weight as u128, circulating_supply as u128)
+            .ok_or(EscalationError::Overflow)?;
     // Participation is clamped to 100% so a poll whose voters collectively hold
     // more than the tracked supply cannot outrank a full-quorum threshold.
-    Ok(bps.min(10_000) as u32)
+    Ok(bps.min(common::BPS_DENOMINATOR_U128) as u32)
 }
 
 /// Decides whether a proposal qualifies for a quorum-escalation extension.
@@ -5048,7 +5046,9 @@ fn is_escalation_eligible(
     // "Close to quorum": participation has reached `threshold_bps` of the
     // proposal's own requirement. `threshold_bps` is validated to be non-zero by
     // `set_escalation_config`, so a zero-participation poll never qualifies.
-    let required_bps = (quorum_bps as u128).saturating_mul(threshold_bps as u128) / 10_000;
+    let required_bps =
+        common::checked_mul_bps_floor_u128(quorum_bps as u128, threshold_bps as u128)
+            .expect("escalation threshold overflow");
     (participation_bps as u128) >= required_bps
 }
 
@@ -11249,7 +11249,8 @@ impl CreatorKeysContract {
         }
 
         let penalty_bps = Self::get_early_exit_penalty_bps(env.clone(), actual_key_id.clone());
-        let penalty_quantity = ((staked_quantity as u64) * (penalty_bps as u64) / 10000) as u32;
+        let penalty_quantity = common::checked_mul_bps_floor_u32(staked_quantity, penalty_bps)
+            .expect("early exit penalty overflow");
         let returned_quantity = staked_quantity - penalty_quantity;
 
         // Clear staked balance for wallet
@@ -15838,7 +15839,11 @@ impl CreatorKeysContract {
         let participation_bps = if circulating_supply == 0 {
             0
         } else {
-            ((poll.total_weight as u128 * 10_000) / circulating_supply as u128) as u32
+            common::checked_ratio_to_bps_floor_u128(
+                poll.total_weight as u128,
+                circulating_supply as u128,
+            )
+            .expect("participation bps overflow") as u32
         };
 
         let eligible = is_escalation_eligible(

@@ -1626,20 +1626,21 @@ impl CreatorKeysContract {
                 0
             } else {
                 let total_weight_bps = (poll.total_weight as u128)
-                    .checked_mul(10_000)
+                    .checked_mul(common::BPS_DENOMINATOR_U128)
                     .ok_or(PollError::Overflow)?;
                 let required_bps = (circulating_supply as u128)
                     .checked_mul(quorum_bps as u128)
                     .ok_or(PollError::Overflow)?;
 
                 if total_weight_bps >= required_bps {
-                    10_000
+                    common::BPS_DENOMINATOR
                 } else {
-                    ((total_weight_bps * 10_000) / required_bps) as u32
+                    common::checked_ratio_to_bps_floor_u128(total_weight_bps, required_bps)
+                        .ok_or(PollError::Overflow)? as u32
                 }
             };
 
-            quorum_reached = participation_bps >= 10_000;
+            quorum_reached = participation_bps >= common::BPS_DENOMINATOR;
             if !quorum_reached {
                 finalized_by_exhaustion = poll_extensions_exhausted(&env, &creator_id, poll_id);
                 if !finalized_by_exhaustion {

@@ -1,8 +1,6 @@
 #![no_std]
-use soroban_sdk::{
-    contracttype, symbol_short, Address, Env, Symbol,
-};
 use crate::ContractError;
+use soroban_sdk::{contracttype, symbol_short, Address, Env, Symbol};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[contracttype]
@@ -53,14 +51,13 @@ pub fn set_max_price_impact_limit(
         is_enabled: true,
     };
 
-    env.storage()
-        .instance()
-        .set(&MeloballDataKey::PriceImpactConfig(creator.clone()), &config);
-
-    env.events().publish(
-        (PRICE_IMPACT_CONFIG_EVENT, creator.clone()),
-        max_impact_bps,
+    env.storage().instance().set(
+        &MeloballDataKey::PriceImpactConfig(creator.clone()),
+        &config,
     );
+
+    env.events()
+        .publish((PRICE_IMPACT_CONFIG_EVENT, creator.clone()), max_impact_bps);
 
     Ok(())
 }
@@ -72,14 +69,19 @@ pub fn assert_price_impact(
     current_price: i128,
     execution_price: i128,
 ) -> Result<(), ContractError> {
-    if let Some(config) = env.storage().instance().get::<_, PriceImpactConfig>(&MeloballDataKey::PriceImpactConfig(creator.clone())) {
+    if let Some(config) = env
+        .storage()
+        .instance()
+        .get::<_, PriceImpactConfig>(&MeloballDataKey::PriceImpactConfig(creator.clone()))
+    {
         if config.is_enabled && current_price > 0 {
             let diff = if execution_price > current_price {
                 execution_price - current_price
             } else {
                 current_price - execution_price
             };
-            let impact_bps = ((diff * 10_000) / current_price) as u32;
+            let impact_bps = common::checked_ratio_to_bps_floor_i128(diff, current_price)
+                .ok_or(ContractError::SlippageExceeded)? as u32;
             if impact_bps > config.max_price_impact_bps {
                 env.events().publish(
                     (PRICE_IMPACT_EXCEEDED_EVENT, creator.clone()),
@@ -93,21 +95,21 @@ pub fn assert_price_impact(
 }
 
 /// #954: Fund on-chain pro-rata dividend pool with fee revenue.
-pub fn fund_pro_rata_pool(
-    env: &Env,
-    creator: &Address,
-    amount: i128,
-) -> Result<(), ContractError> {
+pub fn fund_pro_rata_pool(env: &Env, creator: &Address, amount: i128) -> Result<(), ContractError> {
     if amount <= 0 {
         return Err(ContractError::ZeroDistributionAmount);
     }
 
     let key = MeloballDataKey::ProRataDividendPool(creator.clone());
-    let mut pool: ProRataDividendPool = env.storage().instance().get(&key).unwrap_or(ProRataDividendPool {
-        accumulated_funds: 0,
-        current_cycle: 1,
-        total_distributed: 0,
-    });
+    let mut pool: ProRataDividendPool =
+        env.storage()
+            .instance()
+            .get(&key)
+            .unwrap_or(ProRataDividendPool {
+                accumulated_funds: 0,
+                current_cycle: 1,
+                total_distributed: 0,
+            });
 
     pool.accumulated_funds += amount;
     pool.total_distributed += amount;
@@ -145,12 +147,15 @@ pub fn claim_pro_rata_cycle_dividend(
         return Err(ContractError::AlreadyClaimed);
     }
 
-    let share_amount = (pool.accumulated_funds * (holder_share_bps as i128)) / 10_000;
+    let share_amount = common::checked_mul_bps_floor_i128(pool.accumulated_funds, holder_share_bps)
+        .ok_or(ContractError::NoDividendClaimable)?;
     if share_amount <= 0 {
         return Err(ContractError::NoDividendClaimable);
     }
 
-    env.storage().instance().set(&claim_key, &pool.current_cycle);
+    env.storage()
+        .instance()
+        .set(&claim_key, &pool.current_cycle);
 
     env.events().publish(
         (PRO_RATA_CLAIMED_EVENT, creator.clone(), holder.clone()),
@@ -161,11 +166,7 @@ pub fn claim_pro_rata_cycle_dividend(
 }
 
 /// #955: Set per-transaction buy cap for creator key.
-pub fn set_tx_buy_cap(
-    env: &Env,
-    creator: &Address,
-    cap: u32,
-) -> Result<(), ContractError> {
+pub fn set_tx_buy_cap(env: &Env, creator: &Address, cap: u32) -> Result<(), ContractError> {
     creator.require_auth();
     if cap == 0 {
         return Err(ContractError::NotPositiveAmount);
@@ -175,10 +176,8 @@ pub fn set_tx_buy_cap(
         .instance()
         .set(&MeloballDataKey::TxBuyCap(creator.clone()), &cap);
 
-    env.events().publish(
-        (BUY_CAP_SET_EVENT, creator.clone()),
-        cap,
-    );
+    env.events()
+        .publish((BUY_CAP_SET_EVENT, creator.clone()), cap);
 
     Ok(())
 }
@@ -213,9 +212,10 @@ pub fn set_secondary_transfer_royalty(
         return Err(ContractError::InvalidFeeConfig);
     }
 
-    env.storage()
-        .instance()
-        .set(&MeloballDataKey::SecondaryRoyaltyBps(creator.clone()), &royalty_bps);
+    env.storage().instance().set(
+        &MeloballDataKey::SecondaryRoyaltyBps(creator.clone()),
+        &royalty_bps,
+    );
 
     Ok(())
 }
@@ -237,11 +237,16 @@ pub fn route_secondary_royalty(
         return (transfer_amount, 0);
     }
 
-    let royalty = (transfer_amount * (bps as i128)) / 10_000;
+    let royalty = common::checked_mul_bps_floor_i128(transfer_amount, bps)
+        .expect("royalty calculation overflow");
     let net = transfer_amount.saturating_sub(royalty);
 
     env.events().publish(
-        (SECONDARY_ROYALTY_PAID_EVENT, creator.clone(), sender.clone()),
+        (
+            SECONDARY_ROYALTY_PAID_EVENT,
+            creator.clone(),
+            sender.clone(),
+        ),
         royalty,
     );
 

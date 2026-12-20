@@ -25,6 +25,47 @@ jobs:
           rustc --version
           cargo fmt --version
 
+      - name: Check for raw basis point literals
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, sys
+
+          pattern = re.compile(r"\b(?:10_000|10000)\b")
+          allow = re.compile(r"MAX_BUY_QUANTITY_LIMIT|MAX_AUCTION_SUPPLY|auction_supply|10_000_000")
+          roots = [
+              pathlib.Path("creator-keys/src"),
+              pathlib.Path("creator-keys-factory/src"),
+              pathlib.Path("referral-contract/src"),
+              pathlib.Path("lp-reward-contract/src"),
+          ]
+
+          hits = []
+          for root in roots:
+              if not root.exists():
+                  continue
+              for path in sorted(root.rglob("*.rs")):
+                  if "test" in path.name:
+                      continue
+                  lines = path.read_text(encoding="utf-8").splitlines()
+                  for idx, raw in enumerate(lines, 1):
+                      stripped = raw.strip()
+                      if stripped.startswith("#[cfg(test)]"):
+                          next_line = lines[idx].strip() if idx < len(lines) else ""
+                          if next_line.endswith("{"):
+                              break
+                      code = raw.split("//", 1)[0]
+                      if pattern.search(code) and not allow.search(code):
+                          hits.append(f"{path}:{idx}: {raw.rstrip()}")
+
+          if hits:
+              print("ERROR: Raw 10_000/10000 basis point literal found in contract code.")
+              print("Use common::BPS_DENOMINATOR and checked helpers instead:")
+              for hit in hits:
+                  print(f"  {hit}")
+              sys.exit(1)
+          print("OK: No raw basis point literals found in contract production code.")
+          PY
+
       - name: Format check
         run: cargo fmt --all -- --check
 

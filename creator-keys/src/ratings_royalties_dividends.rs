@@ -148,7 +148,8 @@ pub fn process_transfer_royalty(
     if bps == 0 || transfer_value <= 0 {
         return (transfer_value, 0);
     }
-    let royalty_amount = (transfer_value * (bps as i128)) / 10_000;
+    let royalty_amount = common::checked_mul_bps_floor_i128(transfer_value, bps)
+        .expect("royalty calculation overflow");
     let net_value = transfer_value.saturating_sub(royalty_amount);
 
     env.events().publish(
@@ -218,7 +219,9 @@ pub fn claim_holder_dividend(
         return Err(ContractError::AlreadyClaimed);
     }
 
-    let claim_amount = (pool.total_distributed * (holder_supply_share_bps as i128)) / 10_000;
+    let claim_amount =
+        common::checked_mul_bps_floor_i128(pool.total_distributed, holder_supply_share_bps)
+            .ok_or(ContractError::NoDividendClaimable)?;
     if claim_amount <= 0 {
         return Err(ContractError::NoDividendClaimable);
     }
