@@ -7,6 +7,8 @@ Thanks for contributing to the Soroban contracts behind Access Layer, a Stellar-
 - Read the [README](./README.md) for context.
 - Review the scoped backlog in [docs/open-source/issue-backlog.md](./docs/open-source/issue-backlog.md).
 - Keep pull requests limited to one contract concern at a time.
+- Do not commit local assistant/tool folders (e.g. `.freebuff/`, `.claude/`, `.cursor/`, `.codex/`) or root-level PR/CI trigger notes (`pr.md`, `doc.md`, `ci-trigger.txt`); CI enforces root file hygiene via `scripts/check-root-files.py`.
+- Keep `[workspace].members` in `Cargo.toml` unique and sorted alphabetically (enforced by `scripts/check-workspace-members.py`).
 - Start a discussion before changing pricing, supply, authorization, or storage-model assumptions.
 
 ## Local setup
