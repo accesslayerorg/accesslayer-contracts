@@ -1,0 +1,227 @@
+name: Mutation Testing
+
+on:
+  pull_request:
+    branches:
+      - main
+  schedule:
+    # Weekly full run every Monday at 03:00 UTC
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutants-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mutants-pr:
+    name: Mutation Testing (PR Changed Files)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: 1.95.0
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: mutants
+
+      - name: Install cargo-mutants
+        uses: taiki-e/install-action@cargo-mutants
+
+      - name: Generate PR diff
+        run: |
+          git diff "origin/${{ github.base_ref }}...HEAD" > pr.diff
+          echo "Changed Rust files:"
+          git diff --name-only "origin/${{ github.base_ref }}...HEAD" -- '*.rs' || true
+
+      - name: Run mutation tests on changed files
+        id: mutants
+        run: |
+          chmod +x scripts/mutants.sh
+
+          CHANGED_PKGS=()
+          while IFS= read -r file; do
+            [ -z "${file}" ] && continue
+            crate="${file%%/*}"
+            if [ -f "${crate}/Cargo.toml" ]; then
+              already=0
+              for p in "${CHANGED_PKGS[@]}"; do
+                if [ "${p}" = "${crate}" ]; then
+                  already=1
+                  break
+                fi
+              done
+              if [ "${already}" -eq 0 ]; then
+                CHANGED_PKGS+=("${crate}")
+              fi
+            fi
+          done < <(git diff --name-only "origin/${{ github.base_ref }}...HEAD" -- '*.rs' || true)
+
+          if [ ${#CHANGED_PKGS[@]} -eq 0 ]; then
+            echo "No Rust files changed in this pull request."
+            {
+              echo "## Mutation Testing (PR Changed Files)"
+              echo ""
+              echo "No Rust files changed in this pull request."
+            } >> "${GITHUB_STEP_SUMMARY}"
+            exit 0
+          fi
+
+          PKG_ARGS=()
+          for p in "${CHANGED_PKGS[@]}"; do
+            PKG_ARGS+=(-p "${p}")
+          done
+
+          LIST_OUT=$(cargo mutants "${PKG_ARGS[@]}" --in-diff pr.diff --list 2>/dev/null || true)
+          if [ -z "${LIST_OUT}" ]; then
+            echo "No target mutants matched the files changed in this pull request."
+            {
+              echo "## Mutation Testing (PR Changed Files)"
+              echo ""
+              echo "No target mutants matched the files changed in this pull request."
+            } >> "${GITHUB_STEP_SUMMARY}"
+            exit 0
+          fi
+
+          set +e
+          cargo mutants "${PKG_ARGS[@]}" --in-diff pr.diff -o .
+          STATUS=$?
+          set -e
+
+          # Exit code 0 = all caught, 2 = missed mutants, 3 = timeouts.
+          # Any other exit code indicates a build or baseline test failure.
+          if [ "${STATUS}" -ne 0 ] && [ "${STATUS}" -ne 2 ] && [ "${STATUS}" -ne 3 ]; then
+            echo "::error::cargo-mutants failed with exit code ${STATUS}"
+            exit "${STATUS}"
+          fi
+
+          CAUGHT=$(grep -c '[^[:space:]]' mutants.out/caught.txt 2>/dev/null || true)
+          MISSED=$(grep -c '[^[:space:]]' mutants.out/missed.txt 2>/dev/null || true)
+          TIMEOUT=$(grep -c '[^[:space:]]' mutants.out/timeout.txt 2>/dev/null || true)
+          UNVIABLE=$(grep -c '[^[:space:]]' mutants.out/unviable.txt 2>/dev/null || true)
+
+          CAUGHT=${CAUGHT:-0}
+          MISSED=${MISSED:-0}
+          TIMEOUT=${TIMEOUT:-0}
+          UNVIABLE=${UNVIABLE:-0}
+
+          {
+            echo "## Mutation Testing (PR Changed Files)"
+            echo ""
+            echo "| Outcome | Count |"
+            echo "| --- | ---: |"
+            echo "| Caught | ${CAUGHT} |"
+            echo "| Missed (Surviving) | ${MISSED} |"
+            echo "| Timeout | ${TIMEOUT} |"
+            echo "| Unviable | ${UNVIABLE} |"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+          if [ "${MISSED}" -gt 0 ] && [ -f mutants.out/missed.txt ]; then
+            {
+              echo ""
+              echo "### Surviving Mutants"
+              echo ""
+              echo '```text'
+              cat mutants.out/missed.txt
+              echo '```'
+            } >> "${GITHUB_STEP_SUMMARY}"
+            echo "::warning::${MISSED} surviving mutant(s) found in PR changed files. See job summary and uploaded report artifact."
+          fi
+
+      - name: Upload PR mutation report
+        if: always() && hashFiles('mutants.out/**') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutants-pr-report
+          path: mutants.out/
+          retention-days: 14
+
+  mutants-weekly:
+    name: Mutation Testing (Weekly Full Run)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: 1.95.0
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: mutants
+
+      - name: Install cargo-mutants
+        uses: taiki-e/install-action@cargo-mutants
+
+      - name: Run full mutation test suite
+        run: |
+          chmod +x scripts/mutants.sh
+          set +e
+          ./scripts/mutants.sh all --output .
+          STATUS=$?
+          set -e
+
+          if [ "${STATUS}" -ne 0 ] && [ "${STATUS}" -ne 2 ] && [ "${STATUS}" -ne 3 ]; then
+            echo "::error::cargo-mutants failed with exit code ${STATUS}"
+            exit "${STATUS}"
+          fi
+
+          CAUGHT=$(grep -c '[^[:space:]]' mutants.out/caught.txt 2>/dev/null || true)
+          MISSED=$(grep -c '[^[:space:]]' mutants.out/missed.txt 2>/dev/null || true)
+          TIMEOUT=$(grep -c '[^[:space:]]' mutants.out/timeout.txt 2>/dev/null || true)
+          UNVIABLE=$(grep -c '[^[:space:]]' mutants.out/unviable.txt 2>/dev/null || true)
+
+          CAUGHT=${CAUGHT:-0}
+          MISSED=${MISSED:-0}
+          TIMEOUT=${TIMEOUT:-0}
+          UNVIABLE=${UNVIABLE:-0}
+
+          {
+            echo "## Weekly Mutation Testing Report"
+            echo ""
+            echo "| Outcome | Count |"
+            echo "| --- | ---: |"
+            echo "| Caught | ${CAUGHT} |"
+            echo "| Missed (Surviving) | ${MISSED} |"
+            echo "| Timeout | ${TIMEOUT} |"
+            echo "| Unviable | ${UNVIABLE} |"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+          if [ "${MISSED}" -gt 0 ] && [ -f mutants.out/missed.txt ]; then
+            {
+              echo ""
+              echo "### Surviving Mutants"
+              echo ""
+              echo '```text'
+              cat mutants.out/missed.txt
+              echo '```'
+            } >> "${GITHUB_STEP_SUMMARY}"
+          fi
+
+      - name: Upload weekly mutation report artifact
+        if: always() && hashFiles('mutants.out/**') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutants-weekly-report
+          path: mutants.out/
+          retention-days: 30
