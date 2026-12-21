@@ -250,3 +250,65 @@ fn configured_minimum_blocks_trades_until_bond_is_escrowed() {
         Err(Ok(creator_keys::ContractError::PerformanceBondRequired))
     );
 }
+
+#[test]
+fn short_delivering_token_reverts_slash_and_release_and_leaves_state_unchanged() {
+    let env = test_env_with_auths();
+    let (client, contract) = register_creator_keys(&env);
+    let admin = set_pricing_and_fees(&env, &client, 1_000, 1_000, 1_000);
+    let treasury = Address::generate(&env);
+    client.set_treasury_address(&admin, &treasury);
+
+    let (short_token, short_token_id) = test_utils::ShortDeliveringToken::register(&env);
+    client.allowlist_token(&admin, &short_token_id);
+    client.set_xlm_token_address(&admin, &short_token_id);
+    client.set_min_performance_bond(&admin, &1_000);
+
+    let creator = register_test_creator(&env, &client, "shortbondcreator");
+    short_token.mint(&creator, &10_000);
+    client.deposit_performance_bond(&creator, &10_000);
+
+    let proposal = ProtocolProposal {
+        id: 0,
+        proposer: creator.clone(),
+        key_id: creator.clone(),
+        parameter: ProtocolParameter::BondSlash,
+        new_value: 2_000,
+        description: String::from_str(&env, "short delivery"),
+        snapshot_supply: 100,
+        voting_ends_at: 1,
+        executable_at: 1,
+        votes_for: 100,
+        votes_against: 0,
+        executed: false,
+    };
+    env.as_contract(&contract, || {
+        env.storage()
+            .persistent()
+            .set(&GovernanceKey::ProtocolGovProposal(0), &proposal);
+    });
+    env.ledger().with_mut(|ledger| ledger.timestamp = 2);
+    short_token.set_shortfall(&10);
+
+    assert_eq!(
+        client.try_execute_proposal(&0),
+        Err(Ok(creator_keys::ContractError::BondExecutionFailed))
+    );
+    assert_eq!(short_token.balance(&treasury), 0);
+    assert_eq!(short_token.balance(&contract), 10_000);
+    assert_eq!(client.get_bond_status(&creator).slashed, 0);
+    assert!(!client.get_protocol_proposal(&0).executed);
+
+    env.as_contract(&contract, || {
+        env.storage()
+            .persistent()
+            .set(&constants::storage::deprecated_key(&creator), &0i128);
+    });
+    assert_eq!(
+        client.try_finalize_deprecation(&creator),
+        Err(Ok(creator_keys::BondError::UnsupportedToken))
+    );
+    assert_eq!(short_token.balance(&creator), 0);
+    assert_eq!(short_token.balance(&contract), 10_000);
+    assert_eq!(client.get_bond_status(&creator).releasable, 10_000);
+}

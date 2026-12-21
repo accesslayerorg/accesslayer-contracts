@@ -1,4 +1,4 @@
-.PHONY: fmt fmt-check clippy test check ci wasm bindings bindings-check security-suppressions deny audit security-tests security-actions-check
+.PHONY: fmt fmt-check clippy test check ci wasm bindings bindings-check transfers-check security-suppressions deny audit security-tests security-actions-check
 
 ## Code formatting targets
 fmt:
@@ -53,9 +53,13 @@ bindings-check:
 	@git diff --exit-code -- bindings || (echo "Generated bindings are out of date. Commit the result of 'make bindings'."; exit 1)
 	@test -z "$$(git status --porcelain -- bindings)" || (git status --porcelain -- bindings; echo "Untracked generated binding files - commit them."; exit 1)
 
+## Fail when a direct token `.transfer(` call appears outside `common`.
+transfers-check:
+	node scripts/check-direct-transfers.mjs
+
 ## Full CI workflow: runs format check, lint, tests, and compilation
 ## This is the standard check sequence to run before pushing to a branch
-ci: fmt-check clippy test check
+ci: fmt-check transfers-check clippy test check
 	@echo "✓ All CI checks passed"
 
 ## Validate the reviewed security suppressions (reason, owner, expiry).

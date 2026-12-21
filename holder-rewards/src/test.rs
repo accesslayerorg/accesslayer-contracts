@@ -12,6 +12,7 @@ use soroban_sdk::{
     token::{StellarAssetClient, TokenClient},
     Address, Env, IntoVal, Symbol, TryFromVal, Val, Vec,
 };
+use test_utils::ShortDeliveringToken;
 
 // ── Mock creator-keys contract ────────────────────────────────────────────────
 
@@ -136,7 +137,7 @@ where
 fn test_pro_rata_allocation_computed_from_snapshot_balances() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, mock, _, _) = setup(&env);
+    let (client, mock, admin, _) = setup(&env);
 
     let key_id = Address::generate(&env);
     let alice = Address::generate(&env);
@@ -175,7 +176,7 @@ fn test_pro_rata_allocation_computed_from_snapshot_balances() {
 fn test_claim_transfers_pro_rata_share() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, mock, _, contract_id) = setup(&env);
+    let (client, mock, admin, contract_id) = setup(&env);
 
     let key_id = Address::generate(&env);
     let alice = Address::generate(&env);
@@ -210,7 +211,7 @@ fn test_claim_transfers_pro_rata_share() {
 fn test_double_claim_reverts_with_already_claimed() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, mock, _, _) = setup(&env);
+    let (client, mock, admin, _) = setup(&env);
 
     let key_id = Address::generate(&env);
     let alice = Address::generate(&env);
@@ -236,7 +237,7 @@ fn test_double_claim_reverts_with_already_claimed() {
 fn test_post_snapshot_balance_changes_do_not_affect_allocation() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, mock, _, _) = setup(&env);
+    let (client, mock, admin, _) = setup(&env);
 
     let key_id = Address::generate(&env);
     let alice = Address::generate(&env);
@@ -301,7 +302,7 @@ fn test_post_snapshot_balance_changes_do_not_affect_allocation() {
 fn test_get_airdrop_allocation_tracks_claimed_amount() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, mock, _, _) = setup(&env);
+    let (client, mock, admin, _) = setup(&env);
 
     let key_id = Address::generate(&env);
     let alice = Address::generate(&env);
@@ -336,7 +337,7 @@ fn test_get_airdrop_allocation_tracks_claimed_amount() {
 fn test_get_airdrop_allocation_returns_zero_for_unknown_wallet() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, mock, _, _) = setup(&env);
+    let (client, mock, admin, _) = setup(&env);
 
     let key_id = Address::generate(&env);
     let alice = Address::generate(&env);
@@ -377,7 +378,7 @@ fn test_get_airdrop_allocation_reverts_for_unknown_airdrop() {
 fn test_airdrop_created_event_emitted_with_correct_data() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, mock, _, _) = setup(&env);
+    let (client, mock, admin, _) = setup(&env);
 
     let key_id = Address::generate(&env);
     let alice = Address::generate(&env);
@@ -409,7 +410,7 @@ fn test_airdrop_created_event_emitted_with_correct_data() {
 fn test_airdrop_claimed_event_emitted_with_correct_data() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, mock, _, _) = setup(&env);
+    let (client, mock, admin, _) = setup(&env);
 
     let key_id = Address::generate(&env);
     let alice = Address::generate(&env);
@@ -442,7 +443,7 @@ fn test_airdrop_claimed_event_emitted_with_correct_data() {
 fn test_create_airdrop_reverts_for_unauthorized_caller() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, mock, _, _) = setup(&env);
+    let (client, mock, admin, _) = setup(&env);
 
     let key_id = Address::generate(&env);
     let alice = Address::generate(&env);
@@ -484,7 +485,7 @@ fn test_admin_can_create_airdrop_for_any_key() {
 fn test_create_airdrop_reverts_on_non_positive_amount() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, mock, _, _) = setup(&env);
+    let (client, mock, admin, _) = setup(&env);
 
     let key_id = Address::generate(&env);
     let alice = Address::generate(&env);
@@ -504,7 +505,7 @@ fn test_create_airdrop_reverts_on_non_positive_amount() {
 fn test_create_airdrop_reverts_when_key_has_no_holders() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, mock, _, _) = setup(&env);
+    let (client, mock, admin, _) = setup(&env);
 
     let key_id = Address::generate(&env);
     // Registry contains only wallets whose balance has since gone to zero.
@@ -525,7 +526,7 @@ fn test_create_airdrop_reverts_when_key_has_no_holders() {
 fn test_create_airdrop_reverts_when_holder_limit_exceeded() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, mock, _, _) = setup(&env);
+    let (client, mock, admin, _) = setup(&env);
 
     let key_id = Address::generate(&env);
     let mut registry = Vec::new(&env);
@@ -552,7 +553,7 @@ fn test_create_airdrop_reverts_when_holder_limit_exceeded() {
 fn test_create_airdrop_escrows_funder_tokens() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, mock, _, contract_id) = setup(&env);
+    let (client, mock, admin, contract_id) = setup(&env);
 
     let key_id = Address::generate(&env);
     let alice = Address::generate(&env);
@@ -571,7 +572,7 @@ fn test_create_airdrop_escrows_funder_tokens() {
 fn test_multiple_airdrops_get_distinct_ids_and_independent_snapshots() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, mock, _, _) = setup(&env);
+    let (client, mock, admin, _) = setup(&env);
 
     let key_id = Address::generate(&env);
     let alice = Address::generate(&env);
@@ -587,4 +588,34 @@ fn test_multiple_airdrops_get_distinct_ids_and_independent_snapshots() {
     // Both airdrops are claimable independently.
     assert_eq!(client.claim_airdrop(&first, &alice), REWARD_TOTAL);
     assert_eq!(client.claim_airdrop(&second, &alice), REWARD_TOTAL);
+}
+
+#[test]
+fn test_short_delivering_token_reverts_claim_and_leaves_state_unchanged() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, mock, admin, contract_id) = setup(&env);
+
+    let key_id = Address::generate(&env);
+    let alice = Address::generate(&env);
+    setup_holders(&env, &mock, &key_id, &[(alice.clone(), 100)]);
+
+    let funder = key_id.clone();
+    let (short_token, short_token_id) = ShortDeliveringToken::register(&env);
+    short_token.mint(&funder, &REWARD_TOTAL);
+    client.allowlist_token(&admin, &short_token_id);
+    let airdrop_id = client.create_airdrop(&key_id, &funder, &short_token_id, &REWARD_TOTAL);
+
+    short_token.set_shortfall(&10);
+    assert_eq!(
+        client.try_claim_airdrop(&airdrop_id, &alice),
+        Err(Ok(ContractError::UnsupportedToken))
+    );
+    assert_eq!(short_token.balance(&alice), 0);
+    assert_eq!(short_token.balance(&contract_id), REWARD_TOTAL);
+    assert_eq!(client.get_airdrop(&airdrop_id).total_claimed, 0);
+    assert_eq!(
+        client.get_airdrop_allocation(&airdrop_id, &alice).claimable,
+        REWARD_TOTAL
+    );
 }

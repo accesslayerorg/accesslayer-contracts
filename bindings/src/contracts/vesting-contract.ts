@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: vesting-contract
-// Interface SHA-256: 338b1a03469daca3a8978a7aaf09144f269b9e0f0db17ad3712dce6eed9e9747
+// Interface SHA-256: b76880ace3414d1bb238e3b96cf9a8253027530240256c65228c33b422210f4f
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -109,11 +109,42 @@ export const ContractError = {
   13: {message:"AdminTransferExpired"}
 }
 
+
+/**
+ * Canonical fee split configuration across protocol destinations (sum = 10,000 bps).
+ */
+export interface FeeSplit {
+  lp_bps: u32;
+  staking_bps: u32;
+  treasury_bps: u32;
+}
+
+
+/**
+ * Monitoring summary for an entry nearing TTL expiry.
+ */
+export interface ExpiryEntry {
+  entry_id: u64;
+  entry_type: string;
+  estimated_expiry_ledger: u32;
+  last_bumped_ledger: u32;
+  owner: string;
+}
+
 export const Errors = {
   1: {message:"Reentrant"}
 }
 
+export type DataKey = {tag: "Admin", values: void} | {tag: "PendingAdmin", values: void} | {tag: "NextVestId", values: void} | {tag: "Vest", values: readonly [u64]} | {tag: "VestBumpedAt", values: readonly [u64]};
+
 export interface Client {
+  /**
+   * Construct and simulate a bump transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Permissionless TTL maintenance entrypoint: extends valid persistent keys
+   * within [`VESTING_POLICY.max_bump`] and returns the count of extended keys.
+   */
+  bump: ({keys}: {keys: Array<DataKey>}, options?: MethodOptions) => Promise<AssembledTransaction<u32>>
+
   /**
    * Construct and simulate a init transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Initializes the vesting contract with an admin.
@@ -167,6 +198,13 @@ export interface Client {
   propose_admin: ({admin, new_admin}: {admin: string, new_admin: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
+   * Construct and simulate a get_admin_version transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Number of completed admin rotations. Starts at 0 and increases by one on
+   * every successful `accept_admin` (#1385).
+   */
+  get_admin_version: (options?: MethodOptions) => Promise<AssembledTransaction<u32>>
+
+  /**
    * Construct and simulate a get_vested_amount transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Returns total, claimed, and currently claimable amounts for a vest ID.
    */
@@ -177,6 +215,13 @@ export interface Client {
    * Clears the pending proposal. Admin-only.
    */
   cancel_admin_transfer: ({admin}: {admin: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a entries_nearing_expiry transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Monitoring view returning vesting entries for `address` whose estimated
+   * expiry ledger is within `threshold` ledgers of the current ledger.
+   */
+  entries_nearing_expiry: ({address, threshold}: {address: string, threshold: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Array<ExpiryEntry>>>
 
 }
 export class Client extends ContractClient {
@@ -196,7 +241,8 @@ export class Client extends ContractClient {
   }
   constructor(public readonly options: ContractClientOptions) {
     super(
-      new ContractSpec([ "AAAAAAAAAC9Jbml0aWFsaXplcyB0aGUgdmVzdGluZyBjb250cmFjdCB3aXRoIGFuIGFkbWluLgAAAAAEaW5pdAAAAAEAAAAAAAAABWFkbWluAAAAAAAAEwAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADUNvbnRyYWN0RXJyb3IAAAA=",
+      new ContractSpec([ "AAAAAAAAAJNQZXJtaXNzaW9ubGVzcyBUVEwgbWFpbnRlbmFuY2UgZW50cnlwb2ludDogZXh0ZW5kcyB2YWxpZCBwZXJzaXN0ZW50IGtleXMKd2l0aGluIFtgVkVTVElOR19QT0xJQ1kubWF4X2J1bXBgXSBhbmQgcmV0dXJucyB0aGUgY291bnQgb2YgZXh0ZW5kZWQga2V5cy4AAAAABGJ1bXAAAAABAAAAAAAAAARrZXlzAAAD6gAAB9AAAAAHRGF0YUtleQAAAAABAAAABA==",
+        "AAAAAAAAAC9Jbml0aWFsaXplcyB0aGUgdmVzdGluZyBjb250cmFjdCB3aXRoIGFuIGFkbWluLgAAAAAEaW5pdAAAAAEAAAAAAAAABWFkbWluAAAAAAAAEwAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADUNvbnRyYWN0RXJyb3IAAAA=",
         "AAAAAAAAADBSZXR1cm5zIHRoZSBmdWxsIHZlc3Rpbmcgc2NoZWR1bGUgZm9yIGEgdmVzdCBJRC4AAAAIZ2V0X3Zlc3QAAAABAAAAAAAAAAd2ZXN0X2lkAAAAAAYAAAABAAAD6QAAB9AAAAAMVmVzdFNjaGVkdWxlAAAH0AAAAA1Db250cmFjdEVycm9yAAAA",
         "AAAAAAAAADNSZXR1cm5zIHRoZSBjb250cmFjdCBhZG1pbiBhZGRyZXNzLCBpZiBpbml0aWFsaXplZC4AAAAACWdldF9hZG1pbgAAAAAAAAAAAAABAAAD6AAAABM=",
         "AAAAAAAAAEhDcmVhdGVzIGEgbmV3IHZlc3Rpbmcgc2NoZWR1bGUgZm9yIGEgY3JlYXRvciBrZXkgYWxsb2NhdGlvbi4gQWRtaW4tb25seS4AAAALY3JlYXRlX3Zlc3QAAAAABQAAAAAAAAAGd2FsbGV0AAAAAAATAAAAAAAAAAZrZXlfaWQAAAAAABMAAAAAAAAABmFtb3VudAAAAAAACwAAAAAAAAANY2xpZmZfc2Vjb25kcwAAAAAAAAYAAAAAAAAAEGR1cmF0aW9uX3NlY29uZHMAAAAGAAAAAQAAA+kAAAAGAAAH0AAAAA1Db250cmFjdEVycm9yAAAA",
@@ -210,14 +256,19 @@ export class Client extends ContractClient {
         "AAAAAQAAAAAAAAAAAAAADFZlc3RlZEFtb3VudAAAAAMAAAAAAAAACWNsYWltYWJsZQAAAAAAAAsAAAAAAAAAB2NsYWltZWQAAAAACwAAAAAAAAAFdG90YWwAAAAAAAAL",
         "AAAAAQAAAAAAAAAAAAAADFZlc3RTY2hlZHVsZQAAAAgAAAAAAAAABmFtb3VudAAAAAAACwAAAAAAAAAOY2xhaW1lZF9hbW91bnQAAAAAAAsAAAAAAAAADWNsaWZmX3NlY29uZHMAAAAAAAAGAAAAAAAAABBkdXJhdGlvbl9zZWNvbmRzAAAABgAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAAAAAA9zdGFydF90aW1lc3RhbXAAAAAABgAAAAAAAAAHdmVzdF9pZAAAAAAGAAAAAAAAAAZ3YWxsZXQAAAAAABM=",
         "AAAABAAAAAAAAAAAAAAADUNvbnRyYWN0RXJyb3IAAAAAAAANAAAAAAAAABJBbHJlYWR5SW5pdGlhbGl6ZWQAAAAAAAEAAAAAAAAADk5vdEluaXRpYWxpemVkAAAAAAACAAAAAAAAAAxVbmF1dGhvcml6ZWQAAAADAAAAAAAAAAxWZXN0Tm90Rm91bmQAAAAEAAAAAAAAAA9DbGlmZk5vdFJlYWNoZWQAAAAABQAAAAAAAAARTm90UG9zaXRpdmVBbW91bnQAAAAAAAAGAAAAAAAAAA9JbnZhbGlkRHVyYXRpb24AAAAABwAAAAAAAAAMSW52YWxpZENsaWZmAAAACAAAAAAAAAAOTm9WZXN0ZWRUb2tlbnMAAAAAAAkAAAAAAAAAEkFyaXRobWV0aWNPdmVyZmxvdwAAAAAACgAAAEVUaGUgcHJvcG9zZWQgYWRtaW4gaXMgdGhlIGN1cnJlbnQgYWRtaW4gb3IgYSB6ZXJvLWVxdWl2YWxlbnQgYWRkcmVzcy4AAAAAAAAMSW52YWxpZEFkbWluAAAACwAAACNUaGVyZSBpcyBubyBwZW5kaW5nIGFkbWluIHRyYW5zZmVyLgAAAAAOTm9QZW5kaW5nQWRtaW4AAAAAAAwAAAA6VGhlIHBlbmRpbmcgYWRtaW4gdHJhbnNmZXIgZXhwaXJlZCBiZWZvcmUgaXQgd2FzIGFjY2VwdGVkLgAAAAAAFEFkbWluVHJhbnNmZXJFeHBpcmVkAAAADQ==",
+        "AAAAAAAAAHFOdW1iZXIgb2YgY29tcGxldGVkIGFkbWluIHJvdGF0aW9ucy4gU3RhcnRzIGF0IDAgYW5kIGluY3JlYXNlcyBieSBvbmUgb24KZXZlcnkgc3VjY2Vzc2Z1bCBgYWNjZXB0X2FkbWluYCAoIzEzODUpLgAAAAAAABFnZXRfYWRtaW5fdmVyc2lvbgAAAAAAAAAAAAABAAAABA==",
         "AAAAAAAAAEZSZXR1cm5zIHRvdGFsLCBjbGFpbWVkLCBhbmQgY3VycmVudGx5IGNsYWltYWJsZSBhbW91bnRzIGZvciBhIHZlc3QgSUQuAAAAAAARZ2V0X3Zlc3RlZF9hbW91bnQAAAAAAAABAAAAAAAAAAd2ZXN0X2lkAAAAAAYAAAABAAAD6QAAB9AAAAAMVmVzdGVkQW1vdW50AAAH0AAAAA1Db250cmFjdEVycm9yAAAA",
         "AAAAAAAAAChDbGVhcnMgdGhlIHBlbmRpbmcgcHJvcG9zYWwuIEFkbWluLW9ubHkuAAAAFWNhbmNlbF9hZG1pbl90cmFuc2ZlcgAAAAAAAAEAAAAAAAAABWFkbWluAAAAAAAAEwAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADUNvbnRyYWN0RXJyb3IAAAA=",
+        "AAAAAAAAAIpNb25pdG9yaW5nIHZpZXcgcmV0dXJuaW5nIHZlc3RpbmcgZW50cmllcyBmb3IgYGFkZHJlc3NgIHdob3NlIGVzdGltYXRlZApleHBpcnkgbGVkZ2VyIGlzIHdpdGhpbiBgdGhyZXNob2xkYCBsZWRnZXJzIG9mIHRoZSBjdXJyZW50IGxlZGdlci4AAAAAABZlbnRyaWVzX25lYXJpbmdfZXhwaXJ5AAAAAAACAAAAAAAAAAdhZGRyZXNzAAAAABMAAAAAAAAACXRocmVzaG9sZAAAAAAAAAQAAAABAAAD6gAAB9AAAAALRXhwaXJ5RW50cnkA",
+        "AAAAAQAAAFJDYW5vbmljYWwgZmVlIHNwbGl0IGNvbmZpZ3VyYXRpb24gYWNyb3NzIHByb3RvY29sIGRlc3RpbmF0aW9ucyAoc3VtID0gMTAsMDAwIGJwcykuAAAAAAAAAAAACEZlZVNwbGl0AAAAAwAAAAAAAAAGbHBfYnBzAAAAAAAEAAAAAAAAAAtzdGFraW5nX2JwcwAAAAAEAAAAAAAAAAx0cmVhc3VyeV9icHMAAAAE",
+        "AAAAAQAAADNNb25pdG9yaW5nIHN1bW1hcnkgZm9yIGFuIGVudHJ5IG5lYXJpbmcgVFRMIGV4cGlyeS4AAAAAAAAAAAtFeHBpcnlFbnRyeQAAAAAFAAAAAAAAAAhlbnRyeV9pZAAAAAYAAAAAAAAACmVudHJ5X3R5cGUAAAAAABEAAAAAAAAAF2VzdGltYXRlZF9leHBpcnlfbGVkZ2VyAAAAAAQAAAAAAAAAEmxhc3RfYnVtcGVkX2xlZGdlcgAAAAAABAAAAAAAAAAFb3duZXIAAAAAAAAT",
         "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAAAQAAAAAAAAAJUmVlbnRyYW50AAAAAAAAAQ==" ]),
       options
     )
   }
   public readonly fromJSON = {
-    init: this.txFromJSON<Result<void>>,
+    bump: this.txFromJSON<u32>,
+        init: this.txFromJSON<Result<void>>,
         get_vest: this.txFromJSON<Result<VestSchedule>>,
         get_admin: this.txFromJSON<Option<string>>,
         create_vest: this.txFromJSON<Result<u64>>,
@@ -225,7 +276,9 @@ export class Client extends ContractClient {
         claim_vested: this.txFromJSON<Result<i128>>,
         pending_admin: this.txFromJSON<Option<PendingAdmin>>,
         propose_admin: this.txFromJSON<Result<void>>,
+        get_admin_version: this.txFromJSON<u32>,
         get_vested_amount: this.txFromJSON<Result<VestedAmount>>,
-        cancel_admin_transfer: this.txFromJSON<Result<void>>
+        cancel_admin_transfer: this.txFromJSON<Result<void>>,
+        entries_nearing_expiry: this.txFromJSON<Array<ExpiryEntry>>
   }
 }

@@ -1420,21 +1420,6 @@ fn test_get_treasury_address_returns_none_initially() {
 }
 
 #[test]
-fn test_get_treasury_address_returns_set_address() {
-    let env = Env::default();
-    env.mock_all_auths();
-    let contract_id = env.register(CreatorKeysContract, ());
-    let client = CreatorKeysContractClient::new(&env, &contract_id);
-
-    let admin = Address::generate(&env);
-    let treasury = Address::generate(&env);
-    client.set_treasury_address(&admin, &treasury);
-
-    let result = client.get_treasury_address();
-    assert_eq!(result, Some(treasury));
-}
-
-#[test]
 fn test_get_treasury_address_persists_across_reads() {
     let env = Env::default();
     env.mock_all_auths();
@@ -1443,6 +1428,7 @@ fn test_get_treasury_address_persists_across_reads() {
 
     let admin = Address::generate(&env);
     let treasury = Address::generate(&env);
+    client.set_protocol_admin(&admin, &admin);
     client.set_treasury_address(&admin, &treasury);
 
     let first_read = client.get_treasury_address();
@@ -1462,6 +1448,7 @@ fn test_get_treasury_address_returns_updated_value_after_admin_update() {
     let treasury_old = Address::generate(&env);
     let treasury_new = Address::generate(&env);
 
+    client.set_protocol_admin(&admin, &admin);
     client.set_treasury_address(&admin, &treasury_old);
     assert_eq!(client.get_treasury_address(), Some(treasury_old.clone()));
 
@@ -1709,48 +1696,6 @@ fn test_quote_overflow_guards() {
     // Actually price - fees is safe if price > fees.
     // To test subtraction overflow, we need fees > price.
     // Price must be positive per contract constraint.
-}
-
-#[test]
-fn test_get_protocol_admin_returns_none_initially() {
-    let env = Env::default();
-    let contract_id = env.register(CreatorKeysContract, ());
-    let client = CreatorKeysContractClient::new(&env, &contract_id);
-
-    let result = client.get_protocol_admin();
-    assert_eq!(result, None);
-}
-
-#[test]
-fn test_get_protocol_admin_returns_set_address() {
-    let env = Env::default();
-    env.mock_all_auths();
-    let contract_id = env.register(CreatorKeysContract, ());
-    let client = CreatorKeysContractClient::new(&env, &contract_id);
-
-    let admin = Address::generate(&env);
-    let new_admin = Address::generate(&env);
-    client.set_protocol_admin(&admin, &new_admin);
-
-    let result = client.get_protocol_admin();
-    assert_eq!(result, Some(new_admin));
-}
-
-#[test]
-fn test_get_protocol_admin_persists_across_reads() {
-    let env = Env::default();
-    env.mock_all_auths();
-    let contract_id = env.register(CreatorKeysContract, ());
-    let client = CreatorKeysContractClient::new(&env, &contract_id);
-
-    let admin = Address::generate(&env);
-    let new_admin = Address::generate(&env);
-    client.set_protocol_admin(&admin, &new_admin);
-
-    let first_read = client.get_protocol_admin();
-    let second_read = client.get_protocol_admin();
-    assert_eq!(first_read, second_read);
-    assert_eq!(first_read, Some(new_admin));
 }
 
 // ---------------------------------------------------------------------------

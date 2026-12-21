@@ -4,6 +4,7 @@
 )]
 
 use crate::ContractError;
+use crate::growing_storage::GrowingStorage;
 use common::math::{checked_mul_div, RoundingDirection};
 use soroban_sdk::{contracttype, symbol_short, Address, Env, Symbol};
 
@@ -70,8 +71,7 @@ pub fn record_key_rating(
     let rater_key = DevPeterDataKey::HolderRating(creator.clone(), rater.clone());
 
     let mut summary: KeyRatingSummary =
-        env.storage()
-            .instance()
+        env.growing()
             .get(&summary_key)
             .unwrap_or(KeyRatingSummary {
                 total_score: 0,
@@ -79,7 +79,7 @@ pub fn record_key_rating(
                 average_score_scaled: 0,
             });
 
-    let previous_rating: Option<u32> = env.storage().instance().get(&rater_key);
+    let previous_rating: Option<u32> = env.growing().get(&rater_key);
 
     if let Some(prev) = previous_rating {
         summary.total_score = summary
@@ -109,8 +109,8 @@ pub fn record_key_rating(
         0
     };
 
-    env.storage().instance().set(&summary_key, &summary);
-    env.storage().instance().set(&rater_key, &score);
+    env.growing().set(&summary_key, &summary);
+    env.growing().set(&rater_key, &score);
 
     env.events().publish(
         (KEY_RATED_EVENT, creator.clone(), rater.clone()),
@@ -122,8 +122,7 @@ pub fn record_key_rating(
 
 /// Read aggregate key rating.
 pub fn get_key_rating(env: &Env, creator: &Address) -> KeyRatingSummary {
-    env.storage()
-        .instance()
+    env.growing()
         .get(&DevPeterDataKey::KeyRating(creator.clone()))
         .unwrap_or(KeyRatingSummary {
             total_score: 0,
@@ -139,11 +138,11 @@ pub fn set_creator_royalty(
     royalty_bps: u32,
 ) -> Result<(), ContractError> {
     creator.require_auth();
-    if royalty_bps > 2500 {
-        // Max 25% royalty bound
-        return Err(ContractError::InvalidFeeConfig);
+    if royalty_bps > crate::bounds::CREATOR_ROYALTY_BPS_MAX {
+        // Max 25% royalty bound (#1406)
+        return Err(ContractError::ParameterOutOfBounds);
     }
-    env.storage().instance().set(
+    env.growing().set(
         &DevPeterDataKey::CreatorRoyaltyBps(creator.clone()),
         &royalty_bps,
     );
@@ -152,8 +151,7 @@ pub fn set_creator_royalty(
 
 /// Get configured creator royalty fee.
 pub fn get_creator_royalty(env: &Env, creator: &Address) -> u32 {
-    env.storage()
-        .instance()
+    env.growing()
         .get(&DevPeterDataKey::CreatorRoyaltyBps(creator.clone()))
         .unwrap_or(0)
 }
@@ -202,8 +200,7 @@ pub fn distribute_holder_dividends(
 
     let pool_key = DevPeterDataKey::DividendPool(creator.clone());
     let mut pool: DividendPoolState =
-        env.storage()
-            .instance()
+        env.growing()
             .get(&pool_key)
             .unwrap_or(DividendPoolState {
                 total_distributed: 0,
@@ -221,7 +218,7 @@ pub fn distribute_holder_dividends(
         .ok_or(ContractError::Overflow)?;
     pool.last_snapshot_ledger = env.ledger().sequence();
 
-    env.storage().instance().set(&pool_key, &pool);
+    env.growing().set(&pool_key, &pool);
 
     env.events().publish(
         (DIVIDEND_DISTRIBUTED_EVENT, creator.clone()),
@@ -243,13 +240,11 @@ pub fn claim_holder_dividend(
     let pool_key = DevPeterDataKey::DividendPool(creator.clone());
     let claim_key = DevPeterDataKey::HolderDividendClaim(creator.clone(), holder.clone());
 
-    let pool: DividendPoolState = env
-        .storage()
-        .instance()
+    let pool: DividendPoolState = env.growing()
         .get(&pool_key)
         .ok_or(ContractError::NoDividendClaimable)?;
 
-    let last_claimed_cycle: u32 = env.storage().instance().get(&claim_key).unwrap_or(0);
+    let last_claimed_cycle: u32 = env.growing().get(&claim_key).unwrap_or(0);
     if last_claimed_cycle >= pool.current_cycle {
         return Err(ContractError::AlreadyClaimed);
     }
@@ -266,8 +261,7 @@ pub fn claim_holder_dividend(
         return Err(ContractError::NoDividendClaimable);
     }
 
-    env.storage()
-        .instance()
+    env.growing()
         .set(&claim_key, &pool.current_cycle);
 
     env.events().publish(
@@ -280,9 +274,7 @@ pub fn claim_holder_dividend(
 
 /// #943: Get dynamic fee percentage based on 24h rolling volume.
 pub fn calculate_dynamic_fee(env: &Env, creator: &Address, rolling_24h_volume: i128) -> u32 {
-    let config: VolumeFeeConfig = env
-        .storage()
-        .instance()
+    let config: VolumeFeeConfig = env.storage().instance()
         .get(&DevPeterDataKey::VolumeFeeConfig)
         .unwrap_or(VolumeFeeConfig {
             threshold_low_volume: 100_000_000_000,    // 10k XLM

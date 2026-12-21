@@ -2,6 +2,7 @@
 name = "signed-quote-execution"
 version = "0.1.0"
 edition = "2021"
+rust-version.workspace = true
 publish = false
 
 [lib]
@@ -14,3 +15,4 @@ soroban-sdk = { workspace = true }
 [dev-dependencies]
 soroban-sdk = { workspace = true, features = ["testutils"] }
 ed25519-dalek = "2"
+test-utils = { path = "../test-utils" }

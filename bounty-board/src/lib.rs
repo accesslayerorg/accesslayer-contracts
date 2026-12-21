@@ -2,8 +2,7 @@
 
 use common::guard::ReentrancyGuard;
 use soroban_sdk::{
-    contract, contractclient, contracterror, contractimpl, contracttype, token::TokenClient,
-    Address, BytesN, Env,
+    contract, contractclient, contracterror, contractimpl, contracttype, Address, BytesN, Env,
 };
 
 pub mod events;
@@ -32,6 +31,7 @@ pub enum ContractError {
     MaxWinnersReached = 14,
     AlreadyReclaimed = 15,
     Overflow = 16,
+    UnsupportedToken = 17,
 }
 
 pub use common::keys::bounty_board::DataKey;
@@ -92,9 +92,9 @@ fn read_bounty(env: &Env, bounty_id: u64) -> Result<Bounty, ContractError> {
 }
 
 fn write_bounty(env: &Env, bounty: &Bounty) {
-    env.storage()
-        .persistent()
-        .set(&DataKey::Bounty(bounty.bounty_id), bounty);
+    let key = DataKey::Bounty(bounty.bounty_id);
+    env.storage().persistent().set(&key, bounty);
+    refresh_persistent(env, &key);
 }
 
 fn read_submission(
@@ -109,9 +109,23 @@ fn read_submission(
 }
 
 fn write_submission(env: &Env, bounty_id: u64, submission: &Submission) {
-    env.storage().persistent().set(
-        &DataKey::Submission(bounty_id, submission.worker.clone()),
-        submission,
+    let key = DataKey::Submission(bounty_id, submission.worker.clone());
+    env.storage().persistent().set(&key, submission);
+    refresh_persistent(env, &key);
+}
+
+fn refresh_instance(env: &Env) {
+    env.storage().instance().extend_ttl(
+        common::ttl::INSTANCE_TTL_THRESHOLD,
+        common::ttl::INSTANCE_TTL_EXTEND_TO,
+    );
+}
+
+fn refresh_persistent(env: &Env, key: &DataKey) {
+    env.storage().persistent().extend_ttl(
+        key,
+        common::ttl::PERSISTENT_TTL_THRESHOLD,
+        common::ttl::PERSISTENT_TTL_EXTEND_TO,
     );
 }
 
@@ -148,6 +162,7 @@ impl BountyBoard {
             },
         );
         env.storage().instance().set(&DataKey::NextBountyId, &1u64);
+        refresh_instance(&env);
         Ok(())
     }
 
@@ -183,12 +198,16 @@ impl BountyBoard {
         env.storage()
             .instance()
             .set(&DataKey::NextBountyId, &next_id);
+        refresh_instance(&env);
 
-        TokenClient::new(&env, &config.reward_token).transfer(
+        common::transfer_exact(
+            &env,
+            &config.reward_token,
             &creator,
             &env.current_contract_address(),
-            &reward,
-        );
+            reward,
+        )
+        .map_err(|_| ContractError::UnsupportedToken)?;
 
         let bounty = Bounty {
             bounty_id,
@@ -315,11 +334,14 @@ impl BountyBoard {
         write_submission(&env, bounty_id, &submission);
 
         if amount > 0 {
-            TokenClient::new(&env, &bounty.reward_token).transfer(
+            common::transfer_exact(
+                &env,
+                &bounty.reward_token,
                 &env.current_contract_address(),
                 &worker,
-                &amount,
-            );
+                amount,
+            )
+            .map_err(|_| ContractError::UnsupportedToken)?;
         }
         env.events().publish(
             events::bounty_awarded_topics(&env, bounty_id, &worker),
@@ -380,11 +402,14 @@ impl BountyBoard {
         write_bounty(&env, &bounty);
 
         if amount > 0 {
-            TokenClient::new(&env, &bounty.reward_token).transfer(
+            common::transfer_exact(
+                &env,
+                &bounty.reward_token,
                 &env.current_contract_address(),
                 &creator,
-                &amount,
-            );
+                amount,
+            )
+            .map_err(|_| ContractError::UnsupportedToken)?;
         }
         env.events().publish(
             events::bounty_reclaimed_topics(&env, bounty_id),

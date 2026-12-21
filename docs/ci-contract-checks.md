@@ -6,6 +6,14 @@ This document describes the continuous integration (CI) checks that run on every
 
 The CI pipeline ensures code quality, correctness, and consistency across the contract codebase. All checks must pass before a pull request can be merged.
 
+### Repository & Workspace Hygiene Scripts
+
+In addition to `cargo fmt`, `cargo clippy`, and `cargo test`, the `format` job runs repository-level checks:
+
+- `python3 scripts/check-workspace-members.py` — ensures every crate is listed in `Cargo.toml`, `[workspace].members` and `[workspace].exclude` have no duplicates, `members` is sorted alphabetically, and member manifests contain no duplicate TOML keys.
+- `python3 scripts/check-root-files.py` — fails if unexpected files (such as local notes or CI trigger files) are committed at the repository root.
+- `python3 scripts/check-crate-readmes.py` — ensures every workspace crate (including `common` and `test-utils`) has a `README.md`.
+
 ## CI Workflow
 
 The CI workflow is defined in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) and runs three primary checks:
@@ -199,6 +207,49 @@ See [docs/deterministic-quote-tests.md](./deterministic-quote-tests.md) for guid
 - CI uses caching for Rust dependencies
 - Tests run in parallel by default
 - Format and clippy checks are fast (<30 seconds each)
+
+### Job timeouts
+
+Every workflow job has an explicit `timeout-minutes` limit. A hung build or
+test stops within this limit instead of occupying a runner for GitHub's six-hour
+default.
+
+Typical durations below are measured over the ten most recent completed runs
+per workflow as of 2026-12-18. Each limit leaves wide margin above the slowest
+normal run, including cold-cache runs.
+
+| Workflow | Job | Typical duration | Timeout |
+| --- | --- | --- | --- |
+| `ci.yml` | Format and generated files | 10-30 s | 10 min |
+| `ci.yml` | Clippy | 20-50 s | 15 min |
+| `ci.yml` | Tests | 20 s-1.4 min | 20 min |
+| `bindings.yml` | Verify bindings | 10 s-1.1 min | 15 min |
+| `bindings.yml` | Publish bindings | under 1 min | 10 min |
+| `kani.yml` | Verify arithmetic | 10 s-45 s (longer on a cold Kani cache) | 25 min |
+| `malware-scan.yml` | Scan for malicious payloads | under 10 s | 5 min |
+| `security-review.yml` | Security checklist | under 10 s | 5 min |
+| `release.yml` | Contract release | varies with workspace build | 30 min |
+| `reproducible-builds.yml` | Verify reproducible WASM builds | 40 s-1 min | 30 min |
+| `reproducible-builds.yml` | Publish reproducible release manifest | under 1 min | 20 min |
+
+### Cancelling superseded runs
+
+Every workflow defines a `concurrency` group per branch or pull request with
+`cancel-in-progress: true`. A new push cancels the earlier run for the same
+branch or pull request, so superseded work does not hold a runner.
+
+### Fail-fast ordering
+
+In `ci.yml`, the `test` job declares `needs: [format, clippy]`. Formatting,
+generated-file checks, and lint must pass before the slower test job starts.
+
+### Per-test timeouts
+
+Kani supports a per-harness timeout, and `kani.yml` sets
+`--harness-timeout 3m` for each proof. `cargo test` has no built-in per-test
+timeout. The test job is covered by its job-level `timeout-minutes` limit.
+The test command runs with `--no-fail-fast` so all failures are reported in
+one run.
 
 ## CI Badge
 

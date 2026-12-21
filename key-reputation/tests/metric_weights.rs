@@ -16,7 +16,10 @@ fn test_set_metric_weights_succeeds_with_valid_sum() {
     let w = client.get_metric_weights();
     assert_eq!(w.trade_volume_weight, 2500);
     assert_eq!(
-        w.trade_volume_weight + w.holder_count_weight + w.price_stability_weight + w.rating_avg_weight,
+        w.trade_volume_weight
+            + w.holder_count_weight
+            + w.price_stability_weight
+            + w.rating_avg_weight,
         WEIGHT_TOTAL
     );
 }

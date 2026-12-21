@@ -110,6 +110,8 @@ pub fn all_entries(env: &Env) -> std::vec::Vec<Entry> {
             keys::holder_insurance_pool::Key::Cover(1u64),
             keys::holder_insurance_pool::Key::KeyTotal(addr(env, 1)),
             keys::holder_insurance_pool::Key::Trigger(addr(env, 1)),
+            keys::holder_insurance_pool::Key::KeyPrice(addr(env, 1)),
+            keys::holder_insurance_pool::Key::TotalCover,
         ],
         &mut out,
     );
@@ -220,6 +222,7 @@ pub fn all_entries(env: &Env) -> std::vec::Vec<Entry> {
             keys::sealed_launch_auction::Key::Next,
             keys::sealed_launch_auction::Key::Auction(1u32),
             keys::sealed_launch_auction::Key::Bids(1u32),
+            keys::sealed_launch_auction::Key::Allocation(1u32, addr(env, 2)),
         ],
         &mut out,
     );
@@ -394,6 +397,7 @@ pub fn all_entries(env: &Env) -> std::vec::Vec<Entry> {
                 K::Quoter(addr(env, 1)),
                 K::Inventory(addr(env, 1), addr(env, 2)),
                 K::UsedNonce(addr(env, 1), 2u64),
+                K::FeeVersion,
             ],
             &mut out,
         );
@@ -403,7 +407,26 @@ pub fn all_entries(env: &Env) -> std::vec::Vec<Entry> {
         encode(
             env,
             "DataKey",
-            std::vec![K::Admin, K::PendingAdmin, K::NextVestId, K::Vest(1u64),],
+            std::vec![
+                K::Admin,
+                K::PendingAdmin,
+                K::NextVestId,
+                K::Vest(1u64),
+                K::VestBumpedAt(1u64),
+            ],
+            &mut out,
+        );
+    }
+    {
+        use keys::twap_oracle_contract::DataKey as K;
+        encode(
+            env,
+            "DataKey",
+            std::vec![
+                K::Admin,
+                K::Config(addr(env, 1)),
+                K::Observations(addr(env, 1)),
+            ],
             &mut out,
         );
     }
@@ -542,6 +565,31 @@ const NOT_YET_MIGRATED: &[(&str, &str)] = &[
         "key fields use the contract-local `ReferralTier` type",
     ),
     ("test-utils", "mock contracts used only by tests"),
+    (
+        "access-control",
+        "key fields use the contract-local `Role` type",
+    ),
+    (
+        "badge-contract",
+        "key fields use the contract-local `BadgeType` type",
+    ),
+    ("circuit-breaker", "not yet migrated to common::keys"),
+    ("holder-milestones", "not yet migrated to common::keys"),
+    ("holder-rewards", "not yet migrated to common::keys"),
+    ("key-discovery-registry", "not yet migrated to common::keys"),
+    ("key-insurance", "not yet migrated to common::keys"),
+    ("key-reputation", "not yet migrated to common::keys"),
+    ("key-spotlight", "not yet migrated to common::keys"),
+    ("leaderboard-contract", "not yet migrated to common::keys"),
+    (
+        "protocol-config-snapshot",
+        "not yet migrated to common::keys",
+    ),
+    ("protocol-fee-contract", "not yet migrated to common::keys"),
+    ("rating-contract", "not yet migrated to common::keys"),
+    ("reserve-contract", "not yet migrated to common::keys"),
+    ("timelock", "not yet migrated to common::keys"),
+    ("treasury-contract", "not yet migrated to common::keys"),
 ];
 
 fn workspace_root() -> std::path::PathBuf {

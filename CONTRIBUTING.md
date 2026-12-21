@@ -7,6 +7,8 @@ Thanks for contributing to the Soroban contracts behind Access Layer, a Stellar-
 - Read the [README](./README.md) for context.
 - Review the scoped backlog in [docs/open-source/issue-backlog.md](./docs/open-source/issue-backlog.md).
 - Keep pull requests limited to one contract concern at a time.
+- Do not commit local assistant/tool folders (e.g. `.freebuff/`, `.claude/`, `.cursor/`, `.codex/`) or root-level PR/CI trigger notes (`pr.md`, `doc.md`, `ci-trigger.txt`); CI enforces root file hygiene via `scripts/check-root-files.py`.
+- Keep `[workspace].members` in `Cargo.toml` unique and sorted alphabetically (enforced by `scripts/check-workspace-members.py`).
 - Start a discussion before changing pricing, supply, authorization, or storage-model assumptions.
 
 ## Local setup
@@ -67,6 +69,10 @@ Shared setup for `creator-keys` integration tests lives in `creator-keys/tests/c
 For the minimum test categories expected when adding a new contract function (happy path, error cases, state assertions), see [docs/minimum-viable-test-structure.md](./docs/minimum-viable-test-structure.md).
 
 For guidance on writing deterministic quote tests, see [docs/deterministic-quote-tests.md](./docs/deterministic-quote-tests.md).
+
+## Test snapshots
+
+Soroban's test runner writes disposable snapshots to `**/test_snapshots/`, which are ignored by `.gitignore` and must never be committed. Curated regression snapshots live under [`golden_snapshots/`](./golden_snapshots/) and are verified against [`golden_snapshots/MANIFEST.sha256`](./golden_snapshots/MANIFEST.sha256) in CI. See [docs/test-snapshot-policy.md](./docs/test-snapshot-policy.md) for the full policy and update workflow.
 
 ## Documentation for contributors
 

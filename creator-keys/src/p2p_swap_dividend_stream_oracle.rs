@@ -9,9 +9,8 @@
 //! Each feature is a standalone contract. Keys and payout assets are token
 //! contracts, so every transfer goes through the standard token interface.
 
-use soroban_sdk::{
-    contract, contractclient, contractimpl, contracttype, token, Address, Env, Symbol,
-};
+use soroban_sdk::{contract, contractclient, contractimpl, contracttype, Address, Env, Symbol};
+use crate::growing_storage::GrowingStorage;
 
 use crate::ContractError;
 use common::math::{checked_add, checked_mul_div, RoundingDirection};
@@ -86,14 +85,12 @@ pub mod swap_contract {
             )
             .map_err(|_| ContractError::UnsupportedToken)?;
 
-            let id: u32 = env
-                .storage()
-                .instance()
+            let id: u32 = env.growing()
                 .get(&SwapKey::NextId)
                 .unwrap_or(0u32)
                 .checked_add(1)
                 .ok_or(ContractError::Overflow)?;
-            env.storage().instance().set(&SwapKey::NextId, &id);
+            env.growing().set(&SwapKey::NextId, &id);
             let proposal = SwapProposal {
                 proposer: proposer.clone(),
                 counterparty: counterparty.clone(),
@@ -154,11 +151,14 @@ pub mod swap_contract {
                 p.requested_amount,
             )
             .map_err(|_| ContractError::UnsupportedToken)?;
-            token::Client::new(&env, &p.offered_key).transfer(
+            common::transfer_exact(
+                &env,
+                &p.offered_key,
                 &env.current_contract_address(),
                 &p.counterparty,
-                &p.offered_amount,
-            );
+                p.offered_amount,
+            )
+            .map_err(|_| ContractError::UnsupportedToken)?;
 
             emit(
                 &env,
@@ -190,11 +190,14 @@ pub mod swap_contract {
             env.storage()
                 .persistent()
                 .remove(&SwapKey::Proposal(proposal_id));
-            token::Client::new(&env, &p.offered_key).transfer(
+            common::transfer_exact(
+                &env,
+                &p.offered_key,
                 &env.current_contract_address(),
                 &p.proposer,
-                &p.offered_amount,
-            );
+                p.offered_amount,
+            )
+            .map_err(|_| ContractError::UnsupportedToken)?;
 
             emit(
                 &env,
@@ -299,14 +302,12 @@ pub mod stream_contract {
             if rate_per_ledger <= 0 || cap <= 0 {
                 return Err(ContractError::NotPositiveAmount);
             }
-            let id: u32 = env
-                .storage()
-                .instance()
+            let id: u32 = env.growing()
                 .get(&StreamKey::NextId)
                 .unwrap_or(0u32)
                 .checked_add(1)
                 .ok_or(ContractError::Overflow)?;
-            env.storage().instance().set(&StreamKey::NextId, &id);
+            env.growing().set(&StreamKey::NextId, &id);
             env.storage().persistent().set(
                 &StreamKey::Stream(id),
                 &PayoutStream {
@@ -393,11 +394,14 @@ pub mod stream_contract {
                 .persistent()
                 .set(&StreamKey::Stream(stream_id), &s);
             let token: Address = env.storage().instance().get(&StreamKey::Token).unwrap();
-            token::Client::new(&env, &token).transfer(
+            common::transfer_exact(
+                &env,
+                &token,
                 &env.current_contract_address(),
                 &creator,
-                &amount,
-            );
+                amount,
+            )
+            .map_err(|_| ContractError::UnsupportedToken)?;
             emit(&env, "stream_withdrawn", stream_id, (creator, amount));
             Ok(())
         }
@@ -488,11 +492,117 @@ pub struct OracleStatus {
     pub source: PriceSource,
 }
 
+/// Bounds applied to every source switch (#1394).
+///
+/// `switch_cooldown_ledgers` is the minimum number of ledgers between two
+/// switches. `hysteresis_ledgers` widens the band around `max_age_ledgers`:
+/// leaving the primary requires the primary to be *older* than the band, and
+/// returning to it requires the primary to be *younger* than the band.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct FailoverPolicy {
+    pub switch_cooldown_ledgers: u32,
+    pub hysteresis_ledgers: u32,
+}
+
+impl Default for FailoverPolicy {
+    fn default() -> Self {
+        Self {
+            switch_cooldown_ledgers: 5,
+            hysteresis_ledgers: 2,
+        }
+    }
+}
+
+/// Committed source for one asset and the ledger of its last switch.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct OracleSourceState {
+    pub source: PriceSource,
+    pub switched_at_ledger: u32,
+}
+
+impl Default for OracleSourceState {
+    fn default() -> Self {
+        Self {
+            source: PriceSource::Primary,
+            switched_at_ledger: 0,
+        }
+    }
+}
+
 #[derive(Clone)]
 #[contracttype]
 pub enum OracleKey {
     Admin,
     Config,
+    // New keys are appended so existing Admin/Config storage is unaffected.
+    FailoverPolicy,
+    SourceState(Address),
+}
+
+fn failover_policy(env: &Env) -> FailoverPolicy {
+    env.storage()
+        .instance()
+        .get(&OracleKey::FailoverPolicy)
+        .unwrap_or_default()
+}
+
+fn source_state(env: &Env, asset: &Address) -> OracleSourceState {
+    env.storage()
+        .persistent()
+        .get(&OracleKey::SourceState(asset.clone()))
+        .unwrap_or_default()
+}
+
+/// Pure source selection used by both `get_price` and `oracle_status`. The
+/// committed source is kept while it is healthy; switches require both the
+/// hysteresis band and the cooldown to be satisfied. No wall-clock is used.
+fn select_source(
+    cfg: &OracleConfig,
+    policy: &FailoverPolicy,
+    state: &OracleSourceState,
+    primary_age: u32,
+    fallback_fresh: bool,
+    cooldown_elapsed: bool,
+) -> PriceSource {
+    let primary_fresh = primary_age <= cfg.max_age_ledgers;
+    if !primary_fresh && !fallback_fresh {
+        return PriceSource::Unavailable;
+    }
+    // With no usable fallback there is nothing to switch to.
+    if primary_fresh && !fallback_fresh {
+        return PriceSource::Primary;
+    }
+
+    match state.source {
+        PriceSource::Fallback => {
+            if primary_age
+                <= cfg
+                    .max_age_ledgers
+                    .saturating_sub(policy.hysteresis_ledgers)
+                && cooldown_elapsed
+            {
+                PriceSource::Primary
+            } else {
+                PriceSource::Fallback
+            }
+        }
+        _ => {
+            if primary_fresh {
+                PriceSource::Primary
+            } else if primary_age
+                > cfg
+                    .max_age_ledgers
+                    .saturating_add(policy.hysteresis_ledgers)
+                && cooldown_elapsed
+            {
+                PriceSource::Fallback
+            } else {
+                PriceSource::Primary
+            }
+        }
+    }
 }
 
 pub mod oracle_guard_contract {
@@ -550,66 +660,148 @@ pub mod oracle_guard_contract {
             Ok(())
         }
 
-        /// Fresh primary wins (after a deviation check against a fresh
-        /// fallback); a stale primary falls back to a fresh secondary; both
-        /// stale reverts with `StalePrice`.
-        pub fn get_price(env: Env, asset: Address) -> Result<i128, ContractError> {
-            let cfg = config(&env)?;
-            let (p, p_age) = read(&env, &cfg.primary, &asset);
-            let fb = cfg.fallback.as_ref().map(|f| read(&env, f, &asset));
-            let fresh = |age: u32| age <= cfg.max_age_ledgers;
-
-            match (fresh(p_age), fb) {
-                (true, Some((f, f_age))) if fresh(f_age) => {
-                    let deviation_exceeded = if f == 0 {
-                        p != 0
-                    } else {
-                        let difference = p
-                            .checked_sub(f)
-                            .and_then(i128::checked_abs)
-                            .ok_or(ContractError::Overflow)?;
-                        let fallback_magnitude = f.checked_abs().ok_or(ContractError::Overflow)?;
-                        let deviation_bps = checked_mul_div(
-                            &env,
-                            difference,
-                            10_000,
-                            fallback_magnitude,
-                            RoundingDirection::Down,
-                        )
-                        .map_err(|_| ContractError::Overflow)?;
-                        deviation_bps > i128::from(cfg.max_deviation_bps)
-                    };
-                    if deviation_exceeded {
-                        return Err(ContractError::PriceDeviation);
-                    }
-                    Ok(p)
-                }
-                (true, _) => Ok(p),
-                (false, Some((f, f_age))) if fresh(f_age) => {
-                    emit(&env, "oracle_fallback_used", asset, (f, p_age, f_age));
-                    Ok(f)
-                }
-                _ => Err(ContractError::StalePrice),
+        /// Sets the cooldown/hysteresis bounds for future source switches.
+        /// Existing committed sources are left untouched.
+        pub fn set_failover_policy(
+            env: Env,
+            admin: Address,
+            policy: FailoverPolicy,
+        ) -> Result<(), ContractError> {
+            admin.require_auth();
+            let stored: Option<Address> = env.storage().instance().get(&OracleKey::Admin);
+            if stored != Some(admin) {
+                return Err(ContractError::Unauthorized);
             }
+            env.storage()
+                .instance()
+                .set(&OracleKey::FailoverPolicy, &policy);
+            Ok(())
         }
 
-        /// Feed ages and the source `get_price` would use (ignoring deviation).
+        /// Fresh primary wins after a deviation check; a primary outside the
+        /// hysteresis band falls back to a fresh secondary; both stale reverts
+        /// with `StalePrice`. A switch inside the cooldown/hysteresis window is
+        /// rejected with `OracleTransitionBlocked` instead of oscillating or
+        /// silently serving stale data.
+        pub fn get_price(env: Env, asset: Address) -> Result<i128, ContractError> {
+            let cfg = config(&env)?;
+            let policy = failover_policy(&env);
+            let mut state = source_state(&env, &asset);
+            let seq = env.ledger().sequence();
+
+            let (p, p_age) = read(&env, &cfg.primary, &asset);
+            let fb = cfg.fallback.as_ref().map(|f| read(&env, f, &asset));
+            let fallback_fresh = fb
+                .as_ref()
+                .is_some_and(|(_, age)| *age <= cfg.max_age_ledgers);
+            let cooldown_elapsed =
+                seq.saturating_sub(state.switched_at_ledger) >= policy.switch_cooldown_ledgers;
+
+            let source = select_source(
+                &cfg,
+                &policy,
+                &state,
+                p_age,
+                fallback_fresh,
+                cooldown_elapsed,
+            );
+            if source == PriceSource::Unavailable {
+                return Err(ContractError::StalePrice);
+            }
+            if source != state.source && !cooldown_elapsed {
+                return Err(ContractError::OracleTransitionBlocked);
+            }
+
+            let (price, used_age) = if source == PriceSource::Primary {
+                (p, p_age)
+            } else {
+                // `select_source` only chooses Fallback when a fresh fallback exists.
+                let (f, f_age) = fb.ok_or(ContractError::StalePrice)?;
+                (f, f_age)
+            };
+            // Never serve a stale committed source just because a switch was
+            // blocked: surface the blocked transition as an explicit error.
+            if used_age > cfg.max_age_ledgers {
+                return Err(ContractError::OracleTransitionBlocked);
+            }
+
+            if source == PriceSource::Primary && fallback_fresh {
+                let f = fb.ok_or(ContractError::StalePrice)?.0;
+                let deviation_exceeded = if f == 0 {
+                    p != 0
+                } else {
+                    let difference = p
+                        .checked_sub(f)
+                        .and_then(i128::checked_abs)
+                        .ok_or(ContractError::Overflow)?;
+                    let fallback_magnitude = f.checked_abs().ok_or(ContractError::Overflow)?;
+                    let deviation_bps = checked_mul_div(
+                        &env,
+                        difference,
+                        10_000,
+                        fallback_magnitude,
+                        RoundingDirection::Down,
+                    )
+                    .map_err(|_| ContractError::Overflow)?;
+                    deviation_bps > i128::from(cfg.max_deviation_bps)
+                };
+                if deviation_exceeded {
+                    return Err(ContractError::PriceDeviation);
+                }
+            }
+
+            if source != state.source {
+                state.source = source;
+                state.switched_at_ledger = seq;
+                env.storage()
+                    .persistent()
+                    .set(&OracleKey::SourceState(asset.clone()), &state);
+                let event = if source == PriceSource::Fallback {
+                    "oracle_fallback_used"
+                } else {
+                    "oracle_primary_resumed"
+                };
+                emit(&env, event, asset, (price, p_age, used_age));
+            }
+            Ok(price)
+        }
+
+        /// Feed ages and the source `get_price` would use under the committed
+        /// failover state. Read-only: it never advances the source state.
         pub fn oracle_status(env: Env, asset: Address) -> Result<OracleStatus, ContractError> {
             let cfg = config(&env)?;
+            let policy = failover_policy(&env);
+            let state = source_state(&env, &asset);
             let (_, primary_age) = read(&env, &cfg.primary, &asset);
             let fallback_age = cfg.fallback.as_ref().map(|f| read(&env, f, &asset).1);
-            let source = if primary_age <= cfg.max_age_ledgers {
-                PriceSource::Primary
-            } else if fallback_age.is_some_and(|a| a <= cfg.max_age_ledgers) {
-                PriceSource::Fallback
-            } else {
-                PriceSource::Unavailable
-            };
+            let fallback_fresh = fallback_age.is_some_and(|a| a <= cfg.max_age_ledgers);
+            let cooldown_elapsed = env
+                .ledger()
+                .sequence()
+                .saturating_sub(state.switched_at_ledger)
+                >= policy.switch_cooldown_ledgers;
+            let source = select_source(
+                &cfg,
+                &policy,
+                &state,
+                primary_age,
+                fallback_fresh,
+                cooldown_elapsed,
+            );
             Ok(OracleStatus {
                 primary_age,
                 fallback_age,
                 source,
             })
+        }
+
+        pub fn get_failover_policy(env: Env) -> FailoverPolicy {
+            failover_policy(&env)
+        }
+
+        /// Committed source and last switch ledger (read-only).
+        pub fn get_source_state(env: Env, asset: Address) -> OracleSourceState {
+            source_state(&env, &asset)
         }
 
         pub fn get_oracle_config(env: Env) -> Result<OracleConfig, ContractError> {

@@ -5,7 +5,7 @@ use crate::{
     token_rescue::{self, TrackedBucket},
     BondError, FeatureKey,
 };
-use soroban_sdk::{contracttype, token::TokenClient, Address, Env, String, Symbol};
+use soroban_sdk::{contracttype, Address, Env, String, Symbol};
 
 const BPS_DENOMINATOR: i128 = 10_000;
 
@@ -82,7 +82,19 @@ pub fn set_xlm_token_address(
     }
     env.storage().persistent().set(&key, token_address);
     extend_key_ttl_to_full_window(env, &key);
+    env.events().publish(
+        (
+            soroban_sdk::symbol_short!("addr_chg"),
+            soroban_sdk::Symbol::new(env, "xlm_token"),
+        ),
+        token_address.clone(),
+    );
     Ok(())
+}
+
+/// The XLM token address used for performance bonds, once configured (#1407).
+pub fn get_xlm_token_address(env: &Env) -> Option<Address> {
+    env.storage().persistent().get(&FeatureKey::XlmTokenAddress)
 }
 
 pub fn set_minimum_bond(env: &Env, admin: &Address, amount: i128) -> Result<(), BondError> {
@@ -177,11 +189,14 @@ pub(crate) fn slash_after_governance(
         .get::<_, Address>(&constants::storage::TREASURY_ADDRESS)
         .ok_or(BondError::TreasuryNotConfigured)?;
     let token = xlm_token(env)?;
-    TokenClient::new(env, &token).transfer(
+    common::transfer_exact(
+        env,
+        &token,
         &env.current_contract_address(),
         &treasury,
-        &slash_amount,
-    );
+        slash_amount,
+    )
+    .map_err(|_| BondError::UnsupportedToken)?;
     token_rescue::track_debit(env, &token, TrackedBucket::Escrow, slash_amount)
         .map_err(|_| BondError::Overflow)?;
 
@@ -223,7 +238,8 @@ fn release_remaining(env: &Env, key_id: &Address) -> Result<i128, BondError> {
         return Ok(0);
     }
     let token = xlm_token(env)?;
-    TokenClient::new(env, &token).transfer(&env.current_contract_address(), key_id, &amount);
+    common::transfer_exact(env, &token, &env.current_contract_address(), key_id, amount)
+        .map_err(|_| BondError::UnsupportedToken)?;
     token_rescue::track_debit(env, &token, TrackedBucket::Escrow, amount)
         .map_err(|_| BondError::Overflow)?;
     let next_released = released(env, key_id)
