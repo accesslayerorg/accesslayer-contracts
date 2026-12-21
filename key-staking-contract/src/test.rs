@@ -334,3 +334,28 @@ fn initialize_is_one_time_and_contract_requires_it() {
         Err(Ok(KeyStakingError::NotInitialized))
     );
 }
+
+#[test]
+fn early_unstake_penalty_is_removed_from_exiter_and_shared_with_remaining_stakers() {
+    let s = setup();
+    let exiting = Address::generate(&s.env);
+    let remaining = Address::generate(&s.env);
+    let exiting_id = s.client.stake(&s.key_id, &exiting, &100, &2);
+    let remaining_id = s.client.stake(&s.key_id, &remaining, &100, &2);
+
+    // The exiting stake's principal is reduced by the configured 5% penalty.
+    let request = s.client.request_unstake(&exiting_id);
+    assert_eq!(request.amount, 95);
+
+    // The exiting position is removed from the current epoch's denominator
+    // before the penalty is added to its pool.
+    let current = s.client.get_epoch(&0);
+    assert_eq!(current.total_weight, 100);
+    assert_eq!(current.funded, 5);
+
+    // At the next accrual boundary, the remaining staker receives the entire
+    // penalty because it is now the only active position in this epoch.
+    advance_to_epoch(&s.env, 1);
+    let rewards = s.client.get_stake_rewards(&remaining_id);
+    assert_eq!(rewards.accrued, 5);
+}
