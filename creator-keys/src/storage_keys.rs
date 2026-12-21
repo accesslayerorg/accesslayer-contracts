@@ -379,6 +379,24 @@ pub enum DataKey {
     EventRedeemedCount(Address, u32),
     /// (key_id, holder) -> ledger until which redeemed keys are locked (issue #1257).
     EventLockUntil(Address, Address),
+    /// (proposal_id) -> total conviction accumulator for a proposal (fixed-point).
+    ConvictionAccumulator(u32),
+    /// (proposal_id) -> ledger sequence of the last conviction update.
+    ConvictionLastLedger(u32),
+    /// (proposal_id, holder) -> stake held by a holder on a proposal.
+    ProposalStake(u32, Address),
+    /// (holder) -> total stake locked across all proposals.
+    TotalProposalStake(Address),
+    /// (proposal_id) -> requested amount for the proposal.
+    ProposalRequestedAmount(u32),
+    /// (proposal_id) -> `true` once the proposal has been executed.
+    ProposalExecuted(u32),
+    /// (proposal_id) -> `true` once the proposal has been created.
+    ProposalExists(u32),
+    /// Next sequential conviction proposal id.
+    NextProposalId,
+    /// Protocol-wide conviction decay factor (fixed-point).
+    ConvictionDecayFactor,
 }
 
 /// Internal staking account keys that are not part of the public data-key ABI.
@@ -390,6 +408,33 @@ pub enum DataKey {
 pub enum StakingKey {
     /// Next sequential stake id for a `(creator, holder)` pair -> `u32`.
     NextStakeId(Address, Address),
+}
+
+/// Storage keys for conviction voting (continuous proposal funding signals).
+///
+/// Kept separate from [`DataKey`] to stay within Soroban's 50-variant
+/// `#[contracttype]` cap.
+#[derive(Clone, Debug, PartialEq)]
+#[contracttype]
+pub enum ConvictionKey {
+    /// (proposal_id) -> total conviction accumulator (fixed-point `i128`).
+    Conviction(u32),
+    /// (proposal_id) -> ledger sequence of the last conviction update (`u32`).
+    LastLedger(u32),
+    /// (proposal_id, holder) -> stake held by a holder on a proposal (`i128`).
+    Stake(u32, Address),
+    /// (holder) -> total stake locked across all proposals (`i128`).
+    TotalStake(Address),
+    /// (proposal_id) -> requested amount for the proposal (`i128`).
+    RequestedAmount(u32),
+    /// (proposal_id) -> `true` once the proposal has been executed (`bool`).
+    Executed(u32),
+    /// (proposal_id) -> `true` once the proposal has been created (`bool`).
+    Exists(u32),
+    /// Next sequential conviction proposal id (`u32`).
+    NextProposalId,
+    /// Protocol-wide conviction decay factor (fixed-point `i128`).
+    DecayFactor,
 }
 
 /// Storage keys for key ratings, bundle offerings, performance bonds and atomic

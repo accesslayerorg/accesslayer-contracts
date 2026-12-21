@@ -5521,3 +5521,92 @@ pub fn gov_action_topics(name: Symbol, action_hash: &BytesN<32>) -> (Symbol, Byt
 pub fn gov_address_topics(name: Symbol, address: &Address) -> (Symbol, Address) {
     (name, address.clone())
 }
+
+// ============================================================================
+// Conviction voting events
+// ============================================================================
+
+/// Event name emitted when a holder stakes on a proposal.
+pub const STAKED_EVENT_NAME: Symbol = symbol_short!("staked");
+
+/// Event name emitted when a holder withdraws stake from a proposal.
+pub const UNSTAKED_EVENT_NAME: Symbol = symbol_short!("unstaked");
+
+/// Event name emitted when a proposal is executed after crossing its
+/// conviction threshold.
+pub const PROPOSAL_EXECUTED_EVENT_NAME: Symbol = symbol_short!("prop_exec");
+
+/// Stable staked event payload for downstream indexers.
+///
+/// Event shape:
+/// - topics: `(STAKED_EVENT_NAME, holder, proposal_id)`
+/// - data: `StakedEvent`
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct StakedEvent {
+    /// Holder that added stake to the proposal.
+    pub holder: Address,
+    /// Proposal the stake was applied to.
+    pub proposal_id: u32,
+    /// Amount staked in this call.
+    pub amount: i128,
+    /// Total stake the holder now has on this proposal.
+    pub total_stake: i128,
+    /// Ledger sequence at the time of the stake.
+    pub ledger: u32,
+}
+
+/// Shared staked event topics tuple.
+pub fn staked_topics(holder: &Address, proposal_id: u32) -> (Symbol, Address, u32) {
+    (STAKED_EVENT_NAME, holder.clone(), proposal_id)
+}
+
+/// Stable unstaked event payload for downstream indexers.
+///
+/// Event shape:
+/// - topics: `(UNSTAKED_EVENT_NAME, holder, proposal_id)`
+/// - data: `UnstakedEvent`
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct UnstakedEvent {
+    /// Holder that withdrew stake from the proposal.
+    pub holder: Address,
+    /// Proposal the stake was withdrawn from.
+    pub proposal_id: u32,
+    /// Amount withdrawn in this call.
+    pub amount: i128,
+    /// Remaining stake the holder has on this proposal.
+    pub total_stake: i128,
+    /// Ledger sequence at the time of the withdrawal.
+    pub ledger: u32,
+}
+
+/// Shared unstaked event topics tuple.
+pub fn unstaked_topics(holder: &Address, proposal_id: u32) -> (Symbol, Address, u32) {
+    (UNSTAKED_EVENT_NAME, holder.clone(), proposal_id)
+}
+
+/// Stable proposal-executed event payload for downstream indexers.
+///
+/// Event shape:
+/// - topics: `(PROPOSAL_EXECUTED_EVENT_NAME, proposal_id)`
+/// - data: `ProposalExecutedEvent`
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct ProposalExecutedEvent {
+    /// Proposal that was executed.
+    pub proposal_id: u32,
+    /// Conviction at the time of execution.
+    pub conviction: i128,
+    /// Threshold that was crossed.
+    pub threshold: i128,
+    /// Amount transferred to the proposal recipient.
+    pub amount: i128,
+    /// Ledger sequence at the time of execution.
+    pub ledger: u32,
+}
+
+/// Shared proposal-executed event topics tuple.
+pub fn proposal_executed_topics(proposal_id: u32) -> (Symbol, u32) {
+    (PROPOSAL_EXECUTED_EVENT_NAME, proposal_id)
+}
