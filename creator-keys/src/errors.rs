@@ -379,6 +379,9 @@ pub enum ContractError {
     InvalidSymbolCharacter = 203,
     /// Optional creator metadata exceeded a configured byte or entry bound.
     InvalidCreatorMetadata = 204,
+    /// The transfer is blocked by the key's active transfer restrictions
+    /// (recipient not on the transfer allowlist or the transfer lock is active).
+    TransferNotAllowed = 205,
 }
 
 /// Errors raised by the redeemable event-pass key entrypoints
@@ -544,6 +547,8 @@ pub enum AllowanceError {
     KeyFrozen = 12,
     /// A receiver callback is in progress, so a nested transfer is rejected.
     CallbackInProgress = 13,
+    /// The key's transfer restrictions block the delegated transfer.
+    TransferNotAllowed = 14,
 }
 
 /// Errors raised by the sell-tax entrypoints
