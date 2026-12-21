@@ -43,7 +43,7 @@ pub fn create_joint_key(
     if creators.is_empty()
         || creators.len() != weights_bps.len()
         || threshold_bps == 0
-        || threshold_bps > 10_000
+        || threshold_bps > common::BPS_DENOMINATOR
     {
         return Err(ContractError::InvalidWeights);
     }
@@ -51,7 +51,7 @@ pub fn create_joint_key(
     for w in weights_bps.iter() {
         sum = sum.saturating_add(w);
     }
-    if sum != 10_000 {
+    if sum != common::BPS_DENOMINATOR {
         return Err(ContractError::InvalidWeights);
     }
     let joint = JointKey {

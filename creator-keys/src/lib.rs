@@ -170,14 +170,17 @@ pub mod fee {
 
     use soroban_sdk::contracttype;
 
-    /// Basis points per 100% (10000 = 100%).
-    pub const BPS_MAX: u32 = crate::math::BPS_MAX;
+    /// Basis points per 100% (re-exported from `common::BPS_DENOMINATOR`).
+    pub const BPS_MAX: u32 = common::BPS_DENOMINATOR;
 
     /// Largest amount whose direct product with any valid basis-point rate fits in `i128`.
     pub const MAX_SAFE_AMOUNT: i128 = crate::math::MAX_SAFE_AMOUNT;
 
     /// Maximum protocol share when configuring fees via [`assert_valid_fee_bps`].
-    pub const PROTOCOL_BPS_MAX: u32 = 10_000;
+    ///
+    /// Caps the on-chain configured protocol take at 50% so fee settings stay within
+    /// expected economic bounds before they affect market logic.
+    pub const PROTOCOL_BPS_MAX: u32 = common::BPS_DENOMINATOR;
 
     #[derive(Clone, Eq, PartialEq)]
     #[contracttype]
@@ -194,7 +197,7 @@ pub mod fee {
         let Some(sum) = creator_bps.checked_add(protocol_bps) else {
             return false;
         };
-        sum != 0 && sum <= BPS_MAX
+        sum > 0 && sum <= BPS_MAX
     }
 
     /// Shared guard for fee config updates that need structured contract errors.
@@ -216,12 +219,19 @@ pub mod fee {
     /// Returns `(creator_amount, protocol_amount)`. When creator_bps + protocol_bps == BPS_MAX,
     /// remainder from integer division is assigned to the creator so creator_amount + protocol_amount == total.
     /// Otherwise, each fee is computed independently via basis points.
-    pub fn compute_fee_split(
-        total: i128,
-        creator_bps: u32,
-        protocol_bps: u32,
-    ) -> Result<(i128, i128), ContractError> {
-        checked_compute_fee_split(total, creator_bps, protocol_bps).ok_or(ContractError::Overflow)
+    pub fn compute_fee_split(total: i128, creator_bps: u32, protocol_bps: u32) -> (i128, i128) {
+        if total <= 0 {
+            return (0, 0);
+        }
+        let protocol_amount = common::checked_mul_bps_floor_i128(total, protocol_bps)
+            .expect("protocol fee calculation overflow");
+        let creator_amount = if creator_bps.saturating_add(protocol_bps) == BPS_MAX {
+            total - protocol_amount
+        } else {
+            common::checked_mul_bps_floor_i128(total, creator_bps)
+                .expect("creator fee calculation overflow")
+        };
+        (creator_amount, protocol_amount)
     }
 
     /// Safely applies a percentage-based fee to an amount.
@@ -230,7 +240,10 @@ pub mod fee {
     /// decomposition avoids overflowing the intermediate product. Positive
     /// amounts are rounded down.
     pub fn apply_percentage_fee(amount: i128, bps: u32) -> Option<i128> {
-        crate::math::apply_percentage_fee(amount, bps)
+        if amount <= 0 {
+            return Some(0);
+        }
+        common::checked_mul_bps_floor_i128(amount, bps)
     }
 
     /// Computes the net buyback cost after deducting the protocol fee.
@@ -349,7 +362,7 @@ pub mod staking {
     /// unstaked before its lock period elapses (20%). The penalty is deducted
     /// from the pool and retained on behalf of remaining stakers.
     pub const EARLY_UNSTAKE_PENALTY_BPS: u32 = 2_000;
-    pub const MULTIPLIER_BASE_BPS: u32 = 10_000;
+    pub const MULTIPLIER_BASE_BPS: u32 = common::BPS_DENOMINATOR;
 }
 
 pub mod constants {
@@ -1098,6 +1111,10 @@ pub mod ttl {
 
 
 
+/// Ceiling on the escalation threshold (100% of quorum). A threshold of
+/// 10 000 means "extend only once the proposal has fully reached quorum",
+/// which effectively disables the mechanism without turning it off.
+pub const MAX_ESCALATION_THRESHOLD_BPS: u32 = common::BPS_DENOMINATOR;
 
 
 
@@ -1473,7 +1490,61 @@ pub(crate) const DEFAULT_TIMELOCK_DELAY_SECS: u64 = 172_800;
 
 
 
+/// Converts a poll's total vote weight into basis points of circulating supply.
+///
+/// Returns `0` when the creator has no circulating supply, which keeps a
+/// zero-supply poll from reporting full participation.
+fn escalation_participation_bps(
+    total_weight: u32,
+    circulating_supply: u32,
+) -> Result<u32, EscalationError> {
+    if circulating_supply == 0 {
+        return Ok(0);
+    }
+    let bps =
+        common::checked_ratio_to_bps_floor_u128(total_weight as u128, circulating_supply as u128)
+            .ok_or(EscalationError::Overflow)?;
+    // Participation is clamped to 100% so a poll whose voters collectively hold
+    // more than the tracked supply cannot outrank a full-quorum threshold.
+    Ok(bps.min(common::BPS_DENOMINATOR_U128) as u32)
+}
 
+/// Decides whether a proposal qualifies for a quorum-escalation extension.
+///
+/// The proposal must have consumed fewer than `max_extensions` extensions, must
+/// carry a non-zero quorum requirement, must not have reached that requirement
+/// yet, and its participation must already have reached `threshold_bps` of it.
+///
+/// The two disqualifying quorum cases are deliberate:
+///
+/// - `quorum_bps == 0` means [`events::close_poll`] imposes no quorum check at
+///   all, so there is no participation shortfall for escalation to rescue.
+/// - `participation_bps >= quorum_bps` means the proposal can already close; an
+///   extension would only consume one of the creator's budgeted extensions.
+fn is_escalation_eligible(
+    participation_bps: u32,
+    quorum_bps: u32,
+    threshold_bps: u32,
+    max_extensions: u32,
+    extensions_used: u32,
+) -> bool {
+    if max_extensions == 0 || extensions_used >= max_extensions {
+        return false;
+    }
+    if quorum_bps == 0 {
+        return false;
+    }
+    if participation_bps >= quorum_bps {
+        return false;
+    }
+    // "Close to quorum": participation has reached `threshold_bps` of the
+    // proposal's own requirement. `threshold_bps` is validated to be non-zero by
+    // `set_escalation_config`, so a zero-participation poll never qualifies.
+    let required_bps =
+        common::checked_mul_bps_floor_u128(quorum_bps as u128, threshold_bps as u128)
+            .expect("escalation threshold overflow");
+    (participation_bps as u128) >= required_bps
+}
 
 // ============================================================================
 // Feature structs: key ratings, bundle offerings, performance bonds, atomic swaps
@@ -2174,12 +2245,9 @@ impl CreatorKeysContract {
                             .checked_mul(threshold_pct_u128)
                             .ok_or(ContractError::Overflow)?
                     {
-                        let actual_bps = price_change
-                            .checked_mul(10_000)
-                            .ok_or(ContractError::Overflow)?
-                            .checked_div(pre_price_u128)
-                            .ok_or(ContractError::Overflow)?
-                            as u32;
+                        let actual_bps =
+                            common::checked_ratio_to_bps_floor_u128(price_change, pre_price_u128)
+                                .ok_or(ContractError::Overflow)? as u32;
                         env.events().publish(
                             (events::circuit_breaker_triggered_topics(),),
                             events::CircuitBreakerTriggeredEvent {
@@ -2813,12 +2881,9 @@ impl CreatorKeysContract {
                         .checked_mul(threshold_pct_u128)
                         .ok_or(ContractError::Overflow)?
                 {
-                    let actual_bps = price_change
-                        .checked_mul(10_000)
-                        .ok_or(ContractError::Overflow)?
-                        .checked_div(pre_price_u128)
-                        .ok_or(ContractError::Overflow)?
-                        as u32;
+                    let actual_bps =
+                        common::checked_ratio_to_bps_floor_u128(price_change, pre_price_u128)
+                            .ok_or(ContractError::Overflow)? as u32;
                     env.events().publish(
                         (events::circuit_breaker_triggered_topics(),),
                         events::CircuitBreakerTriggeredEvent {
@@ -9171,10 +9236,8 @@ impl CreatorKeysContract {
             (value_b, value_a)
         };
         if higher > 0 {
-            let deviation_bps = (higher - lower)
-                .checked_mul(10_000)
-                .ok_or(ContractError::Overflow)?
-                / higher;
+            let deviation_bps = common::checked_ratio_to_bps_floor_i128(higher - lower, higher)
+                .ok_or(ContractError::Overflow)?;
             if deviation_bps > i128::from(max_parity_deviation_bps) {
                 return Err(ContractError::ParityDeviationExceeded);
             }
@@ -11399,7 +11462,8 @@ impl CreatorKeysContract {
         }
 
         let penalty_bps = Self::get_early_exit_penalty_bps(env.clone(), actual_key_id.clone());
-        let penalty_quantity = ((staked_quantity as u64) * (penalty_bps as u64) / 10000) as u32;
+        let penalty_quantity = common::checked_mul_bps_floor_u32(staked_quantity, penalty_bps)
+            .expect("penalty calculation overflow");
         let returned_quantity = staked_quantity - penalty_quantity;
 
         // Clear staked balance for wallet
@@ -13505,8 +13569,10 @@ impl CreatorKeysContract {
             }
         }
 
-        Ok(())
-    }
+        let penalty_bps = Self::get_early_exit_penalty_bps(env.clone(), actual_key_id.clone());
+        let penalty_quantity = common::checked_mul_bps_floor_u32(staked_quantity, penalty_bps)
+            .expect("early exit penalty overflow");
+        let returned_quantity = staked_quantity - penalty_quantity;
 
     /// Executes multiple key purchases across different creators in a single transaction.
     pub fn batch_buy(
@@ -14576,20 +14642,11 @@ impl CreatorKeysContract {
     }
 
     fn scale_merge_u32(value: u32, ratio_bps: u32) -> Result<u32, ContractError> {
-        u32::try_from(
-            u64::from(value)
-                .checked_mul(u64::from(ratio_bps))
-                .ok_or(ContractError::Overflow)?
-                / 10_000,
-        )
-        .map_err(|_| ContractError::Overflow)
+        common::checked_mul_bps_floor_u32(value, ratio_bps).ok_or(ContractError::Overflow)
     }
 
     fn scale_merge_i128(value: i128, ratio_bps: u32) -> Result<i128, ContractError> {
-        value
-            .checked_mul(i128::from(ratio_bps))
-            .ok_or(ContractError::Overflow)
-            .map(|scaled| scaled / 10_000)
+        common::checked_mul_bps_floor_i128(value, ratio_bps).ok_or(ContractError::Overflow)
     }
 
     fn read_merge_stake_positions(
@@ -14995,7 +15052,9 @@ impl CreatorKeysContract {
         ) {
             return Err(ContractError::ActionNotPending);
         }
-        if u128::from(proposal.votes_for) * 10_000 < u128::from(proposal.total_supply) * 6_600 {
+        if u128::from(proposal.votes_for) * common::BPS_DENOMINATOR_U128
+            < u128::from(proposal.total_supply) * 6_600
+        {
             return Err(ContractError::Unauthorized);
         }
         let mut profile_a = read_registered_creator_profile(&env, &proposal.key_a)?;
@@ -15182,20 +15241,10 @@ impl CreatorKeysContract {
             }
             settle_holder_dividends(&env, &proposal.key_a, &holder, balance_a)?;
             settle_holder_dividends(&env, &proposal.key_b, &holder, balance_b)?;
-            let scaled_a = u32::try_from(
-                u64::from(balance_a)
-                    .checked_mul(u64::from(proposal.ratio_a_bps))
-                    .ok_or(ContractError::Overflow)?
-                    / 10_000,
-            )
-            .map_err(|_| ContractError::Overflow)?;
-            let scaled_b = u32::try_from(
-                u64::from(balance_b)
-                    .checked_mul(u64::from(proposal.ratio_b_bps))
-                    .ok_or(ContractError::Overflow)?
-                    / 10_000,
-            )
-            .map_err(|_| ContractError::Overflow)?;
+            let scaled_a = common::checked_mul_bps_floor_u32(balance_a, proposal.ratio_a_bps)
+                .ok_or(ContractError::Overflow)?;
+            let scaled_b = common::checked_mul_bps_floor_u32(balance_b, proposal.ratio_b_bps)
+                .ok_or(ContractError::Overflow)?;
             let merged = scaled_a
                 .checked_add(scaled_b)
                 .ok_or(ContractError::Overflow)?;
@@ -15223,7 +15272,7 @@ impl CreatorKeysContract {
                             .and_then(|b| a.checked_add(b))
                     })
                     .ok_or(ContractError::Overflow)?
-                    / 10_000,
+                    / common::BPS_DENOMINATOR_U64,
             )
             .map_err(|_| ContractError::Overflow)?;
             if new_staked_a > 0 {
@@ -16403,7 +16452,8 @@ impl CreatorKeysContract {
         let mut remaining = Vec::new(&env);
         for v in sorted.iter() {
             let deviation = if v >= median { v - median } else { median - v };
-            let limit = median.saturating_mul(cfg.max_deviation_bps as i128) / 10_000;
+            let limit =
+                median.saturating_mul(cfg.max_deviation_bps as i128) / common::BPS_DENOMINATOR_I128;
             if deviation <= limit {
                 remaining.push_back(v);
             } else {
@@ -16470,7 +16520,8 @@ impl CreatorKeysContract {
                 Some(v) => (v.price, now.saturating_sub(v.updated_at as u32)),
                 None => (0, cfg.max_age_ledgers.saturating_add(1)),
             };
-            let limit = median.saturating_mul(cfg.max_deviation_bps as i128) / 10_000;
+            let limit =
+                median.saturating_mul(cfg.max_deviation_bps as i128) / common::BPS_DENOMINATOR_I128;
             let deviation = if value >= median {
                 value - median
             } else {
@@ -18734,7 +18785,8 @@ impl CreatorKeysContract {
         let participation_bps = if circulating_supply == 0 {
             0
         } else {
-            ((poll.total_weight as u128 * 10_000) / circulating_supply as u128) as u32
+            ((poll.total_weight as u128 * common::BPS_DENOMINATOR_U128) / circulating_supply as u128)
+                as u32
         };
 
         let eligible = is_escalation_eligible(
@@ -19432,12 +19484,15 @@ impl CreatorKeysContract {
         multi_asset_payment::set_asset_staleness(&env, &admin, &token, threshold_secs)
     }
 
-    pub fn get_payment_asset_rate(
-        env: Env,
-        token: Address,
-    ) -> Result<multi_asset_payment::AssetRateView, ContractError> {
-        multi_asset_payment::get_asset_rate(&env, &token)
-    }
+        let participation_bps = if circulating_supply == 0 {
+            0
+        } else {
+            common::checked_ratio_to_bps_floor_u128(
+                poll.total_weight as u128,
+                circulating_supply as u128,
+            )
+            .expect("participation bps overflow") as u32
+        };
 
     pub fn redeem_payment_asset(
         env: Env,

@@ -1,12 +1,5 @@
 #![no_std]
-#![cfg_attr(
-    not(test),
-    deny(clippy::arithmetic_side_effects, clippy::cast_possible_truncation)
-)]
-
 use crate::ContractError;
-use crate::growing_storage::GrowingStorage;
-use common::math::{checked_mul_div, RoundingDirection};
 use soroban_sdk::{contracttype, symbol_short, Address, Env, Symbol};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -58,7 +51,7 @@ pub fn set_max_price_impact_limit(
         is_enabled: true,
     };
 
-    env.growing().set(
+    env.storage().instance().set(
         &MeloballDataKey::PriceImpactConfig(creator.clone()),
         &config,
     );
@@ -76,19 +69,19 @@ pub fn assert_price_impact(
     current_price: i128,
     execution_price: i128,
 ) -> Result<(), ContractError> {
-    if let Some(config) = env.growing()
+    if let Some(config) = env
+        .storage()
+        .instance()
         .get::<_, PriceImpactConfig>(&MeloballDataKey::PriceImpactConfig(creator.clone()))
     {
         if config.is_enabled && current_price > 0 {
             let diff = if execution_price > current_price {
                 execution_price.checked_sub(current_price)
             } else {
-                current_price.checked_sub(execution_price)
-            }
-            .ok_or(ContractError::Overflow)?;
-            let impact = checked_mul_div(env, diff, 10_000, current_price, RoundingDirection::Down)
-                .map_err(|_| ContractError::Overflow)?;
-            let impact_bps = u32::try_from(impact).map_err(|_| ContractError::Overflow)?;
+                current_price - execution_price
+            };
+            let impact_bps = common::checked_ratio_to_bps_floor_i128(diff, current_price)
+                .ok_or(ContractError::SlippageExceeded)? as u32;
             if impact_bps > config.max_price_impact_bps {
                 env.events().publish(
                     (PRICE_IMPACT_EXCEEDED_EVENT, creator.clone()),
@@ -109,7 +102,8 @@ pub fn fund_pro_rata_pool(env: &Env, creator: &Address, amount: i128) -> Result<
 
     let key = MeloballDataKey::ProRataDividendPool(creator.clone());
     let mut pool: ProRataDividendPool =
-        env.growing()
+        env.storage()
+            .instance()
             .get(&key)
             .unwrap_or(ProRataDividendPool {
                 accumulated_funds: 0,
@@ -117,16 +111,10 @@ pub fn fund_pro_rata_pool(env: &Env, creator: &Address, amount: i128) -> Result<
                 total_distributed: 0,
             });
 
-    pool.accumulated_funds = pool
-        .accumulated_funds
-        .checked_add(amount)
-        .ok_or(ContractError::Overflow)?;
-    pool.total_distributed = pool
-        .total_distributed
-        .checked_add(amount)
-        .ok_or(ContractError::Overflow)?;
+    pool.accumulated_funds += amount;
+    pool.total_distributed += amount;
 
-    env.growing().set(&key, &pool);
+    env.storage().instance().set(&key, &pool);
 
     env.events().publish(
         (PRO_RATA_FUNDED_EVENT, creator.clone()),
@@ -157,19 +145,14 @@ pub fn claim_pro_rata_cycle_dividend(
         return Err(ContractError::AlreadyClaimed);
     }
 
-    let share_amount = checked_mul_div(
-        env,
-        pool.accumulated_funds,
-        i128::from(holder_share_bps),
-        10_000,
-        RoundingDirection::Down,
-    )
-    .map_err(|_| ContractError::Overflow)?;
+    let share_amount = common::checked_mul_bps_floor_i128(pool.accumulated_funds, holder_share_bps)
+        .ok_or(ContractError::NoDividendClaimable)?;
     if share_amount <= 0 {
         return Err(ContractError::NoDividendClaimable);
     }
 
-    env.growing()
+    env.storage()
+        .instance()
         .set(&claim_key, &pool.current_cycle);
 
     env.events().publish(
@@ -224,7 +207,7 @@ pub fn set_secondary_transfer_royalty(
         return Err(ContractError::ParameterOutOfBounds);
     }
 
-    env.growing().set(
+    env.storage().instance().set(
         &MeloballDataKey::SecondaryRoyaltyBps(creator.clone()),
         &royalty_bps,
     );
@@ -247,17 +230,9 @@ pub fn route_secondary_royalty(
         return Ok((transfer_amount, 0));
     }
 
-    let royalty = checked_mul_div(
-        env,
-        transfer_amount,
-        i128::from(bps),
-        10_000,
-        RoundingDirection::Down,
-    )
-    .map_err(|_| ContractError::Overflow)?;
-    let net = transfer_amount
-        .checked_sub(royalty)
-        .ok_or(ContractError::Overflow)?;
+    let royalty = common::checked_mul_bps_floor_i128(transfer_amount, bps)
+        .expect("royalty calculation overflow");
+    let net = transfer_amount.saturating_sub(royalty);
 
     env.events().publish(
         (

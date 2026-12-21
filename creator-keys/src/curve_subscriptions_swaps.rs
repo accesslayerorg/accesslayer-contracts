@@ -208,31 +208,17 @@ pub fn execute_atomic_swap(
     if key_a == key_b {
         return Err(ContractError::SelfTransfer);
     }
-    if fee_bps > 10_000 {
+    if !common::is_valid_bps(fee_bps) {
         return Err(ContractError::InvalidFeeConfig);
     }
 
-    let fee_a = checked_mul_div(
-        env,
-        i128::from(amount_a),
-        i128::from(fee_bps),
-        10_000,
-        RoundingDirection::Down,
-    )
-    .map_err(|_| ContractError::Overflow)?;
-    let fee_b = checked_mul_div(
-        env,
-        i128::from(amount_b),
-        i128::from(fee_bps),
-        10_000,
-        RoundingDirection::Down,
-    )
-    .map_err(|_| ContractError::Overflow)?;
-    let fee_a = u32::try_from(fee_a).map_err(|_| ContractError::Overflow)?;
-    let fee_b = u32::try_from(fee_b).map_err(|_| ContractError::Overflow)?;
+    let fee_a = common::checked_mul_bps_floor_u32(amount_a, fee_bps)
+        .ok_or(ContractError::InvalidFeeConfig)?;
+    let fee_b = common::checked_mul_bps_floor_u32(amount_b, fee_bps)
+        .ok_or(ContractError::InvalidFeeConfig)?;
 
-    let net_a = amount_a.checked_sub(fee_a).ok_or(ContractError::Overflow)?;
-    let net_b = amount_b.checked_sub(fee_b).ok_or(ContractError::Overflow)?;
+    let net_a = amount_a.saturating_sub(fee_a);
+    let net_b = amount_b.saturating_sub(fee_b);
 
     env.events().publish(
         (ATOMIC_SWAP_EXECUTED_EVENT, party_a.clone(), party_b.clone()),

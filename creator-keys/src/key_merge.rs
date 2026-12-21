@@ -24,13 +24,7 @@ fn status_key(key_a: &Address, key_b: &Address) -> MergeDataKey {
 }
 
 fn scaled(value: u32, ratio_bps: u32) -> Result<u32, ContractError> {
-    u32::try_from(
-        u64::from(value)
-            .checked_mul(u64::from(ratio_bps))
-            .ok_or(ContractError::Overflow)?
-            / 10_000,
-    )
-    .map_err(|_| ContractError::Overflow)
+    common::checked_mul_bps_floor_u32(value, ratio_bps).ok_or(ContractError::Overflow)
 }
 
 pub fn merge(
@@ -41,7 +35,7 @@ pub fn merge(
 ) -> Result<MergeStatus, ContractError> {
     key_a.require_auth();
     key_b.require_auth();
-    if key_a == key_b || merge_ratio_a_bps == 0 || merge_ratio_a_bps > 10_000 {
+    if key_a == key_b || merge_ratio_a_bps == 0 || merge_ratio_a_bps > common::BPS_DENOMINATOR {
         return Err(ContractError::InvalidFeeConfig);
     }
     if crate::vote_delegation::key_has_active_delegations(env, key_a)

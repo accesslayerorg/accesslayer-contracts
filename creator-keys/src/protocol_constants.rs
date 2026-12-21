@@ -147,11 +147,11 @@ pub const MAX_BATCH_TRANSFER_SIZE: u32 = 10;
 /// decision, not a refactor.
 pub mod bounds {
     /// Maximum protocol fee, in basis points (100%).
-    pub const PROTOCOL_FEE_BPS_MAX: u32 = 10_000;
+    pub const PROTOCOL_FEE_BPS_MAX: u32 = common::BPS_DENOMINATOR;
     /// Maximum creator fee plus protocol fee, in basis points (100%).
-    pub const COMBINED_FEE_BPS_MAX: u32 = 10_000;
+    pub const COMBINED_FEE_BPS_MAX: u32 = common::BPS_DENOMINATOR;
     /// Maximum referral fee, in basis points (100%).
-    pub const REFERRAL_FEE_BPS_MAX: u32 = 10_000;
+    pub const REFERRAL_FEE_BPS_MAX: u32 = common::BPS_DENOMINATOR;
     /// Maximum early-exit penalty, in basis points (50%).
     pub const EARLY_EXIT_PENALTY_BPS_MAX: u32 = 5_000;
     /// Maximum lockup duration, in seconds (365 days). Longer lockups effectively
@@ -280,7 +280,7 @@ pub const MIN_ESCALATION_THRESHOLD_BPS: u32 = 100;
 /// Ceiling on the escalation threshold (100% of quorum). A threshold of
 /// 10 000 means "extend only once the proposal has fully reached quorum",
 /// which effectively disables the mechanism without turning it off.
-pub const MAX_ESCALATION_THRESHOLD_BPS: u32 = 10_000;
+pub const MAX_ESCALATION_THRESHOLD_BPS: u32 = common::BPS_DENOMINATOR;
 
 /// Upper bound on the number of extensions a single proposal may consume,
 /// preventing indefinite postponement of a vote.

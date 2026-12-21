@@ -8,8 +8,12 @@ publish = false
 [lib]
 crate-type = ["rlib"]
 
+[features]
+default = ["soroban"]
+soroban = ["dep:soroban-sdk"]
+
 [dependencies]
-soroban-sdk = { workspace = true }
+soroban-sdk = { workspace = true, optional = true }
 
 [dev-dependencies]
 soroban-sdk = { workspace = true, features = ["testutils"] }

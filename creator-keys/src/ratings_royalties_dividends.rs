@@ -167,17 +167,9 @@ pub fn process_transfer_royalty(
     if bps == 0 || transfer_value <= 0 {
         return Ok((transfer_value, 0));
     }
-    let royalty_amount = checked_mul_div(
-        env,
-        transfer_value,
-        i128::from(bps),
-        10_000,
-        RoundingDirection::Down,
-    )
-    .map_err(|_| ContractError::Overflow)?;
-    let net_value = transfer_value
-        .checked_sub(royalty_amount)
-        .ok_or(ContractError::Overflow)?;
+    let royalty_amount = common::checked_mul_bps_floor_i128(transfer_value, bps)
+        .expect("royalty calculation overflow");
+    let net_value = transfer_value.saturating_sub(royalty_amount);
 
     env.events().publish(
         (ROYALTY_PAID_EVENT, creator.clone(), from.clone()),
@@ -249,14 +241,9 @@ pub fn claim_holder_dividend(
         return Err(ContractError::AlreadyClaimed);
     }
 
-    let claim_amount = checked_mul_div(
-        env,
-        pool.total_distributed,
-        i128::from(holder_supply_share_bps),
-        10_000,
-        RoundingDirection::Down,
-    )
-    .map_err(|_| ContractError::Overflow)?;
+    let claim_amount =
+        common::checked_mul_bps_floor_i128(pool.total_distributed, holder_supply_share_bps)
+            .ok_or(ContractError::NoDividendClaimable)?;
     if claim_amount <= 0 {
         return Err(ContractError::NoDividendClaimable);
     }

@@ -4,7 +4,7 @@
 //! compiled directly by the Kani proof crate without a Soroban environment.
 
 /// Basis points per 100%.
-pub const BPS_MAX: u32 = 10_000;
+pub const BPS_MAX: u32 = common::BPS_DENOMINATOR;
 
 /// Largest amount whose direct product with any valid basis-point rate fits in `i128`.
 pub const MAX_SAFE_AMOUNT: i128 = i128::MAX / BPS_MAX as i128;

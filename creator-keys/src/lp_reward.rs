@@ -1,7 +1,7 @@
 use soroban_sdk::{contracterror, contracttype, symbol_short, Address, Env, Symbol};
 
 pub const SCALE: i128 = 1_000_000_000_000; // 1e12 for fixed-point fee accumulator
-pub const BPS_SCALE: i128 = 10_000;
+pub const BPS_SCALE: i128 = common::BPS_DENOMINATOR_I128;
 
 /// Minimum reward rate a creator may set (1 bps = 0.01%).
 pub const MIN_REWARD_RATE_BPS: u32 = 1;
@@ -186,10 +186,8 @@ pub fn add_liquidity(
         .ok_or(LpRewardError::ArithmeticOverflow)?;
     pool.total_liquidity = new_total_liquidity;
 
-    let share_bps = (amount
-        .checked_mul(BPS_SCALE)
-        .ok_or(LpRewardError::ArithmeticOverflow)?)
-        / new_total_liquidity;
+    let share_bps = common::checked_ratio_to_bps_floor_i128(amount, new_total_liquidity)
+        .ok_or(LpRewardError::ArithmeticOverflow)?;
 
     let lp_id = read_next_lp_id(env);
     let next_id = lp_id
@@ -424,7 +422,13 @@ pub fn get_lp_position(env: &Env, lp_id: u64) -> Result<LpPosition, LpRewardErro
         .saturating_add(accumulated.saturating_sub(position.reward_debt));
 
     let share = if pool.total_liquidity > 0 {
-        (position.contribution.saturating_mul(BPS_SCALE)) / pool.total_liquidity
+        common::checked_ratio_to_bps_floor_i128(position.contribution, pool.total_liquidity)
+            .unwrap_or_else(|| {
+                position
+                    .contribution
+                    .saturating_mul(common::BPS_DENOMINATOR_I128)
+                    / pool.total_liquidity
+            })
     } else {
         0
     };

@@ -93,7 +93,7 @@ pub fn read_staking_multiplier_tiers(env: &Env) -> Vec<StakingMultiplierTier> {
     let mut tiers = Vec::new(env);
     tiers.push_back(StakingMultiplierTier {
         min_lock_ledgers: 1,
-        multiplier_bps: 10_000,
+        multiplier_bps: common::BPS_DENOMINATOR,
     });
     tiers.push_back(StakingMultiplierTier {
         min_lock_ledgers: 100,
@@ -1726,7 +1726,7 @@ pub fn assert_max_slippage_bps(
             } else {
                 reference_price - execution_price_after_fees
             };
-            let actual_bps = ((diff * 10_000) / reference_price) as u32;
+            let actual_bps = ((diff * common::BPS_DENOMINATOR_I128) / reference_price) as u32;
             if actual_bps > max_bps {
                 env.events().publish(
                     (soroban_sdk::symbol_short!("imp_ex"), creator.clone()),
@@ -3828,13 +3828,11 @@ pub fn escalation_participation_bps(
     if circulating_supply == 0 {
         return Ok(0);
     }
-    let bps = (total_weight as u128)
-        .checked_mul(10_000)
-        .ok_or(EscalationError::Overflow)?
-        / circulating_supply as u128;
+    let bps = common::checked_ratio_to_bps_floor_u128(total_weight as u128, circulating_supply as u128)
+        .ok_or(EscalationError::Overflow)?;
     // Participation is clamped to 100% so a poll whose voters collectively hold
     // more than the tracked supply cannot outrank a full-quorum threshold.
-    Ok(bps.min(10_000) as u32)
+    Ok(bps.min(common::BPS_DENOMINATOR_U128) as u32)
 }
 
 /// Decides whether a proposal qualifies for a quorum-escalation extension.
@@ -3868,7 +3866,8 @@ pub fn is_escalation_eligible(
     // "Close to quorum": participation has reached `threshold_bps` of the
     // proposal's own requirement. `threshold_bps` is validated to be non-zero by
     // `set_escalation_config`, so a zero-participation poll never qualifies.
-    let required_bps = (quorum_bps as u128).saturating_mul(threshold_bps as u128) / 10_000;
+    let required_bps = (quorum_bps as u128).saturating_mul(threshold_bps as u128)
+        / common::BPS_DENOMINATOR_U128;
     (participation_bps as u128) >= required_bps
 }
 

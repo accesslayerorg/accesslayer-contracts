@@ -6,7 +6,7 @@ use soroban_sdk::{contracttype, Address, Env, String, Symbol, Vec};
 
 pub const TIP_SENT_EVENT_NAME: &str = "TipSent";
 const PROTOCOL_FEE_BPS: i128 = 200;
-const BPS: i128 = 10_000;
+const BPS: i128 = common::BPS_DENOMINATOR_I128;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[contracttype]
