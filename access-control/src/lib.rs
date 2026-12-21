@@ -219,7 +219,7 @@ mod test {
     }
 
     #[test]
-    fn many_grants_leave_admin_role_readable_from_instance() {
+    fn many_grants_keep_roles_in_persistent_storage() {
         let env = Env::default();
         let admin = Address::generate(&env);
         let contract_id = env.register(AccessControlContract, ());
@@ -230,14 +230,21 @@ mod test {
             let user = Address::generate(&env);
             client.grant_role(&admin, &user, &Role::Operator);
             assert!(client.has_role(&user, &Role::Operator));
+            env.as_contract(&contract_id, || {
+                let key = super::DataKey::Role(user, Role::Operator);
+                assert_eq!(env.storage().persistent().get::<_, bool>(&key), Some(true));
+                assert!(!env.storage().instance().has(&key));
+            });
         }
-        // The admin role entry was written by initialize and is still in instance storage.
-        let instance_entries = env.as_contract(&contract_id, || {
-            env.storage()
-                .instance()
-                .get::<_, bool>(&super::DataKey::Role(admin.clone(), Role::Admin))
+        assert!(client.has_role(&admin, &Role::Admin));
+        assert_eq!(client.get_admin(), admin);
+        // Roles must remain persistent, while only the bounded admin address
+        // belongs in instance storage.
+        env.as_contract(&contract_id, || {
+            let key = super::DataKey::Role(admin, Role::Admin);
+            assert_eq!(env.storage().persistent().get::<_, bool>(&key), Some(true));
+            assert!(!env.storage().instance().has(&key));
         });
-        assert_eq!(instance_entries, Some(true));
     }
 
     #[test]
