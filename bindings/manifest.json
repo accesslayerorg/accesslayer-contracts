@@ -332,8 +332,8 @@
       "name": "creator-keys-factory",
       "crate": "creator-keys-factory",
       "crateDir": "creator-keys-factory",
-      "interfaceSha256": "9ee546bbaf637b0c5311ad90a64971f39ee63bd5adecc0c281aad633f95d58db",
-      "entrypoints": 584,
+      "interfaceSha256": "aba35375478b8b8caf7cfd1bdc94d29f16596537b2a1a193029a3bea939110ea",
+      "entrypoints": 588,
       "errorEnums": [
         "AllowanceError",
         "AttestationError",
