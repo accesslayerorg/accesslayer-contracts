@@ -5043,6 +5043,59 @@ pub fn key_unfrozen_topics(key_id: &Address) -> (Symbol, Address) {
     (KEY_UNFROZEN_EVENT_NAME, key_id.clone())
 }
 
+/// Event name for transfer restriction configuration updates (#1511).
+pub const TRANSFER_RESTRICTIONS_UPDATED_EVENT_NAME: Symbol = symbol_short!("tr_rest");
+
+/// Event name for transfer allowlist updates (#1511).
+pub const TRANSFER_ALLOWLIST_UPDATED_EVENT_NAME: Symbol = symbol_short!("tr_alw");
+
+/// Stable payload emitted when a creator updates a key's transfer restrictions.
+///
+/// Event shape:
+/// - topics: `(TRANSFER_RESTRICTIONS_UPDATED_EVENT_NAME, key_id)`
+/// - data: `TransferRestrictionsUpdatedEvent`
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct TransferRestrictionsUpdatedEvent {
+    pub key_id: Address,
+    pub allowlist_enabled: bool,
+    pub transfer_lock_seconds: u64,
+    pub ledger: u32,
+}
+
+/// Stable payload emitted when a creator adds or removes a wallet on a key's
+/// transfer allowlist.
+///
+/// Event shape:
+/// - topics: `(TRANSFER_ALLOWLIST_UPDATED_EVENT_NAME, key_id, wallet)`
+/// - data: `TransferAllowlistUpdatedEvent`
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct TransferAllowlistUpdatedEvent {
+    pub key_id: Address,
+    pub wallet: Address,
+    pub allowed: bool,
+    pub allowlist_size: u32,
+    pub ledger: u32,
+}
+
+/// Shared transfer-restrictions-updated event topics tuple.
+pub fn transfer_restrictions_updated_topics(key_id: &Address) -> (Symbol, Address) {
+    (TRANSFER_RESTRICTIONS_UPDATED_EVENT_NAME, key_id.clone())
+}
+
+/// Shared transfer-allowlist-updated event topics tuple.
+pub fn transfer_allowlist_updated_topics(
+    key_id: &Address,
+    wallet: &Address,
+) -> (Symbol, Address, Address) {
+    (
+        TRANSFER_ALLOWLIST_UPDATED_EVENT_NAME,
+        key_id.clone(),
+        wallet.clone(),
+    )
+}
+
 /// Event name for a purchase rejected by the launch-window wallet cap.
 pub const LAUNCH_CAP_HIT_EVENT_NAME: Symbol = symbol_short!("lnch_cap");
 

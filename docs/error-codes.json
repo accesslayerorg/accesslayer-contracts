@@ -1161,6 +1161,14 @@
   },
   {
     "contract": "creator-keys",
+    "description": "The key's transfer restrictions block the delegated transfer.",
+    "enum": "AllowanceError",
+    "name": "TransferNotAllowed",
+    "source": "creator-keys/src/errors.rs",
+    "value": 14
+  },
+  {
+    "contract": "creator-keys",
     "description": "Arithmetic overflow while decrementing a balance or allowance.",
     "enum": "AllowanceError",
     "name": "Overflow",
@@ -1262,6 +1270,14 @@
     "name": "CallbackInProgress",
     "source": "creator-keys/src/errors.rs",
     "value": 13
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The key's transfer restrictions block the delegated transfer.",
+    "enum": "AllowanceError",
+    "name": "TransferNotAllowed",
+    "source": "creator-keys/src/errors.rs",
+    "value": 14
   },
   {
     "contract": "creator-keys",
