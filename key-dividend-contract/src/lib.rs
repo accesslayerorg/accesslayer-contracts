@@ -26,7 +26,7 @@ pub enum KeyDividendError {
     AlreadyClaimed = 23,
     Overflow = 3,
     DeadlinePassed = 41,
-    ProposalNotFound = 45,
+    // Error code 45 is reserved for ABI compatibility.
     SnapshotNotFound = 71,
     TimelockNotElapsed = 74,
     UnsupportedToken = 200,

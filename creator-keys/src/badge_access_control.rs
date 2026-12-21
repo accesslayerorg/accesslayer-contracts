@@ -147,7 +147,7 @@ pub fn require_badge(
     }
 
     // Wallet doesn't have any accepted badge
-    Err(ContractError::WhitelistOnly)
+    Err(ContractError::BadgeRequired)
 }
 
 /// Check if a badge has been revoked for a wallet.
@@ -267,11 +267,49 @@ pub fn has_badge_requirement(env: &Env, key_id: Address, action: BadgeGatedActio
 #[cfg(test)]
 mod test {
     use super::*;
+    use soroban_sdk::{contract, contractimpl, testutils::Address as _};
+
+    #[contract]
+    struct BadgeContractMock;
+
+    #[contractimpl]
+    impl BadgeContract for BadgeContractMock {
+        fn has_badge(_env: Env, _wallet: Address, _badge_id: u64) -> bool {
+            false
+        }
+    }
 
     #[test]
     fn test_badge_gated_action_values() {
         assert_eq!(BadgeGatedAction::Buy as u32, 1);
         assert_eq!(BadgeGatedAction::Claim as u32, 2);
         assert_eq!(BadgeGatedAction::Vote as u32, 3);
+    }
+
+    #[test]
+    fn missing_badge_returns_badge_required() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let contract_id = env.register(crate::CreatorKeysContract, ());
+        let badge_contract = env.register(BadgeContractMock, ());
+        let creator = Address::generate(&env);
+        let wallet = Address::generate(&env);
+        let key_id = Address::generate(&env);
+
+        env.as_contract(&contract_id, || {
+            set_badge_requirement(
+                &env,
+                creator,
+                key_id.clone(),
+                BadgeGatedAction::Buy,
+                badge_contract,
+            )
+            .unwrap();
+
+            assert_eq!(
+                require_badge(&env, wallet, key_id, BadgeGatedAction::Buy),
+                Err(ContractError::BadgeRequired)
+            );
+        });
     }
 }

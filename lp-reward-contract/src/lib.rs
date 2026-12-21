@@ -21,7 +21,7 @@ pub enum LpRewardError {
     NotPositiveAmount = 1,
     PositionNotFound = 2,
     Unauthorized = 3,
-    NoRewardsPending = 4,
+    // Error code 4 is reserved for ABI compatibility.
     ZeroLiquidityPool = 5,
     PositionAlreadyClosed = 6,
     ArithmeticOverflow = 7,

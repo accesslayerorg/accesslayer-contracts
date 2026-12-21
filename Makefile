@@ -1,4 +1,4 @@
-.PHONY: fmt fmt-check clippy test check ci wasm bindings bindings-check transfers-check
+.PHONY: fmt fmt-check clippy test check ci wasm bindings bindings-check transfers-check loops-check
 
 ## Code formatting targets
 fmt:
@@ -57,9 +57,13 @@ bindings-check:
 transfers-check:
 	node scripts/check-direct-transfers.mjs
 
+## Fail when a storage collection loop lacks a documented bound.
+loops-check:
+	python3 scripts/check-unbounded-loops.py
+
 ## Full CI workflow: runs format check, lint, tests, and compilation
 ## This is the standard check sequence to run before pushing to a branch
-ci: fmt-check transfers-check clippy test check
+ci: fmt-check transfers-check loops-check clippy test check
 	@echo "✓ All CI checks passed"
 
 ## Convenience alias for running format checks and fixes

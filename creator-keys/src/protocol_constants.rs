@@ -3,8 +3,8 @@
 //! Moved out of lib.rs (#1413). Values and names are unchanged.
 
 #![allow(unused_imports)]
-use soroban_sdk::{symbol_short, Address, Env, String, Symbol};
 use crate::*;
+use soroban_sdk::{symbol_short, Address, Env, String, Symbol};
 
 /// Initial protocol state version for read-only consumers.
 ///
@@ -354,11 +354,17 @@ pub const MAX_SNAPSHOT_HOLDERS: u32 = 100;
 /// Default batch size used for bounded iteration over indexed holder registries (#1479).
 pub const HOLDER_REGISTRY_BATCH_SIZE: u32 = 50;
 
+/// Maximum distinct holders accepted by a key merge proposal or execution.
+pub const MAX_MERGE_HOLDERS: u32 = 1_000;
+
 /// Maximum batch/page size accepted by holder registry range, TTL, and migration views (#1479).
 pub const MAX_HOLDER_REGISTRY_BATCH_SIZE: u32 = 100;
 
 /// Maximum number of announcements returned in a single page.
 pub const MAX_ANNOUNCEMENT_PAGE_SIZE: u32 = 100;
+
+/// Maximum snapshot ids pruned in one cleanup call.
+pub const MAX_SNAPSHOT_PRUNE_BATCH: u32 = 100;
 
 /// Number of distinct admin approvals required to toggle the global pause (#784).
 pub const GLOBAL_PAUSE_THRESHOLD: u32 = 2;

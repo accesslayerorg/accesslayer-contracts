@@ -79,6 +79,25 @@ reordered, or reused. `register_alert` reports an unregistered key with
 `NotRegistered` (2) and a non-positive target price with `NotPositiveAmount`
 (6).
 
+### Reserved `ContractError` numbers
+
+The following numbers remain reserved for ABI compatibility after their
+variants were removed:
+
+| Code | Former purpose |
+|:---:|---|
+| `52` | Legacy lockup-period error, replaced by `LockupActive` (`117`). |
+| `81` | Invalid spread configuration; spread validation uses `SpreadExceedsMax` (`79`). |
+| `102` | Legacy price-impact circuit-breaker error, replaced by `CircuitBreakerActive` (`148`). |
+| `168` | Legacy basket rebalance timelock error. |
+| `169` | Legacy basket rebalance limit error. |
+| `174` | Legacy joint-key proposal active error. |
+| `187` | Legacy notice-period active error. |
+
+| Code | Variant | Description | Trigger Condition |
+|:---:|---|---|---|
+| `205` | `TooManyItems` | A stored collection exceeds the protocol maximum accepted by a call. | Triggered by bounded holder-registry reads when the merge union exceeds `MAX_MERGE_HOLDERS`. |
+
 | Code | Variant | Description | Trigger Condition |
 | :--- | :--- | :--- | :--- |
 | `119` | `TransferProposalNotFound` | No ownership-transfer proposal has that id | Triggered in [`key_ownership_transfer::read_proposal`](../creator-keys/src/key_ownership_transfer.rs) when the proposal never existed or was already executed or cancelled. |

@@ -76,7 +76,7 @@ pub enum ContractError {
     ReferralAlreadyRegistered = 9,
     InvalidFeeAmount = 10,
     CyclicReferral = 11,
-    InvalidReferralConfig = 12,
+    // Error code 12 is reserved for ABI compatibility.
 }
 
 /// Referral tiers in ascending rank and reward rate.

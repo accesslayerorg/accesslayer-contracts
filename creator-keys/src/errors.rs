@@ -2,15 +2,9 @@
 
 #![allow(unused_imports, dead_code)]
 
+use crate::growing_storage::GrowingStorage;
 use crate::*;
 use common::guard::ReentrancyGuard;
-use crate::growing_storage::GrowingStorage;
-use soroban_sdk::{
-    auth::{ContractContext, InvokerContractAuthEntry, SubContractInvocation},
-    contract, contractclient, contracterror, contractimpl, contracttype,
-    xdr::ToXdr,
-    Address, Bytes, BytesN, Env, IntoVal, Map, String, Symbol, TryFromVal, Val, Vec,
-};
 pub use common::{KeyReceiver, KeyReceiverClient, KEY_RECEIVED_ACK};
 pub use events::{SlippageExceeded, SlippageExceededEvent};
 pub use multi_asset_payment::{
@@ -18,9 +12,15 @@ pub use multi_asset_payment::{
     PaymentAssetRemovedEvent,
 };
 pub use protocol_constants::*;
-pub use subscription_tiers::{SubscriptionTier, SubscriptionTierError, TierSubscription};
 #[cfg(not(target_family = "wasm"))]
 pub use proxy::{BondingCurveProxy, BondingCurveProxyClient};
+use soroban_sdk::{
+    auth::{ContractContext, InvokerContractAuthEntry, SubContractInvocation},
+    contract, contractclient, contracterror, contractimpl, contracttype,
+    xdr::ToXdr,
+    Address, Bytes, BytesN, Env, IntoVal, Map, String, Symbol, TryFromVal, Val, Vec,
+};
+pub use subscription_tiers::{SubscriptionTier, SubscriptionTierError, TierSubscription};
 pub use vote_delegation::VoteDelegationKey;
 
 #[contracterror]
@@ -87,7 +87,7 @@ pub enum ContractError {
     NotWhitelisted = 49,
     CircuitBreakerTriggered = 50,
     MaxHoldingExceeded = 51,
-    LockupPeriodActive = 52,
+    // Error code 52 is reserved for ABI compatibility.
     InvalidHolderCap = 53,
     GlobalTradingHalted = 54,
     FlashLoanDetected = 55,
@@ -137,8 +137,7 @@ pub enum ContractError {
     SpreadExceedsMax = 79,
     /// The fee router address has not been configured.
     FeeRouterNotSet = 80,
-    /// The spread basis-points value is invalid (reserved for future validation).
-    InvalidSpreadConfig = 81,
+    // Error code 81 is reserved for ABI compatibility.
     /// `redeem` was called on a key that has not been deprecated by its creator.
     KeyNotDeprecated = 82,
     /// A timed pause duration was invalid: `pause_with_expiry` requires
@@ -189,8 +188,7 @@ pub enum ContractError {
     /// The whitelist for this key is permanently disabled and cannot be re-enabled.
     WhitelistPermanentlyDisabled = 101,
     // --- Price impact circuit breaker (Issue #996) ---
-    /// Price impact circuit breaker tripped.
-    CircuitBreakerTripped = 102,
+    // Error code 102 is reserved for ABI compatibility.
     // --- Storage migration (Issue #1309) ---
     /// `migrate` has already run for this storage layout version.
     AlreadyMigrated = 194,
@@ -357,15 +355,14 @@ pub enum ContractError {
     InvalidOracleSet = 185,
     InvalidBasket = 166,
     BasketNotFound = 167,
-    RebalanceTimelock = 168,
-    RebalanceLimitExceeded = 169,
+    // Error codes 168 and 169 are reserved for ABI compatibility.
     JointKeyNotFound = 170,
     NotJointOwner = 172,
     JointProposalNotFound = 173,
-    ProposalActive = 174,
+    // Error code 174 is reserved for ABI compatibility.
     ThresholdNotMet = 175,
     InvalidWeights = 186,
-    NoticePeriodActive = 187,
+    // Error code 187 is reserved for ABI compatibility.
     CyclicReferral = 188,
     /// Token transfer received less/more than expected, decimals are unsupported,
     /// or the token is not on the admin allowlist (Issue #1327).
@@ -379,6 +376,8 @@ pub enum ContractError {
     InvalidSymbolCharacter = 203,
     /// Optional creator metadata exceeded a configured byte or entry bound.
     InvalidCreatorMetadata = 204,
+    /// A stored collection exceeded the protocol's maximum supported size.
+    TooManyItems = 205,
 }
 
 /// Errors raised by the redeemable event-pass key entrypoints
@@ -561,8 +560,7 @@ pub enum SellTaxError {
     NotRegistered = 2,
     /// The requested tax exceeds the protocol ceiling (`MAX_SELL_TAX_BPS`).
     TaxExceedsMax = 3,
-    /// Arithmetic overflow while accruing the tax into the buyback pool.
-    Overflow = 4,
+    // Error code 4 is reserved for ABI compatibility.
 }
 
 /// Errors raised by the poll quorum-escalation entrypoints
@@ -593,8 +591,7 @@ pub enum EscalationError {
     EscalationDisabled = 8,
     /// The supplied escalation configuration is invalid.
     InvalidEscalationConfig = 9,
-    /// The creator address is not registered.
-    NotRegistered = 10,
+    // Error code 10 is reserved for ABI compatibility.
 }
 
 /// Errors raised by graduated bonding curve configuration entrypoints.
@@ -610,8 +607,7 @@ pub enum CurveConfigError {
     InvalidExponent = 3,
     /// The creator address is not registered.
     NotRegistered = 4,
-    /// Arithmetic overflow occurred during curve calculation.
-    Overflow = 5,
+    // Error code 5 is reserved for ABI compatibility.
     /// The curve is already in use: keys have been sold, so the configuration
     /// can no longer change and would reprice existing holdings.
     CurveAlreadyActive = 6,
@@ -634,33 +630,7 @@ pub enum RatingError {
     InsufficientBalance = 5,
     /// The score must be between zero and one hundred.
     InvalidScoreRange = 6,
-    /// A rating accumulator exceeded its representable range.
-    Overflow = 7,
-}
-
-/// Errors raised by bundle entrypoints.
-#[contracterror]
-#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
-#[repr(u32)]
-pub enum BundleError {
-    /// The creator is not registered.
-    NotRegistered = 1,
-    /// The discounted price is below the minimum price floor.
-    BelowPriceFloor = 2,
-    /// The bundle has expired.
-    BundleExpired = 3,
-    /// The bundle was not found.
-    BundleNotFound = 4,
-    /// The bundle entry list is empty.
-    EmptyBundle = 5,
-    /// The buyer has insufficient balance.
-    InsufficientBalance = 6,
-    /// Arithmetic overflow.
-    Overflow = 7,
-    /// The caller is not the bundle creator.
-    Unauthorized = 8,
-    /// The protocol is paused.
-    ProtocolPaused = 9,
+    // Error code 7 is reserved for ABI compatibility.
 }
 
 /// Errors raised by performance bond entrypoints.
@@ -698,25 +668,6 @@ pub enum BondError {
     UnsupportedToken = 14,
 }
 
-/// Errors raised by [`CreatorKeysContract::atomic_swap`].
-#[contracterror]
-#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
-#[repr(u32)]
-pub enum SwapError {
-    /// The creator is not registered.
-    NotRegistered = 1,
-    /// One side has insufficient liquid balance.
-    InsufficientBalance = 2,
-    /// One wallet's position is frozen.
-    FrozenPosition = 3,
-    /// Arithmetic overflow in fee calculation.
-    Overflow = 4,
-    /// The protocol is paused.
-    ProtocolPaused = 5,
-    /// Swap amount is zero.
-    ZeroAmount = 6,
-}
-
 /// Errors raised by the per-key trade size limit entrypoints
 /// ([`CreatorKeysContract::set_trade_limit`],
 /// [`CreatorKeysContract::get_trade_limits`], and the limit check inside
@@ -740,4 +691,3 @@ pub enum TradeLimitError {
     /// The caller is not the protocol admin.
     Unauthorized = 3,
 }
-

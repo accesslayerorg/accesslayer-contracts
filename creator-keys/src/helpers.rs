@@ -2,15 +2,9 @@
 
 #![allow(unused_imports, dead_code)]
 
+use crate::growing_storage::GrowingStorage;
 use crate::*;
 use common::guard::ReentrancyGuard;
-use crate::growing_storage::GrowingStorage;
-use soroban_sdk::{
-    auth::{ContractContext, InvokerContractAuthEntry, SubContractInvocation},
-    contract, contractclient, contracterror, contractimpl, contracttype,
-    xdr::ToXdr,
-    Address, Bytes, BytesN, Env, IntoVal, Map, String, Symbol, TryFromVal, Val, Vec,
-};
 pub use common::{KeyReceiver, KeyReceiverClient, KEY_RECEIVED_ACK};
 pub use events::{SlippageExceeded, SlippageExceededEvent};
 pub use multi_asset_payment::{
@@ -18,9 +12,15 @@ pub use multi_asset_payment::{
     PaymentAssetRemovedEvent,
 };
 pub use protocol_constants::*;
-pub use subscription_tiers::{SubscriptionTier, SubscriptionTierError, TierSubscription};
 #[cfg(not(target_family = "wasm"))]
 pub use proxy::{BondingCurveProxy, BondingCurveProxyClient};
+use soroban_sdk::{
+    auth::{ContractContext, InvokerContractAuthEntry, SubContractInvocation},
+    contract, contractclient, contracterror, contractimpl, contracttype,
+    xdr::ToXdr,
+    Address, Bytes, BytesN, Env, IntoVal, Map, String, Symbol, TryFromVal, Val, Vec,
+};
+pub use subscription_tiers::{SubscriptionTier, SubscriptionTierError, TierSubscription};
 pub use vote_delegation::VoteDelegationKey;
 
 pub fn record_breaker_swap(
@@ -70,7 +70,8 @@ pub fn assert_schema_version(client_version: u32) -> Result<(), ContractError> {
 }
 
 pub fn key_receiver_callback_active(env: &Env) -> bool {
-    env.storage().instance()
+    env.storage()
+        .instance()
         .get::<_, bool>(&DataKey::KeyReceiverCallbackActive)
         .unwrap_or(false)
 }
@@ -145,7 +146,10 @@ pub fn validate_creator_metadata(metadata: &CreatorMetadataV1) -> Result<(), Con
     Ok(())
 }
 
-pub fn checked_whitelist_expiry(registered_at: u32, window_ledgers: u32) -> Result<u32, ContractError> {
+pub fn checked_whitelist_expiry(
+    registered_at: u32,
+    window_ledgers: u32,
+) -> Result<u32, ContractError> {
     registered_at
         .checked_add(window_ledgers)
         .ok_or(ContractError::Overflow)
@@ -466,7 +470,10 @@ pub fn read_co_creator_config(env: &Env, creator: &Address) -> Option<CoCreatorC
         .get::<DataKey, CoCreatorConfig>(&key)
 }
 
-pub fn validate_co_creator_config(env: &Env, config: &CoCreatorConfig) -> Result<(), ContractError> {
+pub fn validate_co_creator_config(
+    env: &Env,
+    config: &CoCreatorConfig,
+) -> Result<(), ContractError> {
     validate_non_zero_address(env, &config.address)?;
     if !(1..fee::BPS_MAX).contains(&config.share_bps) {
         return Err(ContractError::InvalidCoCreatorShare);
@@ -593,7 +600,7 @@ pub fn assert_metadata_field_length(
 }
 
 /// Checks a key symbol's characters. The length is checked first, so the buffer below fits (#1405).
-fn assert_symbol_format(symbol: &String) -> Result<(), ContractError> {
+pub(crate) fn assert_symbol_format(symbol: &String) -> Result<(), ContractError> {
     let len = symbol.len() as usize;
     let mut bytes = [0u8; METADATA_SYMBOL_MAX_LEN as usize];
     symbol.copy_into_slice(&mut bytes[..len]);
@@ -1250,7 +1257,9 @@ pub fn compute_trade_fee(env: &Env, key_id: &Address, amount: i128) -> Result<i1
     if configured_bps == 0 {
         return Ok(0);
     }
-    let discount_bps = env.storage().instance()
+    let discount_bps = env
+        .storage()
+        .instance()
         .get::<_, Address>(&FeatureKey::ActiveDiscountWallet)
         .map(|wallet| get_fee_discount_for_wallet(env, &wallet))
         .unwrap_or(0);
@@ -1483,7 +1492,12 @@ pub fn assert_flash_loan_guard(
     Err(ContractError::FlashLoanDetected)
 }
 
-pub fn propagate_flash_loan_guard_ledger(env: &Env, creator: &Address, from: &Address, to: &Address) {
+pub fn propagate_flash_loan_guard_ledger(
+    env: &Env,
+    creator: &Address,
+    from: &Address,
+    to: &Address,
+) {
     let Some(from_ledger): Option<u32> = env
         .storage()
         .persistent()
@@ -1612,7 +1626,11 @@ pub fn assert_buyback_total_cost_slippage(
     check_buy_slippage(total_cost, max_total_cost)
 }
 
-pub fn compute_sell_proceeds(env: &Env, creator: &Address, price: i128) -> Result<i128, ContractError> {
+pub fn compute_sell_proceeds(
+    env: &Env,
+    creator: &Address,
+    price: i128,
+) -> Result<i128, ContractError> {
     // The protocol trade fee is deducted before the creator/seller split, so
     // proceeds are computed on the net amount to mirror the sell execution path.
     let trade_fee = compute_trade_fee(env, creator, price)?;
@@ -1753,7 +1771,11 @@ pub fn assert_max_slippage_bps(
     Ok(())
 }
 
-pub fn accrue_sell_trade_fees(env: &Env, creator: &Address, price: i128) -> Result<(), ContractError> {
+pub fn accrue_sell_trade_fees(
+    env: &Env,
+    creator: &Address,
+    price: i128,
+) -> Result<(), ContractError> {
     // Deduct the protocol trade fee first so the treasury is paid before the
     // creator/seller split is computed on the remainder.
     let net_price = collect_protocol_trade_fee(env, creator, price)?;
@@ -1818,7 +1840,10 @@ pub fn resolve_quote_inputs(env: &Env, creator: &Address) -> Result<Option<i128>
 ///
 /// Preserves [`resolve_quote_inputs`]'s error-priority ordering (missing base price is
 /// reported before an unregistered creator) for every case that isn't auction-specific.
-pub fn resolve_buy_quote_price(env: &Env, creator: &Address) -> Result<Option<i128>, ContractError> {
+pub fn resolve_buy_quote_price(
+    env: &Env,
+    creator: &Address,
+) -> Result<Option<i128>, ContractError> {
     let base_price: i128 = env
         .storage()
         .persistent()
@@ -3171,11 +3196,16 @@ pub fn current_spot_price(env: &Env, creator: &Address) -> i128 {
 
 /// Reads every wallet that has ever held keys for `creator` in bounded batches.
 ///
-/// Returns an empty vector when no registry entries exist, mirroring
-/// [`CreatorKeysContract::get_holder_registry`] without bumping TTLs on the
-/// internal unwind path.
-pub fn read_holder_registry(env: &Env, creator: &Address) -> Vec<Address> {
+/// Returns [`ContractError::TooManyItems`] when the registry exceeds `max`.
+pub fn read_holder_registry_bounded(
+    env: &Env,
+    creator: &Address,
+    max: u32,
+) -> Result<Vec<Address>, ContractError> {
     let total = holder_registry_count_internal(env, creator, false);
+    if total > max {
+        return Err(ContractError::TooManyItems);
+    }
     let mut out = Vec::new(env);
     let mut offset: u32 = 0;
     while offset < total {
@@ -3185,11 +3215,14 @@ pub fn read_holder_registry(env: &Env, creator: &Address) -> Vec<Address> {
             break;
         }
         for holder in batch.iter() {
+            if out.len() >= max {
+                return Err(ContractError::TooManyItems);
+            }
             out.push_back(holder);
         }
         offset = offset.saturating_add(HOLDER_REGISTRY_BATCH_SIZE);
     }
-    out
+    Ok(out)
 }
 
 /// Credits `amount` to a holder's internal payable (pending dividend) balance.
@@ -3400,12 +3433,14 @@ pub fn prune_old_snapshots(env: &Env, creator: &Address, current_snapshot_id: u3
     let oldest_id: u32 = env.storage().persistent().get(&oldest_key).unwrap_or(0);
 
     let mut cursor = oldest_id;
-    while cursor < current_snapshot_id {
+    let mut processed = 0u32;
+    while cursor < current_snapshot_id && processed < MAX_SNAPSHOT_PRUNE_BATCH {
         let meta_key = constants::storage::snapshot_meta(creator, cursor);
         let meta: Option<HolderSnapshotMeta> = env.storage().persistent().get(&meta_key);
         let Some(meta) = meta else {
             // Already pruned or never stored â€” advance.
             cursor += 1;
+            processed = processed.saturating_add(1);
             continue;
         };
         if meta.snapshot_ledger >= cutoff {
@@ -3419,6 +3454,7 @@ pub fn prune_old_snapshots(env: &Env, creator: &Address, current_snapshot_id: u3
         let holders: Option<soroban_sdk::Vec<Address>> =
             env.storage().persistent().get(&holders_key);
         if let Some(holders) = holders {
+            // loop-bound: MAX_SNAPSHOT_HOLDERS
             for holder in holders.iter() {
                 env.storage()
                     .persistent()
@@ -3445,6 +3481,7 @@ pub fn prune_old_snapshots(env: &Env, creator: &Address, current_snapshot_id: u3
         );
 
         cursor += 1;
+        processed = processed.saturating_add(1);
     }
 
     // Advance the oldest pointer to avoid re-scanning pruned ids.
@@ -4485,7 +4522,11 @@ pub fn wallet_rolling_volume(env: &Env, wallet: &Address) -> i128 {
     })
 }
 
-pub fn record_wallet_volume(env: &Env, wallet: &Address, volume: i128) -> Result<(), ContractError> {
+pub fn record_wallet_volume(
+    env: &Env,
+    wallet: &Address,
+    volume: i128,
+) -> Result<(), ContractError> {
     if volume <= 0 {
         return Ok(());
     }
@@ -4704,7 +4745,11 @@ pub fn consume_allowance(
     Ok(true)
 }
 
-pub fn change_nft_holder_count(env: &Env, owner: &Address, delta: i128) -> Result<(), ContractError> {
+pub fn change_nft_holder_count(
+    env: &Env,
+    owner: &Address,
+    delta: i128,
+) -> Result<(), ContractError> {
     let key = constants::storage::stake_nft_holder_count(owner);
     let current: u32 = env.storage().persistent().get(&key).unwrap_or(0);
     let updated = i128::from(current)
@@ -4732,7 +4777,13 @@ pub fn change_nft_total_supply(env: &Env, delta: i128) -> Result<(), ContractErr
     Ok(())
 }
 
-pub fn extend_stake_ttl(env: &Env, creator: &Address, owner: &Address, stake_id: u32, token_id: u64) {
+pub fn extend_stake_ttl(
+    env: &Env,
+    creator: &Address,
+    owner: &Address,
+    stake_id: u32,
+    token_id: u64,
+) {
     let current = env.ledger().sequence();
     let extend_to = current + STAKE_TTL_LEDGERS;
     let p = env.storage().persistent();
@@ -4754,7 +4805,11 @@ pub fn extend_stake_ttl(env: &Env, creator: &Address, owner: &Address, stake_id:
     }
 }
 
-pub fn assign_stake_id(env: &Env, creator: &Address, owner: &Address) -> Result<u32, ContractError> {
+pub fn assign_stake_id(
+    env: &Env,
+    creator: &Address,
+    owner: &Address,
+) -> Result<u32, ContractError> {
     let key = constants::storage::next_stake_id(creator, owner);
     let stake_id: u32 = env.storage().persistent().get(&key).unwrap_or(1);
     let next = stake_id.checked_add(1).ok_or(ContractError::Overflow)?;
@@ -5315,4 +5370,3 @@ pub fn create_bootstrap(
     bootstrapping::set_bootstrap_config(&env, &key_id, start_price, end_price, duration_seconds);
     Ok(())
 }
-

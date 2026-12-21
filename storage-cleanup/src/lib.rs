@@ -44,7 +44,7 @@ enum DataKey {
 #[repr(u32)]
 pub enum CleanupError {
     AlreadyInitialized = 1,
-    Unauthorized = 2,
+    // Error code 2 is reserved for ABI compatibility.
     RecordActive = 3,
     RecordNotFound = 4,
     InsufficientFund = 5,

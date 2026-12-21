@@ -59,7 +59,7 @@ pub enum KeeperRegistryError {
     InsufficientBond = 10,
     NoRewardPool = 11,
     NoSuccessfulActions = 12,
-    AlreadyRewarded = 13,
+    // Error code 13 is reserved for ABI compatibility.
     ArithmeticOverflow = 14,
     InvalidConfiguration = 15,
     UnsupportedToken = 16,

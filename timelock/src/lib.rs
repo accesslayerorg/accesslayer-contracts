@@ -34,7 +34,7 @@ pub struct QueuedAction {
 pub enum TimelockError {
     AlreadyInitialized = 1,
     NotInitialized = 2,
-    Unauthorized = 3,
+    // Error code 3 is reserved for ABI compatibility.
     MinDelayNotMet = 4,
     TimeRemaining = 5,
     ActionNotFound = 6,

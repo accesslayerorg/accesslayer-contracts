@@ -41,7 +41,7 @@ pub enum DiscoveryError {
     AlreadyRegistered = 4,
     KeyNotRegistered = 5,
     NotPositiveAmount = 6,
-    ArithmeticOverflow = 7,
+    // Error code 7 is reserved for ABI compatibility.
 }
 
 /// Registration metadata for a discovered key.

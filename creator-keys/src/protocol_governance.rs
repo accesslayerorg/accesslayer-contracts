@@ -98,7 +98,7 @@ impl CreatorKeysContract {
         Ok(())
     }
 
-    pub fn create_proposal(
+    pub fn create_protocol_proposal(
         env: Env,
         proposer: Address,
         parameter: ProtocolParameter,

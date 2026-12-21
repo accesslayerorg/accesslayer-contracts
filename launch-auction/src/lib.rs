@@ -39,8 +39,7 @@ pub enum AuctionError {
     AuctionNotClosed = 4,
     /// Auction has already been settled.
     AlreadySettled = 5,
-    /// Caller is not authorized to perform this operation.
-    Unauthorized = 6,
+    // Error code 6 is reserved for ABI compatibility.
     /// Supply must be strictly greater than zero.
     InvalidSupply = 7,
     /// Auction duration must be strictly greater than zero.

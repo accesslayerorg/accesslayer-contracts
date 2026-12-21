@@ -84,7 +84,7 @@ pub struct RewardClaimed {
 pub enum SeasonalError {
     AlreadyInitialized = 1,
     NotInitialized = 2,
-    Unauthorized = 3,
+    // Error code 3 is reserved for ABI compatibility.
     CampaignNotFound = 4,
     InvalidTimeWindow = 5,
     CampaignActive = 6,

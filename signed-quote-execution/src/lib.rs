@@ -54,7 +54,7 @@ pub enum QuoteError {
     NotionalLimitExceeded = 11,
     PriceDeviationTooHigh = 12,
     InsufficientInventory = 13,
-    QuoteMismatch = 14,
+    // Error code 14 is reserved for ABI compatibility.
     ArithmeticOverflow = 15,
     /// The fee configuration changed after this quote was signed (#1390).
     StaleFeeConfig = 16,

@@ -3,6 +3,35 @@ use soroban_sdk::testutils::{Address as _, Events, Ledger};
 use soroban_sdk::TryIntoVal;
 use soroban_sdk::{Address, Env, String};
 
+#[test]
+fn holder_registry_bound_rejects_oversized_merge() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let contract_id = env.register(CreatorKeysContract, ());
+    let creator = Address::generate(&env);
+
+    env.as_contract(&contract_id, || {
+        let count_key = constants::storage::holder_registry_count(&creator);
+        env.storage()
+            .persistent()
+            .set(&count_key, &MAX_MERGE_HOLDERS);
+        assert_eq!(
+            read_holder_registry_bounded(&env, &creator, MAX_MERGE_HOLDERS)
+                .unwrap()
+                .len(),
+            0
+        );
+
+        env.storage()
+            .persistent()
+            .set(&count_key, &(MAX_MERGE_HOLDERS + 1));
+        assert_eq!(
+            read_holder_registry_bounded(&env, &creator, MAX_MERGE_HOLDERS),
+            Err(ContractError::TooManyItems)
+        );
+    });
+}
+
 // --- Time-locked key allocation tests (#404) ---
 
 #[test]

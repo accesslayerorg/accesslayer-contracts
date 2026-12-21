@@ -63,7 +63,7 @@ fn threshold_snapshot_quorum_timelock_and_execution() {
     });
     client.configure_protocol_governance(&admin, &creator, &5);
     assert_eq!(
-        client.try_create_proposal(
+        client.try_create_protocol_proposal(
             &alice,
             &ProtocolParameter::KeyPrice,
             &2_000,
@@ -71,7 +71,7 @@ fn threshold_snapshot_quorum_timelock_and_execution() {
         ),
         Err(Ok(ContractError::InsufficientBalance))
     );
-    let id = client.create_proposal(
+    let id = client.create_protocol_proposal(
         &bob,
         &ProtocolParameter::KeyPrice,
         &2_000,
@@ -116,7 +116,7 @@ fn threshold_snapshot_quorum_timelock_and_execution() {
             &4u32,
         );
     });
-    let id = client.create_proposal(
+    let id = client.create_protocol_proposal(
         &bob,
         &ProtocolParameter::KeyPrice,
         &2_000,

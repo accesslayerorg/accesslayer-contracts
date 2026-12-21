@@ -1289,14 +1289,6 @@
   },
   {
     "contract": "creator-keys",
-    "description": "Arithmetic overflow while accruing the tax into the buyback pool.",
-    "enum": "SellTaxError",
-    "name": "Overflow",
-    "source": "creator-keys/src/errors.rs",
-    "value": 4
-  },
-  {
-    "contract": "creator-keys",
     "description": "The caller is not the creator owning the key.",
     "enum": "SellTaxError",
     "name": "Unauthorized",
@@ -1321,14 +1313,6 @@
   },
   {
     "contract": "creator-keys",
-    "description": "Arithmetic overflow while accruing the tax into the buyback pool.",
-    "enum": "SellTaxError",
-    "name": "Overflow",
-    "source": "creator-keys/src/errors.rs",
-    "value": 4
-  },
-  {
-    "contract": "creator-keys",
     "description": "The caller is not the protocol admin.",
     "enum": "EscalationError",
     "name": "Unauthorized",
@@ -1401,14 +1385,6 @@
   },
   {
     "contract": "creator-keys",
-    "description": "The creator address is not registered.",
-    "enum": "EscalationError",
-    "name": "NotRegistered",
-    "source": "creator-keys/src/errors.rs",
-    "value": 10
-  },
-  {
-    "contract": "creator-keys",
     "description": "The caller is not the protocol admin.",
     "enum": "EscalationError",
     "name": "Unauthorized",
@@ -1478,14 +1454,6 @@
     "name": "InvalidEscalationConfig",
     "source": "creator-keys/src/errors.rs",
     "value": 9
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The creator address is not registered.",
-    "enum": "EscalationError",
-    "name": "NotRegistered",
-    "source": "creator-keys/src/errors.rs",
-    "value": 10
   },
   {
     "contract": "creator-keys",
@@ -1521,15 +1489,7 @@
   },
   {
     "contract": "creator-keys",
-    "description": "Arithmetic overflow occurred during curve calculation.",
-    "enum": "CurveConfigError",
-    "name": "Overflow",
-    "source": "creator-keys/src/errors.rs",
-    "value": 5
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The curve is already in use: keys have been sold, so the configuration can no longer change and would reprice existing holdings.",
+    "description": "Error code 5 is reserved for ABI compatibility. The curve is already in use: keys have been sold, so the configuration can no longer change and would reprice existing holdings.",
     "enum": "CurveConfigError",
     "name": "CurveAlreadyActive",
     "source": "creator-keys/src/errors.rs",
@@ -1582,86 +1542,6 @@
     "name": "InvalidScoreRange",
     "source": "creator-keys/src/errors.rs",
     "value": 6
-  },
-  {
-    "contract": "creator-keys",
-    "description": "A rating accumulator exceeded its representable range.",
-    "enum": "RatingError",
-    "name": "Overflow",
-    "source": "creator-keys/src/errors.rs",
-    "value": 7
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The creator is not registered.",
-    "enum": "BundleError",
-    "name": "NotRegistered",
-    "source": "creator-keys/src/errors.rs",
-    "value": 1
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The discounted price is below the minimum price floor.",
-    "enum": "BundleError",
-    "name": "BelowPriceFloor",
-    "source": "creator-keys/src/errors.rs",
-    "value": 2
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The bundle has expired.",
-    "enum": "BundleError",
-    "name": "BundleExpired",
-    "source": "creator-keys/src/errors.rs",
-    "value": 3
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The bundle was not found.",
-    "enum": "BundleError",
-    "name": "BundleNotFound",
-    "source": "creator-keys/src/errors.rs",
-    "value": 4
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The bundle entry list is empty.",
-    "enum": "BundleError",
-    "name": "EmptyBundle",
-    "source": "creator-keys/src/errors.rs",
-    "value": 5
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The buyer has insufficient balance.",
-    "enum": "BundleError",
-    "name": "InsufficientBalance",
-    "source": "creator-keys/src/errors.rs",
-    "value": 6
-  },
-  {
-    "contract": "creator-keys",
-    "description": "Arithmetic overflow.",
-    "enum": "BundleError",
-    "name": "Overflow",
-    "source": "creator-keys/src/errors.rs",
-    "value": 7
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The caller is not the bundle creator.",
-    "enum": "BundleError",
-    "name": "Unauthorized",
-    "source": "creator-keys/src/errors.rs",
-    "value": 8
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The protocol is paused.",
-    "enum": "BundleError",
-    "name": "ProtocolPaused",
-    "source": "creator-keys/src/errors.rs",
-    "value": 9
   },
   {
     "contract": "creator-keys",
@@ -1774,54 +1654,6 @@
     "name": "UnsupportedToken",
     "source": "creator-keys/src/errors.rs",
     "value": 14
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The creator is not registered.",
-    "enum": "SwapError",
-    "name": "NotRegistered",
-    "source": "creator-keys/src/errors.rs",
-    "value": 1
-  },
-  {
-    "contract": "creator-keys",
-    "description": "One side has insufficient liquid balance.",
-    "enum": "SwapError",
-    "name": "InsufficientBalance",
-    "source": "creator-keys/src/errors.rs",
-    "value": 2
-  },
-  {
-    "contract": "creator-keys",
-    "description": "One wallet's position is frozen.",
-    "enum": "SwapError",
-    "name": "FrozenPosition",
-    "source": "creator-keys/src/errors.rs",
-    "value": 3
-  },
-  {
-    "contract": "creator-keys",
-    "description": "Arithmetic overflow in fee calculation.",
-    "enum": "SwapError",
-    "name": "Overflow",
-    "source": "creator-keys/src/errors.rs",
-    "value": 4
-  },
-  {
-    "contract": "creator-keys",
-    "description": "The protocol is paused.",
-    "enum": "SwapError",
-    "name": "ProtocolPaused",
-    "source": "creator-keys/src/errors.rs",
-    "value": 5
-  },
-  {
-    "contract": "creator-keys",
-    "description": "Swap amount is zero.",
-    "enum": "SwapError",
-    "name": "ZeroAmount",
-    "source": "creator-keys/src/errors.rs",
-    "value": 6
   },
   {
     "contract": "creator-keys",
@@ -2009,15 +1841,7 @@
   },
   {
     "contract": "creator-keys",
-    "description": "",
-    "enum": "LpRewardError",
-    "name": "NoRewardsPending",
-    "source": "creator-keys/src/lp_reward.rs",
-    "value": 4
-  },
-  {
-    "contract": "creator-keys",
-    "description": "",
+    "description": "Error code 4 is reserved for ABI compatibility.",
     "enum": "LpRewardError",
     "name": "ZeroLiquidityPool",
     "source": "creator-keys/src/lp_reward.rs",
@@ -2849,15 +2673,7 @@
   },
   {
     "contract": "keeper-registry",
-    "description": "",
-    "enum": "KeeperRegistryError",
-    "name": "AlreadyRewarded",
-    "source": "keeper-registry/src/lib.rs",
-    "value": 13
-  },
-  {
-    "contract": "keeper-registry",
-    "description": "",
+    "description": "Error code 13 is reserved for ABI compatibility.",
     "enum": "KeeperRegistryError",
     "name": "ArithmeticOverflow",
     "source": "keeper-registry/src/lib.rs",
@@ -2992,14 +2808,6 @@
     "value": 6
   },
   {
-    "contract": "key-discovery-registry",
-    "description": "",
-    "enum": "DiscoveryError",
-    "name": "ArithmeticOverflow",
-    "source": "key-discovery-registry/src/lib.rs",
-    "value": 7
-  },
-  {
     "contract": "key-dividend-contract",
     "description": "",
     "enum": "KeyDividendError",
@@ -3049,15 +2857,7 @@
   },
   {
     "contract": "key-dividend-contract",
-    "description": "",
-    "enum": "KeyDividendError",
-    "name": "ProposalNotFound",
-    "source": "key-dividend-contract/src/lib.rs",
-    "value": 45
-  },
-  {
-    "contract": "key-dividend-contract",
-    "description": "",
+    "description": "Error code 45 is reserved for ABI compatibility.",
     "enum": "KeyDividendError",
     "name": "SnapshotNotFound",
     "source": "key-dividend-contract/src/lib.rs",
@@ -3505,15 +3305,7 @@
   },
   {
     "contract": "launch-auction",
-    "description": "Caller is not authorized to perform this operation.",
-    "enum": "AuctionError",
-    "name": "Unauthorized",
-    "source": "launch-auction/src/lib.rs",
-    "value": 6
-  },
-  {
-    "contract": "launch-auction",
-    "description": "Supply must be strictly greater than zero.",
+    "description": "Error code 6 is reserved for ABI compatibility. Supply must be strictly greater than zero.",
     "enum": "AuctionError",
     "name": "InvalidSupply",
     "source": "launch-auction/src/lib.rs",
@@ -3601,15 +3393,7 @@
   },
   {
     "contract": "lp-reward-contract",
-    "description": "",
-    "enum": "LpRewardError",
-    "name": "NoRewardsPending",
-    "source": "lp-reward-contract/src/lib.rs",
-    "value": 4
-  },
-  {
-    "contract": "lp-reward-contract",
-    "description": "",
+    "description": "Error code 4 is reserved for ABI compatibility.",
     "enum": "LpRewardError",
     "name": "ZeroLiquidityPool",
     "source": "lp-reward-contract/src/lib.rs",
@@ -4192,14 +3976,6 @@
     "value": 11
   },
   {
-    "contract": "referral-contract",
-    "description": "",
-    "enum": "ContractError",
-    "name": "InvalidReferralConfig",
-    "source": "referral-contract/src/lib.rs",
-    "value": 12
-  },
-  {
     "contract": "reserve-contract",
     "description": "",
     "enum": "ReserveError",
@@ -4369,15 +4145,7 @@
   },
   {
     "contract": "seasonal-rewards",
-    "description": "",
-    "enum": "SeasonalError",
-    "name": "Unauthorized",
-    "source": "seasonal-rewards/src/lib.rs",
-    "value": 3
-  },
-  {
-    "contract": "seasonal-rewards",
-    "description": "",
+    "description": "Error code 3 is reserved for ABI compatibility.",
     "enum": "SeasonalError",
     "name": "CampaignNotFound",
     "source": "seasonal-rewards/src/lib.rs",
@@ -4561,15 +4329,7 @@
   },
   {
     "contract": "signed-quote-execution",
-    "description": "",
-    "enum": "QuoteError",
-    "name": "QuoteMismatch",
-    "source": "signed-quote-execution/src/lib.rs",
-    "value": 14
-  },
-  {
-    "contract": "signed-quote-execution",
-    "description": "",
+    "description": "Error code 14 is reserved for ABI compatibility.",
     "enum": "QuoteError",
     "name": "ArithmeticOverflow",
     "source": "signed-quote-execution/src/lib.rs",
@@ -4673,15 +4433,7 @@
   },
   {
     "contract": "storage-cleanup",
-    "description": "",
-    "enum": "CleanupError",
-    "name": "Unauthorized",
-    "source": "storage-cleanup/src/lib.rs",
-    "value": 2
-  },
-  {
-    "contract": "storage-cleanup",
-    "description": "",
+    "description": "Error code 2 is reserved for ABI compatibility.",
     "enum": "CleanupError",
     "name": "RecordActive",
     "source": "storage-cleanup/src/lib.rs",
@@ -4777,15 +4529,7 @@
   },
   {
     "contract": "timelock",
-    "description": "",
-    "enum": "TimelockError",
-    "name": "Unauthorized",
-    "source": "timelock/src/lib.rs",
-    "value": 3
-  },
-  {
-    "contract": "timelock",
-    "description": "",
+    "description": "Error code 3 is reserved for ABI compatibility.",
     "enum": "TimelockError",
     "name": "MinDelayNotMet",
     "source": "timelock/src/lib.rs",
