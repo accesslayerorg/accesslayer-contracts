@@ -233,7 +233,9 @@ mod test {
         }
         // The admin role entry was written by initialize and is still in instance storage.
         let instance_entries = env.as_contract(&contract_id, || {
-            env.storage().instance().get::<_, bool>(&super::DataKey::Role(admin.clone(), Role::Admin))
+            env.storage()
+                .instance()
+                .get::<_, bool>(&super::DataKey::Role(admin.clone(), Role::Admin))
         });
         assert_eq!(instance_entries, Some(true));
     }

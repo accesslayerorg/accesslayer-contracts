@@ -99,6 +99,7 @@ impl StorageCleanupContract {
     ///
     /// # Errors
     ///
+    /// - `CleanupError::InvalidAmount` if the amount is not positive.
     /// - `CleanupError::ArithmeticOverflow`
     pub fn fund_cleanup(env: Env, funder: Address, amount: i128) -> Result<(), CleanupError> {
         funder.require_auth();
