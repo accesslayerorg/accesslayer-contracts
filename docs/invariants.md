@@ -30,6 +30,7 @@ and remove it only after the replacement invariant has test coverage.
 | INV-SUP-002 | A peer-to-peer key transfer moves keys between holders without changing the creator's total supply or the bonding-curve quote at the same supply level. | `creator-keys` | `creator-keys/tests/peer_to_peer_transfer_supply_regression.rs` | `test_transfer_keys_keeps_supply_and_same_level_quotes_unchanged` |
 | INV-SUP-003 | A buy that would push supply above the creator's configured maximum supply cap is rejected; a configured cap of zero means unlimited supply.            | `creator-keys` | `creator-keys/tests/supply_cap_enforcement.rs`                  | `test_buy_blocked_when_post_trade_supply_would_exceed_cap`        |
 | INV-SUP-004 | Every successful sell decrements supply by exactly one key, and no sell can reduce supply below zero or underflow.                                      | `creator-keys` | `creator-keys/tests/sell_updates_total_supply.rs`               | `test_selling_past_zero_supply_is_rejected_and_never_underflows`  |
+| INV-SUP-005 | A rage-quit reduces the holder's liquid balance and creator supply by exactly the burned amount.                                                        | `creator-keys` | `creator-keys/tests/protocol_governance.rs`                      | `ragequit_enforces_snapshot_eligibility_pro_rata_payout_cap_and_window` |
 
 ## Reserve invariants
 
@@ -39,6 +40,7 @@ and remove it only after the replacement invariant has test coverage.
 | INV-RES-002 | `deploy_reserve` can move at most 50 percent of the key's current reserve and never more than the reserve balance.                                     | `reserve-contract`     | `reserve-contract/src/test.rs`     | `deployment_is_limited_to_half_of_the_current_reserve`        |
 | INV-RES-003 | `is_solvent` is true exactly when the non-negative liabilities are less than or equal to total reserves; negative liabilities always report insolvent. | `reserve-contract`     | `reserve-contract/src/test.rs`     | `invariant_res_003_solvency_matches_reserves_and_liabilities` |
 | INV-RES-004 | The sum of pro-rata reward shares for an epoch never exceeds the funded amount of that epoch's pool.                                                   | `key-staking-contract` | `key-staking-contract/src/test.rs` | `rewards_are_split_pro_rata_to_stake_weight_within_epoch`     |
+| INV-RES-005 | Rage-quit payouts reduce the key reserve by the exact pro-rata amount and cumulative exits stay within the proposal's snapshot-supply cap.              | `creator-keys`         | `creator-keys/tests/protocol_governance.rs` | `ragequit_enforces_snapshot_eligibility_pro_rata_payout_cap_and_window` |
 
 ## Escrow invariants
 

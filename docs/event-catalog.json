@@ -759,7 +759,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/events.rs",
-      "line": 1918,
+      "line": 1938,
       "entrypoint": "create_poll",
       "event": "POLL_CREATED_EVENT_NAME",
       "topics": "(POLL_CREATED_EVENT_NAME, creator_id.clone(), poll_id)",
@@ -768,7 +768,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/events.rs",
-      "line": 2007,
+      "line": 2027,
       "entrypoint": "cast_vote",
       "event": "POLL_VOTE_EVENT_NAME",
       "topics": "(POLL_VOTE_EVENT_NAME, creator_id.clone(), poll_id, voter)",
@@ -777,7 +777,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/events.rs",
-      "line": 2100,
+      "line": 2120,
       "entrypoint": "close_poll",
       "event": "poll_closed_topics(&creator_id, poll_id)",
       "topics": "poll_closed_topics(&creator_id, poll_id)",
@@ -786,7 +786,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/events.rs",
-      "line": 3212,
+      "line": 3232,
       "entrypoint": "publish_milestone_reached",
       "event": "milestone_reached_topics(key_id)",
       "topics": "milestone_reached_topics(key_id)",
@@ -795,7 +795,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/events.rs",
-      "line": 3975,
+      "line": 3995,
       "entrypoint": "publish_voting_delegated",
       "event": "voting_delegated_topics(key_id, holder)",
       "topics": "voting_delegated_topics(key_id, holder)",
@@ -804,7 +804,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/events.rs",
-      "line": 3993,
+      "line": 4013,
       "entrypoint": "publish_delegation_revoked",
       "event": "vote_delegation_revoked_topics(key_id, holder)",
       "topics": "vote_delegation_revoked_topics(key_id, holder)",
@@ -3090,7 +3090,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/protocol_governance.rs",
-      "line": 206,
+      "line": 378,
       "entrypoint": "create_proposal",
       "event": "gov_new",
       "topics": "(symbol_short!(\"gov_new\"), proposer)",
@@ -3099,7 +3099,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/protocol_governance.rs",
-      "line": 248,
+      "line": 423,
       "entrypoint": "cast_proposal_vote",
       "event": "gov_vote",
       "topics": "(symbol_short!(\"gov_vote\"), proposal_id, voter)",
@@ -3108,7 +3108,16 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/protocol_governance.rs",
-      "line": 298,
+      "line": 573,
+      "entrypoint": "ragequit",
+      "event": "crate::events::ragequit_topics(proposal_id, &holder)",
+      "topics": "crate::events::ragequit_topics(proposal_id, &holder)",
+      "data": "crate::events::RagequitEvent { holder, proposal_id, key_id: proposal.key_id, amount, payout, total_exited, remaining_supply, }"
+    },
+    {
+      "contract": "creator-keys",
+      "file": "creator-keys/src/protocol_governance.rs",
+      "line": 650,
       "entrypoint": "execute_proposal",
       "event": "gov_exec",
       "topics": "(symbol_short!(\"gov_exec\"), proposal_id)",
@@ -4679,7 +4688,7 @@
     {
       "event": "POLL_VOTE_EVENT_NAME",
       "emitters": [
-        "creator-keys/src/events.rs:2007",
+        "creator-keys/src/events.rs:2027",
         "creator-keys/src/lib.rs:13193",
         "creator-keys/src/lib.rs:13395"
       ]

@@ -875,6 +875,26 @@ pub fn escape_redeemed_topics(holder: &Address, key_id: &Address) -> (Symbol, Ad
     (ESCAPE_REDEEMED_EVENT_NAME, holder.clone(), key_id.clone())
 }
 
+/// Event name for a governance rage-quit redemption.
+pub const RAGEQUIT_EVENT_NAME: Symbol = symbol_short!("ragequit");
+
+/// Emitted after a holder exits during a passed proposal's rage-quit window.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct RagequitEvent {
+    pub holder: Address,
+    pub proposal_id: u32,
+    pub key_id: Address,
+    pub amount: u32,
+    pub payout: i128,
+    pub total_exited: u32,
+    pub remaining_supply: u32,
+}
+
+pub fn ragequit_topics(proposal_id: u32, holder: &Address) -> (Symbol, u32, Address) {
+    (RAGEQUIT_EVENT_NAME, proposal_id, holder.clone())
+}
+
 /// Event name for transfers that request receiver acknowledgement.
 pub const TRANSFER_CALLED_EVENT_NAME: &str = "transfer_called";
 
