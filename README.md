@@ -25,10 +25,17 @@ The contracts layer is responsible for:
 ## Workspace layout
 
 * [Cargo.toml](./Cargo.toml): Rust workspace configuration
+* [common](./common/README.md): shared `no_std` Soroban helpers, guards, math, and interfaces
+* [test-utils](./test-utils/README.md): shared mock contracts and Soroban test environment helpers
 * [creator-keys](./creator-keys): Soroban creator-key contract crate
 * [referral-contract](./referral-contract): referral registration and tiered reward accounting
 * [bindings](./bindings): generated TypeScript clients, error enums and event decoders for every contract ([docs](./docs/typescript-bindings.md))
 * [examples/consumer-contract](./examples/consumer-contract): example integrator contract used by [docs/integration.md](./docs/integration.md)
+
+### Shared workspace crates
+
+* [common](./common/README.md): shared `no_std` helpers, validation guards, math, TTL policies, and cross-contract traits
+* [test-utils](./test-utils/README.md): shared mock contracts, `TestEnv`, ledger/event helpers, and adversarial token mocks
 
 ### Contract crate index
 

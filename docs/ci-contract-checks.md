@@ -6,6 +6,14 @@ This document describes the continuous integration (CI) checks that run on every
 
 The CI pipeline ensures code quality, correctness, and consistency across the contract codebase. All checks must pass before a pull request can be merged.
 
+### Repository & Workspace Hygiene Scripts
+
+In addition to `cargo fmt`, `cargo clippy`, and `cargo test`, the `format` job runs repository-level checks:
+
+- `python3 scripts/check-workspace-members.py` — ensures every crate is listed in `Cargo.toml`, `[workspace].members` and `[workspace].exclude` have no duplicates, `members` is sorted alphabetically, and member manifests contain no duplicate TOML keys.
+- `python3 scripts/check-root-files.py` — fails if unexpected files (such as local notes or CI trigger files) are committed at the repository root.
+- `python3 scripts/check-crate-readmes.py` — ensures every workspace crate (including `common` and `test-utils`) has a `README.md`.
+
 ## CI Workflow
 
 The CI workflow is defined in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) and runs three primary checks:
