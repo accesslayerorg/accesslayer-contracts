@@ -381,4 +381,3 @@ pub fn get_creator_curve_slope(env: Env, creator: Address) -> Option<i128> {
 pub fn get_bootstrap_price(env: Env, key_id: Address) -> Option<i128> {
     bootstrapping::get_bootstrap_price_internal(&env, &key_id)
 }
-
