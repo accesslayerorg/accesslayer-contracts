@@ -857,6 +857,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "key-spotlight"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "key-staking-contract"
 version = "0.1.0"
 dependencies = [

@@ -2,7 +2,11 @@
 #![allow(dead_code)]
 
 use key_spotlight::{KeySpotlightContract, KeySpotlightContractClient, SECS_PER_DAY};
-use soroban_sdk::{testutils::Address as _, Address, Env};
+use soroban_sdk::{
+    testutils::{Address as _, Ledger as _},
+    token::{StellarAssetClient, TokenClient},
+    Address, Env,
+};
 
 /// Stable future offset used when constructing bid start times.
 /// Far enough ahead that `start_time > now` always holds at test setup.
@@ -30,9 +34,7 @@ pub fn register_key_spotlight(env: &Env) -> (KeySpotlightContractClient<'_>, Add
 
 /// Bootstrap: register + set admin + set treasury.
 /// Returns (client, id, admin, treasury).
-pub fn setup_full(
-    env: &Env,
-) -> (KeySpotlightContractClient<'_>, Address, Address, Address) {
+pub fn setup_full(env: &Env) -> (KeySpotlightContractClient<'_>, Address, Address, Address) {
     let (client, id) = register_key_spotlight(env);
     let admin = Address::generate(env);
     let treasury = Address::generate(env);
@@ -47,14 +49,17 @@ pub fn future_start(env: &Env) -> u64 {
 }
 
 /// Place a bid with default parameters and return the key_id used.
-pub fn place_default_bid(
-    env: &Env,
-    client: &KeySpotlightContractClient<'_>,
-) -> (Address, u64) {
+pub fn place_default_bid(env: &Env, client: &KeySpotlightContractClient<'_>) -> (Address, u64) {
     let creator = Address::generate(env);
     let key_id = Address::generate(env);
     let start = future_start(env);
-    client.place_spotlight_bid(&key_id, &creator, &start, &DEFAULT_DURATION_DAYS, &DEFAULT_BID);
+    client.place_spotlight_bid(
+        &key_id,
+        &creator,
+        &start,
+        &DEFAULT_DURATION_DAYS,
+        &DEFAULT_BID,
+    );
     let slot_id = key_spotlight::day_floor(start);
     (key_id, slot_id)
 }
@@ -63,5 +68,44 @@ pub fn place_default_bid(
 pub fn advance_time(env: &Env, seconds: u64) {
     let mut ledger = env.ledger().get();
     ledger.timestamp = ledger.timestamp.saturating_add(seconds);
+    env.ledger().set(ledger);
+}
+
+/// Default epoch length used by epoch tests.
+pub const EPOCH_DURATION_LEDGERS: u32 = 100;
+
+/// Bootstrap an env with admin, treasury, configured spotlight token and epoch duration.
+/// Returns `(client, contract_id, admin, token)`.
+pub fn setup_epoch_env(env: &Env) -> (KeySpotlightContractClient<'_>, Address, Address, Address) {
+    let (client, id, admin, _treasury) = setup_full(env);
+    let token = env
+        .register_stellar_asset_contract_v2(Address::generate(env))
+        .address();
+    client.set_spotlight_token(&admin, &token);
+    client.set_epoch_duration(&admin, &EPOCH_DURATION_LEDGERS);
+    (client, id, admin, token)
+}
+
+/// Mint spotlight escrow tokens to `to`.
+pub fn mint_tokens(env: &Env, token: &Address, to: &Address, amount: i128) {
+    StellarAssetClient::new(env, token).mint(to, &amount);
+}
+
+/// Return the token balance of `who`.
+pub fn token_balance(env: &Env, token: &Address, who: &Address) -> i128 {
+    TokenClient::new(env, token).balance(who)
+}
+
+/// Set the current ledger sequence number.
+pub fn set_ledger_sequence(env: &Env, sequence_number: u32) {
+    let mut ledger = env.ledger().get();
+    ledger.sequence_number = sequence_number;
+    env.ledger().set(ledger);
+}
+
+/// Advance the ledger sequence number by `ledgers`.
+pub fn advance_ledgers(env: &Env, ledgers: u32) {
+    let mut ledger = env.ledger().get();
+    ledger.sequence_number = ledger.sequence_number.saturating_add(ledgers);
     env.ledger().set(ledger);
 }

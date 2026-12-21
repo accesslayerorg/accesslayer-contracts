@@ -6,7 +6,7 @@ use contract_test_env::{
     advance_time, future_start, setup_full, test_env_with_auths, DEFAULT_BID,
     DEFAULT_DURATION_DAYS, FUTURE_OFFSET_SECS,
 };
-use key_spotlight::{ContractError, MAX_DURATION_DAYS, SECS_PER_DAY, day_floor};
+use key_spotlight::{day_floor, ContractError, MAX_DURATION_DAYS, SECS_PER_DAY};
 use soroban_sdk::testutils::Address as _;
 
 #[test]
@@ -17,7 +17,13 @@ fn test_first_bid_becomes_slot_leader() {
     let key_id = soroban_sdk::Address::generate(&env);
     let start = future_start(&env);
 
-    let leader = client.place_spotlight_bid(&key_id, &creator, &start, &DEFAULT_DURATION_DAYS, &DEFAULT_BID);
+    let leader = client.place_spotlight_bid(
+        &key_id,
+        &creator,
+        &start,
+        &DEFAULT_DURATION_DAYS,
+        &DEFAULT_BID,
+    );
 
     assert_eq!(leader.key_id, key_id);
     assert_eq!(leader.bid_amount, DEFAULT_BID);
@@ -36,8 +42,20 @@ fn test_higher_bid_replaces_leader() {
     let creator_b = soroban_sdk::Address::generate(&env);
     let key_b = soroban_sdk::Address::generate(&env);
 
-    client.place_spotlight_bid(&key_a, &creator_a, &start, &DEFAULT_DURATION_DAYS, &DEFAULT_BID);
-    let leader = client.place_spotlight_bid(&key_b, &creator_b, &start, &DEFAULT_DURATION_DAYS, &(DEFAULT_BID + 1));
+    client.place_spotlight_bid(
+        &key_a,
+        &creator_a,
+        &start,
+        &DEFAULT_DURATION_DAYS,
+        &DEFAULT_BID,
+    );
+    let leader = client.place_spotlight_bid(
+        &key_b,
+        &creator_b,
+        &start,
+        &DEFAULT_DURATION_DAYS,
+        &(DEFAULT_BID + 1),
+    );
 
     assert_eq!(leader.key_id, key_b, "higher bid must win");
     assert_eq!(leader.bid_amount, DEFAULT_BID + 1);
@@ -58,8 +76,20 @@ fn test_equal_bid_does_not_replace_leader() {
     let creator_b = soroban_sdk::Address::generate(&env);
     let key_b = soroban_sdk::Address::generate(&env);
 
-    client.place_spotlight_bid(&key_a, &creator_a, &start, &DEFAULT_DURATION_DAYS, &DEFAULT_BID);
-    let result = client.try_place_spotlight_bid(&key_b, &creator_b, &start, &DEFAULT_DURATION_DAYS, &DEFAULT_BID);
+    client.place_spotlight_bid(
+        &key_a,
+        &creator_a,
+        &start,
+        &DEFAULT_DURATION_DAYS,
+        &DEFAULT_BID,
+    );
+    let result = client.try_place_spotlight_bid(
+        &key_b,
+        &creator_b,
+        &start,
+        &DEFAULT_DURATION_DAYS,
+        &DEFAULT_BID,
+    );
     assert_eq!(result, Err(Ok(ContractError::BidTooLow)));
 }
 
@@ -75,7 +105,8 @@ fn test_bid_lower_than_leader_is_rejected() {
     let key_b = soroban_sdk::Address::generate(&env);
 
     client.place_spotlight_bid(&key_a, &creator_a, &start, &DEFAULT_DURATION_DAYS, &1_000);
-    let result = client.try_place_spotlight_bid(&key_b, &creator_b, &start, &DEFAULT_DURATION_DAYS, &999);
+    let result =
+        client.try_place_spotlight_bid(&key_b, &creator_b, &start, &DEFAULT_DURATION_DAYS, &999);
     assert_eq!(result, Err(Ok(ContractError::BidTooLow)));
 }
 
@@ -90,7 +121,13 @@ fn test_bid_in_past_is_rejected() {
     advance_time(&env, SECS_PER_DAY * 2);
     let past_start = env.ledger().timestamp() - 1;
 
-    let result = client.try_place_spotlight_bid(&key_id, &creator, &past_start, &DEFAULT_DURATION_DAYS, &DEFAULT_BID);
+    let result = client.try_place_spotlight_bid(
+        &key_id,
+        &creator,
+        &past_start,
+        &DEFAULT_DURATION_DAYS,
+        &DEFAULT_BID,
+    );
     assert_eq!(result, Err(Ok(ContractError::StartTimeInPast)));
 }
 
@@ -101,7 +138,8 @@ fn test_zero_duration_is_rejected() {
     let creator = soroban_sdk::Address::generate(&env);
     let key_id = soroban_sdk::Address::generate(&env);
 
-    let result = client.try_place_spotlight_bid(&key_id, &creator, &future_start(&env), &0u32, &DEFAULT_BID);
+    let result =
+        client.try_place_spotlight_bid(&key_id, &creator, &future_start(&env), &0u32, &DEFAULT_BID);
     assert_eq!(result, Err(Ok(ContractError::InvalidDuration)));
 }
 
@@ -113,7 +151,11 @@ fn test_duration_exceeding_max_is_rejected() {
     let key_id = soroban_sdk::Address::generate(&env);
 
     let result = client.try_place_spotlight_bid(
-        &key_id, &creator, &future_start(&env), &(MAX_DURATION_DAYS + 1), &DEFAULT_BID,
+        &key_id,
+        &creator,
+        &future_start(&env),
+        &(MAX_DURATION_DAYS + 1),
+        &DEFAULT_BID,
     );
     assert_eq!(result, Err(Ok(ContractError::InvalidDuration)));
 }
@@ -130,7 +172,17 @@ fn test_bid_on_started_slot_is_rejected() {
     // Advance ledger past the slot start.
     advance_time(&env, FUTURE_OFFSET_SECS + SECS_PER_DAY);
 
-    let result = client.try_place_spotlight_bid(&key_id, &creator, &(slot_id + 1), &DEFAULT_DURATION_DAYS, &DEFAULT_BID);
+    // A future start_time on a day that has already begun floors to the current
+    // day slot, which is already started.
+    let _ = slot_id;
+    let started_day_start = env.ledger().timestamp() + 1;
+    let result = client.try_place_spotlight_bid(
+        &key_id,
+        &creator,
+        &started_day_start,
+        &DEFAULT_DURATION_DAYS,
+        &DEFAULT_BID,
+    );
     assert_eq!(result, Err(Ok(ContractError::SlotAlreadyStarted)));
 }
 

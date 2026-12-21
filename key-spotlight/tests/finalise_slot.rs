@@ -3,10 +3,10 @@
 mod contract_test_env;
 
 use contract_test_env::{
-    advance_time, future_start, place_default_bid, setup_full, test_env_with_auths,
-    DEFAULT_BID, DEFAULT_DURATION_DAYS, FUTURE_OFFSET_SECS,
+    advance_time, future_start, place_default_bid, setup_full, test_env_with_auths, DEFAULT_BID,
+    DEFAULT_DURATION_DAYS,
 };
-use key_spotlight::{ContractError, SECS_PER_DAY, day_floor};
+use key_spotlight::{day_floor, ContractError, SECS_PER_DAY};
 use soroban_sdk::testutils::Address as _;
 
 fn jump_to_slot(env: &soroban_sdk::Env, slot_id: u64) {
@@ -103,14 +103,17 @@ fn test_outbid_amounts_recorded_in_bids_list() {
 
     // Losing bids can be identified by comparing bid_amount to leader.
     let leader = client.get_slot_leader(&slot_id).unwrap();
-    let outbid: soroban_sdk::Vec<_> = bids
-        .iter()
-        .filter(|b| b.bid_amount < leader.bid_amount)
-        .collect();
-    assert_eq!(outbid.len(), 2, "two bidders were outbid");
+    let mut outbid_len: u32 = 0;
+    let mut outbid_total: i128 = 0;
+    for b in bids.iter() {
+        if b.bid_amount < leader.bid_amount {
+            outbid_len += 1;
+            outbid_total += b.bid_amount;
+        }
+    }
+    assert_eq!(outbid_len, 2, "two bidders were outbid");
 
     // The two outbid amounts are 100 and 200; both must be returned to their bidders.
-    let outbid_total: i128 = outbid.iter().map(|b| b.bid_amount).sum();
     assert_eq!(outbid_total, 300);
 }
 

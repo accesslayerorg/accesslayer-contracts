@@ -15,6 +15,7 @@ members = [
     "seasonal-rewards",
     "auto-invest-registry",
     "key-analytics",
+    "key-spotlight",
     "dividend-contract",
     "subscription-contract",
     "fee-discount-contract",
