@@ -593,7 +593,7 @@ pub fn assert_metadata_field_length(
 }
 
 /// Checks a key symbol's characters. The length is checked first, so the buffer below fits (#1405).
-fn assert_symbol_format(symbol: &String) -> Result<(), ContractError> {
+pub fn assert_symbol_format(symbol: &String) -> Result<(), ContractError> {
     let len = symbol.len() as usize;
     let mut bytes = [0u8; METADATA_SYMBOL_MAX_LEN as usize];
     symbol.copy_into_slice(&mut bytes[..len]);
@@ -1278,8 +1278,15 @@ pub fn collect_protocol_trade_fee(
     let net_amount = if trade_fee > 0 {
         let (_, treasury) = read_trade_fee_config(env).ok_or(ContractError::FeeConfigNotSet)?;
         let trade_id = next_trade_id(env)?;
-        credit_treasury_balance(env, trade_fee)?;
-        credit_staking_rewards_pool(env, creator, trade_fee)?;
+        // When the key has a per-key split, route the whole trade fee to the
+        // three destinations atomically. Otherwise keep the legacy treasury +
+        // staking-pool routing.
+        if crate::fee_split::read_config(env, creator).is_some() {
+            crate::fee_split::distribute(env, creator, trade_fee)?;
+        } else {
+            credit_treasury_balance(env, trade_fee)?;
+            credit_staking_rewards_pool(env, creator, trade_fee)?;
+        }
         env.events().publish(
             events::fee_collected_topics_with_trade_id(&treasury, trade_id),
             events::FeeCollectedEvent {
