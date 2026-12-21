@@ -61,6 +61,18 @@ pub struct KeyDividendContract;
 #[contractimpl]
 impl KeyDividendContract {
     /// Snapshots holder balances and escrows a fixed pool for pro-rata claims.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `KeyDividendError::ZeroDistributionAmount`
+    /// - `KeyDividendError::DeadlinePassed`
+    /// - `KeyDividendError::Overflow`
+    /// - `KeyDividendError::NoKeyHolders`
+    /// - `KeyDividendError::UnsupportedToken`
     pub fn declare_dividend(
         env: Env,
         creator: Address,
@@ -137,6 +149,10 @@ impl KeyDividendContract {
     }
 
     /// Returns the unclaimed pro-rata share, or zero when no claim is available.
+    ///
+    /// # Errors
+    ///
+    /// - `KeyDividendError::Overflow`
     pub fn get_dividend_claimable(
         env: Env,
         key_id: Address,
@@ -171,6 +187,21 @@ impl KeyDividendContract {
         })
     }
 
+    /// Transfers `wallet`'s share of dividend `dividend_id` on `key_id` to it and returns the
+    /// amount. Each wallet can claim a dividend once, until its expiry ledger.
+    ///
+    /// # Authorization
+    ///
+    /// `wallet` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `KeyDividendError::AlreadyClaimed`
+    /// - `KeyDividendError::DeadlinePassed`
+    /// - `KeyDividendError::NoDividendClaimable`
+    /// - `KeyDividendError::Overflow`
+    /// - `KeyDividendError::SnapshotNotFound`
+    /// - `KeyDividendError::UnsupportedToken`
     pub fn claim_dividend(
         env: Env,
         wallet: Address,
@@ -219,6 +250,14 @@ impl KeyDividendContract {
     }
 
     /// Returns unclaimed pool funds to the creator after expiry.
+    ///
+    /// # Errors
+    ///
+    /// - `KeyDividendError::TimelockNotElapsed`
+    /// - `KeyDividendError::AlreadyClaimed`
+    /// - `KeyDividendError::Overflow`
+    /// - `KeyDividendError::SnapshotNotFound`
+    /// - `KeyDividendError::UnsupportedToken`
     pub fn reclaim_expired_dividend(
         env: Env,
         key_id: Address,
@@ -260,6 +299,11 @@ impl KeyDividendContract {
         Ok(amount)
     }
 
+    /// Returns dividend `dividend_id` of `key_id`.
+    ///
+    /// # Errors
+    ///
+    /// - `KeyDividendError::SnapshotNotFound`
     pub fn get_dividend(
         env: Env,
         key_id: Address,

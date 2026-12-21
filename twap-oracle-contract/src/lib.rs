@@ -120,6 +120,10 @@ pub struct TwapOracleContract;
 #[contractimpl]
 impl TwapOracleContract {
     /// Initializes the TWAP oracle contract with a protocol admin address.
+    ///
+    /// # Errors
+    ///
+    /// - `TwapOracleError::AlreadyInitialized` if the contract has already been initialized.
     pub fn initialize(env: Env, admin: Address) -> Result<(), TwapOracleError> {
         let admin_key = DataKey::Admin;
         if env.storage().persistent().has(&admin_key) {
@@ -138,6 +142,14 @@ impl TwapOracleContract {
     }
 
     /// Updates the protocol admin address. Requires authorization from the current admin.
+    ///
+    /// # Authorization
+    ///
+    /// `current_admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `TwapOracleError::Unauthorized` if the caller or supplied address does not meet the required authorization check.
     pub fn set_admin(
         env: Env,
         current_admin: Address,
@@ -174,6 +186,11 @@ impl TwapOracleContract {
     /// - `max_window_seconds`: must be > 0.
     ///
     /// Requires authorization from the protocol admin.
+    ///
+    /// # Errors
+    ///
+    /// - `TwapOracleError::TWAPInvalid` if the operation's required precondition is not satisfied.
+    /// - `TwapOracleError::Unauthorized` if the caller or supplied address does not meet the required authorization check.
     pub fn set_config(
         env: Env,
         admin: Address,
@@ -227,6 +244,15 @@ impl TwapOracleContract {
     ///
     /// Requests to `get_twap` with `window_seconds < min_window_seconds` are
     /// rejected with `UnsupportedWindow` (INV-TWP-001).
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `TwapOracleError::TWAPInvalid` if the operation's required precondition is not satisfied.
+    /// - `TwapOracleError::Unauthorized` if the caller or supplied address does not meet the required authorization check.
     pub fn set_config_full(
         env: Env,
         admin: Address,
@@ -292,6 +318,10 @@ impl TwapOracleContract {
     /// - Protects against same-block wash trades by updating spot price without spurious time inflation.
     /// - Prunes observations strictly older than the maximum window boundary (e.g. 24h) to control ledger growth.
     /// - Emits `TWAPUpdated` event carrying updated cumulative values.
+    ///
+    /// # Errors
+    ///
+    /// - `TwapOracleError::NotPositiveAmount` if the amount does not satisfy the operation's positivity requirement.
     pub fn record_swap(env: Env, key_id: Address, price: i128) -> Result<i128, TwapOracleError> {
         if price <= 0 {
             return Err(TwapOracleError::NotPositiveAmount);
@@ -412,6 +442,10 @@ impl TwapOracleContract {
     /// # Minimum observation count
     /// At least `config.min_observations` distinct observations must exist
     /// before the TWAP is considered valid.
+    ///
+    /// # Errors
+    ///
+    /// - `TwapOracleError::ArithmeticOverflow` if a checked arithmetic operation overflows or underflows.
     pub fn get_twap(
         env: Env,
         key_id: Address,
@@ -551,6 +585,10 @@ impl TwapOracleContract {
     }
 
     /// Returns the latest recorded spot price for a creator key.
+    ///
+    /// # Errors
+    ///
+    /// - `TwapOracleError::TWAPInvalid` if the operation's required precondition is not satisfied.
     pub fn get_latest_price(env: Env, key_id: Address) -> Result<i128, TwapOracleError> {
         let obs_key = DataKey::Observations(key_id);
         let observations: Vec<TwapObservation> = env
@@ -566,6 +604,10 @@ impl TwapOracleContract {
     }
 
     /// Returns the current cumulative price-time for a creator key at the current ledger timestamp.
+    ///
+    /// # Errors
+    ///
+    /// - `TwapOracleError::TWAPInvalid` if the operation's required precondition is not satisfied.
     pub fn get_cumulative_price_time(env: Env, key_id: Address) -> Result<i128, TwapOracleError> {
         let obs_key = DataKey::Observations(key_id);
         let observations: Vec<TwapObservation> = env

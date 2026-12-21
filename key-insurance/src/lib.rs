@@ -168,6 +168,12 @@ impl KeyInsuranceContract {
 
     /// Update the on-chain price for a key. Called by admin or an authorised
     /// price-feed contract to reflect current market price.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::AdminNotSet` if the operation's required precondition is not satisfied.
+    /// - `ContractError::InvalidPrice` if the price is not positive.
+    /// - `ContractError::Unauthorised` if the caller or supplied address does not meet the required authorisation check.
     pub fn set_key_price(
         env: Env,
         admin: Address,
@@ -206,6 +212,18 @@ impl KeyInsuranceContract {
     ///
     /// Emits [`events::InsurancePurchasedEvent`].
     #[deprecated(note = "Consolidated into holder-insurance-pool::buy_cover")]
+    ///
+    /// # Authorization
+    ///
+    /// `wallet` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::InvalidCoverageAmount` if the coverage amount is not positive.
+    /// - `ContractError::InvalidThresholdBps` if the threshold basis points are outside the supported range.
+    /// - `ContractError::KeyPriceNotSet` if no price is stored for the key.
+    /// - `ContractError::Overflow` if an arithmetic operation overflows or underflows.
+    /// - `ContractError::PolicyAlreadyExists` if an active policy already exists for this holder and key.
     pub fn purchase_insurance(
         env: Env,
         wallet: Address,
@@ -281,6 +299,13 @@ impl KeyInsuranceContract {
     ///
     /// Emits [`events::InsurancePayoutTriggeredEvent`].
     #[deprecated(note = "Consolidated into holder-insurance-pool::trigger_price_drop and claim")]
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::KeyPriceNotSet` if no price is stored for the key.
+    /// - `ContractError::PolicyExpired` if the policy has expired.
+    /// - `ContractError::PolicyNotFound` if no unpaid policy is stored for the holder and key.
+    /// - `ContractError::PriceAboveThreshold` if the current price is not below the policy threshold.
     pub fn trigger_payout(
         env: Env,
         key_id: Address,

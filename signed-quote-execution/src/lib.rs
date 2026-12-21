@@ -181,6 +181,17 @@ pub struct SignedQuoteExecutionContract;
 
 #[contractimpl]
 impl SignedQuoteExecutionContract {
+    /// Initializes the contract with its admin, tokens, fee recipients, curve oracle, fee and
+    /// royalty rates, and the quote deviation and validity limits.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `QuoteError::AlreadyInitialized`
+    /// - `QuoteError::InvalidConfiguration`
     pub fn initialize(
         env: Env,
         admin: Address,
@@ -235,6 +246,10 @@ impl SignedQuoteExecutionContract {
     }
 
     /// Registers the ed25519 key trusted to sign quotes for `quoter`.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call and must be the stored admin.
     pub fn set_quoter_public_key(
         env: Env,
         admin: Address,
@@ -265,6 +280,17 @@ impl SignedQuoteExecutionContract {
 
     /// Approves `quoter` with a per-window notional cap. The public key must
     /// already be configured with [`Self::set_quoter_public_key`].
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call and must be the stored admin.
+    ///
+    /// # Errors
+    ///
+    /// - `QuoteError::InvalidAmount`
+    /// - `QuoteError::QuoterNotConfigured`
+    /// - `QuoteError::Unauthorized`
+    /// - `QuoteError::NotInitialized`
     pub fn approve_quoter(
         env: Env,
         admin: Address,
@@ -285,6 +311,16 @@ impl SignedQuoteExecutionContract {
     }
 
     /// Configures the signing key and approval in one call.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call and must be the stored admin.
+    ///
+    /// # Errors
+    ///
+    /// - `QuoteError::InvalidAmount`
+    /// - `QuoteError::Unauthorized`
+    /// - `QuoteError::NotInitialized`
     pub fn approve_quoter_with_key(
         env: Env,
         admin: Address,
@@ -300,6 +336,17 @@ impl SignedQuoteExecutionContract {
         Ok(())
     }
 
+    /// Revokes `quoter` so its signed quotes are no longer accepted.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call and must be the stored admin.
+    ///
+    /// # Errors
+    ///
+    /// - `QuoteError::QuoterNotConfigured`
+    /// - `QuoteError::Unauthorized`
+    /// - `QuoteError::NotInitialized`
     pub fn revoke_quoter(env: Env, admin: Address, quoter: Address) -> Result<(), QuoteError> {
         Self::require_admin(&env, &admin)?;
         let key = DataKey::Quoter(quoter.clone());
@@ -329,6 +376,13 @@ impl SignedQuoteExecutionContract {
 
     /// Escrows keys and payment inventory so either side can execute without
     /// requiring the quoter's interactive on-chain authorization.
+    ///
+    /// # Errors
+    ///
+    /// - `QuoteError::InvalidAmount`
+    /// - `QuoteError::ArithmeticOverflow`
+    /// - `QuoteError::NotInitialized`
+    /// - `QuoteError::UnsupportedToken`
     pub fn deposit_quote_inventory(
         env: Env,
         quoter: Address,
@@ -408,6 +462,17 @@ impl SignedQuoteExecutionContract {
         Ok(())
     }
 
+    /// Withdraws `keys` and `payment` from the inventory `quoter` deposited for `key_id`.
+    ///
+    /// # Authorization
+    ///
+    /// `quoter` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `QuoteError::InsufficientInventory`
+    /// - `QuoteError::NotInitialized`
+    /// - `QuoteError::UnsupportedToken`
     pub fn withdraw_quote_inventory(
         env: Env,
         quoter: Address,
@@ -492,6 +557,26 @@ impl SignedQuoteExecutionContract {
 
     /// Settles a signed quote once. Both sides are covered by escrow, so the
     /// taker can execute without the quoter sending a second transaction.
+    ///
+    /// # Authorization
+    ///
+    /// `taker` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `QuoteError::InvalidAmount`
+    /// - `QuoteError::InvalidSide`
+    /// - `QuoteError::Expired`
+    /// - `QuoteError::QuoterNotConfigured`
+    /// - `QuoteError::QuoterNotApproved`
+    /// - `QuoteError::NonceUsed`
+    /// - `QuoteError::ArithmeticOverflow`
+    /// - `QuoteError::NotionalLimitExceeded`
+    /// - `QuoteError::InsufficientInventory`
+    /// - `QuoteError::NotInitialized`
+    /// - `QuoteError::PriceDeviationTooHigh`
+    /// - `QuoteError::StaleFeeConfig`
+    /// - `QuoteError::UnsupportedToken`
     pub fn execute_quote(
         env: Env,
         taker: Address,
@@ -665,6 +750,15 @@ impl SignedQuoteExecutionContract {
     /// Replaces the protocol and royalty fee rates and bumps the fee configuration
     /// version (#1390). Quotes signed before the change are rejected at execution.
     /// Returns the new version.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `QuoteError::ArithmeticOverflow`
+    /// - `QuoteError::InvalidConfiguration`
     pub fn set_fees(
         env: Env,
         admin: Address,
@@ -701,11 +795,12 @@ impl SignedQuoteExecutionContract {
             .get(&DataKey::FeeVersion)
             .unwrap_or(0)
     }
-
+    /// Returns the profile of `quoter`, if one is configured.
     pub fn quoter_profile(env: Env, quoter: Address) -> Option<QuoterProfile> {
         env.storage().persistent().get(&DataKey::Quoter(quoter))
     }
 
+    /// Returns the keys and payment `quoter` holds for `key_id`, or zeros when none.
     pub fn quote_inventory(env: Env, quoter: Address, key_id: Address) -> QuoteInventory {
         env.storage()
             .persistent()
@@ -716,6 +811,7 @@ impl SignedQuoteExecutionContract {
             })
     }
 
+    /// Returns `true` once a quote from `quoter` with `nonce` was executed.
     pub fn is_nonce_used(env: Env, quoter: Address, nonce: u64) -> bool {
         env.storage()
             .persistent()

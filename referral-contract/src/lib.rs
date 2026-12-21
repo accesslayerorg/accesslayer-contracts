@@ -217,6 +217,10 @@ pub struct ReferralContract;
 #[contractimpl]
 impl ReferralContract {
     /// Initializes the referral contract.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::AlreadyInitialised`
     pub fn init(env: Env) -> Result<(), ContractError> {
         if env.storage().instance().has(&DataKey::Initialised) {
             return Err(ContractError::AlreadyInitialised);
@@ -263,6 +267,16 @@ impl ReferralContract {
     }
 
     /// Register a wallet's immutable direct referrer.
+    ///
+    /// # Authorization
+    ///
+    /// `wallet` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::SelfReferral`
+    /// - `ContractError::CyclicReferral`
+    /// - `ContractError::ReferralAlreadyRegistered`
     pub fn register_referral(
         env: Env,
         wallet: Address,
@@ -307,6 +321,10 @@ impl ReferralContract {
     }
 
     /// Alias for immutable referrer registration.
+    ///
+    /// # Authorization
+    ///
+    /// `user` must authorize the call.
     pub fn register_referrer(
         env: Env,
         user: Address,
@@ -335,10 +353,13 @@ impl ReferralContract {
         chain
     }
 
+    /// Returns the chain of referrers above `user`, nearest first. Same result as
+    /// `get_referral_chain`.
     pub fn referral_chain(env: Env, user: Address) -> Vec<Address> {
         Self::get_referral_chain(env, user)
     }
 
+    /// Returns the unclaimed referral reward of `referrer`, or 0 once its claim window has passed.
     pub fn pending_rewards(env: Env, referrer: Address) -> i128 {
         let entry: Option<ReferralRewardEntry> = env
             .storage()
@@ -351,6 +372,11 @@ impl ReferralContract {
     }
 
     /// Distribute a bounded multi-level referral pool for a trade.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::InvalidFeeAmount`
+    /// - `ContractError::ArithmeticOverflow`
     pub fn distribute_referral(
         env: Env,
         wallet: Address,
@@ -443,6 +469,15 @@ impl ReferralContract {
     }
 
     /// Accrue 40%, 20%, and 10% of the referral fee allocation to tiers 1-3.
+    ///
+    /// # Authorization
+    ///
+    /// `wallet` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::InvalidFeeAmount`
+    /// - `ContractError::ArithmeticOverflow`
     pub fn on_swap_fee(env: Env, wallet: Address, fee_amount: i128) -> Result<(), ContractError> {
         wallet.require_auth();
         if fee_amount < 0 {
@@ -507,6 +542,16 @@ impl ReferralContract {
     }
 
     /// Configures the volume threshold and reward rate bps for a tier.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::InvalidThreshold`
+    /// - `ContractError::InvalidRate`
     pub fn set_tier_config(
         env: Env,
         admin: Address,
@@ -613,6 +658,11 @@ impl ReferralContract {
 
     /// Records trade volume for a referrer, upgrading the tier if a threshold is crossed.
     /// Emits ReferralTierUpgraded when an upgrade occurs.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::ArithmeticOverflow`
     pub fn record_trade(
         env: Env,
         referrer: Address,
@@ -654,6 +704,11 @@ impl ReferralContract {
 
     /// Adjusts cumulative volume (e.g. For trade cancellation/refunds).
     /// Guarantees ratchet-only behavior: Tiers NEVER downgrade regardless of volume drop.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::ArithmeticOverflow`
+    /// - `ContractError::NotPositiveAmount`
     pub fn adjust_volume(
         env: Env,
         referrer: Address,
@@ -684,6 +739,11 @@ impl ReferralContract {
     }
 
     /// Accrues referral reward from a fee amount based on the referrer's current tier rate.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::ArithmeticOverflow`
     pub fn accrue_reward(
         env: Env,
         referrer: Address,
@@ -754,6 +814,14 @@ impl ReferralContract {
     }
 
     /// Referrer claims all accumulated rewards, resetting the pending balance to 0.
+    ///
+    /// # Authorization
+    ///
+    /// `referrer` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NoRewardsPending`
     pub fn claim_referral_rewards(env: Env, referrer: Address) -> Result<i128, ContractError> {
         referrer.require_auth();
 
@@ -773,6 +841,20 @@ impl ReferralContract {
         Ok(amount)
     }
 
+    /// Claims the pending referral reward of `referrer` and returns the amount. Returns 0 when
+    /// nothing is claimable.
+    ///
+    /// # Authorization
+    ///
+    /// `referrer` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NoRewardsPending`
+    ///
+    /// # Events
+    ///
+    /// Emits `ref_clm`.
     pub fn claim_referral(env: Env, referrer: Address) -> Result<i128, ContractError> {
         referrer.require_auth();
         let entry_key = DataKey::RewardEntry(referrer.clone());
@@ -801,6 +883,16 @@ impl ReferralContract {
         Ok(entry.amount)
     }
 
+    /// Reserved for sweeping referral rewards whose claim window has passed. The storage layout
+    /// keeps no index of reward entries, so for now it only checks the admin and always returns 0.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
     pub fn sweep_expired(env: Env, admin: Address) -> Result<i128, ContractError> {
         admin.require_auth();
         if let Some(stored) = env

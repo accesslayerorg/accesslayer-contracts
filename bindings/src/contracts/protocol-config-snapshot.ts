@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: protocol-config-snapshot
-// Interface SHA-256: 835b6efda767a6b002e84c6fbc29975f6ee373a5621b273539bcde957c623c84
+// Interface SHA-256: 7434875895b1afe82678a17806de0837c27883812403a9272b54f41aa0f8d943
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -178,46 +178,92 @@ export const Errors = {
 export interface Client {
   /**
    * Construct and simulate a initialize transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Initializes the contract with an administrator and at least one configured source, and initializes snapshot ID and ledger bookkeeping.
+   *
+   * # Authorization
+   *
+   * The `admin` address must authorize the invocation.
+   *
+   * # Errors
+   *
+   * - `SnapshotError::AlreadyInitialized` if an administrator is already stored.
+   * - `SnapshotError::InvalidSourceConfig` if all source addresses are unset.
    */
   initialize: ({admin, sources}: {admin: string, sources: SourceConfig}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a get_sources transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Returns the currently stored source configuration.
+   *
+   * # Errors
+   *
+   * - `SnapshotError::NotInitialized` if no source configuration is stored.
    */
   get_sources: (options?: MethodOptions) => Promise<AssembledTransaction<Result<SourceConfig>>>
 
   /**
    * Construct and simulate a get_snapshot transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Returns the persisted snapshot for `snapshot_id`, or `None` if no snapshot is stored under that ID.
    */
   get_snapshot: ({snapshot_id}: {snapshot_id: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Option<ProtocolConfigSnapshot>>>
 
   /**
    * Construct and simulate a schema_version transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Returns the current `ProtocolConfigSnapshot` schema version.
    */
   schema_version: (options?: MethodOptions) => Promise<AssembledTransaction<u32>>
 
   /**
    * Construct and simulate a update_sources transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Replaces the stored source configuration. The new configuration must include at least one configured source.
+   *
+   * # Authorization
+   *
+   * The `caller` must authorize the invocation and must equal the stored administrator.
+   *
+   * # Errors
+   *
+   * - `SnapshotError::NotInitialized` if no administrator is stored.
+   * - `SnapshotError::Unauthorized` if the caller is not the administrator.
+   * - `SnapshotError::InvalidSourceConfig` if all source addresses are unset.
+   *
+   * # Events
+   *
+   * Emits `SourcesUpdated` with `caller` as an event topic and unit `()` as the data.
    */
   update_sources: ({caller, sources}: {caller: string, sources: SourceConfig}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a capture_snapshot transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Captures and persists an immutable configuration snapshot for incident triage.
-   * 
+   *
    * Enforces `current_ledger >= min_ledger` and non-regressing ledger order
    * (`current_ledger >= last_snapshot_ledger`).
+   *
+   * # Authorization
+   *
+   * `caller` must authorize the call.
+   *
+   * # Errors
+   *
+   * - `SnapshotError::NotInitialized` if required contract configuration has not been initialized or stored.
+   * - `SnapshotError::StaleLedger` if the current ledger is below the requested minimum or regresses from the last snapshot ledger.
    */
   capture_snapshot: ({caller, target_key, min_ledger}: {caller: string, target_key: Option<string>, min_ledger: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<ProtocolConfigSnapshot>>>
 
   /**
    * Construct and simulate a read_live_snapshot transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Computes a live read-only configuration snapshot at the current ledger without mutating storage.
+   *
+   * # Errors
+   *
+   * - `SnapshotError::NotInitialized` if required contract configuration has not been initialized or stored.
    */
   read_live_snapshot: ({target_key}: {target_key: Option<string>}, options?: MethodOptions) => Promise<AssembledTransaction<Result<ProtocolConfigSnapshot>>>
 
   /**
    * Construct and simulate a get_latest_snapshot transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Returns the persisted snapshot identified by the stored latest snapshot ID, or `None` if no latest ID or corresponding snapshot is stored.
    */
   get_latest_snapshot: (options?: MethodOptions) => Promise<AssembledTransaction<Option<ProtocolConfigSnapshot>>>
 
@@ -240,13 +286,13 @@ export class Client extends ContractClient {
   constructor(public readonly options: ContractClientOptions) {
     super(
       new ContractSpec([ "AAAAAgAAAAAAAAAAAAAAB0RhdGFLZXkAAAAABgAAAAAAAAAAAAAABUFkbWluAAAAAAAAAAAAAAAAAAAHU291cmNlcwAAAAAAAAAAAAAAAA5OZXh0U25hcHNob3RJZAAAAAAAAAAAAAAAAAASTGFzdFNuYXBzaG90TGVkZ2VyAAAAAAABAAAAAAAAAAhTbmFwc2hvdAAAAAEAAAAGAAAAAAAAAAAAAAAQTGF0ZXN0U25hcHNob3RJZA==",
-        "AAAAAAAAAAAAAAAKaW5pdGlhbGl6ZQAAAAAAAgAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAAAAAAdzb3VyY2VzAAAAB9AAAAAMU291cmNlQ29uZmlnAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAANU25hcHNob3RFcnJvcgAAAA==",
-        "AAAAAAAAAAAAAAALZ2V0X3NvdXJjZXMAAAAAAAAAAAEAAAPpAAAH0AAAAAxTb3VyY2VDb25maWcAAAfQAAAADVNuYXBzaG90RXJyb3IAAAA=",
-        "AAAAAAAAAAAAAAAMZ2V0X3NuYXBzaG90AAAAAQAAAAAAAAALc25hcHNob3RfaWQAAAAABgAAAAEAAAPoAAAH0AAAABZQcm90b2NvbENvbmZpZ1NuYXBzaG90AAA=",
+        "AAAAAAAAAW1Jbml0aWFsaXplcyB0aGUgY29udHJhY3Qgd2l0aCBhbiBhZG1pbmlzdHJhdG9yIGFuZCBhdCBsZWFzdCBvbmUgY29uZmlndXJlZCBzb3VyY2UsIGFuZCBpbml0aWFsaXplcyBzbmFwc2hvdCBJRCBhbmQgbGVkZ2VyIGJvb2trZWVwaW5nLgoKIyBBdXRob3JpemF0aW9uCgpUaGUgYGFkbWluYCBhZGRyZXNzIG11c3QgYXV0aG9yaXplIHRoZSBpbnZvY2F0aW9uLgoKIyBFcnJvcnMKCi0gYFNuYXBzaG90RXJyb3I6OkFscmVhZHlJbml0aWFsaXplZGAgaWYgYW4gYWRtaW5pc3RyYXRvciBpcyBhbHJlYWR5IHN0b3JlZC4KLSBgU25hcHNob3RFcnJvcjo6SW52YWxpZFNvdXJjZUNvbmZpZ2AgaWYgYWxsIHNvdXJjZSBhZGRyZXNzZXMgYXJlIHVuc2V0LgAAAAAAAAppbml0aWFsaXplAAAAAAACAAAAAAAAAAVhZG1pbgAAAAAAABMAAAAAAAAAB3NvdXJjZXMAAAAH0AAAAAxTb3VyY2VDb25maWcAAAABAAAD6QAAA+0AAAAAAAAH0AAAAA1TbmFwc2hvdEVycm9yAAAA",
+        "AAAAAAAAAIVSZXR1cm5zIHRoZSBjdXJyZW50bHkgc3RvcmVkIHNvdXJjZSBjb25maWd1cmF0aW9uLgoKIyBFcnJvcnMKCi0gYFNuYXBzaG90RXJyb3I6Ok5vdEluaXRpYWxpemVkYCBpZiBubyBzb3VyY2UgY29uZmlndXJhdGlvbiBpcyBzdG9yZWQuAAAAAAAAC2dldF9zb3VyY2VzAAAAAAAAAAABAAAD6QAAB9AAAAAMU291cmNlQ29uZmlnAAAH0AAAAA1TbmFwc2hvdEVycm9yAAAA",
+        "AAAAAAAAAGNSZXR1cm5zIHRoZSBwZXJzaXN0ZWQgc25hcHNob3QgZm9yIGBzbmFwc2hvdF9pZGAsIG9yIGBOb25lYCBpZiBubyBzbmFwc2hvdCBpcyBzdG9yZWQgdW5kZXIgdGhhdCBJRC4AAAAADGdldF9zbmFwc2hvdAAAAAEAAAAAAAAAC3NuYXBzaG90X2lkAAAAAAYAAAABAAAD6AAAB9AAAAAWUHJvdG9jb2xDb25maWdTbmFwc2hvdAAA",
         "AAAAAQAAAAAAAAAAAAAAClRyYWRlTGltaXQAAAAAAAIAAAAAAAAAB21heF9idXkAAAAABAAAAAAAAAAIbWF4X3NlbGwAAAAE",
         "AAAAAQAAAAAAAAAAAAAAC0ZlZVNuYXBzaG90AAAAAAQAAAAAAAAAEHByb3RvY29sX2ZlZV9icHMAAAPoAAAABAAAAAAAAAAWcHJvdG9jb2xfZmVlX3JlY2lwaWVudAAAAAAD6AAAABMAAAAAAAAAEHRyZWFzdXJ5X2JhbGFuY2UAAAPoAAAACwAAAAAAAAAOdHJlYXN1cnlfc3BsaXQAAAAAB9AAAAAQT3B0aW9uYWxGZWVTcGxpdA==",
-        "AAAAAAAAAAAAAAAOc2NoZW1hX3ZlcnNpb24AAAAAAAAAAAABAAAABA==",
-        "AAAAAAAAAAAAAAAOdXBkYXRlX3NvdXJjZXMAAAAAAAIAAAAAAAAABmNhbGxlcgAAAAAAEwAAAAAAAAAHc291cmNlcwAAAAfQAAAADFNvdXJjZUNvbmZpZwAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADVNuYXBzaG90RXJyb3IAAAA=",
+        "AAAAAAAAADxSZXR1cm5zIHRoZSBjdXJyZW50IGBQcm90b2NvbENvbmZpZ1NuYXBzaG90YCBzY2hlbWEgdmVyc2lvbi4AAAAOc2NoZW1hX3ZlcnNpb24AAAAAAAAAAAABAAAABA==",
+        "AAAAAAAAAg1SZXBsYWNlcyB0aGUgc3RvcmVkIHNvdXJjZSBjb25maWd1cmF0aW9uLiBUaGUgbmV3IGNvbmZpZ3VyYXRpb24gbXVzdCBpbmNsdWRlIGF0IGxlYXN0IG9uZSBjb25maWd1cmVkIHNvdXJjZS4KCiMgQXV0aG9yaXphdGlvbgoKVGhlIGBjYWxsZXJgIG11c3QgYXV0aG9yaXplIHRoZSBpbnZvY2F0aW9uIGFuZCBtdXN0IGVxdWFsIHRoZSBzdG9yZWQgYWRtaW5pc3RyYXRvci4KCiMgRXJyb3JzCgotIGBTbmFwc2hvdEVycm9yOjpOb3RJbml0aWFsaXplZGAgaWYgbm8gYWRtaW5pc3RyYXRvciBpcyBzdG9yZWQuCi0gYFNuYXBzaG90RXJyb3I6OlVuYXV0aG9yaXplZGAgaWYgdGhlIGNhbGxlciBpcyBub3QgdGhlIGFkbWluaXN0cmF0b3IuCi0gYFNuYXBzaG90RXJyb3I6OkludmFsaWRTb3VyY2VDb25maWdgIGlmIGFsbCBzb3VyY2UgYWRkcmVzc2VzIGFyZSB1bnNldC4KCiMgRXZlbnRzCgpFbWl0cyBgU291cmNlc1VwZGF0ZWRgIHdpdGggYGNhbGxlcmAgYXMgYW4gZXZlbnQgdG9waWMgYW5kIHVuaXQgYCgpYCBhcyB0aGUgZGF0YS4AAAAAAAAOdXBkYXRlX3NvdXJjZXMAAAAAAAIAAAAAAAAABmNhbGxlcgAAAAAAEwAAAAAAAAAHc291cmNlcwAAAAfQAAAADFNvdXJjZUNvbmZpZwAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADVNuYXBzaG90RXJyb3IAAAA=",
         "AAAAAQAAAAAAAAAAAAAADFJvbGVTbmFwc2hvdAAAAAEAAAAAAAAAFGFjY2Vzc19jb250cm9sX2FkbWluAAAD6AAAABM=",
         "AAAAAQAAAAAAAAAAAAAADFNvdXJjZUNvbmZpZwAAAAYAAAAAAAAADmFjY2Vzc19jb250cm9sAAAAAAPoAAAAEwAAAAAAAAAPY2lyY3VpdF9icmVha2VyAAAAA+gAAAATAAAAAAAAAAxjcmVhdG9yX2tleXMAAAPoAAAAEwAAAAAAAAAYbWluX2NyZWF0b3Jfa2V5c192ZXJzaW9uAAAABAAAAAAAAAAJc2FmZV9tb2RlAAAAAAAD6AAAABMAAAAAAAAACHRyZWFzdXJ5AAAD6AAAABM=",
         "AAAAAQAAAAAAAAAAAAAADFNvdXJjZVJlY29yZAAAAAUAAAAAAAAAEGNvbnRyYWN0X2FkZHJlc3MAAAPoAAAAEwAAAAAAAAAQY29udHJhY3RfdmVyc2lvbgAAA+gAAAAEAAAAAAAAABRtaW5fZXhwZWN0ZWRfdmVyc2lvbgAAAAQAAAAAAAAACXNvdXJjZV9pZAAAAAAAABEAAAAAAAAABnN0YXR1cwAAAAAH0AAAAAxTb3VyY2VTdGF0dXM=",
@@ -255,10 +301,10 @@ export class Client extends ContractClient {
         "AAAAAQAAAAAAAAAAAAAADVBhdXNlU25hcHNob3QAAAAAAAADAAAAAAAAABljaXJjdWl0X2JyZWFrZXJfc3VzcGVuZGVkAAAAAAAD6AAAAAEAAAAAAAAAE2NyZWF0b3Jfa2V5c19wYXVzZWQAAAAD6AAAAAEAAAAAAAAAD3NhZmVfbW9kZV9zdGF0ZQAAAAfQAAAAFU9wdGlvbmFsU2FmZU1vZGVTdGF0ZQAAAA==",
         "AAAAAwAAAAAAAAAAAAAADVNhZmVNb2RlU3RhdGUAAAAAAAADAAAAAAAAAAZOb3JtYWwAAAAAAAAAAAAAAAAACFNhZmVNb2RlAAAAAQAAAAAAAAAGUGF1c2VkAAAAAAAC",
         "AAAABAAAAAAAAAAAAAAADVNuYXBzaG90RXJyb3IAAAAAAAAFAAAAAAAAABJBbHJlYWR5SW5pdGlhbGl6ZWQAAAAAAAEAAAAAAAAADk5vdEluaXRpYWxpemVkAAAAAAACAAAAAAAAAAxVbmF1dGhvcml6ZWQAAAADAAAAAAAAAAtTdGFsZUxlZGdlcgAAAAAEAAAAAAAAABNJbnZhbGlkU291cmNlQ29uZmlnAAAAAAU=",
-        "AAAAAAAAAMNDYXB0dXJlcyBhbmQgcGVyc2lzdHMgYW4gaW1tdXRhYmxlIGNvbmZpZ3VyYXRpb24gc25hcHNob3QgZm9yIGluY2lkZW50IHRyaWFnZS4KCkVuZm9yY2VzIGBjdXJyZW50X2xlZGdlciA+PSBtaW5fbGVkZ2VyYCBhbmQgbm9uLXJlZ3Jlc3NpbmcgbGVkZ2VyIG9yZGVyCihgY3VycmVudF9sZWRnZXIgPj0gbGFzdF9zbmFwc2hvdF9sZWRnZXJgKS4AAAAAEGNhcHR1cmVfc25hcHNob3QAAAADAAAAAAAAAAZjYWxsZXIAAAAAABMAAAAAAAAACnRhcmdldF9rZXkAAAAAA+gAAAATAAAAAAAAAAptaW5fbGVkZ2VyAAAAAAAEAAAAAQAAA+kAAAfQAAAAFlByb3RvY29sQ29uZmlnU25hcHNob3QAAAAAB9AAAAANU25hcHNob3RFcnJvcgAAAA==",
-        "AAAAAAAAAGBDb21wdXRlcyBhIGxpdmUgcmVhZC1vbmx5IGNvbmZpZ3VyYXRpb24gc25hcHNob3QgYXQgdGhlIGN1cnJlbnQgbGVkZ2VyIHdpdGhvdXQgbXV0YXRpbmcgc3RvcmFnZS4AAAAScmVhZF9saXZlX3NuYXBzaG90AAAAAAABAAAAAAAAAAp0YXJnZXRfa2V5AAAAAAPoAAAAEwAAAAEAAAPpAAAH0AAAABZQcm90b2NvbENvbmZpZ1NuYXBzaG90AAAAAAfQAAAADVNuYXBzaG90RXJyb3IAAAA=",
+        "AAAAAAAAAetDYXB0dXJlcyBhbmQgcGVyc2lzdHMgYW4gaW1tdXRhYmxlIGNvbmZpZ3VyYXRpb24gc25hcHNob3QgZm9yIGluY2lkZW50IHRyaWFnZS4KCkVuZm9yY2VzIGBjdXJyZW50X2xlZGdlciA+PSBtaW5fbGVkZ2VyYCBhbmQgbm9uLXJlZ3Jlc3NpbmcgbGVkZ2VyIG9yZGVyCihgY3VycmVudF9sZWRnZXIgPj0gbGFzdF9zbmFwc2hvdF9sZWRnZXJgKS4KCiMgQXV0aG9yaXphdGlvbgoKYGNhbGxlcmAgbXVzdCBhdXRob3JpemUgdGhlIGNhbGwuCgojIEVycm9ycwoKLSBgU25hcHNob3RFcnJvcjo6Tm90SW5pdGlhbGl6ZWRgIGlmIHJlcXVpcmVkIGNvbnRyYWN0IGNvbmZpZ3VyYXRpb24gaGFzIG5vdCBiZWVuIGluaXRpYWxpemVkIG9yIHN0b3JlZC4KLSBgU25hcHNob3RFcnJvcjo6U3RhbGVMZWRnZXJgIGlmIHRoZSBjdXJyZW50IGxlZGdlciBpcyBiZWxvdyB0aGUgcmVxdWVzdGVkIG1pbmltdW0gb3IgcmVncmVzc2VzIGZyb20gdGhlIGxhc3Qgc25hcHNob3QgbGVkZ2VyLgAAAAAQY2FwdHVyZV9zbmFwc2hvdAAAAAMAAAAAAAAABmNhbGxlcgAAAAAAEwAAAAAAAAAKdGFyZ2V0X2tleQAAAAAD6AAAABMAAAAAAAAACm1pbl9sZWRnZXIAAAAAAAQAAAABAAAD6QAAB9AAAAAWUHJvdG9jb2xDb25maWdTbmFwc2hvdAAAAAAH0AAAAA1TbmFwc2hvdEVycm9yAAAA",
+        "AAAAAAAAANRDb21wdXRlcyBhIGxpdmUgcmVhZC1vbmx5IGNvbmZpZ3VyYXRpb24gc25hcHNob3QgYXQgdGhlIGN1cnJlbnQgbGVkZ2VyIHdpdGhvdXQgbXV0YXRpbmcgc3RvcmFnZS4KCiMgRXJyb3JzCgotIGBTbmFwc2hvdEVycm9yOjpOb3RJbml0aWFsaXplZGAgaWYgcmVxdWlyZWQgY29udHJhY3QgY29uZmlndXJhdGlvbiBoYXMgbm90IGJlZW4gaW5pdGlhbGl6ZWQgb3Igc3RvcmVkLgAAABJyZWFkX2xpdmVfc25hcHNob3QAAAAAAAEAAAAAAAAACnRhcmdldF9rZXkAAAAAA+gAAAATAAAAAQAAA+kAAAfQAAAAFlByb3RvY29sQ29uZmlnU25hcHNob3QAAAAAB9AAAAANU25hcHNob3RFcnJvcgAAAA==",
         "AAAAAgAAAEBPcHRpb25hbCB3cmFwcGVyIGZvciBbYEZlZVNwbGl0YF0gZmllbGRzIGluc2lkZSBTb3JvYmFuIHN0cnVjdHMuAAAAAAAAABBPcHRpb25hbEZlZVNwbGl0AAAAAgAAAAAAAAAAAAAABE5vbmUAAAABAAAAAAAAAARTb21lAAAAAQAAB9AAAAAIRmVlU3BsaXQ=",
-        "AAAAAAAAAAAAAAATZ2V0X2xhdGVzdF9zbmFwc2hvdAAAAAAAAAAAAQAAA+gAAAfQAAAAFlByb3RvY29sQ29uZmlnU25hcHNob3QAAA==",
+        "AAAAAAAAAIpSZXR1cm5zIHRoZSBwZXJzaXN0ZWQgc25hcHNob3QgaWRlbnRpZmllZCBieSB0aGUgc3RvcmVkIGxhdGVzdCBzbmFwc2hvdCBJRCwgb3IgYE5vbmVgIGlmIG5vIGxhdGVzdCBJRCBvciBjb3JyZXNwb25kaW5nIHNuYXBzaG90IGlzIHN0b3JlZC4AAAAAABNnZXRfbGF0ZXN0X3NuYXBzaG90AAAAAAAAAAABAAAD6AAAB9AAAAAWUHJvdG9jb2xDb25maWdTbmFwc2hvdAAA",
         "AAAAAgAAAEJPcHRpb25hbCB3cmFwcGVyIGZvciBbYFRyYWRlTGltaXRgXSBmaWVsZHMgaW5zaWRlIFNvcm9iYW4gc3RydWN0cy4AAAAAAAAAAAAST3B0aW9uYWxUcmFkZUxpbWl0AAAAAAACAAAAAAAAAAAAAAAETm9uZQAAAAEAAAAAAAAABFNvbWUAAAABAAAH0AAAAApUcmFkZUxpbWl0AAA=",
         "AAAAAgAAAEVPcHRpb25hbCB3cmFwcGVyIGZvciBbYFNhZmVNb2RlU3RhdGVgXSBmaWVsZHMgaW5zaWRlIFNvcm9iYW4gc3RydWN0cy4AAAAAAAAAAAAAFU9wdGlvbmFsU2FmZU1vZGVTdGF0ZQAAAAAAAAIAAAAAAAAAAAAAAAROb25lAAAAAQAAAAAAAAAEU29tZQAAAAEAAAfQAAAADVNhZmVNb2RlU3RhdGUAAAA=",
         "AAAAAQAAAAAAAAAAAAAAFlByb3RvY29sQ29uZmlnU25hcHNob3QAAAAAAA4AAAAAAAAAFWFjY2Vzc19jb250cm9sX3NvdXJjZQAAAAAAB9AAAAAMU291cmNlUmVjb3JkAAAAAAAAABZjaXJjdWl0X2JyZWFrZXJfc291cmNlAAAAAAfQAAAADFNvdXJjZVJlY29yZAAAAFhgdHJ1ZWAgb25seSB3aGVuIGV2ZXJ5IGNvbmZpZ3VyZWQgc291cmNlIHN1Y2NlZWRlZCB3aXRoIG5vIG1pc3Npbmcgb3IgaW5jb21wYXRpYmxlIGRhdGEuAAAACGNvbXBsZXRlAAAAAQAAAAAAAAATY3JlYXRvcl9rZXlzX3NvdXJjZQAAAAfQAAAADFNvdXJjZVJlY29yZAAAAAAAAAAQZWZmZWN0aXZlX2xlZGdlcgAAAAQAAAAAAAAAE2VmZmVjdGl2ZV90aW1lc3RhbXAAAAAABgAAAAAAAAAEZmVlcwAAB9AAAAALRmVlU25hcHNob3QAAAAAAAAAAAZsaW1pdHMAAAAAB9AAAAANTGltaXRTbmFwc2hvdAAAAAAAAAAAAAAFcGF1c2UAAAAAAAfQAAAADVBhdXNlU25hcHNob3QAAAAAAAAAAAAABXJvbGVzAAAAAAAH0AAAAAxSb2xlU25hcHNob3QAAAAAAAAAEHNhZmVfbW9kZV9zb3VyY2UAAAfQAAAADFNvdXJjZVJlY29yZAAAAAAAAAAOc2NoZW1hX3ZlcnNpb24AAAAAAAQAAAAAAAAAC3NuYXBzaG90X2lkAAAAAAYAAAAAAAAAD3RyZWFzdXJ5X3NvdXJjZQAAAAfQAAAADFNvdXJjZVJlY29yZA==",

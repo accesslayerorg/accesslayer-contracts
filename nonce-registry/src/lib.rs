@@ -96,6 +96,10 @@ impl NonceRegistryContract {
     /// already consumed are skipped rather than rejected, so the call is
     /// idempotent; the returned value is the number of newly consumed nonces.
     /// `NonceConsumed` is emitted once per newly consumed nonce.
+    ///
+    /// # Authorization
+    ///
+    /// `wallet` must authorize the call.
     pub fn bulk_invalidate(env: Env, wallet: Address, nonces: Vec<u64>) -> u32 {
         wallet.require_auth();
 

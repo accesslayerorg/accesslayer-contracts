@@ -213,6 +213,10 @@ pub struct DividendDistributionContract;
 impl DividendDistributionContract {
     /// One-time setup: records the admin and the deployed `creator-keys`
     /// contract whose holder registry and balances are snapshotted.
+    ///
+    /// # Errors
+    ///
+    /// - `DividendError::AlreadyInitialized`
     pub fn initialize(
         env: Env,
         admin: Address,
@@ -259,6 +263,10 @@ impl DividendDistributionContract {
     /// - [`DividendError::HolderLimitExceeded`] if the holder registry exceeds
     ///   [`MAX_SNAPSHOT_HOLDERS`].
     /// - [`DividendError::Overflow`] on balance accumulation overflow.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
     pub fn snapshot_holders(
         env: Env,
         creator: Address,
@@ -372,6 +380,10 @@ impl DividendDistributionContract {
     /// - [`DividendError::Unauthorized`] if the caller is not the snapshot's creator.
     /// - [`DividendError::NotPositiveAmount`] if `amount <= 0`.
     /// - [`DividendError::Overflow`] on accumulation overflow.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
     pub fn fund_dividend(
         env: Env,
         creator: Address,
@@ -435,6 +447,10 @@ impl DividendDistributionContract {
     /// - [`DividendError::NothingToClaim`] if the holder's snapshot balance is
     ///   zero or the snapshot has not been funded.
     /// - [`DividendError::Overflow`] on amount overflow.
+    ///
+    /// # Authorization
+    ///
+    /// `holder` must authorize the call.
     pub fn claim_dividend(
         env: Env,
         holder: Address,
@@ -509,6 +525,10 @@ impl DividendDistributionContract {
     /// Returns `0` when the snapshot does not exist, the wallet holds no keys
     /// in the snapshot, the snapshot is unfunded, or the wallet has already
     /// claimed.
+    ///
+    /// # Errors
+    ///
+    /// - `DividendError::Overflow`
     pub fn get_unclaimed_dividend(
         env: Env,
         wallet: Address,
@@ -557,6 +577,10 @@ impl DividendDistributionContract {
     }
 
     /// Read-only view: the holders recorded in snapshot `snapshot_id`.
+    ///
+    /// # Errors
+    ///
+    /// - `DividendError::SnapshotNotFound`
     pub fn get_snapshot_holders(env: Env, snapshot_id: u32) -> Result<Vec<Address>, DividendError> {
         if !env
             .storage()

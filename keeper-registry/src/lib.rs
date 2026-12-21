@@ -194,6 +194,15 @@ fn refresh_persistent(env: &Env, key: &DataKey) {
 impl KeeperRegistryContract {
     /// Configures the registry. `exclusive_delay` is counted from the
     /// initialization ledger; after it, protected entrypoints accept anyone.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `KeeperRegistryError::AlreadyInitialized`
+    /// - `KeeperRegistryError::InvalidConfiguration`
     pub fn initialize(
         env: Env,
         admin: Address,
@@ -247,6 +256,18 @@ impl KeeperRegistryContract {
     }
 
     /// Locks `bond` tokens and adds `keeper` to the active registry.
+    ///
+    /// # Authorization
+    ///
+    /// `keeper` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `KeeperRegistryError::InvalidAmount`
+    /// - `KeeperRegistryError::BondTooLow`
+    /// - `KeeperRegistryError::AlreadyRegistered`
+    /// - `KeeperRegistryError::NotInitialized`
+    /// - `KeeperRegistryError::UnsupportedToken`
     pub fn register_keeper(
         env: Env,
         keeper: Address,
@@ -318,6 +339,16 @@ impl KeeperRegistryContract {
 
     /// Starts the unbonding delay. The keeper remains active until
     /// `finalize_deregistration` is called after the delay elapses.
+    ///
+    /// # Authorization
+    ///
+    /// `keeper` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `KeeperRegistryError::NotRegistered`
+    /// - `KeeperRegistryError::UnbondingInProgress`
+    /// - `KeeperRegistryError::NotInitialized`
     pub fn deregister_keeper(env: Env, keeper: Address) -> Result<(), KeeperRegistryError> {
         Self::require_initialized(&env)?;
         keeper.require_auth();
@@ -351,6 +382,18 @@ impl KeeperRegistryContract {
     }
 
     /// Releases the remaining bond once the unbonding delay has elapsed.
+    ///
+    /// # Authorization
+    ///
+    /// `keeper` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `KeeperRegistryError::NotRegistered`
+    /// - `KeeperRegistryError::UnbondingInProgress`
+    /// - `KeeperRegistryError::UnbondingNotReady`
+    /// - `KeeperRegistryError::NotInitialized`
+    /// - `KeeperRegistryError::UnsupportedToken`
     pub fn finalize_deregistration(env: Env, keeper: Address) -> Result<i128, KeeperRegistryError> {
         Self::require_initialized(&env)?;
         keeper.require_auth();
@@ -423,6 +466,12 @@ impl KeeperRegistryContract {
 
     /// Representative keeper-only entrypoint. During the exclusive window only
     /// active bonded keepers may call it; afterwards it is permissionless.
+    ///
+    /// # Errors
+    ///
+    /// - `KeeperRegistryError::ArithmeticOverflow`
+    /// - `KeeperRegistryError::NotInitialized`
+    /// - `KeeperRegistryError::NotRegistered`
     pub fn record_action(
         env: Env,
         caller: Address,
@@ -494,6 +543,20 @@ impl KeeperRegistryContract {
 
     /// Slashes up to a keeper's remaining bond for provable misbehaviour.
     /// Keepers whose remaining bond falls below the minimum are removed.
+    ///
+    /// # Authorization
+    ///
+    /// `governor` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `KeeperRegistryError::Unauthorized`
+    /// - `KeeperRegistryError::InvalidAmount`
+    /// - `KeeperRegistryError::NotRegistered`
+    /// - `KeeperRegistryError::ArithmeticOverflow`
+    /// - `KeeperRegistryError::InsufficientBond`
+    /// - `KeeperRegistryError::NotInitialized`
+    /// - `KeeperRegistryError::UnsupportedToken`
     pub fn slash_keeper(
         env: Env,
         governor: Address,
@@ -576,6 +639,17 @@ impl KeeperRegistryContract {
     }
 
     /// Adds protocol fees to the reward pool for the current period.
+    ///
+    /// # Authorization
+    ///
+    /// `funder` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `KeeperRegistryError::InvalidAmount`
+    /// - `KeeperRegistryError::NotInitialized`
+    /// - `KeeperRegistryError::ArithmeticOverflow` if a checked arithmetic operation overflows or underflows.
+    /// - `KeeperRegistryError::UnsupportedToken`
     pub fn fund_rewards(
         env: Env,
         funder: Address,
@@ -623,6 +697,16 @@ impl KeeperRegistryContract {
 
     /// Advances the reward period; successful-action counters reset on the
     /// next action or distribution.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `KeeperRegistryError::Unauthorized`
+    /// - `KeeperRegistryError::ArithmeticOverflow`
+    /// - `KeeperRegistryError::NotInitialized`
     pub fn advance_period(env: Env, admin: Address) -> Result<u64, KeeperRegistryError> {
         Self::require_initialized(&env)?;
         admin.require_auth();
@@ -653,6 +737,14 @@ impl KeeperRegistryContract {
 
     /// Distributes the current reward pool pro-rata to successful actions.
     /// Integer dust remains in the pool for the next period.
+    ///
+    /// # Errors
+    ///
+    /// - `KeeperRegistryError::NoRewardPool`
+    /// - `KeeperRegistryError::NoSuccessfulActions`
+    /// - `KeeperRegistryError::ArithmeticOverflow`
+    /// - `KeeperRegistryError::NotInitialized`
+    /// - `KeeperRegistryError::UnsupportedToken`
     pub fn distribute_rewards(env: Env) -> Result<i128, KeeperRegistryError> {
         Self::require_initialized(&env)?;
         let pool: i128 = env
@@ -743,6 +835,15 @@ impl KeeperRegistryContract {
     }
 
     /// Enables or disables the keeper-only exclusive window.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `KeeperRegistryError::Unauthorized`
+    /// - `KeeperRegistryError::NotInitialized`
     pub fn set_keeper_only(
         env: Env,
         admin: Address,

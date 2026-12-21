@@ -35,6 +35,21 @@ test("keeps colliding contract and guard error codes in separate tables", () => 
   ]);
 });
 
+test("emits the hidden vesting DataKey type and strips generated trailing spaces", () => {
+  const source = [
+    "export interface Client {",
+    "  bump: ({keys}: {keys: Array<DataKey>}) => Promise<u32>",
+    "  /**",
+    "   * ",
+    "   */",
+    "}",
+  ].join("\n");
+  const result = sanitizeBindings(source, [], "vesting-contract");
+  assert.match(result, /export type DataKey =/);
+  assert.ok(result.includes('tag: "Vest"; values: readonly [u64]'));
+  assert.doesNotMatch(result, /[ \t]+$/m);
+});
+
 test("reserves existing names before assigning suffixes", () => {
   const source = ["Error", "Error", "Error_2"].map((name) => `export const ${name} = {}`).join("\n");
   const spec = ["Error", "Error", "Error_2"].map((name) => ({ udt_error_enum_v0: { name } }));

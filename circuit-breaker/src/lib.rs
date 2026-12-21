@@ -53,6 +53,17 @@ fn require_admin(env: &Env, caller: &Address) -> Result<(), CircuitBreakerError>
 
 #[contractimpl]
 impl CircuitBreakerContract {
+    /// Initializes the circuit breaker with its admin, the swap contract it guards, and the trip
+    /// thresholds. Every threshold must be above zero.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `CircuitBreakerError::AlreadyInitialized`
+    /// - `CircuitBreakerError::InvalidThreshold`
     pub fn initialize(
         env: Env,
         admin: Address,
@@ -79,6 +90,16 @@ impl CircuitBreakerContract {
         Ok(())
     }
 
+    /// Replaces the trip thresholds. Every threshold must be above zero.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call and must be the stored admin.
+    ///
+    /// # Errors
+    ///
+    /// - `CircuitBreakerError::InvalidThreshold`
+    /// - `CircuitBreakerError::Unauthorized`
     pub fn configure_thresholds(
         env: Env,
         caller: Address,
@@ -99,6 +120,17 @@ impl CircuitBreakerContract {
 
     /// Returns false if this swap tripped the breaker. The caller must then
     /// abort its own swap; returning an error here would roll back the trip.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `CircuitBreakerError::Unauthorized`
+    /// - `CircuitBreakerError::CircuitBreakerActive`
+    /// - `CircuitBreakerError::InvalidThreshold`
+    /// - `CircuitBreakerError::ArithmeticOverflow`
     pub fn record_swap(
         env: Env,
         caller: Address,
@@ -185,6 +217,7 @@ impl CircuitBreakerContract {
         Ok(true)
     }
 
+    /// Returns `true` while trading of `key_id` is suspended by the breaker.
     pub fn is_suspended(env: Env, key_id: Address) -> bool {
         env.storage()
             .persistent()
@@ -192,6 +225,11 @@ impl CircuitBreakerContract {
             .unwrap_or(false)
     }
 
+    /// Succeeds when trading of `key_id` is not suspended. Swap contracts call this before a trade.
+    ///
+    /// # Errors
+    ///
+    /// - `CircuitBreakerError::CircuitBreakerActive`
     pub fn assert_trading_enabled(env: Env, key_id: Address) -> Result<(), CircuitBreakerError> {
         if Self::is_suspended(env, key_id) {
             Err(CircuitBreakerError::CircuitBreakerActive)
@@ -200,6 +238,15 @@ impl CircuitBreakerContract {
         }
     }
 
+    /// Lifts the suspension of `key_id` so it can be traded again.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call and must be the stored admin.
+    ///
+    /// # Errors
+    ///
+    /// - `CircuitBreakerError::Unauthorized`
     pub fn resume_trading(
         env: Env,
         caller: Address,

@@ -59,6 +59,16 @@ pub struct StorageCleanupContract;
 
 #[contractimpl]
 impl StorageCleanupContract {
+    /// Initializes the contract with `admin`, the reward paid per removed entry, and the retention
+    /// window for checkpoints.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `CleanupError::AlreadyInitialized`
     pub fn initialize(
         env: Env,
         admin: Address,
@@ -80,6 +90,16 @@ impl StorageCleanupContract {
         Ok(())
     }
 
+    /// Adds `amount` to the recorded cleanup reward fund. This updates the contract's accounting
+    /// only; it does not transfer tokens.
+    ///
+    /// # Authorization
+    ///
+    /// `funder` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `CleanupError::ArithmeticOverflow`
     pub fn fund_cleanup(env: Env, funder: Address, amount: i128) -> Result<(), CleanupError> {
         funder.require_auth();
         common::require_positive_amount(amount).map_err(|_| CleanupError::InvalidAmount)?;
@@ -97,6 +117,22 @@ impl StorageCleanupContract {
         Ok(())
     }
 
+    /// Removes the zero balance row of `holder` for `key_id` and pays `caller` the cleanup reward.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `CleanupError::RecordActive`
+    /// - `CleanupError::ReferencedByClaim`
+    /// - `CleanupError::InsufficientFund`
+    /// - `CleanupError::ArithmeticOverflow`
+    ///
+    /// # Events
+    ///
+    /// Emits `cleaned` and `reward_paid`.
     pub fn cleanup_balance(
         env: Env,
         caller: Address,
@@ -119,6 +155,23 @@ impl StorageCleanupContract {
         Ok(())
     }
 
+    /// Removes checkpoint `checkpoint_id` of `holder` once it is older than the retention window,
+    /// and pays `caller` the cleanup reward.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `CleanupError::RecordNotFound`
+    /// - `CleanupError::RecordActive`
+    /// - `CleanupError::InsufficientFund`
+    /// - `CleanupError::ArithmeticOverflow`
+    ///
+    /// # Events
+    ///
+    /// Emits `cleaned` and `reward_paid`.
     pub fn cleanup_checkpoint(
         env: Env,
         caller: Address,
@@ -154,6 +207,24 @@ impl StorageCleanupContract {
         Ok(())
     }
 
+    /// Removes finished auction `auction_id` when no snapshot references it, and pays `caller` the
+    /// cleanup reward.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `CleanupError::RecordNotFound`
+    /// - `CleanupError::RecordActive`
+    /// - `CleanupError::ReferencedBySnapshot`
+    /// - `CleanupError::InsufficientFund`
+    /// - `CleanupError::ArithmeticOverflow`
+    ///
+    /// # Events
+    ///
+    /// Emits `cleaned` and `reward_paid`.
     pub fn cleanup_auction(env: Env, caller: Address, auction_id: u64) -> Result<(), CleanupError> {
         caller.require_auth();
 
@@ -185,6 +256,22 @@ impl StorageCleanupContract {
         Ok(())
     }
 
+    /// Removes filled or cancelled order `order_id` and pays `caller` the cleanup reward.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `CleanupError::RecordNotFound`
+    /// - `CleanupError::RecordActive`
+    /// - `CleanupError::InsufficientFund`
+    /// - `CleanupError::ArithmeticOverflow`
+    ///
+    /// # Events
+    ///
+    /// Emits `cleaned` and `reward_paid`.
     pub fn cleanup_order(env: Env, caller: Address, order_id: u64) -> Result<(), CleanupError> {
         caller.require_auth();
 
@@ -211,6 +298,23 @@ impl StorageCleanupContract {
         Ok(())
     }
 
+    /// Removes the expired or fulfilled reservation of `buyer` for `key_id` and pays `caller` the
+    /// cleanup reward.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `CleanupError::RecordNotFound`
+    /// - `CleanupError::RecordActive`
+    /// - `CleanupError::InsufficientFund`
+    /// - `CleanupError::ArithmeticOverflow`
+    ///
+    /// # Events
+    ///
+    /// Emits `cleaned` and `reward_paid`.
     pub fn cleanup_reservation(
         env: Env,
         caller: Address,
@@ -246,6 +350,11 @@ impl StorageCleanupContract {
     }
 
     /// Check the balance row for a specific holder and key.
+    ///
+    /// # Errors
+    ///
+    /// - `CleanupError::RecordActive`
+    /// - `CleanupError::ReferencedByClaim`
     pub fn cleanable_balance(env: Env, holder: Address, key_id: Address) -> CleanableStatus {
         let (can_remove, reason) = match Self::check_balance_cleanable(&env, &holder, &key_id) {
             Ok(()) => (true, "ok"),
@@ -259,6 +368,8 @@ impl StorageCleanupContract {
         }
     }
 
+    /// Reports whether the record of `kind` identified by `holder` and `id` can be removed, and why
+    /// not. Balance rows need a key id, so use `cleanable_balance` for them.
     pub fn cleanable(env: Env, kind: RecordKind, holder: Address, id: u64) -> CleanableStatus {
         match kind {
             RecordKind::Balance => CleanableStatus {
