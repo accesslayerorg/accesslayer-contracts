@@ -81,6 +81,8 @@ pub mod tipping;
 pub mod issue_primitives;
 pub mod key_freeze;
 pub mod key_ownership_transfer;
+pub mod key_transfer_restrictions;
+pub use key_transfer_restrictions::{TransferRestrictions, TransferRestrictionsConfig};
 pub mod launch_window;
 pub mod lp_reward;
 pub mod math;
@@ -10353,6 +10355,7 @@ impl CreatorKeysContract {
     /// - [`ContractError::FrozenPosition`] if the sender's frozen keys block the transfer.
     /// - [`ContractError::InsufficientBalance`] if the sender holds fewer keys than `amount`.
     /// - [`ContractError::TransferAlreadyAccepted`] if called during a receiver callback.
+    /// - [`ContractError::TransferNotAllowed`] if the key's transfer restrictions block the transfer.
     pub fn transfer_keys(
         env: Env,
         creator: Address,
@@ -10384,6 +10387,7 @@ impl CreatorKeysContract {
         {
             return Err(ContractError::KeyDeprecated);
         }
+        key_transfer_restrictions::assert_transfer_allowed(&env, &creator, &from, &to)?;
 
         // Reject transfers while the sender is inside the creator's buy cooldown window.
         let cooldown_ledgers: u32 = env
@@ -10727,6 +10731,7 @@ impl CreatorKeysContract {
     /// - [`ContractError::InsufficientBalance`] if the sender's available
     ///   balance is less than the sum of all requested quantities.
     /// - [`ContractError::TransferAlreadyAccepted`] if called during a receiver callback.
+    /// - [`ContractError::TransferNotAllowed`] if any recipient is blocked by the key's transfer restrictions.
     pub fn batch_transfer_keys(
         env: Env,
         creator: Address,
@@ -10757,6 +10762,7 @@ impl CreatorKeysContract {
             if to == from {
                 return Err(ContractError::InvalidRecipient);
             }
+            key_transfer_restrictions::assert_transfer_allowed(&env, &creator, &from, &to)?;
             total_quantity = total_quantity
                 .checked_add(qty)
                 .ok_or(ContractError::Overflow)?;
@@ -18358,6 +18364,7 @@ impl CreatorKeysContract {
     ///   below `amount`.
     /// - [`AllowanceError::HoldingCapExceeded`] if `to` would exceed the cap.
     /// - [`AllowanceError::CallbackInProgress`] if called during a receiver callback.
+    /// - [`AllowanceError::TransferNotAllowed`] if the key's transfer restrictions block the transfer.
     pub fn transfer_from(
         env: Env,
         spender: Address,
@@ -18384,6 +18391,8 @@ impl CreatorKeysContract {
 
         let mut profile: CreatorProfile = read_registered_creator_profile(&env, &key_id)
             .map_err(|_| AllowanceError::NotRegistered)?;
+        key_transfer_restrictions::assert_transfer_allowed(&env, &key_id, &from, &to)
+            .map_err(|_| AllowanceError::TransferNotAllowed)?;
 
         // Mirrors the buy-cooldown guard in `transfer_keys`: a delegating
         // spender must not be able to route keys around the creator's cooldown.
