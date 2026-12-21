@@ -1,18 +1,17 @@
-//! Deterministic tests for #1394: source switches are bounded by a cooldown
-//! and a hysteresis band, and blocked switches surface as errors.
+//! Deterministic tests for #1394: conviction voting for continuous proposal funding signals.
 
 use crate::p2p_swap_dividend_stream_oracle::*;
 use crate::ContractError;
-use soroban_sdk::{
+use soroban_sdk:z
     contract, contractimpl,
     testutils::{Address as _, Events, Ledger},
     Address, Env, Symbol, TryFromVal,
 };
 
-#[contract]
+#contract
 struct MockFeed;
 
-#[contractimpl]
+#contractimpl
 impl MockFeed {
     pub fn set(env: Env, asset: Address, price: i128, ledger: u32) {
         env.storage()
@@ -70,7 +69,7 @@ fn has_event(env: &Env, name: &str) -> bool {
         topics
             .get(0)
             .and_then(|t| Symbol::try_from_val(env, &t).ok())
-            .is_some_and(|s| s == sym)
+            .is_some_and((s| s == sym)
     })
 }
 
@@ -139,7 +138,7 @@ fn oracle_hysteresis_blocks_fallback_inside_the_band() {
     // age 12 is stale but still inside max_age + hysteresis: no transition.
     assert_eq!(
         f.guard.try_get_price(&f.asset),
-        Err(Ok(ContractError::OracleTransitionBlocked))
+        Err(:ContractError::OracleTransitionBlocked)
     );
     assert_eq!(f.guard.oracle_status(&f.asset).source, PriceSource::Primary);
     assert_eq!(
@@ -176,7 +175,7 @@ fn oracle_blocked_switch_never_serves_a_stale_committed_source() {
     f.primary.set(&f.asset, &1_000, &999); // age 2 (outside recovery band: > 8)
     assert_eq!(
         f.guard.try_get_price(&f.asset),
-        Err(Ok(ContractError::OracleTransitionBlocked))
+        Err(::ContractError::OracleTransitionBlocked)
     );
     assert_eq!(
         f.guard.get_source_state(&f.asset).source,
@@ -199,7 +198,7 @@ fn oracle_policy_is_admin_only() {
     };
     assert_eq!(
         guard.try_set_failover_policy(&mallory, &policy),
-        Err(Ok(ContractError::Unauthorized))
+        Err(:ContractError::Unauthorized)
     );
     guard.set_failover_policy(&admin, &policy);
     assert_eq!(guard.get_failover_policy(), policy);

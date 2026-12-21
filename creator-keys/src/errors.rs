@@ -379,6 +379,25 @@ pub enum ContractError {
     InvalidSymbolCharacter = 203,
     /// Optional creator metadata exceeded a configured byte or entry bound.
     InvalidCreatorMetadata = 204,
+    // --- Conviction voting for continuous proposal funding signals ---
+    /// No conviction-voting proposal exists for the supplied id.
+    ConvictionProposalNotFound = 205,
+    /// The conviction-voting proposal has already been executed.
+    ConvictionProposalAlreadyExecuted = 206,
+    /// The proposal's conviction has not yet crossed its threshold.
+    ConvictionThresholdNotMet = 207,
+    /// The holder attempted to stake more than their available key balance.
+    ConvictionInsufficientBalance = 208,
+    /// The holder attempted to withdraw more stake than they have staked.
+    ConvictionInsufficientStake = 209,
+    /// The requested stake or withdrawal amount was zero.
+    ConvictionNotPositiveAmount = 210,
+    /// The requested proposal amount is not positive.
+    ConvictionInvalidRequestedAmount = 211,
+    /// Arithmetic overflow while computing conviction or threshold.
+    ConvictionOverflow = 212,
+    /// The caller is not authorised to act on the conviction proposal.
+    ConvictionUnauthorized = 213,
 }
 
 /// Errors raised by the redeemable event-pass key entrypoints
@@ -409,6 +428,33 @@ pub enum EventError {
     Overflow = 8,
 }
 
+/// Errors raised by the conviction-voting entrypoints
+/// ([`CreatorKeysContract::stake_on`], [`CreatorKeysContract::withdraw_stake`],
+/// [`CreatorKeysContract::conviction_of`], [`CreatorKeysContract::threshold_for`]
+/// and [`CreatorKeysContract::execute`]).
+///
+/// Kept separate from [`ContractError`] because Soroban caps `#[contracterror]`
+/// enums at 50 variants and `ContractError` is already at that limit.
+#[contracterror]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
+#[repr(u32)]
+pub enum ConvictionError {
+    /// No conviction-voting proposal exists for the supplied id.
+    ProposalNotFound = 1,
+    /// The proposal has already been executed.
+    AlreadyExecuted = 2,
+    /// The proposal's conviction has not yet crossed its threshold.
+    ThresholdNotMet = 3,
+    /// The holder attempted to stake more than their available key balance.
+    InsufficientBalance = 4,
+    /// The holder attempted to withdraw more stake than they have staked.
+    InsufficientStake = 5,
+    /// The requested stake or withdrawal amount was zero.
+    NotPositiveAmount = 6,
+    /// Arithmetic overflow while computing conviction or threshold.
+    Overflow = 7,
+}
+
 /// Errors raised by the staking entrypoints
 /// ([`CreatorKeysContract::stake_keys_locked`], [`CreatorKeysContract::stake_extend`],
 /// [`CreatorKeysContract::early_unstake`] and [`CreatorKeysContract::claim_stake_reward`]).
@@ -435,6 +481,30 @@ pub enum StakingError {
     NotRegistered = 7,
     /// The contract is paused.
     ProtocolPaused = 8,
+}
+
+/// Errors raised by conviction-voting entrypoints.
+///
+/// Kept separate from [`ContractError`] because Soroban caps `#[contracterror]`
+/// enums at 50 variants and `ContractError` is already at that limit.
+#[contracterror]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
+#[repr(u32)]
+pub enum ConvictionVotingError {
+    /// No conviction-voting proposal exists for the supplied id.
+    ProposalNotFound = 1,
+    /// The proposal has already been executed.
+    AlreadyExecuted = 2,
+    /// The proposal's conviction has not yet crossed its threshold.
+    ThresholdNotMet = 3,
+    /// The holder attempted to stake more than their available key balance.
+    InsufficientBalance = 4,
+    /// The holder attempted to withdraw more stake than they have staked.
+    InsufficientStake = 5,
+    /// The requested stake or withdrawal amount was zero.
+    NotPositiveAmount = 6,
+    /// Arithmetic overflow while computing conviction or threshold.
+    Overflow = 7,
 }
 
 /// Errors raised by co-creator and auction lifecycle entrypoints.
@@ -465,6 +535,30 @@ pub enum FeatureError {
     InvalidCurveMilestones = 9,
 }
 
+/// Errors raised by conviction-voting entrypoints.
+///
+/// Kept separate from [`ContractError`] because Soroban caps `#[contracterror]`
+/// enums at 50 variants and `ContractError` is already at that limit.
+#[contracterror]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
+#[repr(u32)]
+pub enum ConvictionVotingErrors {
+    /// No conviction-voting proposal exists for the supplied id.
+    ProposalNotFound = 1,
+    /// The proposal has already been executed.
+    AlreadyExecuted = 2,
+    /// The proposal's conviction has not yet crossed its threshold.
+    ThresholdNotMet = 3,
+    /// The holder attempted to stake more than their available key balance.
+    InsufficientBalance = 4,
+    /// The holder attempted to withdraw more stake than they have staked.
+    InsufficientStake = 5,
+    /// The requested stake or withdrawal amount was zero.
+    NotPositiveAmount = 6,
+    /// Arithmetic overflow while computing conviction or threshold.
+    Overflow = 7,
+}
+
 /// Errors raised by the buy-cooldown entrypoints
 /// ([`CreatorKeysContract::set_buy_cooldown`], [`CreatorKeysContract::buy_key`]).
 ///
@@ -490,6 +584,30 @@ pub enum CooldownError {
     DurationTooLong = 5,
 }
 
+/// Errors raised by conviction-voting entrypoints.
+///
+/// Kept separate from [`ContractError`] because Soroban caps `#[contracterror]`
+/// enums at 50 variants and `ContractError` is already at that limit.
+#[contracterror]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
+#[repr(u32)]
+pub enum ConvictionVotingErrorSet {
+    /// No conviction-voting proposal exists for the supplied id.
+    ProposalNotFound = 1,
+    /// The proposal has already been executed.
+    AlreadyExecuted = 2,
+    /// The proposal's conviction has not yet crossed its threshold.
+    ThresholdNotMet = 3,
+    /// The holder attempted to stake more than their available key balance.
+    InsufficientBalance = 4,
+    /// The holder attempted to withdraw more stake than they have staked.
+    InsufficientStake = 5,
+    /// The requested stake or withdrawal amount was zero.
+    NotPositiveAmount = 6,
+    /// Arithmetic overflow while computing conviction or threshold.
+    Overflow = 7,
+}
+
 /// Errors raised by the reputation-scoring entrypoints
 /// ([`CreatorKeysContract::get_reputation`], [`CreatorKeysContract::apply_governance_violation`]).
 ///
@@ -507,6 +625,30 @@ pub enum ReputationError {
     Unauthorized = 3,
     /// The supplied violation penalty is not positive.
     NotPositiveAmount = 4,
+}
+
+/// Errors raised by conviction-voting entrypoints.
+///
+/// Kept separate from [`ContractError`] because Soroban caps `#[contracterror]`
+/// enums at 50 variants and `ContractError` is already at that limit.
+#[contracterror]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
+#[repr(u32)]
+pub enum ConvictionVotingErrorKind {
+    /// No conviction-voting proposal exists for the supplied id.
+    ProposalNotFound = 1,
+    /// The proposal has already been executed.
+    AlreadyExecuted = 2,
+    /// The proposal's conviction has not yet crossed its threshold.
+    ThresholdNotMet = 3,
+    /// The holder attempted to stake more than their available key balance.
+    InsufficientBalance = 4,
+    /// The holder attempted to withdraw more stake than they have staked.
+    InsufficientStake = 5,
+    /// The requested stake or withdrawal amount was zero.
+    NotPositiveAmount = 6,
+    /// Arithmetic overflow while computing conviction or threshold.
+    Overflow = 7,
 }
 
 /// Errors raised by the allowance entrypoints
@@ -546,6 +688,30 @@ pub enum AllowanceError {
     CallbackInProgress = 13,
 }
 
+/// Errors raised by conviction-voting entrypoints.
+///
+/// Kept separate from [`ContractError`] because Soroban caps `#[contracterror]`
+/// enums at 50 variants and `ContractError` is already at that limit.
+#[contracterror]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
+#[repr(u32)]
+pub enum ConvictionVotingErrorType {
+    /// No conviction-voting proposal exists for the supplied id.
+    ProposalNotFound = 1,
+    /// The proposal has already been executed.
+    AlreadyExecuted = 2,
+    /// The proposal's conviction has not yet crossed its threshold.
+    ThresholdNotMet = 3,
+    /// The holder attempted to stake more than their available key balance.
+    InsufficientBalance = 4,
+    /// The holder attempted to withdraw more stake than they have staked.
+    InsufficientStake = 5,
+    /// The requested stake or withdrawal amount was zero.
+    NotPositiveAmount = 6,
+    /// Arithmetic overflow while computing conviction or threshold.
+    Overflow = 7,
+}
+
 /// Errors raised by the sell-tax entrypoints
 /// ([`CreatorKeysContract::set_sell_tax_bps`], [`CreatorKeysContract::get_sell_tax_bps`]).
 ///
@@ -563,6 +729,30 @@ pub enum SellTaxError {
     TaxExceedsMax = 3,
     /// Arithmetic overflow while accruing the tax into the buyback pool.
     Overflow = 4,
+}
+
+/// Errors raised by conviction-voting entrypoints.
+///
+/// Kept separate from [`ContractError`] because Soroban caps `#[contracterror]`
+/// enums at 50 variants and `ContractError` is already at that limit.
+#[contracterror]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
+#[repr(u32)]
+pub enum ConvictionVotingErrorCategory {
+    /// No conviction-voting proposal exists for the supplied id.
+    ProposalNotFound = 1,
+    /// The proposal has already been executed.
+    AlreadyExecuted = 2,
+    /// The proposal's conviction has not yet crossed its threshold.
+    ThresholdNotMet = 3,
+    /// The holder attempted to stake more than their available key balance.
+    InsufficientBalance = 4,
+    /// The holder attempted to withdraw more stake than they have staked.
+    InsufficientStake = 5,
+    /// The requested stake or withdrawal amount was zero.
+    NotPositiveAmount = 6,
+    /// Arithmetic overflow while computing conviction or threshold.
+    Overflow = 7,
 }
 
 /// Errors raised by the poll quorum-escalation entrypoints
@@ -597,6 +787,30 @@ pub enum EscalationError {
     NotRegistered = 10,
 }
 
+/// Errors raised by conviction-voting entrypoints.
+///
+/// Kept separate from [`ContractError`] because Soroban caps `#[contracterror]`
+/// enums at 50 variants and `ContractError` is already at that limit.
+#[contracterror]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
+#[repr(u32)]
+pub enum ConvictionVotingErrorGroup {
+    /// No conviction-voting proposal exists for the supplied id.
+    ProposalNotFound = 1,
+    /// The proposal has already been executed.
+    AlreadyExecuted = 2,
+    /// The proposal's conviction has not yet crossed its threshold.
+    ThresholdNotMet = 3,
+    /// The holder attempted to stake more than their available key balance.
+    InsufficientBalance = 4,
+    /// The holder attempted to withdraw more stake than they have staked.
+    InsufficientStake = 5,
+    /// The requested stake or withdrawal amount was zero.
+    NotPositiveAmount = 6,
+    /// Arithmetic overflow while computing conviction or threshold.
+    Overflow = 7,
+}
+
 /// Errors raised by graduated bonding curve configuration entrypoints.
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
@@ -617,6 +831,30 @@ pub enum CurveConfigError {
     CurveAlreadyActive = 6,
 }
 
+/// Errors raised by conviction-voting entrypoints.
+///
+/// Kept separate from [`ContractError`] because Soroban caps `#[contracterror]`
+/// enums at 50 variants and `ContractError` is already at that limit.
+#[contracterror]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
+#[repr(u32)]
+pub enum ConvictionVotingErrorClass {
+    /// No conviction-voting proposal exists for the supplied id.
+    ProposalNotFound = 1,
+    /// The proposal has already been executed.
+    AlreadyExecuted = 2,
+    /// The proposal's conviction has not yet crossed its threshold.
+    ThresholdNotMet = 3,
+    /// The holder attempted to stake more than their available key balance.
+    InsufficientBalance = 4,
+    /// The holder attempted to withdraw more stake than they have staked.
+    InsufficientStake = 5,
+    /// The requested stake or withdrawal amount was zero.
+    NotPositiveAmount = 6,
+    /// Arithmetic overflow while computing conviction or threshold.
+    Overflow = 7,
+}
+
 /// Errors raised by [`CreatorKeysContract::rate_key`].
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
@@ -635,6 +873,30 @@ pub enum RatingError {
     /// The score must be between zero and one hundred.
     InvalidScoreRange = 6,
     /// A rating accumulator exceeded its representable range.
+    Overflow = 7,
+}
+
+/// Errors raised by conviction-voting entrypoints.
+///
+/// Kept separate from [`ContractError`] because Soroban caps `#[contracterror]`
+/// enums at 50 variants and `ContractError` is already at that limit.
+#[contracterror]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
+#[repr(u32)]
+pub enum ConvictionVotingErrorFamily {
+    /// No conviction-voting proposal exists for the supplied id.
+    ProposalNotFound = 1,
+    /// The proposal has already been executed.
+    AlreadyExecuted = 2,
+    /// The proposal's conviction has not yet crossed its threshold.
+    ThresholdNotMet = 3,
+    /// The holder attempted to stake more than their available key balance.
+    InsufficientBalance = 4,
+    /// The holder attempted to withdraw more stake than they have staked.
+    InsufficientStake = 5,
+    /// The requested stake or withdrawal amount was zero.
+    NotPositiveAmount = 6,
+    /// Arithmetic overflow while computing conviction or threshold.
     Overflow = 7,
 }
 
@@ -661,6 +923,30 @@ pub enum BundleError {
     Unauthorized = 8,
     /// The protocol is paused.
     ProtocolPaused = 9,
+}
+
+/// Errors raised by conviction-voting entrypoints.
+///
+/// Kept separate from [`ContractError`] because Soroban caps `#[contracterror]`
+/// enums at 50 variants and `ContractError` is already at that limit.
+#[contracterror]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
+#[repr(u32)]
+pub enum ConvictionVotingErrorSeries {
+    /// No conviction-voting proposal exists for the supplied id.
+    ProposalNotFound = 1,
+    /// The proposal has already been executed.
+    AlreadyExecuted = 2,
+    /// The proposal's conviction has not yet crossed its threshold.
+    ThresholdNotMet = 3,
+    /// The holder attempted to stake more than their available key balance.
+    InsufficientBalance = 4,
+    /// The holder attempted to withdraw more stake than they have staked.
+    InsufficientStake = 5,
+    /// The requested stake or withdrawal amount was zero.
+    NotPositiveAmount = 6,
+    /// Arithmetic overflow while computing conviction or threshold.
+    Overflow = 7,
 }
 
 /// Errors raised by performance bond entrypoints.
@@ -698,6 +984,30 @@ pub enum BondError {
     UnsupportedToken = 14,
 }
 
+/// Errors raised by conviction-voting entrypoints.
+///
+/// Kept separate from [`ContractError`] because Soroban caps `#[contracterror]`
+/// enums at 50 variants and `ContractError` is already at that limit.
+#[contracterror]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
+#[repr(u32)]
+pub enum ConvictionVotingErrorSet2 {
+    /// No conviction-voting proposal exists for the supplied id.
+    ProposalNotFound = 1,
+    /// The proposal has already been executed.
+    AlreadyExecuted = 2,
+    /// The proposal's conviction has not yet crossed its threshold.
+    ThresholdNotMet = 3,
+    /// The holder attempted to stake more than their available key balance.
+    InsufficientBalance = 4,
+    /// The holder attempted to withdraw more stake than they have staked.
+    InsufficientStake = 5,
+    /// The requested stake or withdrawal amount was zero.
+    NotPositiveAmount = 6,
+    /// Arithmetic overflow while computing conviction or threshold.
+    Overflow = 7,
+}
+
 /// Errors raised by [`CreatorKeysContract::atomic_swap`].
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
@@ -715,6 +1025,30 @@ pub enum SwapError {
     ProtocolPaused = 5,
     /// Swap amount is zero.
     ZeroAmount = 6,
+}
+
+/// Errors raised by conviction-voting entrypoints.
+///
+/// Kept separate from [`ContractError`] because Soroban caps `#[contracterror]`
+/// enums at 50 variants and `ContractError` is already at that limit.
+#[contracterror]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
+#[repr(u32)]
+pub enum ConvictionVotingErrorSet3 {
+    /// No conviction-voting proposal exists for the supplied id.
+    ProposalNotFound = 1,
+    /// The proposal has already been executed.
+    AlreadyExecuted = 2,
+    /// The proposal's conviction has not yet crossed its threshold.
+    ThresholdNotMet = 3,
+    /// The holder attempted to stake more than their available key balance.
+    InsufficientBalance = 4,
+    /// The holder attempted to withdraw more stake than they have staked.
+    InsufficientStake = 5,
+    /// The requested stake or withdrawal amount was zero.
+    NotPositiveAmount = 6,
+    /// Arithmetic overflow while computing conviction or threshold.
+    Overflow = 7,
 }
 
 /// Errors raised by the per-key trade size limit entrypoints
@@ -739,5 +1073,29 @@ pub enum TradeLimitError {
     LimitTooHigh = 2,
     /// The caller is not the protocol admin.
     Unauthorized = 3,
+}
+
+/// Errors raised by conviction-voting entrypoints.
+///
+/// Kept separate from [`ContractError`] because Soroban caps `#[contracterror]`
+/// enums at 50 variants and `ContractError` is already at that limit.
+#[contracterror]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
+#[repr(u32)]
+pub enum ConvictionVotingErrorSet4 {
+    /// No conviction-voting proposal exists for the supplied id.
+    ProposalNotFound = 1,
+    /// The proposal has already been executed.
+    AlreadyExecuted = 2,
+    /// The proposal's conviction has not yet crossed its threshold.
+    ThresholdNotMet = 3,
+    /// The holder attempted to stake more than their available key balance.
+    InsufficientBalance = 4,
+    /// The holder attempted to withdraw more stake than they have staked.
+    InsufficientStake = 5,
+    /// The requested stake or withdrawal amount was zero.
+    NotPositiveAmount = 6,
+    /// Arithmetic overflow while computing conviction or threshold.
+    Overflow = 7,
 }
 
