@@ -72,8 +72,8 @@
       "name": "creator-keys",
       "crate": "creator-keys",
       "crateDir": "creator-keys",
-      "interfaceSha256": "21eb296522ad53abcfdafe948aa85495bbdad65697528488e663f84e57a1c60a",
-      "entrypoints": 575,
+      "interfaceSha256": "eb3221fb28bd365c0931c99cfb707d9521ac5814b98f2b9a966040b3523807ec",
+      "entrypoints": 581,
       "errorEnums": [
         "AllowanceError",
         "AttestationError",
@@ -183,6 +183,7 @@
         "evt_rdm",
         "fee_adj",
         "fee_coll",
+        "fee_splt",
         "fee_tier",
         "fee_upd",
         "fl_block",
@@ -307,6 +308,8 @@
         "tl_exec",
         "tl_prop",
         "tl_upd",
+        "tr_alw",
+        "tr_rest",
         "treas_out",
         "ttl_ext",
         "twap_upd",
@@ -330,8 +333,8 @@
       "name": "creator-keys-factory",
       "crate": "creator-keys-factory",
       "crateDir": "creator-keys-factory",
-      "interfaceSha256": "9ee546bbaf637b0c5311ad90a64971f39ee63bd5adecc0c281aad633f95d58db",
-      "entrypoints": 584,
+      "interfaceSha256": "c892169b1bef6dfc7319fb0fbba7642d23cfc78a3ca52d23a092b8f852faa3a4",
+      "entrypoints": 590,
       "errorEnums": [
         "AllowanceError",
         "AttestationError",
@@ -834,10 +837,11 @@
       "name": "storage-cleanup",
       "crate": "storage-cleanup",
       "crateDir": "storage-cleanup",
-      "interfaceSha256": "099fce5dc83990f2842e1db041c940c796c53cd4de3e836217c1e607479d08e3",
+      "interfaceSha256": "002c163a9397240a20965dc428112085065d80b1495a00a95d2931c116fab872",
       "entrypoints": 9,
       "errorEnums": [
-        "CleanupError"
+        "CleanupError",
+        "Error"
       ],
       "events": []
     },
