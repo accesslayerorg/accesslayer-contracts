@@ -3083,36 +3083,6 @@ export const BondError = {
 }
 
 /**
- * Errors raised by [`CreatorKeysContract::atomic_swap`].
- */
-export const SwapError = {
-  /**
-   * The creator is not registered.
-   */
-  1: {message:"NotRegistered"},
-  /**
-   * One side has insufficient liquid balance.
-   */
-  2: {message:"InsufficientBalance"},
-  /**
-   * One wallet's position is frozen.
-   */
-  3: {message:"FrozenPosition"},
-  /**
-   * Arithmetic overflow in fee calculation.
-   */
-  4: {message:"Overflow"},
-  /**
-   * The protocol is paused.
-   */
-  5: {message:"ProtocolPaused"},
-  /**
-   * Swap amount is zero.
-   */
-  6: {message:"ZeroAmount"}
-}
-
-/**
  * Errors raised by the redeemable event-pass key entrypoints
  * ([`CreatorKeysContract::create_event`], [`CreatorKeysContract::redeem_event`],
  * [`CreatorKeysContract::close_event`]).
@@ -3156,48 +3126,6 @@ export const EventError = {
 }
 
 /**
- * Errors raised by bundle entrypoints.
- */
-export const BundleError = {
-  /**
-   * The creator is not registered.
-   */
-  1: {message:"NotRegistered"},
-  /**
-   * The discounted price is below the minimum price floor.
-   */
-  2: {message:"BelowPriceFloor"},
-  /**
-   * The bundle has expired.
-   */
-  3: {message:"BundleExpired"},
-  /**
-   * The bundle was not found.
-   */
-  4: {message:"BundleNotFound"},
-  /**
-   * The bundle entry list is empty.
-   */
-  5: {message:"EmptyBundle"},
-  /**
-   * The buyer has insufficient balance.
-   */
-  6: {message:"InsufficientBalance"},
-  /**
-   * Arithmetic overflow.
-   */
-  7: {message:"Overflow"},
-  /**
-   * The caller is not the bundle creator.
-   */
-  8: {message:"Unauthorized"},
-  /**
-   * The protocol is paused.
-   */
-  9: {message:"ProtocolPaused"}
-}
-
-/**
  * Errors raised by [`CreatorKeysContract::rate_key`].
  */
 export const RatingError = {
@@ -3224,11 +3152,7 @@ export const RatingError = {
   /**
    * The score must be between zero and one hundred.
    */
-  6: {message:"InvalidScoreRange"},
-  /**
-   * A rating accumulator exceeded its representable range.
-   */
-  7: {message:"Overflow"}
+  6: {message:"InvalidScoreRange"}
 }
 
 /**
@@ -3295,11 +3219,7 @@ export const SellTaxError = {
   /**
    * The requested tax exceeds the protocol ceiling (`MAX_SELL_TAX_BPS`).
    */
-  3: {message:"TaxExceedsMax"},
-  /**
-   * Arithmetic overflow while accruing the tax into the buyback pool.
-   */
-  4: {message:"Overflow"}
+  3: {message:"TaxExceedsMax"}
 }
 
 /**
@@ -3366,12 +3286,6 @@ export const CooldownError = {
    * The creator address is not registered.
    */
   3: {message:"NotRegistered"},
-  /**
-   * A trade (buy or sell) was blocked because the per-wallet trade cooldown
-   * window has not yet elapsed since the last trade. The number of seconds
-   * remaining is emitted in the accompanying `CooldownViolationEvent`.
-   */
-  4: {message:"CooldownViolation"},
   /**
    * The requested cooldown duration exceeds the allowed maximum of
    * [`MAX_TRADE_COOLDOWN_SECS`].
@@ -3489,11 +3403,7 @@ export const EscalationError = {
   /**
    * The supplied escalation configuration is invalid.
    */
-  9: {message:"InvalidEscalationConfig"},
-  /**
-   * The creator address is not registered.
-   */
-  10: {message:"NotRegistered"}
+  9: {message:"InvalidEscalationConfig"}
 }
 
 /**
@@ -3571,10 +3481,6 @@ export const CurveConfigError = {
    * The creator address is not registered.
    */
   4: {message:"NotRegistered"},
-  /**
-   * Arithmetic overflow occurred during curve calculation.
-   */
-  5: {message:"Overflow"},
   /**
    * The curve is already in use: keys have been sold, so the configuration
    * can no longer change and would reprice existing holdings.

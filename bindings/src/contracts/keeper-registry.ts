@@ -104,7 +104,6 @@ export const KeeperRegistryError = {
   10: {message:"InsufficientBond"},
   11: {message:"NoRewardPool"},
   12: {message:"NoSuccessfulActions"},
-  13: {message:"AlreadyRewarded"},
   14: {message:"ArithmeticOverflow"},
   15: {message:"InvalidConfiguration"},
   16: {message:"UnsupportedToken"}

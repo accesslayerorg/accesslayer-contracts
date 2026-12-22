@@ -80,7 +80,6 @@ export const QuoteError = {
   11: {message:"NotionalLimitExceeded"},
   12: {message:"PriceDeviationTooHigh"},
   13: {message:"InsufficientInventory"},
-  14: {message:"QuoteMismatch"},
   15: {message:"ArithmeticOverflow"},
   /**
    * The fee configuration changed after this quote was signed (#1390).

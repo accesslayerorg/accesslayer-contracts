@@ -14,7 +14,6 @@ import { CircuitBreakerError as circuitBreaker_CircuitBreakerError } from "./con
 import { AllowanceError as creatorKeys_AllowanceError } from "./contracts/creator-keys.js";
 import { AttestationError as creatorKeys_AttestationError } from "./contracts/creator-keys.js";
 import { BondError as creatorKeys_BondError } from "./contracts/creator-keys.js";
-import { BundleError as creatorKeys_BundleError } from "./contracts/creator-keys.js";
 import { CircuitBreakerRemoteError as creatorKeys_CircuitBreakerRemoteError } from "./contracts/creator-keys.js";
 import { CooldownError as creatorKeys_CooldownError } from "./contracts/creator-keys.js";
 import { CurveConfigError as creatorKeys_CurveConfigError } from "./contracts/creator-keys.js";
@@ -31,12 +30,10 @@ import { RescueError as creatorKeys_RescueError } from "./contracts/creator-keys
 import { SellTaxError as creatorKeys_SellTaxError } from "./contracts/creator-keys.js";
 import { StakingError as creatorKeys_StakingError } from "./contracts/creator-keys.js";
 import { SubscriptionTierError as creatorKeys_SubscriptionTierError } from "./contracts/creator-keys.js";
-import { SwapError as creatorKeys_SwapError } from "./contracts/creator-keys.js";
 import { TradeLimitError as creatorKeys_TradeLimitError } from "./contracts/creator-keys.js";
 import { AllowanceError as creatorKeysFactory_AllowanceError } from "./contracts/creator-keys-factory.js";
 import { AttestationError as creatorKeysFactory_AttestationError } from "./contracts/creator-keys-factory.js";
 import { BondError as creatorKeysFactory_BondError } from "./contracts/creator-keys-factory.js";
-import { BundleError as creatorKeysFactory_BundleError } from "./contracts/creator-keys-factory.js";
 import { CircuitBreakerRemoteError as creatorKeysFactory_CircuitBreakerRemoteError } from "./contracts/creator-keys-factory.js";
 import { CooldownError as creatorKeysFactory_CooldownError } from "./contracts/creator-keys-factory.js";
 import { CurveConfigError as creatorKeysFactory_CurveConfigError } from "./contracts/creator-keys-factory.js";
@@ -54,7 +51,6 @@ import { RescueError as creatorKeysFactory_RescueError } from "./contracts/creat
 import { SellTaxError as creatorKeysFactory_SellTaxError } from "./contracts/creator-keys-factory.js";
 import { StakingError as creatorKeysFactory_StakingError } from "./contracts/creator-keys-factory.js";
 import { SubscriptionTierError as creatorKeysFactory_SubscriptionTierError } from "./contracts/creator-keys-factory.js";
-import { SwapError as creatorKeysFactory_SwapError } from "./contracts/creator-keys-factory.js";
 import { TradeLimitError as creatorKeysFactory_TradeLimitError } from "./contracts/creator-keys-factory.js";
 import { Errors as creatorPenalty_Error } from "./contracts/creator-penalty.js";
 import { DividendError as dividendContract_DividendError } from "./contracts/dividend-contract.js";
@@ -152,7 +148,6 @@ export const contractErrorEnums = {
     "AllowanceError": creatorKeys_AllowanceError,
     "AttestationError": creatorKeys_AttestationError,
     "BondError": creatorKeys_BondError,
-    "BundleError": creatorKeys_BundleError,
     "CircuitBreakerRemoteError": creatorKeys_CircuitBreakerRemoteError,
     "CooldownError": creatorKeys_CooldownError,
     "CurveConfigError": creatorKeys_CurveConfigError,
@@ -169,14 +164,12 @@ export const contractErrorEnums = {
     "SellTaxError": creatorKeys_SellTaxError,
     "StakingError": creatorKeys_StakingError,
     "SubscriptionTierError": creatorKeys_SubscriptionTierError,
-    "SwapError": creatorKeys_SwapError,
     "TradeLimitError": creatorKeys_TradeLimitError,
   },
   "creator-keys-factory": {
     "AllowanceError": creatorKeysFactory_AllowanceError,
     "AttestationError": creatorKeysFactory_AttestationError,
     "BondError": creatorKeysFactory_BondError,
-    "BundleError": creatorKeysFactory_BundleError,
     "CircuitBreakerRemoteError": creatorKeysFactory_CircuitBreakerRemoteError,
     "CooldownError": creatorKeysFactory_CooldownError,
     "CurveConfigError": creatorKeysFactory_CurveConfigError,
@@ -194,7 +187,6 @@ export const contractErrorEnums = {
     "SellTaxError": creatorKeysFactory_SellTaxError,
     "StakingError": creatorKeysFactory_StakingError,
     "SubscriptionTierError": creatorKeysFactory_SubscriptionTierError,
-    "SwapError": creatorKeysFactory_SwapError,
     "TradeLimitError": creatorKeysFactory_TradeLimitError,
   },
   "creator-penalty": {

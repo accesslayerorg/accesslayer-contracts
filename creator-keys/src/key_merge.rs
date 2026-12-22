@@ -71,7 +71,8 @@ pub fn merge(
         return Err(ContractError::AlreadyRegistered);
     }
 
-    let mut holders: Vec<Address> = crate::read_holder_registry(env, key_a);
+    let mut holders: Vec<Address> =
+        crate::read_holder_registry_bounded(env, key_a, crate::MAX_MERGE_HOLDERS)?;
     let b_total = crate::holder_registry_count_internal(env, key_b, false);
     let mut b_offset: u32 = 0;
     while b_offset < b_total {
@@ -85,8 +86,12 @@ pub fn merge(
         if batch.is_empty() {
             break;
         }
+        // loop-bound: HOLDER_REGISTRY_BATCH_SIZE (and MAX_MERGE_HOLDERS below)
         for holder in batch.iter() {
             if !holders.contains(&holder) {
+                if holders.len() >= crate::MAX_MERGE_HOLDERS {
+                    return Err(ContractError::TooManyItems);
+                }
                 holders.push_back(holder.clone());
             }
             crate::append_holder_to_registry(env, key_a, &holder);
@@ -94,6 +99,7 @@ pub fn merge(
         b_offset = b_offset.saturating_add(crate::HOLDER_REGISTRY_BATCH_SIZE);
     }
 
+    // loop-bound: MAX_MERGE_HOLDERS
     for holder in holders.iter() {
         let a_key = constants::storage::holder_balance_key(key_a, &holder);
         let b_key = constants::storage::holder_balance_key(key_b, &holder);

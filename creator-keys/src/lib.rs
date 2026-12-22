@@ -9470,7 +9470,7 @@ impl CreatorKeysContract {
     ///
     /// Once set, both `buy_key` and `sell_key` will reject trades by the same
     /// wallet within `duration_secs` seconds of their last trade, returning
-    /// [`CooldownError::CooldownViolation`] and emitting a
+    /// [`ContractError::CooldownActive`] and emitting a
     /// [`events::COOLDOWN_VIOLATION_EVENT_NAME`] event that carries
     /// `seconds_remaining`.
     ///
@@ -14362,7 +14362,8 @@ impl CreatorKeysContract {
             .get(&FeatureKey::NextMergeProposalId)
             .unwrap_or(0);
         let next_id = proposal_id.checked_add(1).ok_or(ContractError::Overflow)?;
-        let mut holders: Vec<Address> = read_holder_registry(&env, &key_a);
+        let mut holders: Vec<Address> =
+            read_holder_registry_bounded(&env, &key_a, MAX_MERGE_HOLDERS)?;
         let b_total = holder_registry_count_internal(&env, &key_b, false);
         let mut b_offset: u32 = 0;
         while b_offset < b_total {
@@ -14376,8 +14377,12 @@ impl CreatorKeysContract {
             if batch.is_empty() {
                 break;
             }
+            // loop-bound: HOLDER_REGISTRY_BATCH_SIZE (and MAX_MERGE_HOLDERS below)
             for holder in batch.iter() {
                 if !holders.contains(&holder) {
+                    if holders.len() >= MAX_MERGE_HOLDERS {
+                        return Err(ContractError::TooManyItems);
+                    }
                     holders.push_back(holder);
                 }
             }
@@ -14674,7 +14679,8 @@ impl CreatorKeysContract {
         if current_supply != proposal.total_supply {
             return Err(ContractError::ActionNotPending);
         }
-        let mut current_holders = read_holder_registry(&env, &proposal.key_a);
+        let mut current_holders =
+            read_holder_registry_bounded(&env, &proposal.key_a, MAX_MERGE_HOLDERS)?;
         let b_total = holder_registry_count_internal(&env, &proposal.key_b, false);
         let mut b_offset: u32 = 0;
         while b_offset < b_total {
@@ -14688,8 +14694,12 @@ impl CreatorKeysContract {
             if batch.is_empty() {
                 break;
             }
+            // loop-bound: HOLDER_REGISTRY_BATCH_SIZE (and MAX_MERGE_HOLDERS below)
             for holder in batch.iter() {
                 if !current_holders.contains(&holder) {
+                    if current_holders.len() >= MAX_MERGE_HOLDERS {
+                        return Err(ContractError::TooManyItems);
+                    }
                     current_holders.push_back(holder);
                 }
             }
@@ -14698,6 +14708,7 @@ impl CreatorKeysContract {
         if current_holders.len() != holders.len() {
             return Err(ContractError::ActionNotPending);
         }
+        // loop-bound: MAX_MERGE_HOLDERS
         for holder in holders.iter() {
             if !current_holders.contains(&holder) {
                 return Err(ContractError::ActionNotPending);

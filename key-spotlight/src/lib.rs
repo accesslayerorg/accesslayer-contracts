@@ -34,8 +34,7 @@ pub enum ContractError {
     InvalidDuration = 4,
     /// start_time is in the past.
     StartTimeInPast = 5,
-    /// Treasury address has not been set.
-    TreasuryNotSet = 6,
+    // Error code 6 is reserved for ABI compatibility (formerly TreasuryNotSet).
     /// Arithmetic overflow.
     Overflow = 7,
     /// The slot has already started; no more bids accepted.

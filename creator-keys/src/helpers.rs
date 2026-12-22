@@ -3198,9 +3198,18 @@ pub fn current_spot_price(env: &Env, creator: &Address) -> i128 {
 ///
 /// Returns an empty vector when no registry entries exist, mirroring
 /// [`CreatorKeysContract::get_holder_registry`] without bumping TTLs on the
-/// internal unwind path.
-pub fn read_holder_registry(env: &Env, creator: &Address) -> Vec<Address> {
+/// internal unwind path. Returns [`ContractError::TooManyItems`] when the
+/// registry has more than `max` entries, so callers never loop over an
+/// unbounded collection. See `docs/loops.md`.
+pub fn read_holder_registry_bounded(
+    env: &Env,
+    creator: &Address,
+    max: u32,
+) -> Result<Vec<Address>, ContractError> {
     let total = holder_registry_count_internal(env, creator, false);
+    if total > max {
+        return Err(ContractError::TooManyItems);
+    }
     let mut out = Vec::new(env);
     let mut offset: u32 = 0;
     while offset < total {
@@ -3209,12 +3218,16 @@ pub fn read_holder_registry(env: &Env, creator: &Address) -> Vec<Address> {
         if batch.is_empty() {
             break;
         }
+        // loop-bound: HOLDER_REGISTRY_BATCH_SIZE (and the `max` check above)
         for holder in batch.iter() {
+            if out.len() >= max {
+                return Err(ContractError::TooManyItems);
+            }
             out.push_back(holder);
         }
         offset = offset.saturating_add(HOLDER_REGISTRY_BATCH_SIZE);
     }
-    out
+    Ok(out)
 }
 
 /// Credits `amount` to a holder's internal payable (pending dividend) balance.
@@ -3425,12 +3438,15 @@ pub fn prune_old_snapshots(env: &Env, creator: &Address, current_snapshot_id: u3
     let oldest_id: u32 = env.storage().persistent().get(&oldest_key).unwrap_or(0);
 
     let mut cursor = oldest_id;
-    while cursor < current_snapshot_id {
+    let mut processed = 0u32;
+    // loop-bound: MAX_SNAPSHOT_PRUNE_BATCH
+    while cursor < current_snapshot_id && processed < MAX_SNAPSHOT_PRUNE_BATCH {
         let meta_key = constants::storage::snapshot_meta(creator, cursor);
         let meta: Option<HolderSnapshotMeta> = env.storage().persistent().get(&meta_key);
         let Some(meta) = meta else {
             // Already pruned or never stored â€” advance.
             cursor += 1;
+            processed = processed.saturating_add(1);
             continue;
         };
         if meta.snapshot_ledger >= cutoff {
@@ -3444,6 +3460,7 @@ pub fn prune_old_snapshots(env: &Env, creator: &Address, current_snapshot_id: u3
         let holders: Option<soroban_sdk::Vec<Address>> =
             env.storage().persistent().get(&holders_key);
         if let Some(holders) = holders {
+            // loop-bound: MAX_SNAPSHOT_HOLDERS
             for holder in holders.iter() {
                 env.storage()
                     .persistent()
@@ -3470,6 +3487,7 @@ pub fn prune_old_snapshots(env: &Env, creator: &Address, current_snapshot_id: u3
         );
 
         cursor += 1;
+        processed = processed.saturating_add(1);
     }
 
     // Advance the oldest pointer to avoid re-scanning pruned ids.
