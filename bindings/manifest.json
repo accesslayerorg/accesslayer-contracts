@@ -72,8 +72,9 @@
       "name": "creator-keys",
       "crate": "creator-keys",
       "crateDir": "creator-keys",
-      "interfaceSha256": "8b3e1bf781f487e3dc54d3c2731e2d97c92ea82b7bebb2eb9c75ccc379d898cb",
-      "entrypoints": 578,
+      "interfaceSha256": "4deed09daa1e72bff4892dbc2d1dda260fa5321f9752ebc598e441244d4a9df2",
+      "entrypoints": 582,
+
       "errorEnums": [
         "AllowanceError",
         "AttestationError",
@@ -162,6 +163,8 @@
         "change_executed",
         "change_proposed",
         "co_set",
+        "cp_vote",
+        "cpoll_new",
         "curve_mig",
         "curve_rst",
         "CurveUpdateExecuted",
@@ -332,8 +335,9 @@
       "name": "creator-keys-factory",
       "crate": "creator-keys-factory",
       "crateDir": "creator-keys-factory",
-      "interfaceSha256": "8c096fa137f20f7f53db877359f9a9c7365d5adba7c28d8342e02344a8cb7f8c",
-      "entrypoints": 587,
+      "interfaceSha256": "2d83f22422688c9f9f0806c5802734d4dc7df07eaf21650e4ec3bb34307a3f7d",
+      "entrypoints": 591,
+
       "errorEnums": [
         "AllowanceError",
         "AttestationError",

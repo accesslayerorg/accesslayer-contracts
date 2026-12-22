@@ -32,6 +32,8 @@ pub trait CircuitBreaker {
     ) -> Result<bool, CircuitBreakerRemoteError>;
 }
 
+// Standalone example contracts whose exported symbols (`init`) collide with the
+// main contract in a wasm build. Native (test) builds only, see #1309.
 pub mod growing_storage;
 pub mod protocol_constants;
 pub use protocol_constants::*;
@@ -49,6 +51,9 @@ pub mod types;
 pub use types::*;
 pub mod helpers;
 pub use helpers::*;
+// Standalone example contracts whose exported symbols (`init`) collide with the
+// main contract in a wasm build. Native (test) builds only, see #1309.
+#[cfg(not(target_family = "wasm"))]
 pub mod acl_dividend_twap_gov;
 pub mod acl_limits_merge_sunset;
 pub mod acl_roles;
@@ -56,6 +61,7 @@ pub mod balance_attestation;
 pub mod balance_checkpoints;
 pub mod bundle;
 pub mod co_creators;
+pub mod community_poll_voting;
 pub mod community_polls;
 pub mod content_gating;
 /// Bonding-curve migration, key subscriptions, and atomic swaps.
