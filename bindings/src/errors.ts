@@ -114,6 +114,7 @@ import { Errors_2 as socialMetadataContract_Error_2 } from "./contracts/social-m
 import { Errors as sponsoredTransactions_Error } from "./contracts/sponsored-transactions.js";
 import { Errors_2 as sponsoredTransactions_Error_2 } from "./contracts/sponsored-transactions.js";
 import { CleanupError as storageCleanup_CleanupError } from "./contracts/storage-cleanup.js";
+import { Errors as storageCleanup_Error } from "./contracts/storage-cleanup.js";
 import { ContractError as subscriptionContract_ContractError } from "./contracts/subscription-contract.js";
 import { Errors as subscriptionContract_Error } from "./contracts/subscription-contract.js";
 import { Errors as timelock_Error } from "./contracts/timelock.js";
@@ -323,6 +324,7 @@ export const contractErrorEnums = {
   },
   "storage-cleanup": {
     "CleanupError": storageCleanup_CleanupError,
+    "Error": storageCleanup_Error,
   },
   "subscription-contract": {
     "ContractError": subscriptionContract_ContractError,
