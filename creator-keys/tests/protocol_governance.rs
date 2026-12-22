@@ -20,6 +20,7 @@ use soroban_sdk::{
 #[test]
 fn storage_keys_do_not_alias_existing_governance_or_leaderboard_keys() {
     let env = Env::default();
+    let holder = Address::generate(&env);
     assert_ne!(
         GovernanceKey::ProtocolGovConfig.to_xdr(&env),
         LeaderboardKey::Config.to_xdr(&env)
@@ -31,6 +32,18 @@ fn storage_keys_do_not_alias_existing_governance_or_leaderboard_keys() {
     assert_ne!(
         GovernanceKey::ProtocolGovRagequitTerms(0).to_xdr(&env),
         GovernanceKey::ProtocolGovProposal(0).to_xdr(&env)
+    );
+    assert_ne!(
+        GovernanceKey::ProtocolGovVoteSupport(0, holder.clone()).to_xdr(&env),
+        GovernanceKey::ProtocolGovVoted(0, holder).to_xdr(&env)
+    );
+    assert_ne!(
+        GovernanceKey::ProtocolGovRagequitConfig.to_xdr(&env),
+        GovernanceKey::ProtocolGovConfig.to_xdr(&env)
+    );
+    assert_ne!(
+        GovernanceKey::ProtocolGovRagequitExited(0).to_xdr(&env),
+        GovernanceKey::ProtocolGovRagequitTerms(0).to_xdr(&env)
     );
 }
 
@@ -222,6 +235,10 @@ fn ragequit_enforces_snapshot_eligibility_pro_rata_payout_cap_and_window() {
         &ProtocolParameter::KeyPrice,
         &2_000,
         &String::from_str(&env, "change key price"),
+    );
+    assert_eq!(
+        client.try_ragequit(&against, &proposal_id, &0),
+        Err(Ok(ContractError::ZeroTransferAmount))
     );
     client.cast_proposal_vote(&against, &proposal_id, &false);
     client.cast_proposal_vote(&in_favor, &proposal_id, &true);

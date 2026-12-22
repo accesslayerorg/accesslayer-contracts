@@ -66,9 +66,10 @@ Exact privileges:
 
 - `creator-keys`: `initialize`, `set_protocol_admin`, `set_protocol_fee`,
   `set_protocol_fee_recipient`, `pause`, `unpause`, global pause and resume,
-  blacklist management, supply milestone configuration, treasury withdrawal,
-  and scheduling timelocked actions including upgrades. Upgrade execution also
-  requires at least two distinct global-pause admins to approve and the
+  blacklist management, supply milestone configuration, protocol-governance
+  electorate selection and rage-quit window/cap configuration, treasury
+  withdrawal, and scheduling timelocked actions including upgrades. Upgrade
+  execution also requires at least two distinct global-pause admins to approve and the
   configured timelock delay to elapse (default `DEFAULT_TIMELOCK_DELAY_SECS` =
   172,800 seconds, two days).
 - `reserve-contract`: `deploy_reserve` and `set_outstanding_liabilities`.
@@ -370,6 +371,24 @@ Residual risk: a front-runner who reaches an uninitialized deployment first
 becomes the admin. Adding `require_auth` on the supplied admin would not fix
 this, because an attacker can authorize their own address; deployment ordering
 and atomic initialization are the real controls.
+
+### 5.13 Governance rage-quit eligibility and reserve accounting
+
+Scenario: an ineligible voter attempts to exit, eligible holders exceed the
+proposal's exit cap, or a payout calculation corrupts key supply or reserve
+accounting.
+
+Mitigation: vote support and snapshot weights are scoped to each proposal;
+holders who voted for cannot exit, and each exit is bounded by the holder's
+snapshot balance, current balance, and the proposal's cumulative cap. Payouts
+use checked pro-rata arithmetic, update balance and supply checkpoints, and
+credit the existing claimable payout balance while reducing the same reserve.
+The proposal cannot execute until its captured rage-quit window closes.
+
+Residual risk: the protocol admin chooses the window and cap for new proposals,
+so production deployments rely on admin-key controls and monitoring. The
+contract records claimable payout accounting but does not transfer tokens; a
+settlement layer remains responsible for matching that accounting to assets.
 
 ## 6. Known limitations and accepted risks
 

@@ -759,7 +759,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/events.rs",
-      "line": 1938,
+      "line": 1948,
       "entrypoint": "create_poll",
       "event": "POLL_CREATED_EVENT_NAME",
       "topics": "(POLL_CREATED_EVENT_NAME, creator_id.clone(), poll_id)",
@@ -768,7 +768,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/events.rs",
-      "line": 2027,
+      "line": 2037,
       "entrypoint": "cast_vote",
       "event": "POLL_VOTE_EVENT_NAME",
       "topics": "(POLL_VOTE_EVENT_NAME, creator_id.clone(), poll_id, voter)",
@@ -777,7 +777,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/events.rs",
-      "line": 2120,
+      "line": 2130,
       "entrypoint": "close_poll",
       "event": "poll_closed_topics(&creator_id, poll_id)",
       "topics": "poll_closed_topics(&creator_id, poll_id)",
@@ -786,7 +786,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/events.rs",
-      "line": 3232,
+      "line": 3242,
       "entrypoint": "publish_milestone_reached",
       "event": "milestone_reached_topics(key_id)",
       "topics": "milestone_reached_topics(key_id)",
@@ -795,7 +795,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/events.rs",
-      "line": 3995,
+      "line": 4005,
       "entrypoint": "publish_voting_delegated",
       "event": "voting_delegated_topics(key_id, holder)",
       "topics": "voting_delegated_topics(key_id, holder)",
@@ -804,7 +804,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/events.rs",
-      "line": 4013,
+      "line": 4023,
       "entrypoint": "publish_delegation_revoked",
       "event": "vote_delegation_revoked_topics(key_id, holder)",
       "topics": "vote_delegation_revoked_topics(key_id, holder)",
@@ -4688,7 +4688,7 @@
     {
       "event": "POLL_VOTE_EVENT_NAME",
       "emitters": [
-        "creator-keys/src/events.rs:2027",
+        "creator-keys/src/events.rs:2037",
         "creator-keys/src/lib.rs:13193",
         "creator-keys/src/lib.rs:13395"
       ]

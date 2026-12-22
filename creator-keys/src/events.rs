@@ -891,6 +891,16 @@ pub struct RagequitEvent {
     pub remaining_supply: u32,
 }
 
+pub const RAGEQUIT_EVENT_DATA_FIELDS: [&str; 7] = [
+    "holder",
+    "proposal_id",
+    "key_id",
+    "amount",
+    "payout",
+    "total_exited",
+    "remaining_supply",
+];
+
 pub fn ragequit_topics(proposal_id: u32, holder: &Address) -> (Symbol, u32, Address) {
     (RAGEQUIT_EVENT_NAME, proposal_id, holder.clone())
 }

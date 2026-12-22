@@ -659,3 +659,38 @@ impl CreatorKeysContract {
         read_proposal(&env, proposal_id)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::pro_rata_payout;
+    use crate::ContractError;
+
+    #[test]
+    fn pro_rata_payout_rounds_down_and_handles_large_reserves() {
+        assert_eq!(pro_rata_payout(1_001, 20, 100), Ok(200));
+        assert_eq!(
+            pro_rata_payout(i128::MAX, u32::MAX, u32::MAX),
+            Ok(i128::MAX)
+        );
+
+        let near_full_payout = pro_rata_payout(i128::MAX, u32::MAX - 1, u32::MAX).unwrap();
+        assert!(near_full_payout > 0);
+        assert!(near_full_payout < i128::MAX);
+    }
+
+    #[test]
+    fn pro_rata_payout_rejects_invalid_supply_and_reserve() {
+        assert_eq!(
+            pro_rata_payout(1, 1, 0),
+            Err(ContractError::InsufficientEscrow)
+        );
+        assert_eq!(
+            pro_rata_payout(1, 2, 1),
+            Err(ContractError::InsufficientEscrow)
+        );
+        assert_eq!(
+            pro_rata_payout(-1, 1, 1),
+            Err(ContractError::InsufficientEscrow)
+        );
+    }
+}
