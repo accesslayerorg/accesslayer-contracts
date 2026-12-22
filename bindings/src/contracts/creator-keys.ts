@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: creator-keys
-// Interface SHA-256: 9dbe22f631d80c7b0d930edf5122541df3bdca4ff59bb15197ab4c056a3af5d2
+// Interface SHA-256: 4deed09daa1e72bff4892dbc2d1dda260fa5321f9752ebc598e441244d4a9df2
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -1344,6 +1344,75 @@ export enum BadgeGatedAction {
 }
 
 export type BadgeAccessControlKey = {tag: "BadgeRequirement", values: readonly [string, BadgeGatedAction]} | {tag: "KeyBadgeContract", values: readonly [string]};
+
+
+/**
+ * A live-weight community poll attached to a key.
+ */
+export interface CommunityPoll {
+  creator: string;
+  expires_ledger: u32;
+  id: u32;
+  key_id: string;
+  option_count: u32;
+  question_hash: Buffer;
+  /**
+ * Per-option cumulative vote weight, indexed `0..option_count`.
+ */
+tally: Array<u64>;
+  total_voters: u32;
+}
+
+/**
+ * Storage keys for live-weight community polls.
+ */
+export type CommunityPollKey = {tag: "NextId", values: void} | {tag: "Poll", values: readonly [u32]} | {tag: "Vote", values: readonly [u32, string]};
+
+
+/**
+ * A wallet's stored vote, retained so a later vote can replace its weight.
+ */
+export interface CommunityPollVote {
+  option_index: u32;
+  weight: u64;
+}
+
+
+/**
+ * Queryable tally view returned by [`get_tally`].
+ */
+export interface CommunityPollTally {
+  /**
+ * `(option_index, total_weight)` pairs for every option, including zeroes.
+ */
+tally: Array<readonly [u32, u64]>;
+  total_voters: u32;
+}
+
+
+/**
+ * Event payload emitted when a community poll is created.
+ */
+export interface CommunityPollCreatedEvent {
+  creator: string;
+  expires_ledger: u32;
+  key_id: string;
+  option_count: u32;
+  poll_id: u32;
+  question_hash: Buffer;
+}
+
+
+/**
+ * Event payload emitted when a community poll vote is cast or replaced.
+ */
+export interface CommunityPollVoteCastEvent {
+  option_index: u32;
+  poll_id: u32;
+  replaced: boolean;
+  voter: string;
+  weight: u64;
+}
 
 /**
  * Storage keys for the key-ownership handover record (#1098).
@@ -8332,6 +8401,30 @@ export interface Client {
   upgrade: ({admin, new_wasm_hash}: {admin: string, new_wasm_hash: Buffer}, options?: MethodOptions) => Promise<AssembledTransaction<Result<u32>>>
 
   /**
+   * Construct and simulate a vote transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Casts or replaces the caller's weighted vote on a community poll.
+   */
+  vote: ({voter, poll_id, option_index}: {voter: string, poll_id: u32, option_index: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a get_tally transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Returns the current per-option tally and distinct voter count.
+   */
+  get_tally: ({poll_id}: {poll_id: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<CommunityPollTally>>>
+
+  /**
+   * Construct and simulate a get_community_poll transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Returns a community poll's stored metadata and current tally.
+   */
+  get_community_poll: ({poll_id}: {poll_id: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<CommunityPoll>>>
+
+  /**
+   * Construct and simulate a create_community_poll transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Creates a live-weight community poll for the creator's key holders.
+   */
+  create_community_poll: ({creator, key_id, question_hash, option_count, expires_ledger}: {creator: string, key_id: string, question_hash: Buffer, option_count: u32, expires_ledger: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<u32>>>
+
+  /**
    * Construct and simulate a buy_keys transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Purchases multiple keys in a single transaction, subject to the creator's
    * per-transaction max buy quantity limit if configured.
@@ -13591,6 +13684,16 @@ export class Client extends ContractClient {
         "AAAAAAAAAENSZWxlYXNlcyB0aGUgdmVzdGVkIHBvcnRpb24gb2YgYHBvc2l0aW9uX2lkYCBmb3Igc2FsZSBhbmQgdHJhbnNmZXIuAAAAAAdyZWxlYXNlAAAAAAIAAAAAAAAABmhvbGRlcgAAAAAAEwAAAAAAAAALcG9zaXRpb25faWQAAAAABAAAAAEAAAPpAAAABAAAB9AAAAANQ29udHJhY3RFcnJvcgAAAA==",
         "AAAAAAAAAIlSZXN1bWVzIGFsbCBzdGF0ZS1jaGFuZ2luZyBvcGVyYXRpb25zIGFmdGVyIGFuIGVtZXJnZW5jeSBwYXVzZS4KCk9ubHkgdGhlIHByb3RvY29sIGFkbWluIG1heSBjYWxsIHRoaXMuIEVtaXRzIGEgYFByb3RvY29sVW5wYXVzZWRgIGV2ZW50LgAAAAAAAAd1bnBhdXNlAAAAAAEAAAAAAAAABWFkbWluAAAAAAAAEwAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADUNvbnRyYWN0RXJyb3IAAAA=",
         "AAAAAAAABABTdGFnZXMgYSB0aW1lbG9ja2VkIHVwZ3JhZGUgb2YgdGhlIGNvbnRyYWN0J3MgbG9naWMgYnVpbGQgYW5kIHJldHVybnMgdGhlCmFjdGlvbiBpZCB0aGF0IHdpbGwgY2FycnkgaXQgb3V0LgoKVGhpcyBpcyB0aGUgb25seSBlbnRyeXBvaW50IHRoYXQgY2FuIGNoYW5nZSB0aGUgbGl2ZSBsb2dpYy4gSXQgbm8gbG9uZ2VyCmFwcGxpZXMgYSBzd2FwIG9uIHRoZSBzcG90OiBjYWxsaW5nIGl0IG9ubHkgKnByb3Bvc2VzKiBvbmUuIFRoZSBzd2FwCml0c2VsZiBoYXBwZW5zIGluIFtgZXhlY3V0ZV9hY3Rpb25gXSwgYW5kIG9ubHkgb25jZSAqKmFsbCB0aHJlZSoqIGdhdGVzCmhhdmUgY2xlYXJlZDoKCjEuIHRoZSB0aW1lbG9jayBkZWxheSBoYXMgZWxhcHNlZCAoW2BnZXRfdGltZWxvY2tfZGVsYXlgXSk7CjIuIGF0IGxlYXN0IFtgR0xPQkFMX1BBVVNFX1RIUkVTSE9MRGBdIGRpc3RpbmN0IG1lbWJlcnMgb2YgdGhlIG11bHRpLXNpZwphZG1pbiBzZXQgaGF2ZSBjYWxsZWQgW2BhcHByb3ZlX3VwZ3JhZGVgXTsKMy4gdGhlIHByb3RvY29sIGlzIG5vdCBmcm96ZW4gKFtgcGF1c2VgXSBvciBbYGdsb2JhbF9wYXVzZWBdIGluYWN0aXZlKS4KCk9ubHkgdGhlIHByb3RvY29sIGFkbWluIG1heSBjYWxsIHRoaXMuIEEgcXVldWVkIHVwZ3JhZGUgY2FuIGJlIGFiYW5kb25lZAp3aXRoIFtgY2FuY2VsX2FjdGlvbmBdIHVudGlsIGl0IGV4ZWN1dGVzLgoKIyBXaHkgYSBjb2RlIHN3YXAgYW5kIG5vdCBhIGZvcndhcmRpbmcgcHJveHkKCkFuIEVWTS1zdHlsZSBwcm94eSBrZWVwcyB0aGUgYWRkcmVzcyBmaXhlZCBhbmQgYGRlbGVnYXRlY2FsbGBzIGludG8gYQpzZXBhcmF0ZWx5IGRlcGxveWVkIGxvZ2ljIGNvbnRyYWN0LiBTb3JvYmFuIGhhcyBubyBgZGVsZWdhdGVjYWxsYCwgYW5kCmVtdWxhdGluZyBpdCB3aXRoIGBpbnZva2VfY29udHJhY3RgIHdvdWxkIGJlIHN0cmljdGx5IHdvcnNlIGhlcmU6IHRoZQpwcm94eSdzIG93biBzdG9yYWdlIHdvdWxkIHN0YXJ0IGVtcHR5LCBzbyBldmVyeSBob2xkZXIsIGJhbGFuY2UsAAAAB3VwZ3JhZGUAAAAAAgAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAAAAAA1uZXdfd2FzbV9oYXNoAAAAAAAD7gAAACAAAAABAAAD6QAAAAQAAAfQAAAADUNvbnRyYWN0RXJyb3IAAAA=",
+        "AAAAAAAAAEFDYXN0cyBvciByZXBsYWNlcyB0aGUgY2FsbGVyJ3Mgd2VpZ2h0ZWQgdm90ZSBvbiBhIGNvbW11bml0eSBwb2xsLgAAAAAAAAR2b3RlAAAAAwAAAAAAAAAFdm90ZXIAAAAAAAATAAAAAAAAAAdwb2xsX2lkAAAAAAQAAAAAAAAADG9wdGlvbl9pbmRleAAAAAQAAAABAAAD6QAAA+0AAAAAAAAH0AAAAA1Db250cmFjdEVycm9yAAAA",
+        "AAAAAAAAAD5SZXR1cm5zIHRoZSBjdXJyZW50IHBlci1vcHRpb24gdGFsbHkgYW5kIGRpc3RpbmN0IHZvdGVyIGNvdW50LgAAAAAACWdldF90YWxseQAAAAAAAAEAAAAAAAAAB3BvbGxfaWQAAAAABAAAAAEAAAPpAAAH0AAAABJDb21tdW5pdHlQb2xsVGFsbHkAAAAAB9AAAAANQ29udHJhY3RFcnJvcgAAAA==",
+        "AAAAAQAAAC9BIGxpdmUtd2VpZ2h0IGNvbW11bml0eSBwb2xsIGF0dGFjaGVkIHRvIGEga2V5LgAAAAAAAAAADUNvbW11bml0eVBvbGwAAAAAAAAIAAAAAAAAAAdjcmVhdG9yAAAAABMAAAAAAAAADmV4cGlyZXNfbGVkZ2VyAAAAAAAEAAAAAAAAAAJpZAAAAAAABAAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAAAAAAxvcHRpb25fY291bnQAAAAEAAAAAAAAAA1xdWVzdGlvbl9oYXNoAAAAAAAD7gAAACAAAAA9UGVyLW9wdGlvbiBjdW11bGF0aXZlIHZvdGUgd2VpZ2h0LCBpbmRleGVkIGAwLi5vcHRpb25fY291bnRgLgAAAAAAAAV0YWxseQAAAAAAA+oAAAAGAAAAAAAAAAx0b3RhbF92b3RlcnMAAAAE",
+        "AAAAAAAAAD1SZXR1cm5zIGEgY29tbXVuaXR5IHBvbGwncyBzdG9yZWQgbWV0YWRhdGEgYW5kIGN1cnJlbnQgdGFsbHkuAAAAAAAAEmdldF9jb21tdW5pdHlfcG9sbAAAAAAAAQAAAAAAAAAHcG9sbF9pZAAAAAAEAAAAAQAAA+kAAAfQAAAADUNvbW11bml0eVBvbGwAAAAAAAfQAAAADUNvbnRyYWN0RXJyb3IAAAA=",
+        "AAAAAgAAAC1TdG9yYWdlIGtleXMgZm9yIGxpdmUtd2VpZ2h0IGNvbW11bml0eSBwb2xscy4AAAAAAAAAAAAAEENvbW11bml0eVBvbGxLZXkAAAADAAAAAAAAAB5HbG9iYWwgbW9ub3RvbmljIG5leHQgcG9sbCBpZC4AAAAAAAZOZXh0SWQAAAAAAAEAAAAfYHBvbGxfaWRgIC0+IFtgQ29tbXVuaXR5UG9sbGBdLgAAAAAEUG9sbAAAAAEAAAAEAAAAAQAAAENgKHBvbGxfaWQsIHZvdGVyKWAgLT4gW2BDb21tdW5pdHlQb2xsVm90ZWBdIGZvciBjaG9pY2UgcmVwbGFjZW1lbnQuAAAAAARWb3RlAAAAAgAAAAQAAAAT",
+        "AAAAAQAAAEhBIHdhbGxldCdzIHN0b3JlZCB2b3RlLCByZXRhaW5lZCBzbyBhIGxhdGVyIHZvdGUgY2FuIHJlcGxhY2UgaXRzIHdlaWdodC4AAAAAAAAAEUNvbW11bml0eVBvbGxWb3RlAAAAAAAAAgAAAAAAAAAMb3B0aW9uX2luZGV4AAAABAAAAAAAAAAGd2VpZ2h0AAAAAAAG",
+        "AAAAAQAAAC9RdWVyeWFibGUgdGFsbHkgdmlldyByZXR1cm5lZCBieSBbYGdldF90YWxseWBdLgAAAAAAAAAAEkNvbW11bml0eVBvbGxUYWxseQAAAAAAAgAAAEhgKG9wdGlvbl9pbmRleCwgdG90YWxfd2VpZ2h0KWAgcGFpcnMgZm9yIGV2ZXJ5IG9wdGlvbiwgaW5jbHVkaW5nIHplcm9lcy4AAAAFdGFsbHkAAAAAAAPqAAAD7QAAAAIAAAAEAAAABgAAAAAAAAAMdG90YWxfdm90ZXJzAAAABA==",
+        "AAAAAAAAAENDcmVhdGVzIGEgbGl2ZS13ZWlnaHQgY29tbXVuaXR5IHBvbGwgZm9yIHRoZSBjcmVhdG9yJ3Mga2V5IGhvbGRlcnMuAAAAABVjcmVhdGVfY29tbXVuaXR5X3BvbGwAAAAAAAAFAAAAAAAAAAdjcmVhdG9yAAAAABMAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAANcXVlc3Rpb25faGFzaAAAAAAAA+4AAAAgAAAAAAAAAAxvcHRpb25fY291bnQAAAAEAAAAAAAAAA5leHBpcmVzX2xlZGdlcgAAAAAABAAAAAEAAAPpAAAABAAAB9AAAAANQ29udHJhY3RFcnJvcgAAAA==",
+        "AAAAAQAAADdFdmVudCBwYXlsb2FkIGVtaXR0ZWQgd2hlbiBhIGNvbW11bml0eSBwb2xsIGlzIGNyZWF0ZWQuAAAAAAAAAAAZQ29tbXVuaXR5UG9sbENyZWF0ZWRFdmVudAAAAAAAAAYAAAAAAAAAB2NyZWF0b3IAAAAAEwAAAAAAAAAOZXhwaXJlc19sZWRnZXIAAAAAAAQAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAAMb3B0aW9uX2NvdW50AAAABAAAAAAAAAAHcG9sbF9pZAAAAAAEAAAAAAAAAA1xdWVzdGlvbl9oYXNoAAAAAAAD7gAAACA=",
+        "AAAAAQAAAEVFdmVudCBwYXlsb2FkIGVtaXR0ZWQgd2hlbiBhIGNvbW11bml0eSBwb2xsIHZvdGUgaXMgY2FzdCBvciByZXBsYWNlZC4AAAAAAAAAAAAAGkNvbW11bml0eVBvbGxWb3RlQ2FzdEV2ZW50AAAAAAAFAAAAAAAAAAxvcHRpb25faW5kZXgAAAAEAAAAAAAAAAdwb2xsX2lkAAAAAAQAAAAAAAAACHJlcGxhY2VkAAAAAQAAAAAAAAAFdm90ZXIAAAAAAAATAAAAAAAAAAZ3ZWlnaHQAAAAAAAY=",
         "AAAAAAAAAVxQdXJjaGFzZXMgbXVsdGlwbGUga2V5cyBpbiBhIHNpbmdsZSB0cmFuc2FjdGlvbiwgc3ViamVjdCB0byB0aGUgY3JlYXRvcidzCnBlci10cmFuc2FjdGlvbiBtYXggYnV5IHF1YW50aXR5IGxpbWl0IGlmIGNvbmZpZ3VyZWQuCgpFYWNoIGtleSBpcyBwcmljZWQgaW5kaXZpZHVhbGx5IGFsb25nIHRoZSBib25kaW5nIGN1cnZlIChvciBhdCB0aGUgYXVjdGlvbgpwcmljZSBkdXJpbmcgYW4gYXVjdGlvbiBwaGFzZSksIHNvIHRoZSB0b3RhbCBjb3N0IGluY3JlYXNlcyB3aXRoIHF1YW50aXR5LgpUaGUgYG1heF9wcmljZWAgcGFyYW1ldGVyIGFjdHMgYXMgYSBzbGlwcGFnZSBndWFyZCBvbiB0aGUgdG90YWwgY29zdC4AAAAIYnV5X2tleXMAAAAFAAAAAAAAAAdjcmVhdG9yAAAAABMAAAAAAAAABWJ1eWVyAAAAAAAAEwAAAAAAAAAIcXVhbnRpdHkAAAAEAAAAAAAAAAdwYXltZW50AAAAAAsAAAAAAAAACW1heF9wcmljZQAAAAAAA+gAAAALAAAAAQAAA+kAAAAEAAAH0AAAAA1Db250cmFjdEVycm9yAAAA",
         "AAAAAAAAAAAAAAAIYnV5X3dpdGgAAAAFAAAAAAAAAAVidXllcgAAAAAAABMAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAAGYW1vdW50AAAAAAAEAAAAAAAAAAV0b2tlbgAAAAAAABMAAAAAAAAAB21heF9wYXkAAAAACwAAAAEAAAPpAAAABAAAB9AAAAANQ29udHJhY3RFcnJvcgAAAA==",
         "AAAAAAAAACpBc3NpZ25zIHZvdGluZyBwb3dlciB0byBhIGRlbGVnYXRlIHdhbGxldC4AAAAAAAhkZWxlZ2F0ZQAAAAMAAAAAAAAACmNyZWF0b3JfaWQAAAAAABMAAAAAAAAACWRlbGVnYXRvcgAAAAAAABMAAAAAAAAACGRlbGVnYXRlAAAAEwAAAAA=",
@@ -14514,6 +14617,10 @@ export class Client extends ContractClient {
         release: this.txFromJSON<Result<u32>>,
         unpause: this.txFromJSON<Result<void>>,
         upgrade: this.txFromJSON<Result<u32>>,
+        vote: this.txFromJSON<Result<void>>,
+        get_tally: this.txFromJSON<Result<CommunityPollTally>>,
+        get_community_poll: this.txFromJSON<Result<CommunityPoll>>,
+        create_community_poll: this.txFromJSON<Result<u32>>,
         buy_keys: this.txFromJSON<Result<u32>>,
         buy_with: this.txFromJSON<Result<u32>>,
         delegate: this.txFromJSON<null>,
