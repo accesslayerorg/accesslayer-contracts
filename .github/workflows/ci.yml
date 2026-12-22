@@ -56,6 +56,9 @@ jobs:
       - name: No unreviewed direct token transfers
         run: node scripts/check-direct-transfers.mjs
 
+      - name: Check authorization matrix coverage
+        run: python3 scripts/check-auth-matrix.py
+
   clippy:
     name: Clippy
     runs-on: ubuntu-latest

@@ -8110,6 +8110,15 @@ impl CreatorKeysContract {
     ///   [`ContractError::NotPositiveAmount`].
     pub fn set_key_price(env: Env, admin: Address, price: i128) -> Result<(), ContractError> {
         admin.require_auth();
+        if let Some(current_admin) = env
+            .storage()
+            .persistent()
+            .get::<_, Address>(&constants::storage::ADMIN_ADDRESS)
+        {
+            if admin != current_admin {
+                return Err(ContractError::Unauthorized);
+            }
+        }
         if price <= 0 {
             return Err(ContractError::NotPositiveAmount);
         }
@@ -18963,6 +18972,7 @@ impl CreatorKeysContract {
         admin: Address,
         forwarder: Address,
     ) -> Result<(), ContractError> {
+        admin.require_auth();
         assert_is_admin(&env, &admin)?;
         let key = constants::storage::trusted_forwarder();
         env.storage().persistent().set(&key, &forwarder);
@@ -19478,6 +19488,7 @@ impl CreatorKeysContract {
         key_id: Address,
         event_id: u32,
     ) -> Result<(), EventError> {
+        holder.require_auth();
         let config_key = constants::storage::event_config(&key_id, &event_id);
         let config: EventConfig = env
             .storage()
