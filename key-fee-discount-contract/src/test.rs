@@ -30,16 +30,16 @@ fn tiers(env: &Env) -> Vec<Tier> {
 fn setup(env: &Env) -> (KeyFeeDiscountContractClient<'static>, Address, Address) {
     env.mock_all_auths();
     let id = env.register(KeyFeeDiscountContract, ());
-    let client = KeyFeeDiscountContractClient::new(&env, &id);
-    let admin = Address::generate(&env);
-    let key_id = Address::generate(&env);
+    let client = KeyFeeDiscountContractClient::new(env, &id);
+    let admin = Address::generate(env);
+    let key_id = Address::generate(env);
     client.initialize(&admin);
     client.initialize_tiers(&admin, &key_id, &tiers(env));
     (client, admin, key_id)
 }
 
 fn fee_tier_applied_events(env: &Env) -> Vec<FeeTierApplied> {
-    let topic = Symbol::new(&env, "fee_tier_applied");
+    let topic = Symbol::new(env, "fee_tier_applied");
     let mut out = Vec::new(env);
     for (_, topics, data) in env.events().all().iter() {
         if let Some(first) = topics.get(0) {

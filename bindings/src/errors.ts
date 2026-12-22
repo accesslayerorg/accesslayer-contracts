@@ -74,6 +74,8 @@ import { Errors as keyAnalytics_Error } from "./contracts/key-analytics.js";
 import { DiscoveryError as keyDiscoveryRegistry_DiscoveryError } from "./contracts/key-discovery-registry.js";
 import { Errors as keyDividendContract_Error } from "./contracts/key-dividend-contract.js";
 import { KeyDividendError as keyDividendContract_KeyDividendError } from "./contracts/key-dividend-contract.js";
+import { Errors as keyFeeDiscountContract_Error } from "./contracts/key-fee-discount-contract.js";
+import { Errors_2 as keyFeeDiscountContract_Error_2 } from "./contracts/key-fee-discount-contract.js";
 import { HealthScoreError as keyHealthScore_HealthScoreError } from "./contracts/key-health-score.js";
 import { ContractError as keyInsurance_ContractError } from "./contracts/key-insurance.js";
 import { LiquidityDepthError as keyLiquidityDepth_LiquidityDepthError } from "./contracts/key-liquidity-depth.js";
@@ -114,6 +116,7 @@ import { Errors_2 as socialMetadataContract_Error_2 } from "./contracts/social-m
 import { Errors as sponsoredTransactions_Error } from "./contracts/sponsored-transactions.js";
 import { Errors_2 as sponsoredTransactions_Error_2 } from "./contracts/sponsored-transactions.js";
 import { CleanupError as storageCleanup_CleanupError } from "./contracts/storage-cleanup.js";
+import { Errors as storageCleanup_Error } from "./contracts/storage-cleanup.js";
 import { ContractError as subscriptionContract_ContractError } from "./contracts/subscription-contract.js";
 import { Errors as subscriptionContract_Error } from "./contracts/subscription-contract.js";
 import { Errors as timelock_Error } from "./contracts/timelock.js";
@@ -234,6 +237,10 @@ export const contractErrorEnums = {
     "Error": keyDividendContract_Error,
     "KeyDividendError": keyDividendContract_KeyDividendError,
   },
+  "key-fee-discount-contract": {
+    "Error": keyFeeDiscountContract_Error,
+    "Error_2": keyFeeDiscountContract_Error_2,
+  },
   "key-health-score": {
     "HealthScoreError": keyHealthScore_HealthScoreError,
   },
@@ -323,6 +330,7 @@ export const contractErrorEnums = {
   },
   "storage-cleanup": {
     "CleanupError": storageCleanup_CleanupError,
+    "Error": storageCleanup_Error,
   },
   "subscription-contract": {
     "ContractError": subscriptionContract_ContractError,

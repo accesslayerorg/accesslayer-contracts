@@ -6,8 +6,8 @@
 //! count toward governance voting weight. Creators may optionally retain the
 //! right to revoke only the still-unvested portion.
 
-use soroban_sdk::{contracttype, Address, BytesN, Env, Symbol, Vec};
 use crate::growing_storage::GrowingStorage;
+use soroban_sdk::{contracttype, Address, BytesN, Env, Symbol, Vec};
 
 use crate::{
     append_holder_to_registry, constants, extend_key_ttl_to_full_window,

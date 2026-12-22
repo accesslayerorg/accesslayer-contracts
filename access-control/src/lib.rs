@@ -195,11 +195,14 @@ mod test {
             client.grant_role(&admin, &user, &Role::Operator);
             assert!(client.has_role(&user, &Role::Operator));
         }
-        // The admin role entry was written by initialize and is still in instance storage.
-        let instance_entries = env.as_contract(&contract_id, || {
-            env.storage().instance().get::<_, bool>(&super::DataKey::Role(admin.clone(), Role::Admin))
+        // The admin role entry was written by initialize and survives the many
+        // persistent grants below.
+        let stored = env.as_contract(&contract_id, || {
+            env.storage()
+                .persistent()
+                .get::<_, bool>(&super::DataKey::Role(admin.clone(), Role::Admin))
         });
-        assert_eq!(instance_entries, Some(true));
+        assert_eq!(stored, Some(true));
     }
 
     #[test]

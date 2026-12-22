@@ -72,8 +72,8 @@
       "name": "creator-keys",
       "crate": "creator-keys",
       "crateDir": "creator-keys",
-      "interfaceSha256": "21eb296522ad53abcfdafe948aa85495bbdad65697528488e663f84e57a1c60a",
-      "entrypoints": 575,
+      "interfaceSha256": "8b3e1bf781f487e3dc54d3c2731e2d97c92ea82b7bebb2eb9c75ccc379d898cb",
+      "entrypoints": 578,
       "errorEnums": [
         "AllowanceError",
         "AttestationError",
@@ -307,6 +307,8 @@
         "tl_exec",
         "tl_prop",
         "tl_upd",
+        "tr_alw",
+        "tr_rest",
         "treas_out",
         "ttl_ext",
         "twap_upd",
@@ -330,8 +332,8 @@
       "name": "creator-keys-factory",
       "crate": "creator-keys-factory",
       "crateDir": "creator-keys-factory",
-      "interfaceSha256": "9ee546bbaf637b0c5311ad90a64971f39ee63bd5adecc0c281aad633f95d58db",
-      "entrypoints": 584,
+      "interfaceSha256": "8c096fa137f20f7f53db877359f9a9c7365d5adba7c28d8342e02344a8cb7f8c",
+      "entrypoints": 587,
       "errorEnums": [
         "AllowanceError",
         "AttestationError",
@@ -495,6 +497,18 @@
       "errorEnums": [
         "Error",
         "KeyDividendError"
+      ],
+      "events": []
+    },
+    {
+      "name": "key-fee-discount-contract",
+      "crate": "key-fee-discount-contract",
+      "crateDir": "key-fee-discount-contract",
+      "interfaceSha256": "ff649eec6498d590fb3c21f460429c483639a1919652d107b7d294b665ee10d0",
+      "entrypoints": 7,
+      "errorEnums": [
+        "Error",
+        "Error_2"
       ],
       "events": []
     },
@@ -834,10 +848,11 @@
       "name": "storage-cleanup",
       "crate": "storage-cleanup",
       "crateDir": "storage-cleanup",
-      "interfaceSha256": "099fce5dc83990f2842e1db041c940c796c53cd4de3e836217c1e607479d08e3",
+      "interfaceSha256": "002c163a9397240a20965dc428112085065d80b1495a00a95d2931c116fab872",
       "entrypoints": 9,
       "errorEnums": [
-        "CleanupError"
+        "CleanupError",
+        "Error"
       ],
       "events": []
     },
