@@ -1,6 +1,8 @@
 #![no_std]
 
-use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Address, Env, Vec};
+use soroban_sdk::{
+    contract, contracterror, contractimpl, contracttype, symbol_short, Address, Env, Vec,
+};
 
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -35,18 +37,47 @@ pub struct AssetBalance {
 }
 
 #[contracttype]
-enum DataKey {
-    Governor,
-    Keeper,
-    Targets,
-    Routes,
-    Caps,
-    SwapsPaused,
-    PeriodVolume(u64),
-    TimelockDelay,
-    PendingTargets,
-    PendingTargetsTime,
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DiversificationInitializedEvent {
+    pub governor: Address,
+    pub keeper: Address,
+    pub timelock_delay: u64,
 }
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TargetsProposedEvent {
+    pub governor: Address,
+    pub old_targets: Vec<Target>,
+    pub old_pending_targets: Option<Vec<Target>>,
+    pub new_targets: Vec<Target>,
+    pub execute_after: u64,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TargetsAppliedEvent {
+    pub old_targets: Vec<Target>,
+    pub new_targets: Vec<Target>,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RoutesUpdatedEvent {
+    pub governor: Address,
+    pub old_routes: Vec<SwapRoute>,
+    pub new_routes: Vec<SwapRoute>,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CapsUpdatedEvent {
+    pub governor: Address,
+    pub old_caps: Vec<SwapCaps>,
+    pub new_caps: SwapCaps,
+}
+
+use common::keys::treasury_diversification::DataKey;
 
 #[contracterror]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -105,6 +136,15 @@ impl TreasuryDiversificationContract {
             .instance()
             .set(&DataKey::TimelockDelay, &timelock_delay);
         env.storage().instance().set(&DataKey::SwapsPaused, &false);
+        common::events::publish_init(
+            &env,
+            &governor,
+            DiversificationInitializedEvent {
+                governor: governor.clone(),
+                keeper,
+                timelock_delay,
+            },
+        );
         Ok(())
     }
 
@@ -126,14 +166,39 @@ impl TreasuryDiversificationContract {
             return Err(DiversificationError::InvalidTargets);
         }
 
+        let old_targets: Vec<Target> = env
+            .storage()
+            .instance()
+            .get(&DataKey::Targets)
+            .unwrap_or_else(|| Vec::new(&env));
+        let old_pending_targets: Option<Vec<Target>> =
+            env.storage().instance().get(&DataKey::PendingTargets);
+        let timelock_delay: u64 = env
+            .storage()
+            .instance()
+            .get(&DataKey::TimelockDelay)
+            .unwrap_or(0);
         let now = env.ledger().timestamp();
+        let execute_after = now.saturating_add(timelock_delay);
         env.storage()
             .instance()
             .set(&DataKey::PendingTargets, &targets);
         env.storage()
             .instance()
             .set(&DataKey::PendingTargetsTime, &now);
-        env.events().publish(("targets_set",), targets);
+        env.events().publish(("targets_set",), targets.clone());
+        common::events::publish_config_change(
+            &env,
+            symbol_short!("tgt_prop"),
+            governor.clone(),
+            TargetsProposedEvent {
+                governor,
+                old_targets,
+                old_pending_targets,
+                new_targets: targets,
+                execute_after,
+            },
+        );
         Ok(())
     }
 
@@ -160,11 +225,25 @@ impl TreasuryDiversificationContract {
             .get(&DataKey::PendingTargets)
             .ok_or(DiversificationError::InvalidTargets)?;
 
+        let old_targets: Vec<Target> = env
+            .storage()
+            .instance()
+            .get(&DataKey::Targets)
+            .unwrap_or_else(|| Vec::new(&env));
         env.storage().instance().set(&DataKey::Targets, &targets);
         env.storage().instance().remove(&DataKey::PendingTargets);
         env.storage()
             .instance()
             .remove(&DataKey::PendingTargetsTime);
+        common::events::publish_config_change(
+            &env,
+            symbol_short!("tgt_app"),
+            symbol_short!("targets"),
+            TargetsAppliedEvent {
+                old_targets,
+                new_targets: targets,
+            },
+        );
         Ok(())
     }
 
@@ -174,7 +253,22 @@ impl TreasuryDiversificationContract {
         routes: Vec<SwapRoute>,
     ) -> Result<(), DiversificationError> {
         require_governor(&env, &governor)?;
+        let old_routes: Vec<SwapRoute> = env
+            .storage()
+            .instance()
+            .get(&DataKey::Routes)
+            .unwrap_or_else(|| Vec::new(&env));
         env.storage().instance().set(&DataKey::Routes, &routes);
+        common::events::publish_config_change(
+            &env,
+            symbol_short!("rte_upd"),
+            governor.clone(),
+            RoutesUpdatedEvent {
+                governor,
+                old_routes,
+                new_routes: routes,
+            },
+        );
         Ok(())
     }
 
@@ -184,20 +278,46 @@ impl TreasuryDiversificationContract {
         caps: SwapCaps,
     ) -> Result<(), DiversificationError> {
         require_governor(&env, &governor)?;
+        let mut old_caps = Vec::new(&env);
+        if let Some(prev) = env.storage().instance().get::<_, SwapCaps>(&DataKey::Caps) {
+            old_caps.push_back(prev);
+        }
         env.storage().instance().set(&DataKey::Caps, &caps);
+        common::events::publish_config_change(
+            &env,
+            symbol_short!("cap_upd"),
+            governor.clone(),
+            CapsUpdatedEvent {
+                governor,
+                old_caps,
+                new_caps: caps,
+            },
+        );
         Ok(())
     }
 
     pub fn pause_swaps(env: Env, governor: Address) -> Result<(), DiversificationError> {
         require_governor(&env, &governor)?;
+        let old_paused: bool = env
+            .storage()
+            .instance()
+            .get(&DataKey::SwapsPaused)
+            .unwrap_or(false);
         env.storage().instance().set(&DataKey::SwapsPaused, &true);
         env.events().publish(("swaps_paused",), ());
+        common::events::publish_pause_change(&env, &governor, old_paused, true);
         Ok(())
     }
 
     pub fn unpause_swaps(env: Env, governor: Address) -> Result<(), DiversificationError> {
         require_governor(&env, &governor)?;
+        let old_paused: bool = env
+            .storage()
+            .instance()
+            .get(&DataKey::SwapsPaused)
+            .unwrap_or(false);
         env.storage().instance().set(&DataKey::SwapsPaused, &false);
+        common::events::publish_pause_change(&env, &governor, old_paused, false);
         Ok(())
     }
 
@@ -522,5 +642,169 @@ mod test {
             client.try_execute_swap(&keeper, &asset_a, &asset_b, &100, &100),
             Err(Ok(DiversificationError::InvalidSlippage))
         );
+    }
+
+    #[test]
+    fn test_all_state_changes_emit_events_and_failures_emit_none() {
+        use soroban_sdk::{
+            testutils::{Events, Ledger},
+            Symbol, TryFromVal,
+        };
+
+        let env = Env::default();
+        env.mock_all_auths();
+        let governor = Address::generate(&env);
+        let keeper = Address::generate(&env);
+        let rogue = Address::generate(&env);
+        let contract_id = env.register(TreasuryDiversificationContract, ());
+        let client = TreasuryDiversificationContractClient::new(&env, &contract_id);
+
+        client.initialize(&governor, &keeper, &3600);
+        let init_events = env.events().all();
+        assert_eq!(init_events.len(), 1);
+        let (_, ti, di) = init_events.get(0).unwrap();
+        assert_eq!(
+            Symbol::try_from_val(&env, &ti.get(0).unwrap()),
+            Ok(symbol_short!("init"))
+        );
+        let init_payload = DiversificationInitializedEvent::try_from_val(&env, &di).unwrap();
+        assert_eq!(init_payload.governor, governor);
+        assert_eq!(init_payload.keeper, keeper);
+        assert_eq!(init_payload.timelock_delay, 3600);
+
+        // Re-init failure emits no events.
+        assert_eq!(
+            client.try_initialize(&governor, &keeper, &3600),
+            Err(Ok(DiversificationError::AlreadyInitialized))
+        );
+        assert_eq!(env.events().all().len(), 0);
+
+        // Propose and apply targets across two iterations to verify old & new targets.
+        let asset_a = Address::generate(&env);
+        let asset_b = Address::generate(&env);
+        let mut t1 = Vec::new(&env);
+        t1.push_back(Target {
+            asset: asset_a.clone(),
+            target_bps: 10000,
+        });
+        client.set_targets(&governor, &t1);
+        let prop_events = env.events().all();
+        assert_eq!(prop_events.len(), 2);
+        let (_, tp, dp) = prop_events.get(1).unwrap();
+        assert_eq!(
+            Symbol::try_from_val(&env, &tp.get(0).unwrap()),
+            Ok(symbol_short!("tgt_prop"))
+        );
+        let prop1 = TargetsProposedEvent::try_from_val(&env, &dp).unwrap();
+        assert_eq!(prop1.old_targets.len(), 0);
+        assert_eq!(prop1.new_targets, t1);
+
+        // Early apply emits no events.
+        assert_eq!(
+            client.try_apply_pending_targets(),
+            Err(Ok(DiversificationError::TimelockActive))
+        );
+        assert_eq!(env.events().all().len(), 0);
+
+        env.ledger().set_timestamp(3601);
+        client.apply_pending_targets();
+        let app_events = env.events().all();
+        assert_eq!(app_events.len(), 1);
+        let (_, ta, da) = app_events.get(0).unwrap();
+        assert_eq!(
+            Symbol::try_from_val(&env, &ta.get(0).unwrap()),
+            Ok(symbol_short!("tgt_app"))
+        );
+        let app1 = TargetsAppliedEvent::try_from_val(&env, &da).unwrap();
+        assert_eq!(app1.old_targets.len(), 0);
+        assert_eq!(app1.new_targets, t1);
+
+        let mut t2 = Vec::new(&env);
+        t2.push_back(Target {
+            asset: asset_b.clone(),
+            target_bps: 10000,
+        });
+        client.set_targets(&governor, &t2);
+        env.ledger().set_timestamp(7202);
+        client.apply_pending_targets();
+        let (_, _, da2) = env.events().all().get(0).unwrap();
+        let app2 = TargetsAppliedEvent::try_from_val(&env, &da2).unwrap();
+        assert_eq!(app2.old_targets, t1);
+        assert_eq!(app2.new_targets, t2);
+
+        // Routes update emits old & new routes.
+        let mut routes = Vec::new(&env);
+        routes.push_back(SwapRoute {
+            from: asset_a.clone(),
+            to: asset_b.clone(),
+            path: Vec::new(&env),
+        });
+        client.set_routes(&governor, &routes);
+        let route_events = env.events().all();
+        assert_eq!(route_events.len(), 1);
+        let (_, tr, dr) = route_events.get(0).unwrap();
+        assert_eq!(
+            Symbol::try_from_val(&env, &tr.get(0).unwrap()),
+            Ok(symbol_short!("rte_upd"))
+        );
+        let rp = RoutesUpdatedEvent::try_from_val(&env, &dr).unwrap();
+        assert_eq!(rp.old_routes.len(), 0);
+        assert_eq!(rp.new_routes, routes);
+
+        // Unauthorized routes update emits no events.
+        assert_eq!(
+            client.try_set_routes(&rogue, &routes),
+            Err(Ok(DiversificationError::Unauthorized))
+        );
+        assert_eq!(env.events().all().len(), 0);
+
+        // Caps updates emit old & new caps.
+        let caps1 = SwapCaps {
+            per_swap_bps: 500,
+            per_period_bps: 2000,
+            period_duration: 86400,
+        };
+        client.set_caps(&governor, &caps1);
+        let (_, tc1, dc1) = env.events().all().get(0).unwrap();
+        assert_eq!(
+            Symbol::try_from_val(&env, &tc1.get(0).unwrap()),
+            Ok(symbol_short!("cap_upd"))
+        );
+        let cp1 = CapsUpdatedEvent::try_from_val(&env, &dc1).unwrap();
+        assert_eq!(cp1.old_caps.len(), 0);
+        assert_eq!(cp1.new_caps, caps1);
+
+        let caps2 = SwapCaps {
+            per_swap_bps: 300,
+            per_period_bps: 1500,
+            period_duration: 43200,
+        };
+        client.set_caps(&governor, &caps2);
+        let (_, _, dc2) = env.events().all().get(0).unwrap();
+        let cp2 = CapsUpdatedEvent::try_from_val(&env, &dc2).unwrap();
+        assert_eq!(cp2.old_caps.len(), 1);
+        assert_eq!(cp2.old_caps.get(0), Some(caps1));
+        assert_eq!(cp2.new_caps, caps2);
+
+        // Pause & unpause emit pause change events.
+        client.pause_swaps(&governor);
+        let pause_events = env.events().all();
+        assert_eq!(pause_events.len(), 2);
+        let (_, tpau, dpau) = pause_events.get(1).unwrap();
+        assert_eq!(
+            Symbol::try_from_val(&env, &tpau.get(0).unwrap()),
+            Ok(symbol_short!("pau_chg"))
+        );
+        assert_eq!(<(bool, bool)>::try_from_val(&env, &dpau), Ok((false, true)));
+
+        client.unpause_swaps(&governor);
+        let unpause_events = env.events().all();
+        assert_eq!(unpause_events.len(), 1);
+        let (_, tunp, dunp) = unpause_events.get(0).unwrap();
+        assert_eq!(
+            Symbol::try_from_val(&env, &tunp.get(0).unwrap()),
+            Ok(symbol_short!("pau_chg"))
+        );
+        assert_eq!(<(bool, bool)>::try_from_val(&env, &dunp), Ok((true, false)));
     }
 }

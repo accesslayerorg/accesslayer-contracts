@@ -2,6 +2,7 @@
 name = "multisig-admin"
 version = "0.1.0"
 edition = "2021"
+rust-version.workspace = true
 publish = false
 
 [lib]
@@ -11,6 +12,7 @@ crate-type = ["cdylib", "rlib"]
 testutils = ["soroban-sdk/testutils"]
 
 [dependencies]
+common = { path = "../common" }
 soroban-sdk = { workspace = true }
 
 [dev-dependencies]

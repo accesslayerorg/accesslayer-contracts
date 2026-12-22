@@ -3,8 +3,7 @@
 
 use key_spotlight::{KeySpotlightContract, KeySpotlightContractClient, SECS_PER_DAY};
 use soroban_sdk::{
-    testutils::{Address as _, Ledger as _},
-    token::{StellarAssetClient, TokenClient},
+    testutils::{Address as _, Ledger},
     Address, Env,
 };
 

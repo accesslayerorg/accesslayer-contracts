@@ -253,6 +253,9 @@ pub const POLL_CREATED_EVENT_NAME: Symbol = symbol_short!("poll_new");
 /// Event name for governance poll votes.
 pub const POLL_VOTE_EVENT_NAME: Symbol = symbol_short!("poll_vote");
 
+/// Event name for creator optional-metadata updates.
+pub const CREATOR_METADATA_UPDATED_EVENT_NAME: Symbol = symbol_short!("metadata");
+
 /// Event name for delegation set.
 pub const DELEGATION_SET_EVENT_NAME: Symbol = symbol_short!("dlg_set");
 
@@ -328,6 +331,9 @@ pub const SELL_EVENT_DATA_FIELDS: [&str; 5] =
 /// Stable field order for buyback event payloads.
 pub const BUYBACK_EVENT_DATA_FIELDS: [&str; 5] =
     ["creator", "amount", "price_paid", "new_supply", "ledger"];
+
+/// Stable field order for creator metadata update event payloads.
+pub const CREATOR_METADATA_UPDATED_EVENT_DATA_FIELDS: [&str; 1] = ["schema_version"];
 
 const MIN_POLL_OPTIONS: u32 = 2;
 const MAX_POLL_OPTIONS: u32 = 4;
@@ -5037,6 +5043,59 @@ pub fn key_unfrozen_topics(key_id: &Address) -> (Symbol, Address) {
     (KEY_UNFROZEN_EVENT_NAME, key_id.clone())
 }
 
+/// Event name for transfer restriction configuration updates (#1511).
+pub const TRANSFER_RESTRICTIONS_UPDATED_EVENT_NAME: Symbol = symbol_short!("tr_rest");
+
+/// Event name for transfer allowlist updates (#1511).
+pub const TRANSFER_ALLOWLIST_UPDATED_EVENT_NAME: Symbol = symbol_short!("tr_alw");
+
+/// Stable payload emitted when a creator updates a key's transfer restrictions.
+///
+/// Event shape:
+/// - topics: `(TRANSFER_RESTRICTIONS_UPDATED_EVENT_NAME, key_id)`
+/// - data: `TransferRestrictionsUpdatedEvent`
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct TransferRestrictionsUpdatedEvent {
+    pub key_id: Address,
+    pub allowlist_enabled: bool,
+    pub transfer_lock_seconds: u64,
+    pub ledger: u32,
+}
+
+/// Stable payload emitted when a creator adds or removes a wallet on a key's
+/// transfer allowlist.
+///
+/// Event shape:
+/// - topics: `(TRANSFER_ALLOWLIST_UPDATED_EVENT_NAME, key_id, wallet)`
+/// - data: `TransferAllowlistUpdatedEvent`
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct TransferAllowlistUpdatedEvent {
+    pub key_id: Address,
+    pub wallet: Address,
+    pub allowed: bool,
+    pub allowlist_size: u32,
+    pub ledger: u32,
+}
+
+/// Shared transfer-restrictions-updated event topics tuple.
+pub fn transfer_restrictions_updated_topics(key_id: &Address) -> (Symbol, Address) {
+    (TRANSFER_RESTRICTIONS_UPDATED_EVENT_NAME, key_id.clone())
+}
+
+/// Shared transfer-allowlist-updated event topics tuple.
+pub fn transfer_allowlist_updated_topics(
+    key_id: &Address,
+    wallet: &Address,
+) -> (Symbol, Address, Address) {
+    (
+        TRANSFER_ALLOWLIST_UPDATED_EVENT_NAME,
+        key_id.clone(),
+        wallet.clone(),
+    )
+}
+
 /// Event name for a purchase rejected by the launch-window wallet cap.
 pub const LAUNCH_CAP_HIT_EVENT_NAME: Symbol = symbol_short!("lnch_cap");
 
@@ -5374,4 +5433,144 @@ pub fn event_closed_topics(
         key_id.clone(),
         event_id,
     )
+}
+
+// ============================================================================
+// Hardened governance v2 events
+//
+// Event shape convention (all use a `Symbol` first topic):
+// - `GOV_ACTION_PROPOSED_EVENT_NAME`: topics `(name, action_hash)`, data `GovernanceActionProposedEvent`
+// - `GOV_ACTION_APPROVED_EVENT_NAME`: topics `(name, action_hash)`, data `GovernanceActionApprovedEvent`
+// - `GOV_ACTION_EXECUTED_EVENT_NAME`: topics `(name, action_hash)`, data `GovernanceActionExecutedEvent`
+// - `GOV_ACTION_CANCELLED_EVENT_NAME`: topics `(name, action_hash)`, data `GovernanceActionCancelledEvent`
+// - `GOV_ACTION_EXPIRED_EVENT_NAME`: topics `(name, action_hash)`, data `GovernanceActionExpiredEvent`
+// - `GOV_ACTION_DENIED_EVENT_NAME`: topics `(name, action_hash)`, data `GovernanceActionDeniedEvent`
+// - `GOV_POLICY_PROPOSED_EVENT_NAME` / `GOV_POLICY_EXECUTED_EVENT_NAME`:
+//   topics `(name, proposer)`, data `PolicyUpdateProposedEvent` / `PolicyUpdateExecutedEvent`
+// - `GOV_MULTISIG_UPDATED_EVENT_NAME`: topics `(name, admin)`, data `MultisigConfigUpdatedEvent`
+// ============================================================================
+
+/// Event name for a proposed v2 governance action.
+pub const GOV_ACTION_PROPOSED_EVENT_NAME: Symbol = symbol_short!("gov_prop");
+/// Event name for an approval of a v2 governance action.
+pub const GOV_ACTION_APPROVED_EVENT_NAME: Symbol = symbol_short!("gov_appr");
+/// Event name for an executed v2 governance action.
+pub const GOV_ACTION_EXECUTED_EVENT_NAME: Symbol = symbol_short!("gov_exec");
+/// Event name for a cancelled v2 governance action.
+pub const GOV_ACTION_CANCELLED_EVENT_NAME: Symbol = symbol_short!("govcncl");
+/// Event name for an expired v2 governance action.
+pub const GOV_ACTION_EXPIRED_EVENT_NAME: Symbol = symbol_short!("gov_exp");
+/// Event name for a policy-denied v2 governance action.
+pub const GOV_ACTION_DENIED_EVENT_NAME: Symbol = symbol_short!("gov_deny");
+/// Event name for a queued policy update.
+pub const GOV_POLICY_PROPOSED_EVENT_NAME: Symbol = symbol_short!("pol_prop");
+/// Event name for an applied policy update.
+pub const GOV_POLICY_EXECUTED_EVENT_NAME: Symbol = symbol_short!("policyset");
+/// Event name for an updated v2 multisig configuration.
+pub const GOV_MULTISIG_UPDATED_EVENT_NAME: Symbol = symbol_short!("govmcfg");
+
+/// Payload for [`GOV_ACTION_PROPOSED_EVENT_NAME`].
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct GovernanceActionProposedEvent {
+    pub action_hash: BytesN<32>,
+    pub proposer: Address,
+    pub target: Address,
+    pub selector: BytesN<4>,
+    pub network_id: BytesN<32>,
+    pub nonce: u64,
+    pub expiry: u64,
+    pub proposed_at: u64,
+    pub execution_not_before: u64,
+}
+
+/// Payload for [`GOV_ACTION_APPROVED_EVENT_NAME`].
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct GovernanceActionApprovedEvent {
+    pub action_hash: BytesN<32>,
+    pub approver: Address,
+    pub approval_count: u32,
+    pub threshold: u32,
+    pub config_version: u32,
+}
+
+/// Payload for [`GOV_ACTION_EXECUTED_EVENT_NAME`].
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct GovernanceActionExecutedEvent {
+    pub action_hash: BytesN<32>,
+    pub caller: Address,
+    pub executed_at: u64,
+}
+
+/// Payload for [`GOV_ACTION_CANCELLED_EVENT_NAME`].
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct GovernanceActionCancelledEvent {
+    pub action_hash: BytesN<32>,
+    pub cancelled_by: Address,
+    /// Numeric `CancellationReason` discriminant.
+    pub reason: u32,
+    pub cancelled_at: u64,
+}
+
+/// Payload for [`GOV_ACTION_EXPIRED_EVENT_NAME`].
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct GovernanceActionExpiredEvent {
+    pub action_hash: BytesN<32>,
+    pub expired_at: u64,
+}
+
+/// Payload for [`GOV_ACTION_DENIED_EVENT_NAME`].
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct GovernanceActionDeniedEvent {
+    pub action_hash: BytesN<32>,
+    pub target: Address,
+    pub selector: BytesN<4>,
+    pub denied_at: u64,
+}
+
+/// Payload for [`GOV_POLICY_PROPOSED_EVENT_NAME`].
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct PolicyUpdateProposedEvent {
+    pub proposer: Address,
+    pub target: Address,
+    pub selector: BytesN<4>,
+    pub allowed: bool,
+    pub proposed_at: u64,
+    pub execution_not_before: u64,
+}
+
+/// Payload for [`GOV_POLICY_EXECUTED_EVENT_NAME`].
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct PolicyUpdateExecutedEvent {
+    pub target: Address,
+    pub selector: BytesN<4>,
+    pub allowed: bool,
+    pub executed_at: u64,
+}
+
+/// Payload for [`GOV_MULTISIG_UPDATED_EVENT_NAME`].
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct MultisigConfigUpdatedEvent {
+    pub admin: Address,
+    pub version: u32,
+    pub threshold: u32,
+    pub admin_count: u32,
+}
+
+/// Shared topics for v2 action events keyed by hash.
+pub fn gov_action_topics(name: Symbol, action_hash: &BytesN<32>) -> (Symbol, BytesN<32>) {
+    (name, action_hash.clone())
+}
+
+/// Shared topics for v2 events keyed by an address (policy proposer/admin).
+pub fn gov_address_topics(name: Symbol, address: &Address) -> (Symbol, Address) {
+    (name, address.clone())
 }

@@ -1,5 +1,6 @@
 #![no_std]
 
+use common::time::is_unlocked;
 use soroban_sdk::{
     contract, contracterror, contractimpl, contracttype, Address, Bytes, Env, Symbol, Vec,
 };
@@ -185,7 +186,7 @@ impl TimelockContract {
             .ok_or(TimelockError::ActionNotFound)?;
 
         let now = env.ledger().timestamp();
-        if now < action.eta {
+        if !is_unlocked(now, action.eta) {
             return Err(TimelockError::TimeRemaining);
         }
 

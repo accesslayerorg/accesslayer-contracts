@@ -18,6 +18,19 @@ use soroban_sdk::{
     IntoVal, Symbol, TryFromVal,
 };
 
+fn event_count(env: &soroban_sdk::Env, name: Symbol) -> usize {
+    env.events()
+        .all()
+        .iter()
+        .filter(|(_, topics, _)| {
+            topics
+                .get(0)
+                .map(|t| Symbol::try_from_val(env, &t).ok() == Some(name.clone()))
+                .unwrap_or(false)
+        })
+        .count()
+}
+
 fn jump_to_slot(env: &soroban_sdk::Env, slot_id: u64) {
     let now = env.ledger().timestamp();
     if slot_id > now {
@@ -44,7 +57,7 @@ fn test_spotlight_bid_placed_event_emitted() {
     let (_, _slot_id) = place_default_bid(&env, &client);
 
     assert!(
-        count_events(&env, SPOTLIGHT_BID_PLACED_NAME) > 0,
+        event_count(&env, SPOTLIGHT_BID_PLACED_NAME) > 0,
         "SpotlightBidPlaced must be emitted"
     );
 }
@@ -85,7 +98,7 @@ fn test_spotlight_awarded_event_emitted_on_finalise() {
     client.finalise_slot(&slot_id);
 
     assert!(
-        count_events(&env, SPOTLIGHT_AWARDED_NAME) > 0,
+        event_count(&env, SPOTLIGHT_AWARDED_NAME) > 0,
         "SpotlightAwarded must be emitted"
     );
 }
@@ -118,15 +131,17 @@ fn test_spotlight_awarded_not_emitted_twice_on_idempotent_finalise() {
     jump_to_slot(&env, slot_id);
     client.finalise_slot(&slot_id);
 
-    let count_after_first = count_events(&env, SPOTLIGHT_AWARDED_NAME);
-    assert_eq!(count_after_first, 1);
+    assert_eq!(
+        event_count(&env, SPOTLIGHT_AWARDED_NAME),
+        1,
+        "SpotlightAwarded must be emitted on finalise"
+    );
 
     client.finalise_slot(&slot_id); // idempotent second call
 
-    let count_after_second = count_events(&env, SPOTLIGHT_AWARDED_NAME);
-
     assert_eq!(
-        count_after_second, 0,
+        event_count(&env, SPOTLIGHT_AWARDED_NAME),
+        0,
         "SpotlightAwarded must not be emitted again on idempotent finalise"
     );
 }

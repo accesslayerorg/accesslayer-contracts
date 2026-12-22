@@ -97,6 +97,7 @@ fn supply_cap_reached_events(env: &Env) -> Vec<SupplyCapReachedEvent> {
 // Criterion 1: buys that would exceed the cap are blocked
 // ---------------------------------------------------------------------------
 
+// Invariant: INV-SUP-003 (supply never exceeds the configured cap).
 #[test]
 fn test_buy_blocked_when_post_trade_supply_would_exceed_cap() {
     let env = test_env_with_auths();

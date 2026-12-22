@@ -1,14 +1,19 @@
+#![cfg_attr(
+    not(test),
+    deny(clippy::arithmetic_side_effects, clippy::cast_possible_truncation)
+)]
+
 //! P2P atomic swaps (#1072), snapshot dividends (#1186), streaming payouts
 //! (#1250) and a staleness-guarded oracle reader (#1251).
 //!
 //! Each feature is a standalone contract. Keys and payout assets are token
 //! contracts, so every transfer goes through the standard token interface.
 
-use soroban_sdk::{
-    contract, contractclient, contractimpl, contracttype, token, Address, Env, Symbol, Vec,
-};
+use soroban_sdk::{contract, contractclient, contractimpl, contracttype, Address, Env, Symbol};
+use crate::growing_storage::GrowingStorage;
 
 use crate::ContractError;
+use common::math::{checked_add, checked_mul_div, RoundingDirection};
 
 fn emit<T, D>(env: &Env, name: &str, topic: T, data: D)
 where
@@ -71,14 +76,21 @@ pub mod swap_contract {
                 return Err(ContractError::SelfTransfer);
             }
 
-            token::Client::new(&env, &offered_key).transfer(
+            common::transfer_exact(
+                &env,
+                &offered_key,
                 &proposer,
                 &env.current_contract_address(),
-                &offered_amount,
-            );
+                offered_amount,
+            )
+            .map_err(|_| ContractError::UnsupportedToken)?;
 
-            let id: u32 = env.storage().instance().get(&SwapKey::NextId).unwrap_or(0) + 1;
-            env.storage().instance().set(&SwapKey::NextId, &id);
+            let id: u32 = env.growing()
+                .get(&SwapKey::NextId)
+                .unwrap_or(0u32)
+                .checked_add(1)
+                .ok_or(ContractError::Overflow)?;
+            env.growing().set(&SwapKey::NextId, &id);
             let proposal = SwapProposal {
                 proposer: proposer.clone(),
                 counterparty: counterparty.clone(),
@@ -86,7 +98,11 @@ pub mod swap_contract {
                 offered_amount,
                 requested_key: requested_key.clone(),
                 requested_amount,
-                expires_at: env.ledger().timestamp() + SWAP_EXPIRY_SECS,
+                expires_at: env
+                    .ledger()
+                    .timestamp()
+                    .checked_add(SWAP_EXPIRY_SECS)
+                    .ok_or(ContractError::Overflow)?,
             };
             env.storage()
                 .persistent()
@@ -127,16 +143,22 @@ pub mod swap_contract {
             env.storage()
                 .persistent()
                 .remove(&SwapKey::Proposal(proposal_id));
-            token::Client::new(&env, &p.requested_key).transfer(
+            common::transfer_exact(
+                &env,
+                &p.requested_key,
                 &p.counterparty,
                 &p.proposer,
-                &p.requested_amount,
-            );
-            token::Client::new(&env, &p.offered_key).transfer(
+                p.requested_amount,
+            )
+            .map_err(|_| ContractError::UnsupportedToken)?;
+            common::transfer_exact(
+                &env,
+                &p.offered_key,
                 &env.current_contract_address(),
                 &p.counterparty,
-                &p.offered_amount,
-            );
+                p.offered_amount,
+            )
+            .map_err(|_| ContractError::UnsupportedToken)?;
 
             emit(
                 &env,
@@ -168,11 +190,14 @@ pub mod swap_contract {
             env.storage()
                 .persistent()
                 .remove(&SwapKey::Proposal(proposal_id));
-            token::Client::new(&env, &p.offered_key).transfer(
+            common::transfer_exact(
+                &env,
+                &p.offered_key,
                 &env.current_contract_address(),
                 &p.proposer,
-                &p.offered_amount,
-            );
+                p.offered_amount,
+            )
+            .map_err(|_| ContractError::UnsupportedToken)?;
 
             emit(
                 &env,
@@ -195,235 +220,7 @@ pub mod swap_contract {
 pub use swap_contract::{KeySwapContract, KeySwapContractClient};
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// 2. KEY DIVIDEND DECLARATION WITH SNAPSHOT PRO-RATA CLAIMS (#1186)
-// ═══════════════════════════════════════════════════════════════════════════════
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct KeyDividend {
-    pub creator: Address,
-    pub token: Address,
-    pub total_amount: i128,
-    pub total_supply: i128,
-    pub claimed: i128,
-    pub snapshot_ledger: u32,
-    pub expiry_ledger: u32,
-    pub reclaimed: bool,
-}
-
-#[derive(Clone)]
-#[contracttype]
-pub enum KeyDividendKey {
-    NextId(Address),
-    Dividend(Address, u32),
-    Balance(Address, u32, Address),
-    Claimed(Address, u32, Address),
-}
-
-pub mod key_dividend_contract {
-    use super::*;
-
-    #[contract]
-    pub struct KeyDividendContract;
-
-    #[contractimpl]
-    impl KeyDividendContract {
-        /// Snapshot `holders`' balances of the `key_id` token at the current
-        /// ledger and escrow `total_amount` of `token` for pro-rata claims.
-        ///
-        /// Token holders cannot be enumerated on-chain, so the caller supplies
-        /// the holder list; balances themselves are read from the key token.
-        pub fn declare_dividend(
-            env: Env,
-            creator: Address,
-            key_id: Address,
-            token: Address,
-            total_amount: i128,
-            holders: Vec<Address>,
-            expiry_ledger: u32,
-        ) -> Result<u32, ContractError> {
-            creator.require_auth();
-            if total_amount <= 0 {
-                return Err(ContractError::ZeroDistributionAmount);
-            }
-            if expiry_ledger <= env.ledger().sequence() {
-                return Err(ContractError::DeadlinePassed);
-            }
-
-            let store = env.storage().persistent();
-            let id: u32 = store
-                .get(&KeyDividendKey::NextId(key_id.clone()))
-                .unwrap_or(0)
-                + 1;
-
-            let key = token::Client::new(&env, &key_id);
-            let mut total_supply: i128 = 0;
-            for holder in holders.iter() {
-                let slot = KeyDividendKey::Balance(key_id.clone(), id, holder.clone());
-                if store.has(&slot) {
-                    continue;
-                }
-                let balance = key.balance(&holder);
-                if balance > 0 {
-                    store.set(&slot, &balance);
-                    total_supply += balance;
-                }
-            }
-            if total_supply == 0 {
-                return Err(ContractError::NoKeyHolders);
-            }
-
-            token::Client::new(&env, &token).transfer(
-                &creator,
-                &env.current_contract_address(),
-                &total_amount,
-            );
-
-            store.set(&KeyDividendKey::NextId(key_id.clone()), &id);
-            store.set(
-                &KeyDividendKey::Dividend(key_id.clone(), id),
-                &KeyDividend {
-                    creator,
-                    token,
-                    total_amount,
-                    total_supply,
-                    claimed: 0,
-                    snapshot_ledger: env.ledger().sequence(),
-                    expiry_ledger,
-                    reclaimed: false,
-                },
-            );
-            emit(
-                &env,
-                "dividend_declared",
-                (key_id, id),
-                (total_amount, total_supply),
-            );
-            Ok(id)
-        }
-
-        /// Unclaimed pro-rata share; zero if the wallet had no snapshot
-        /// balance, already claimed, or the dividend has expired.
-        pub fn get_dividend_claimable(
-            env: Env,
-            key_id: Address,
-            dividend_id: u32,
-            wallet: Address,
-        ) -> i128 {
-            let Ok(d) = Self::get_dividend(env.clone(), key_id.clone(), dividend_id) else {
-                return 0;
-            };
-            let store = env.storage().persistent();
-            if env.ledger().sequence() > d.expiry_ledger
-                || store.has(&KeyDividendKey::Claimed(
-                    key_id.clone(),
-                    dividend_id,
-                    wallet.clone(),
-                ))
-            {
-                return 0;
-            }
-            let balance: i128 = store
-                .get(&KeyDividendKey::Balance(key_id, dividend_id, wallet))
-                .unwrap_or(0);
-            balance * d.total_amount / d.total_supply
-        }
-
-        pub fn claim_dividend(
-            env: Env,
-            wallet: Address,
-            key_id: Address,
-            dividend_id: u32,
-        ) -> Result<i128, ContractError> {
-            wallet.require_auth();
-            let mut d = Self::get_dividend(env.clone(), key_id.clone(), dividend_id)?;
-            let claimed_slot = KeyDividendKey::Claimed(key_id.clone(), dividend_id, wallet.clone());
-            if env.storage().persistent().has(&claimed_slot) {
-                return Err(ContractError::AlreadyClaimed);
-            }
-            if env.ledger().sequence() > d.expiry_ledger {
-                return Err(ContractError::DeadlinePassed);
-            }
-            let share = Self::get_dividend_claimable(
-                env.clone(),
-                key_id.clone(),
-                dividend_id,
-                wallet.clone(),
-            );
-            if share == 0 {
-                return Err(ContractError::NoDividendClaimable);
-            }
-
-            d.claimed += share;
-            let store = env.storage().persistent();
-            store.set(&claimed_slot, &true);
-            store.set(&KeyDividendKey::Dividend(key_id.clone(), dividend_id), &d);
-            token::Client::new(&env, &d.token).transfer(
-                &env.current_contract_address(),
-                &wallet,
-                &share,
-            );
-            emit(
-                &env,
-                "dividend_claimed",
-                (key_id, dividend_id),
-                (wallet, share),
-            );
-            Ok(share)
-        }
-
-        /// After `expiry_ledger`, return everything unclaimed (including
-        /// rounding dust) to the creator. Callable by anyone, once.
-        pub fn reclaim_expired_dividend(
-            env: Env,
-            key_id: Address,
-            dividend_id: u32,
-        ) -> Result<i128, ContractError> {
-            let mut d = Self::get_dividend(env.clone(), key_id.clone(), dividend_id)?;
-            if env.ledger().sequence() <= d.expiry_ledger {
-                return Err(ContractError::TimelockNotElapsed);
-            }
-            if d.reclaimed {
-                return Err(ContractError::AlreadyClaimed);
-            }
-            let amount = d.total_amount - d.claimed;
-            d.reclaimed = true;
-            env.storage()
-                .persistent()
-                .set(&KeyDividendKey::Dividend(key_id.clone(), dividend_id), &d);
-            if amount > 0 {
-                token::Client::new(&env, &d.token).transfer(
-                    &env.current_contract_address(),
-                    &d.creator,
-                    &amount,
-                );
-            }
-            emit(
-                &env,
-                "dividend_reclaimed",
-                (key_id, dividend_id),
-                (d.creator, amount),
-            );
-            Ok(amount)
-        }
-
-        pub fn get_dividend(
-            env: Env,
-            key_id: Address,
-            dividend_id: u32,
-        ) -> Result<KeyDividend, ContractError> {
-            env.storage()
-                .persistent()
-                .get(&KeyDividendKey::Dividend(key_id, dividend_id))
-                .ok_or(ContractError::SnapshotNotFound)
-        }
-    }
-}
-
-pub use key_dividend_contract::{KeyDividendContract, KeyDividendContractClient};
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// 3. STREAMING CREATOR PAYOUTS (#1250)
+// 2. STREAMING CREATOR PAYOUTS (#1250)
 // ═══════════════════════════════════════════════════════════════════════════════
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -456,13 +253,16 @@ pub mod stream_contract {
     #[contract]
     pub struct PayoutStreamContract;
 
-    fn accrued_now(env: &Env, s: &PayoutStream) -> i128 {
+    fn accrued_now(env: &Env, s: &PayoutStream) -> Result<i128, ContractError> {
         if s.paused {
-            return s.accrued;
+            return Ok(s.accrued);
         }
-        let elapsed = env.ledger().sequence().saturating_sub(s.last_ledger) as i128;
-        s.accrued
-            .saturating_add(s.rate_per_ledger.saturating_mul(elapsed))
+        let elapsed = i128::from(env.ledger().sequence().saturating_sub(s.last_ledger));
+        let newly_accrued = s
+            .rate_per_ledger
+            .checked_mul(elapsed)
+            .ok_or(ContractError::Overflow)?;
+        checked_add(s.accrued, newly_accrued).map_err(|_| ContractError::Overflow)
     }
 
     fn require_admin(env: &Env, admin: &Address) -> Result<(), ContractError> {
@@ -502,13 +302,12 @@ pub mod stream_contract {
             if rate_per_ledger <= 0 || cap <= 0 {
                 return Err(ContractError::NotPositiveAmount);
             }
-            let id: u32 = env
-                .storage()
-                .instance()
+            let id: u32 = env.growing()
                 .get(&StreamKey::NextId)
-                .unwrap_or(0)
-                + 1;
-            env.storage().instance().set(&StreamKey::NextId, &id);
+                .unwrap_or(0u32)
+                .checked_add(1)
+                .ok_or(ContractError::Overflow)?;
+            env.growing().set(&StreamKey::NextId, &id);
             env.storage().persistent().set(
                 &StreamKey::Stream(id),
                 &PayoutStream {
@@ -546,12 +345,15 @@ pub mod stream_contract {
             }
             let mut s = Self::stream_info(env.clone(), stream_id)?;
             let token: Address = env.storage().instance().get(&StreamKey::Token).unwrap();
-            token::Client::new(&env, &token).transfer(
+            common::transfer_exact(
+                &env,
+                &token,
                 &payer,
                 &env.current_contract_address(),
-                &amount,
-            );
-            s.funded += amount;
+                amount,
+            )
+            .map_err(|_| ContractError::UnsupportedToken)?;
+            s.funded = checked_add(s.funded, amount).map_err(|_| ContractError::Overflow)?;
             s.cap = s.cap.max(s.funded);
             env.storage()
                 .persistent()
@@ -563,8 +365,11 @@ pub mod stream_contract {
         /// `min(accrued, cap, funded) - withdrawn`.
         pub fn claimable(env: Env, stream_id: u32) -> Result<i128, ContractError> {
             let s = Self::stream_info(env.clone(), stream_id)?;
-            let vested = accrued_now(&env, &s).min(s.cap).min(s.funded);
-            Ok((vested - s.withdrawn).max(0))
+            let vested = accrued_now(&env, &s)?.min(s.cap).min(s.funded);
+            Ok(vested
+                .checked_sub(s.withdrawn)
+                .ok_or(ContractError::Overflow)?
+                .max(0))
         }
 
         pub fn withdraw(
@@ -584,16 +389,19 @@ pub mod stream_contract {
             if amount > Self::claimable(env.clone(), stream_id)? {
                 return Err(ContractError::InsufficientBalance);
             }
-            s.withdrawn += amount;
+            s.withdrawn = checked_add(s.withdrawn, amount).map_err(|_| ContractError::Overflow)?;
             env.storage()
                 .persistent()
                 .set(&StreamKey::Stream(stream_id), &s);
             let token: Address = env.storage().instance().get(&StreamKey::Token).unwrap();
-            token::Client::new(&env, &token).transfer(
+            common::transfer_exact(
+                &env,
+                &token,
                 &env.current_contract_address(),
                 &creator,
-                &amount,
-            );
+                amount,
+            )
+            .map_err(|_| ContractError::UnsupportedToken)?;
             emit(&env, "stream_withdrawn", stream_id, (creator, amount));
             Ok(())
         }
@@ -603,7 +411,7 @@ pub mod stream_contract {
             require_admin(&env, &admin)?;
             let mut s = Self::stream_info(env.clone(), stream_id)?;
             if !s.paused {
-                s.accrued = accrued_now(&env, &s);
+                s.accrued = accrued_now(&env, &s)?;
                 s.paused = true;
                 env.storage()
                     .persistent()
@@ -642,7 +450,7 @@ pub mod stream_contract {
 pub use stream_contract::{PayoutStreamContract, PayoutStreamContractClient};
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// 4. ORACLE STALENESS GUARD WITH FALLBACK AND DEVIATION CHECK (#1251)
+// 3. ORACLE STALENESS GUARD WITH FALLBACK AND DEVIATION CHECK (#1251)
 // ═══════════════════════════════════════════════════════════════════════════════
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -684,11 +492,117 @@ pub struct OracleStatus {
     pub source: PriceSource,
 }
 
+/// Bounds applied to every source switch (#1394).
+///
+/// `switch_cooldown_ledgers` is the minimum number of ledgers between two
+/// switches. `hysteresis_ledgers` widens the band around `max_age_ledgers`:
+/// leaving the primary requires the primary to be *older* than the band, and
+/// returning to it requires the primary to be *younger* than the band.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct FailoverPolicy {
+    pub switch_cooldown_ledgers: u32,
+    pub hysteresis_ledgers: u32,
+}
+
+impl Default for FailoverPolicy {
+    fn default() -> Self {
+        Self {
+            switch_cooldown_ledgers: 5,
+            hysteresis_ledgers: 2,
+        }
+    }
+}
+
+/// Committed source for one asset and the ledger of its last switch.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct OracleSourceState {
+    pub source: PriceSource,
+    pub switched_at_ledger: u32,
+}
+
+impl Default for OracleSourceState {
+    fn default() -> Self {
+        Self {
+            source: PriceSource::Primary,
+            switched_at_ledger: 0,
+        }
+    }
+}
+
 #[derive(Clone)]
 #[contracttype]
 pub enum OracleKey {
     Admin,
     Config,
+    // New keys are appended so existing Admin/Config storage is unaffected.
+    FailoverPolicy,
+    SourceState(Address),
+}
+
+fn failover_policy(env: &Env) -> FailoverPolicy {
+    env.storage()
+        .instance()
+        .get(&OracleKey::FailoverPolicy)
+        .unwrap_or_default()
+}
+
+fn source_state(env: &Env, asset: &Address) -> OracleSourceState {
+    env.storage()
+        .persistent()
+        .get(&OracleKey::SourceState(asset.clone()))
+        .unwrap_or_default()
+}
+
+/// Pure source selection used by both `get_price` and `oracle_status`. The
+/// committed source is kept while it is healthy; switches require both the
+/// hysteresis band and the cooldown to be satisfied. No wall-clock is used.
+fn select_source(
+    cfg: &OracleConfig,
+    policy: &FailoverPolicy,
+    state: &OracleSourceState,
+    primary_age: u32,
+    fallback_fresh: bool,
+    cooldown_elapsed: bool,
+) -> PriceSource {
+    let primary_fresh = primary_age <= cfg.max_age_ledgers;
+    if !primary_fresh && !fallback_fresh {
+        return PriceSource::Unavailable;
+    }
+    // With no usable fallback there is nothing to switch to.
+    if primary_fresh && !fallback_fresh {
+        return PriceSource::Primary;
+    }
+
+    match state.source {
+        PriceSource::Fallback => {
+            if primary_age
+                <= cfg
+                    .max_age_ledgers
+                    .saturating_sub(policy.hysteresis_ledgers)
+                && cooldown_elapsed
+            {
+                PriceSource::Primary
+            } else {
+                PriceSource::Fallback
+            }
+        }
+        _ => {
+            if primary_fresh {
+                PriceSource::Primary
+            } else if primary_age
+                > cfg
+                    .max_age_ledgers
+                    .saturating_add(policy.hysteresis_ledgers)
+                && cooldown_elapsed
+            {
+                PriceSource::Fallback
+            } else {
+                PriceSource::Primary
+            }
+        }
+    }
 }
 
 pub mod oracle_guard_contract {
@@ -746,48 +660,148 @@ pub mod oracle_guard_contract {
             Ok(())
         }
 
-        /// Fresh primary wins (after a deviation check against a fresh
-        /// fallback); a stale primary falls back to a fresh secondary; both
-        /// stale reverts with `StalePrice`.
-        pub fn get_price(env: Env, asset: Address) -> Result<i128, ContractError> {
-            let cfg = config(&env)?;
-            let (p, p_age) = read(&env, &cfg.primary, &asset);
-            let fb = cfg.fallback.as_ref().map(|f| read(&env, f, &asset));
-            let fresh = |age: u32| age <= cfg.max_age_ledgers;
-
-            match (fresh(p_age), fb) {
-                (true, Some((f, f_age))) if fresh(f_age) => {
-                    if (p - f).abs() * 10_000 > cfg.max_deviation_bps as i128 * f.abs() {
-                        return Err(ContractError::PriceDeviation);
-                    }
-                    Ok(p)
-                }
-                (true, _) => Ok(p),
-                (false, Some((f, f_age))) if fresh(f_age) => {
-                    emit(&env, "oracle_fallback_used", asset, (f, p_age, f_age));
-                    Ok(f)
-                }
-                _ => Err(ContractError::StalePrice),
+        /// Sets the cooldown/hysteresis bounds for future source switches.
+        /// Existing committed sources are left untouched.
+        pub fn set_failover_policy(
+            env: Env,
+            admin: Address,
+            policy: FailoverPolicy,
+        ) -> Result<(), ContractError> {
+            admin.require_auth();
+            let stored: Option<Address> = env.storage().instance().get(&OracleKey::Admin);
+            if stored != Some(admin) {
+                return Err(ContractError::Unauthorized);
             }
+            env.storage()
+                .instance()
+                .set(&OracleKey::FailoverPolicy, &policy);
+            Ok(())
         }
 
-        /// Feed ages and the source `get_price` would use (ignoring deviation).
+        /// Fresh primary wins after a deviation check; a primary outside the
+        /// hysteresis band falls back to a fresh secondary; both stale reverts
+        /// with `StalePrice`. A switch inside the cooldown/hysteresis window is
+        /// rejected with `OracleTransitionBlocked` instead of oscillating or
+        /// silently serving stale data.
+        pub fn get_price(env: Env, asset: Address) -> Result<i128, ContractError> {
+            let cfg = config(&env)?;
+            let policy = failover_policy(&env);
+            let mut state = source_state(&env, &asset);
+            let seq = env.ledger().sequence();
+
+            let (p, p_age) = read(&env, &cfg.primary, &asset);
+            let fb = cfg.fallback.as_ref().map(|f| read(&env, f, &asset));
+            let fallback_fresh = fb
+                .as_ref()
+                .is_some_and(|(_, age)| *age <= cfg.max_age_ledgers);
+            let cooldown_elapsed =
+                seq.saturating_sub(state.switched_at_ledger) >= policy.switch_cooldown_ledgers;
+
+            let source = select_source(
+                &cfg,
+                &policy,
+                &state,
+                p_age,
+                fallback_fresh,
+                cooldown_elapsed,
+            );
+            if source == PriceSource::Unavailable {
+                return Err(ContractError::StalePrice);
+            }
+            if source != state.source && !cooldown_elapsed {
+                return Err(ContractError::OracleTransitionBlocked);
+            }
+
+            let (price, used_age) = if source == PriceSource::Primary {
+                (p, p_age)
+            } else {
+                // `select_source` only chooses Fallback when a fresh fallback exists.
+                let (f, f_age) = fb.ok_or(ContractError::StalePrice)?;
+                (f, f_age)
+            };
+            // Never serve a stale committed source just because a switch was
+            // blocked: surface the blocked transition as an explicit error.
+            if used_age > cfg.max_age_ledgers {
+                return Err(ContractError::OracleTransitionBlocked);
+            }
+
+            if source == PriceSource::Primary && fallback_fresh {
+                let f = fb.ok_or(ContractError::StalePrice)?.0;
+                let deviation_exceeded = if f == 0 {
+                    p != 0
+                } else {
+                    let difference = p
+                        .checked_sub(f)
+                        .and_then(i128::checked_abs)
+                        .ok_or(ContractError::Overflow)?;
+                    let fallback_magnitude = f.checked_abs().ok_or(ContractError::Overflow)?;
+                    let deviation_bps = checked_mul_div(
+                        &env,
+                        difference,
+                        10_000,
+                        fallback_magnitude,
+                        RoundingDirection::Down,
+                    )
+                    .map_err(|_| ContractError::Overflow)?;
+                    deviation_bps > i128::from(cfg.max_deviation_bps)
+                };
+                if deviation_exceeded {
+                    return Err(ContractError::PriceDeviation);
+                }
+            }
+
+            if source != state.source {
+                state.source = source;
+                state.switched_at_ledger = seq;
+                env.storage()
+                    .persistent()
+                    .set(&OracleKey::SourceState(asset.clone()), &state);
+                let event = if source == PriceSource::Fallback {
+                    "oracle_fallback_used"
+                } else {
+                    "oracle_primary_resumed"
+                };
+                emit(&env, event, asset, (price, p_age, used_age));
+            }
+            Ok(price)
+        }
+
+        /// Feed ages and the source `get_price` would use under the committed
+        /// failover state. Read-only: it never advances the source state.
         pub fn oracle_status(env: Env, asset: Address) -> Result<OracleStatus, ContractError> {
             let cfg = config(&env)?;
+            let policy = failover_policy(&env);
+            let state = source_state(&env, &asset);
             let (_, primary_age) = read(&env, &cfg.primary, &asset);
             let fallback_age = cfg.fallback.as_ref().map(|f| read(&env, f, &asset).1);
-            let source = if primary_age <= cfg.max_age_ledgers {
-                PriceSource::Primary
-            } else if fallback_age.is_some_and(|a| a <= cfg.max_age_ledgers) {
-                PriceSource::Fallback
-            } else {
-                PriceSource::Unavailable
-            };
+            let fallback_fresh = fallback_age.is_some_and(|a| a <= cfg.max_age_ledgers);
+            let cooldown_elapsed = env
+                .ledger()
+                .sequence()
+                .saturating_sub(state.switched_at_ledger)
+                >= policy.switch_cooldown_ledgers;
+            let source = select_source(
+                &cfg,
+                &policy,
+                &state,
+                primary_age,
+                fallback_fresh,
+                cooldown_elapsed,
+            );
             Ok(OracleStatus {
                 primary_age,
                 fallback_age,
                 source,
             })
+        }
+
+        pub fn get_failover_policy(env: Env) -> FailoverPolicy {
+            failover_policy(&env)
+        }
+
+        /// Committed source and last switch ledger (read-only).
+        pub fn get_source_state(env: Env, asset: Address) -> OracleSourceState {
+            source_state(&env, &asset)
         }
 
         pub fn get_oracle_config(env: Env) -> Result<OracleConfig, ContractError> {

@@ -1,10 +1,9 @@
 #![no_std]
 
-use soroban_sdk::{
-    contract, contractclient, contracterror, contractimpl, contracttype, token::TokenClient,
-    Address, Env, Vec,
-};
 use common::guard::ReentrancyGuard;
+use soroban_sdk::{
+    contract, contractclient, contracterror, contractimpl, contracttype, Address, Env, Vec,
+};
 
 pub mod events;
 
@@ -50,6 +49,8 @@ pub enum ContractError {
     Overflow = 9,
     /// The key had no holders with a non-zero balance at the snapshot block.
     NoHolders = 10,
+    /// Token transfer received an unexpected amount or token is not allowlisted.
+    UnsupportedToken = 11,
 }
 
 // ── Storage keys ──────────────────────────────────────────────────────────────
@@ -69,6 +70,8 @@ pub enum DataKey {
     SnapshotBalance(u64, Address),
     /// Whether a wallet has claimed an airdrop: `DataKey::Claimed(airdrop_id, wallet)`.
     Claimed(u64, Address),
+    /// Admin-vetted reward token allowlist: `DataKey::TokenAllowlist(token)`.
+    TokenAllowlist(Address),
 }
 
 // ── Data types ────────────────────────────────────────────────────────────────
@@ -136,9 +139,9 @@ fn read_airdrop(env: &Env, airdrop_id: u64) -> Option<Airdrop> {
 }
 
 fn write_airdrop(env: &Env, airdrop: &Airdrop) {
-    env.storage()
-        .persistent()
-        .set(&DataKey::Airdrop(airdrop.airdrop_id), airdrop);
+    let key = DataKey::Airdrop(airdrop.airdrop_id);
+    env.storage().persistent().set(&key, airdrop);
+    refresh_persistent(env, &key);
 }
 
 fn read_snapshot_balance(env: &Env, airdrop_id: u64, wallet: &Address) -> u32 {
@@ -149,10 +152,9 @@ fn read_snapshot_balance(env: &Env, airdrop_id: u64, wallet: &Address) -> u32 {
 }
 
 fn write_snapshot_balance(env: &Env, airdrop_id: u64, wallet: &Address, balance: u32) {
-    env.storage().persistent().set(
-        &DataKey::SnapshotBalance(airdrop_id, wallet.clone()),
-        &balance,
-    );
+    let key = DataKey::SnapshotBalance(airdrop_id, wallet.clone());
+    env.storage().persistent().set(&key, &balance);
+    refresh_persistent(env, &key);
 }
 
 fn has_claimed(env: &Env, airdrop_id: u64, wallet: &Address) -> bool {
@@ -163,9 +165,24 @@ fn has_claimed(env: &Env, airdrop_id: u64, wallet: &Address) -> bool {
 }
 
 fn mark_claimed(env: &Env, airdrop_id: u64, wallet: &Address) {
-    env.storage()
-        .persistent()
-        .set(&DataKey::Claimed(airdrop_id, wallet.clone()), &true);
+    let key = DataKey::Claimed(airdrop_id, wallet.clone());
+    env.storage().persistent().set(&key, &true);
+    refresh_persistent(env, &key);
+}
+
+fn refresh_instance(env: &Env) {
+    env.storage().instance().extend_ttl(
+        common::ttl::INSTANCE_TTL_THRESHOLD,
+        common::ttl::INSTANCE_TTL_EXTEND_TO,
+    );
+}
+
+fn refresh_persistent(env: &Env, key: &DataKey) {
+    env.storage().persistent().extend_ttl(
+        key,
+        common::ttl::PERSISTENT_TTL_THRESHOLD,
+        common::ttl::PERSISTENT_TTL_EXTEND_TO,
+    );
 }
 
 /// Pro-rata share of `airdrop` for `wallet`, computed exclusively from the
@@ -209,6 +226,7 @@ impl HolderRewardsContract {
             .instance()
             .set(&DataKey::CreatorKeys, &creator_keys_contract);
         env.storage().instance().set(&DataKey::NextAirdropId, &1u64);
+        refresh_instance(&env);
 
         Ok(())
     }
@@ -224,10 +242,57 @@ impl HolderRewardsContract {
         admin.require_auth();
 
         env.storage().instance().set(&DataKey::Admin, &new_admin);
+        refresh_instance(&env);
         Ok(())
     }
 
     // ── Airdrop lifecycle ─────────────────────────────────────────────────────
+
+    /// Adds a reward token to the admin allowlist so it can be used for airdrops.
+    pub fn allowlist_token(env: Env, admin: Address, token: Address) -> Result<(), ContractError> {
+        admin.require_auth();
+        let stored_admin: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::Admin)
+            .ok_or(ContractError::NotInitialized)?;
+        if admin != stored_admin {
+            return Err(ContractError::Unauthorized);
+        }
+        let key = DataKey::TokenAllowlist(token);
+        env.storage().persistent().set(&key, &true);
+        refresh_persistent(&env, &key);
+        Ok(())
+    }
+
+    /// Removes a reward token from the admin allowlist.
+    pub fn remove_allowlisted_token(
+        env: Env,
+        admin: Address,
+        token: Address,
+    ) -> Result<(), ContractError> {
+        admin.require_auth();
+        let stored_admin: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::Admin)
+            .ok_or(ContractError::NotInitialized)?;
+        if admin != stored_admin {
+            return Err(ContractError::Unauthorized);
+        }
+        env.storage()
+            .persistent()
+            .remove(&DataKey::TokenAllowlist(token));
+        Ok(())
+    }
+
+    /// Returns `true` if `token` is on the admin allowlist.
+    pub fn is_token_allowlisted(env: Env, token: Address) -> bool {
+        env.storage()
+            .persistent()
+            .get(&DataKey::TokenAllowlist(token))
+            .unwrap_or(false)
+    }
 
     /// Creates an airdrop for `key_id` funded by `caller`, snapshotting every
     /// current holder's key balance at the creation ledger.
@@ -264,6 +329,14 @@ impl HolderRewardsContract {
         }
         if total_amount <= 0 {
             return Err(ContractError::NotPositiveAmount);
+        }
+        if !env
+            .storage()
+            .persistent()
+            .get(&DataKey::TokenAllowlist(reward_token.clone()))
+            .unwrap_or(false)
+        {
+            return Err(ContractError::UnsupportedToken);
         }
 
         let creator_keys_addr = read_creator_keys(&env).ok_or(ContractError::NotInitialized)?;
@@ -303,16 +376,20 @@ impl HolderRewardsContract {
 
         // Fund the airdrop: pull the reward tokens from the funder into this
         // contract so claims can be paid out from the escrowed balance.
-        TokenClient::new(&env, &reward_token).transfer(
+        common::transfer_exact(
+            &env,
+            &reward_token,
             &caller,
             &env.current_contract_address(),
-            &total_amount,
-        );
+            total_amount,
+        )
+        .map_err(|_| ContractError::UnsupportedToken)?;
 
         let next_id = airdrop_id.checked_add(1).ok_or(ContractError::Overflow)?;
         env.storage()
             .instance()
             .set(&DataKey::NextAirdropId, &next_id);
+        refresh_instance(&env);
 
         let airdrop = Airdrop {
             airdrop_id,
@@ -376,11 +453,14 @@ impl HolderRewardsContract {
             .ok_or(ContractError::Overflow)?;
         write_airdrop(&env, &airdrop);
 
-        TokenClient::new(&env, &airdrop.reward_token).transfer(
+        common::transfer_exact(
+            &env,
+            &airdrop.reward_token,
             &env.current_contract_address(),
             &caller,
-            &amount,
-        );
+            amount,
+        )
+        .map_err(|_| ContractError::UnsupportedToken)?;
 
         env.events().publish(
             events::airdrop_claimed_topics(&env, &airdrop.key_id, &caller),

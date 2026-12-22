@@ -1,11 +1,21 @@
 #![no_std]
+#![cfg_attr(
+    not(test),
+    deny(clippy::arithmetic_side_effects, clippy::cast_possible_truncation)
+)]
 
+use common::math::{checked_mul_div, MathError, RoundingDirection};
+use common::time::{elapsed_since, is_expired, is_unlocked};
+use common::ttl::{self, ExpiryEntry, VESTING_POLICY};
 use soroban_sdk::{
-    contract, contracterror, contractimpl, contracttype, symbol_short, Address, Env, Symbol,
+    contract, contracterror, contractimpl, contracttype, symbol_short, Address, Env, Symbol, Vec,
 };
 
 #[cfg(test)]
 mod test;
+
+#[cfg(test)]
+mod admin_rotation_tests;
 
 /// Event name for vesting schedule creation.
 pub const VEST_CREATED_EVENT_NAME: Symbol = symbol_short!("vest_new");
@@ -21,9 +31,9 @@ const ZERO_ACCOUNT: &str = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 /// Strkey of the all-zero contract id, rejected as a new admin.
 const ZERO_CONTRACT: &str = "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABSC4";
 
-/// Default persistent storage TTL thresholds (~30 days).
-pub const VEST_TTL_THRESHOLD: u32 = 100_000;
-pub const VEST_TTL_EXTEND_TO: u32 = 518_400;
+/// Default persistent storage TTL thresholds from centralized `common::ttl`.
+pub const VEST_TTL_THRESHOLD: u32 = VESTING_POLICY.threshold;
+pub const VEST_TTL_EXTEND_TO: u32 = VESTING_POLICY.extend_to;
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
@@ -97,19 +107,18 @@ pub struct PendingAdmin {
     pub expiry_ledger: u32,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub enum DataKey {
-    Admin,
-    PendingAdmin,
-    NextVestId,
-    Vest(u64),
-}
+pub use common::keys::vesting_contract::DataKey;
 
 #[contract]
 pub struct VestingContract;
 
+/// Instance-storage key for the admin rotation counter (#1385).
+fn admin_version_key(env: &Env) -> Symbol {
+    Symbol::new(env, "admin_ver")
+}
+
 fn calculate_unlocked_amount(
+    env: &Env,
     schedule: &VestSchedule,
     current_timestamp: u64,
 ) -> Result<i128, ContractError> {
@@ -118,7 +127,7 @@ fn calculate_unlocked_amount(
         .checked_add(schedule.cliff_seconds)
         .ok_or(ContractError::ArithmeticOverflow)?;
 
-    if current_timestamp < cliff_time {
+    if !is_unlocked(current_timestamp, cliff_time) {
         return Ok(0);
     }
 
@@ -127,16 +136,21 @@ fn calculate_unlocked_amount(
         .checked_add(schedule.duration_seconds)
         .ok_or(ContractError::ArithmeticOverflow)?;
 
-    if current_timestamp >= end_time {
+    if is_unlocked(current_timestamp, end_time) {
         return Ok(schedule.amount);
     }
 
-    let elapsed = current_timestamp.saturating_sub(schedule.start_timestamp);
-    let unlocked = (schedule
-        .amount
-        .checked_mul(elapsed as i128)
-        .ok_or(ContractError::ArithmeticOverflow)?)
-        / (schedule.duration_seconds as i128);
+    let elapsed = elapsed_since(current_timestamp, schedule.start_timestamp);
+    let unlocked = checked_mul_div(
+        env,
+        schedule.amount,
+        i128::from(elapsed),
+        i128::from(schedule.duration_seconds),
+        RoundingDirection::Down,
+    )
+    .map_err(|error| match error {
+        MathError::DivisionByZero | MathError::Overflow => ContractError::ArithmeticOverflow,
+    })?;
 
     Ok(unlocked)
 }
@@ -179,7 +193,11 @@ impl VestingContract {
     /// Proposes `new_admin` as the next admin. The current admin keeps full
     /// rights until `new_admin` calls `accept_admin` before the expiry ledger.
     /// A new proposal replaces any earlier pending one.
-    pub fn propose_admin(env: Env, admin: Address, new_admin: Address) -> Result<(), ContractError> {
+    pub fn propose_admin(
+        env: Env,
+        admin: Address,
+        new_admin: Address,
+    ) -> Result<(), ContractError> {
         Self::require_admin(&env, &admin)?;
 
         if new_admin == admin
@@ -224,7 +242,7 @@ impl VestingContract {
             return Err(ContractError::Unauthorized);
         }
         new_admin.require_auth();
-        if env.ledger().sequence() > pending.expiry_ledger {
+        if is_expired(env.ledger().sequence() as u64, pending.expiry_ledger as u64) {
             return Err(ContractError::AdminTransferExpired);
         }
 
@@ -235,14 +253,22 @@ impl VestingContract {
             .ok_or(ContractError::NotInitialized)?;
         env.storage().instance().set(&DataKey::Admin, &new_admin);
         env.storage().instance().remove(&DataKey::PendingAdmin);
+        // #1385: every rotation bumps a version so downstream automation can detect
+        // it by version rather than by diffing addresses.
+        let version = Self::admin_version_of(&env).saturating_add(1);
+        env.storage()
+            .instance()
+            .set(&admin_version_key(&env), &version);
         env.storage()
             .instance()
             .extend_ttl(VEST_TTL_THRESHOLD, VEST_TTL_EXTEND_TO);
 
         env.events().publish(
-            (Symbol::new(&env, "admin_accepted"), new_admin),
-            old_admin,
+            (Symbol::new(&env, "admin_rotated"), version),
+            (old_admin.clone(), new_admin.clone()),
         );
+        env.events()
+            .publish((Symbol::new(&env, "admin_accepted"), new_admin), old_admin);
         Ok(())
     }
 
@@ -267,6 +293,19 @@ impl VestingContract {
     /// An expired proposal is still returned until it is replaced or cancelled.
     pub fn pending_admin(env: Env) -> Option<PendingAdmin> {
         env.storage().instance().get(&DataKey::PendingAdmin)
+    }
+
+    /// Number of completed admin rotations. Starts at 0 and increases by one on
+    /// every successful `accept_admin` (#1385).
+    pub fn get_admin_version(env: Env) -> u32 {
+        Self::admin_version_of(&env)
+    }
+
+    fn admin_version_of(env: &Env) -> u32 {
+        env.storage()
+            .instance()
+            .get(&admin_version_key(env))
+            .unwrap_or(0)
     }
 
     /// Creates a new vesting schedule for a creator key allocation. Admin-only.
@@ -325,9 +364,12 @@ impl VestingContract {
 
         let key = DataKey::Vest(next_id);
         env.storage().persistent().set(&key, &schedule);
+        ttl::bump_persistent_within_limit(&env, &key, VESTING_POLICY);
+        let bumped_key = DataKey::VestBumpedAt(next_id);
         env.storage()
             .persistent()
-            .extend_ttl(&key, VEST_TTL_THRESHOLD, VEST_TTL_EXTEND_TO);
+            .set(&bumped_key, &env.ledger().sequence());
+        ttl::bump_persistent_within_limit(&env, &bumped_key, VESTING_POLICY);
 
         env.events().publish(
             (VEST_CREATED_EVENT_NAME, wallet.clone()),
@@ -353,9 +395,14 @@ impl VestingContract {
             .get(&key)
             .ok_or(ContractError::VestNotFound)?;
 
-        env.storage()
-            .persistent()
-            .extend_ttl(&key, VEST_TTL_THRESHOLD, VEST_TTL_EXTEND_TO);
+        ttl::bump_persistent_within_limit(&env, &key, VESTING_POLICY);
+        let bumped_key = DataKey::VestBumpedAt(vest_id);
+        if env.storage().persistent().has(&bumped_key) {
+            env.storage()
+                .persistent()
+                .set(&bumped_key, &env.ledger().sequence());
+            ttl::bump_persistent_within_limit(&env, &bumped_key, VESTING_POLICY);
+        }
 
         Ok(schedule)
     }
@@ -364,8 +411,11 @@ impl VestingContract {
     pub fn get_vested_amount(env: Env, vest_id: u64) -> Result<VestedAmount, ContractError> {
         let schedule = Self::get_vest(env.clone(), vest_id)?;
         let now = env.ledger().timestamp();
-        let unlocked = calculate_unlocked_amount(&schedule, now)?;
-        let claimable = unlocked.saturating_sub(schedule.claimed_amount);
+        let unlocked = calculate_unlocked_amount(&env, &schedule, now)?;
+        let claimable = unlocked
+            .checked_sub(schedule.claimed_amount)
+            .ok_or(ContractError::ArithmeticOverflow)?
+            .max(0);
 
         Ok(VestedAmount {
             total: schedule.amount,
@@ -391,12 +441,15 @@ impl VestingContract {
             .checked_add(schedule.cliff_seconds)
             .ok_or(ContractError::ArithmeticOverflow)?;
 
-        if now < cliff_time {
+        if !is_unlocked(now, cliff_time) {
             return Err(ContractError::CliffNotReached);
         }
 
-        let unlocked = calculate_unlocked_amount(&schedule, now)?;
-        let claimable = unlocked.saturating_sub(schedule.claimed_amount);
+        let unlocked = calculate_unlocked_amount(&env, &schedule, now)?;
+        let claimable = unlocked
+            .checked_sub(schedule.claimed_amount)
+            .ok_or(ContractError::ArithmeticOverflow)?
+            .max(0);
 
         if claimable <= 0 {
             return Err(ContractError::NoVestedTokens);
@@ -407,12 +460,18 @@ impl VestingContract {
             .checked_add(claimable)
             .ok_or(ContractError::ArithmeticOverflow)?;
 
-        let remaining_locked = schedule.amount.saturating_sub(schedule.claimed_amount);
+        let remaining_locked = schedule
+            .amount
+            .checked_sub(schedule.claimed_amount)
+            .ok_or(ContractError::ArithmeticOverflow)?;
 
         env.storage().persistent().set(&key, &schedule);
+        ttl::bump_persistent_within_limit(&env, &key, VESTING_POLICY);
+        let bumped_key = DataKey::VestBumpedAt(vest_id);
         env.storage()
             .persistent()
-            .extend_ttl(&key, VEST_TTL_THRESHOLD, VEST_TTL_EXTEND_TO);
+            .set(&bumped_key, &env.ledger().sequence());
+        ttl::bump_persistent_within_limit(&env, &bumped_key, VESTING_POLICY);
 
         env.events().publish(
             (VEST_CLAIMED_EVENT_NAME, schedule.wallet.clone()),
@@ -426,5 +485,62 @@ impl VestingContract {
         );
 
         Ok(claimable)
+    }
+
+    /// Permissionless TTL maintenance entrypoint: extends valid persistent keys
+    /// within [`VESTING_POLICY.max_bump`] and returns the count of extended keys.
+    pub fn bump(env: Env, keys: Vec<DataKey>) -> u32 {
+        let mut bumped: u32 = 0;
+        let current_ledger = env.ledger().sequence();
+        for key in keys.iter() {
+            if ttl::bump_persistent_within_limit(&env, &key, VESTING_POLICY) {
+                if let DataKey::Vest(vest_id) = key {
+                    let bumped_key = DataKey::VestBumpedAt(vest_id);
+                    env.storage().persistent().set(&bumped_key, &current_ledger);
+                    ttl::bump_persistent_within_limit(&env, &bumped_key, VESTING_POLICY);
+                }
+                bumped = bumped.saturating_add(1);
+            }
+        }
+        bumped
+    }
+
+    /// Monitoring view returning vesting entries for `address` whose estimated
+    /// expiry ledger is within `threshold` ledgers of the current ledger.
+    pub fn entries_nearing_expiry(env: Env, address: Address, threshold: u32) -> Vec<ExpiryEntry> {
+        let mut out = Vec::new(&env);
+        let next_id: u64 = env
+            .storage()
+            .instance()
+            .get(&DataKey::NextVestId)
+            .unwrap_or(0);
+        let current_ledger = env.ledger().sequence();
+        let cutoff = current_ledger.saturating_add(threshold);
+
+        for vest_id in 0..next_id {
+            let key = DataKey::Vest(vest_id);
+            let Some(schedule) = env.storage().persistent().get::<_, VestSchedule>(&key) else {
+                continue;
+            };
+            if schedule.wallet != address {
+                continue;
+            }
+            let last_bumped: u32 = env
+                .storage()
+                .persistent()
+                .get(&DataKey::VestBumpedAt(vest_id))
+                .unwrap_or(current_ledger);
+            let estimated_expiry = last_bumped.saturating_add(VESTING_POLICY.extend_to);
+            if estimated_expiry <= cutoff {
+                out.push_back(ExpiryEntry {
+                    entry_type: symbol_short!("vest"),
+                    entry_id: vest_id,
+                    owner: address.clone(),
+                    last_bumped_ledger: last_bumped,
+                    estimated_expiry_ledger: estimated_expiry,
+                });
+            }
+        }
+        out
     }
 }

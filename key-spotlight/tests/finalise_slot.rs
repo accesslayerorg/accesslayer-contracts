@@ -103,15 +103,11 @@ fn test_outbid_amounts_recorded_in_bids_list() {
 
     // Losing bids can be identified by comparing bid_amount to leader.
     let leader = client.get_slot_leader(&slot_id).unwrap();
-    let mut outbid_len: u32 = 0;
-    let mut outbid_total: i128 = 0;
-    for b in bids.iter() {
-        if b.bid_amount < leader.bid_amount {
-            outbid_len += 1;
-            outbid_total += b.bid_amount;
-        }
-    }
-    assert_eq!(outbid_len, 2, "two bidders were outbid");
+    let outbid: std::vec::Vec<_> = bids
+        .iter()
+        .filter(|b| b.bid_amount < leader.bid_amount)
+        .collect();
+    assert_eq!(outbid.len(), 2, "two bidders were outbid");
 
     // The two outbid amounts are 100 and 200; both must be returned to their bidders.
     assert_eq!(outbid_total, 300);

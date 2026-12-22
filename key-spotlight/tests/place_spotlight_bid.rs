@@ -169,17 +169,14 @@ fn test_bid_on_started_slot_is_rejected() {
     let start = future_start(&env);
     let slot_id = day_floor(start);
 
-    // Advance ledger past the slot start.
-    advance_time(&env, FUTURE_OFFSET_SECS + SECS_PER_DAY);
+    // Advance ledger one second past the slot start while keeping the bid
+    // start_time in the future and inside the already-started slot.
+    advance_time(&env, FUTURE_OFFSET_SECS + 1);
 
-    // A future start_time on a day that has already begun floors to the current
-    // day slot, which is already started.
-    let _ = slot_id;
-    let started_day_start = env.ledger().timestamp() + 1;
     let result = client.try_place_spotlight_bid(
         &key_id,
         &creator,
-        &started_day_start,
+        &(slot_id + 2),
         &DEFAULT_DURATION_DAYS,
         &DEFAULT_BID,
     );

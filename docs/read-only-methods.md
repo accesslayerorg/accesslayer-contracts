@@ -188,11 +188,30 @@ Returns the number of keys `wallet` holds for `creator`.
 
 ### `get_holder_registry(key_id: Address) → Vec<Address>`
 
-Returns the append-only list of wallet addresses that have held keys for `key_id`.
-An address remains in the list after its balance reaches zero, and subsequent
-purchases or transfers do not add duplicate entries. Keys without a registry
-return an empty vector. Reads of an existing registry extend its persistent
-storage TTL.
+Returns the append-only list of wallet addresses that have held keys for `key_id`
+in exact insertion order. An address remains in the registry after its balance
+reaches zero, and subsequent purchases or transfers do not add duplicate entries.
+Keys without recorded holders return an empty vector. Reads of existing entries
+extend their persistent storage TTL.
+
+For large registries, prefer the indexed O(1) and bounded-range views below.
+
+### `get_holder_registry_count(key_id: Address) → u32`
+
+Returns the total number of wallets recorded in `key_id`'s append-only holder
+registry in O(1).
+
+### `get_holder_registry_at(key_id: Address, index: u32) → Option<Address>`
+
+Returns the wallet address at 0-based insertion `index` in `key_id`'s holder
+registry in O(1), or `None` if `index` is out of bounds.
+
+### `get_holder_registry_range(key_id: Address, start: u32, limit: u32) → Result<Vec<Address>, ContractError>`
+
+Returns up to `limit` wallet addresses starting at 0-based `start` in exact
+insertion order (`1 <= limit <= MAX_HOLDER_REGISTRY_BATCH_SIZE`, returning
+`BatchSizeExceeded` otherwise). Intended for paginated views, dividend snapshots,
+and bounded-batch maintenance.
 
 ---
 
@@ -222,6 +241,12 @@ Returns the number of distinct addresses holding at least one key for `creator`.
 Returns the full profile for a registered creator.
 - Returns `Err(ContractError::NotRegistered)` for unregistered creators.
 - `CreatorProfile.supply` equals `get_total_key_supply` output.
+
+### `get_creator_metadata(creator: Address) → CreatorMetadataView`
+
+Returns optional profile metadata independently of the legacy creator profile. If no V1 sidecar exists, `schema_version` is `0`, all string fields are empty, and `social_links` is empty. A stored V1 sidecar returns `schema_version == 1`. This view is stable for both registered and unknown creator addresses and does not migrate or mutate storage.
+
+For field bounds, write authorization, and versioning, see [creator-metadata-versioning.md](./creator-metadata-versioning.md).
 
 ---
 
@@ -381,7 +406,7 @@ Returns the fixed `PROTOCOL_STATE_VERSION` constant (`1` currently).
 
 ### `get_key_decimals(_env: Env) → u32`
 
-Returns `KEY_DECIMALS` (`7`), matching the standard Soroban token decimal convention.
+Returns `KEY_DECIMALS` (`7`), the precision of the contract's seven-decimal Stellar amount unit (stroops).
 
 - Does not read or mutate storage.
 - Use this to format key amounts for display (divide raw value by `10^7`).
@@ -566,7 +591,7 @@ Returns an empty vector for a key that was never frozen.
 
 ## Precision and units
 
-All monetary values (`price`, `creator_fee`, `protocol_fee`, `total_amount`) are raw `i128` integers in the same unit as the stored key price. No decimal conversion is performed on-chain. Off-chain callers should divide by `10^get_key_decimals()` for human-readable display.
+All monetary values (`price`, `creator_fee`, `protocol_fee`, `total_amount`) are raw `i128` integers in the same seven-decimal unit as the stored key price (one unit is `10^-7` XLM). No decimal conversion or asset normalization is performed on-chain. This package has no multi-asset payment-token path. Off-chain callers should divide by `10^get_key_decimals()` for human-readable XLM display.
 
 Basis points fields (`creator_bps`, `protocol_bps`) are in units of `1/10000` (e.g., `1000` = 10%). The sum `creator_bps + protocol_bps` always equals `10000` when a valid fee config is stored.
 

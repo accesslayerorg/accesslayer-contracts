@@ -1,4 +1,6 @@
 use crate::ContractError;
+
+use crate::growing_storage::GrowingStorage;
 use soroban_sdk::{contracttype, symbol_short, Address, Env, Symbol, Vec};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -85,8 +87,7 @@ pub fn add_to_acl(
         is_active: true,
     };
 
-    env.storage()
-        .instance()
+    env.growing()
         .set(&EmwulrdDataKey::Acl(contract_addr.clone()), &entry);
 
     env.events().publish(
@@ -111,8 +112,7 @@ pub fn remove_from_acl(
         is_active: false,
     };
 
-    env.storage()
-        .instance()
+    env.growing()
         .set(&EmwulrdDataKey::Acl(contract_addr.clone()), &entry);
 
     env.events()
@@ -127,9 +127,7 @@ pub fn assert_acl_permission(
     caller: &Address,
     required_perm: u32,
 ) -> Result<(), ContractError> {
-    let entry: Option<AclEntry> = env
-        .storage()
-        .instance()
+    let entry: Option<AclEntry> = env.growing()
         .get(&EmwulrdDataKey::Acl(caller.clone()));
     match entry {
         Some(e) if e.is_active && (e.permissions & required_perm) == required_perm => Ok(()),
@@ -148,8 +146,7 @@ pub fn set_max_buy_limit(
         return Err(ContractError::NotPositiveAmount);
     }
 
-    env.storage()
-        .instance()
+    env.growing()
         .set(&EmwulrdDataKey::MaxBuyPerTx(creator.clone()), &max_buy_qty);
 
     env.events()
@@ -160,8 +157,7 @@ pub fn set_max_buy_limit(
 
 /// Read max buy per tx limit.
 pub fn get_max_buy_limit(env: &Env, creator: &Address) -> u32 {
-    env.storage()
-        .instance()
+    env.growing()
         .get(&EmwulrdDataKey::MaxBuyPerTx(creator.clone()))
         .unwrap_or(u32::MAX)
 }
@@ -222,9 +218,7 @@ pub fn propose_key_merge(
     }
 
     let proposal_key = EmwulrdDataKey::MergeProposal(source_key.clone());
-    if let Some(existing) = env
-        .storage()
-        .instance()
+    if let Some(existing) = env.growing()
         .get::<_, KeyMergeProposal>(&proposal_key)
     {
         if existing.is_executed {
@@ -244,8 +238,8 @@ pub fn propose_key_merge(
         is_executed: false,
     };
 
-    env.storage().instance().set(&proposal_key, &proposal);
-    env.storage().instance().set(
+    env.growing().set(&proposal_key, &proposal);
+    env.growing().set(
         &EmwulrdDataKey::MergeHolders(source_key.clone()),
         &source_holders,
     );
@@ -255,15 +249,13 @@ pub fn propose_key_merge(
 
 /// Read the merge proposal for a source key, if one exists.
 pub fn get_key_merge_proposal(env: &Env, source_key: &Address) -> Option<KeyMergeProposal> {
-    env.storage()
-        .instance()
+    env.growing()
         .get(&EmwulrdDataKey::MergeProposal(source_key.clone()))
 }
 
 /// Read the migration log captured when a merge executed.
 pub fn get_merge_migration_log(env: &Env, source_key: &Address) -> Vec<MergeMigrationEntry> {
-    env.storage()
-        .instance()
+    env.growing()
         .get(&EmwulrdDataKey::MergeMigrationLog(source_key.clone()))
         .unwrap_or(Vec::new(env))
 }
@@ -283,9 +275,7 @@ pub fn vote_on_merge(
     source_key_holder.require_auth();
 
     let proposal_key = EmwulrdDataKey::MergeProposal(source_key.clone());
-    let mut proposal: KeyMergeProposal = env
-        .storage()
-        .instance()
+    let mut proposal: KeyMergeProposal = env.growing()
         .get(&proposal_key)
         .ok_or(ContractError::ProposalNotFound)?;
 
@@ -300,7 +290,7 @@ pub fn vote_on_merge(
     }
 
     let vote_key = EmwulrdDataKey::MergeVote(source_key.clone(), source_key_holder.clone());
-    let previous: Option<MergeVoteRecord> = env.storage().instance().get(&vote_key);
+    let previous: Option<MergeVoteRecord> = env.growing().get(&vote_key);
     if let Some(prev) = previous {
         if prev.approve {
             proposal.votes_for = proposal
@@ -335,9 +325,8 @@ pub fn vote_on_merge(
         .checked_add(weight)
         .ok_or(ContractError::Overflow)?;
 
-    env.storage().instance().set(&proposal_key, &proposal);
-    env.storage()
-        .instance()
+    env.growing().set(&proposal_key, &proposal);
+    env.growing()
         .set(&vote_key, &MergeVoteRecord { approve, weight });
 
     env.events().publish(
@@ -379,9 +368,7 @@ pub fn execute_key_merge(
     admin.require_auth();
 
     let proposal_key = EmwulrdDataKey::MergeProposal(source_key.clone());
-    let mut proposal: KeyMergeProposal = env
-        .storage()
-        .instance()
+    let mut proposal: KeyMergeProposal = env.growing()
         .get(&proposal_key)
         .ok_or(ContractError::ProposalNotFound)?;
 
@@ -400,9 +387,7 @@ pub fn execute_key_merge(
         return Err(ContractError::Unauthorized);
     }
 
-    let holders: Vec<Address> = env
-        .storage()
-        .instance()
+    let holders: Vec<Address> = env.growing()
         .get(&EmwulrdDataKey::MergeHolders(source_key.clone()))
         .ok_or(ContractError::NoKeyHolders)?;
     if holders.is_empty() {
@@ -523,7 +508,7 @@ pub fn execute_key_merge(
         &crate::constants::storage::deprecated_key(source_key),
         &0i128,
     );
-    env.storage().instance().set(
+    env.growing().set(
         &EmwulrdDataKey::SunsetStatus(source_key.clone()),
         &KeySunsetStatus {
             last_trade_ledger: env.ledger().sequence(),
@@ -532,13 +517,12 @@ pub fn execute_key_merge(
         },
     );
 
-    env.storage()
-        .instance()
+    env.growing()
         .set(&EmwulrdDataKey::MergeMigrationLog(source_key.clone()), &log);
 
     proposal.is_approved_by_admin = true;
     proposal.is_executed = true;
-    env.storage().instance().set(&proposal_key, &proposal);
+    env.growing().set(&proposal_key, &proposal);
 
     env.events().publish(
         (MERGE_EXECUTED_EVENT, source_key.clone(), target_key.clone()),
@@ -565,7 +549,7 @@ pub fn record_trade_ledger_activity(env: &Env, creator: &Address) {
         is_sunset_pending: false,
         is_deprecated: false,
     };
-    env.storage().instance().set(&key, &status);
+    env.growing().set(&key, &status);
 }
 
 /// Flag key for sunset if inactivity ledger threshold exceeded.
@@ -576,8 +560,7 @@ pub fn flag_inactive_key_sunset(
 ) -> Result<bool, ContractError> {
     let key = EmwulrdDataKey::SunsetStatus(creator.clone());
     let mut status: KeySunsetStatus =
-        env.storage()
-            .instance()
+        env.growing()
             .get(&key)
             .unwrap_or(KeySunsetStatus {
                 last_trade_ledger: env.ledger().sequence(),
@@ -588,7 +571,7 @@ pub fn flag_inactive_key_sunset(
     let current = env.ledger().sequence();
     if current.saturating_sub(status.last_trade_ledger) >= inactivity_threshold_ledgers {
         status.is_sunset_pending = true;
-        env.storage().instance().set(&key, &status);
+        env.growing().set(&key, &status);
 
         env.events().publish(
             (KEY_SUNSET_FLAGGED_EVENT, creator.clone()),
@@ -610,9 +593,7 @@ pub fn finalize_key_deprecation(
     admin.require_auth();
 
     let key = EmwulrdDataKey::SunsetStatus(creator.clone());
-    let mut status: KeySunsetStatus = env
-        .storage()
-        .instance()
+    let mut status: KeySunsetStatus = env.growing()
         .get(&key)
         .ok_or(ContractError::Unauthorized)?;
 
@@ -623,7 +604,7 @@ pub fn finalize_key_deprecation(
     status.is_deprecated = true;
     status.is_sunset_pending = false;
 
-    env.storage().instance().set(&key, &status);
+    env.growing().set(&key, &status);
 
     env.events().publish(
         (KEY_DEPRECATED_EVENT, creator.clone()),
@@ -985,9 +966,7 @@ mod test {
             env.as_contract(&contract_id, || {
                 let log = get_merge_migration_log(&env, &source_key);
                 let staked_total = crate::read_total_staked(&env, &target_key);
-                let status: KeySunsetStatus = env
-                    .storage()
-                    .instance()
+                let status: KeySunsetStatus = env.growing()
                     .get(&EmwulrdDataKey::SunsetStatus(source_key.clone()))
                     .unwrap();
                 let proposal = get_key_merge_proposal(&env, &source_key).unwrap();

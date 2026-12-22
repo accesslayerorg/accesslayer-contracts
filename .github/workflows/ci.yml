@@ -1,35 +1,115 @@
 name: Contracts CI
 
+# Three separate jobs so a failure shows exactly what broke, and
+# "Re-run failed jobs" repeats only that job instead of the whole pipeline.
+
 on:
   push:
     branches:
       - main
   pull_request:
 
-jobs:
-  verify:
-    runs-on: ubuntu-latest
+permissions:
+  contents: read
 
+# A new push to the same branch or PR cancels the superseded run.
+concurrency:
+  group: contracts-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  format:
+    name: Format and generated files
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: 1.95.0
+          components: rustfmt
+
+      - name: Check workspace coverage
+        run: python3 scripts/check-workspace-members.py
+
+      - name: Check generated error-code references
+        run: python3 scripts/generate-error-codes.py --check
+
+      - name: Check contract crate READMEs
+        run: python3 scripts/check-crate-readmes.py
+
+      - name: Format check
+        run: cargo fmt --all -- --check
+
+      - name: Reference vectors are current
+        run: python3 tools/reference/generate_vectors.py --check
+
+      - name: Every invariant has a test
+        run: node scripts/check-invariants.mjs
+
+      - name: Check test snapshot policy
+        run: python3 scripts/check-golden-snapshots.py
+
+      - name: No unreviewed direct token transfers
+        run: node scripts/check-direct-transfers.mjs
+
+  clippy:
+    name: Clippy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
-          toolchain: stable
-          components: rustfmt, clippy
+          toolchain: 1.95.0
+          components: clippy
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: clippy
 
       - name: Rust versions
         run: |
           rustc --version
           cargo fmt --version
 
+      - name: Check reference vectors are current
+        run: python3 tools/reference/generate_vectors.py --check
+
+      - name: Check event catalog is current
+        run: python3 tools/events/generate_event_catalog.py --check
+
       - name: Format check
         run: cargo fmt --all -- --check
 
       - name: Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets --keep-going -- -D warnings
+
+  test:
+    name: Tests
+    needs: [format, clippy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: 1.95.0
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: test
 
       - name: Test
-        run: cargo test --workspace
+        run: cargo test --workspace --no-fail-fast

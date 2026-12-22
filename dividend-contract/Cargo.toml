@@ -2,6 +2,7 @@
 name = "dividend-contract"
 version = "0.1.0"
 edition = "2021"
+rust-version.workspace = true
 publish = false
 
 [lib]
@@ -9,7 +10,8 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 soroban-sdk = { workspace = true }
-creator-keys = { path = "../creator-keys" }
+common = { path = "../common" }
 
 [dev-dependencies]
 soroban-sdk = { workspace = true, features = ["testutils"] }
+creator-keys = { path = "../creator-keys" }

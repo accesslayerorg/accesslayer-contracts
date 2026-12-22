@@ -37,7 +37,10 @@ pub struct InsurancePurchasedEvent {
 }
 
 /// Build topics for `InsurancePurchased`.
-pub fn insurance_purchased_topics(wallet: &Address, key_id: &Address) -> (Symbol, Address, Address) {
+pub fn insurance_purchased_topics(
+    wallet: &Address,
+    key_id: &Address,
+) -> (Symbol, Address, Address) {
     (INSURANCE_PURCHASED_NAME, wallet.clone(), key_id.clone())
 }
 

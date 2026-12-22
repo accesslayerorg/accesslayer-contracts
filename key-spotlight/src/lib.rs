@@ -1,9 +1,6 @@
 #![no_std]
 
-use common::guard::ReentrancyGuard;
-use soroban_sdk::{
-    contract, contracterror, contractimpl, contracttype, token::TokenClient, Address, Env, Vec,
-};
+use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Address, Env, Vec};
 
 pub mod events;
 

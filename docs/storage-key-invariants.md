@@ -8,6 +8,8 @@ For Soroban TTL and rent-bump expectations specific to creator profiles and hold
 
 For key staking storage keys and the data model, see [key-staking-storage.md](./key-staking-storage.md).
 
+For the shared storage key registry (`common/src/keys.rs`), its collision, golden-file and raw-key lint tests, and the rules for adding keys, see [storage-key-registry.md](./storage-key-registry.md).
+
 ## Overview
 
 Access Layer contracts use Soroban's persistent storage to maintain creator profiles, key balances, and protocol configuration. Understanding these storage invariants is critical for contributors working on contract logic.
@@ -35,6 +37,7 @@ pub enum DataKey {
 | Key                            | Type               | Value Type       | Purpose                                                    |
 | ------------------------------ | ------------------ | ---------------- | ---------------------------------------------------------- |
 | `Creator(Address)`             | Per-creator        | `CreatorProfile` | Stores creator registration metadata, supply, holder_count, and fee recipient |
+| `CreatorMetadataV1(Address)`    | Per-creator        | `CreatorMetadataV1` | Optional versioned metadata sidecar; absence means deterministic empty defaults |
 | `FeeConfig`                    | Global             | `FeeConfig`      | Stores protocol-wide fee split configuration               |
 | `KeyPrice`                     | Global             | `i128`           | Stores the fixed price for all keys across all creators    |
 | `KeyBalance(Address, Address)` | Per-creator-holder | `u32`            | Stores how many keys a holder owns for a specific creator  |
@@ -152,6 +155,24 @@ Key-level freeze/unfreeze (issue #1174) uses its own `KeyFreezeDataKey` enum in 
 
 **Storage layout / backward compatibility**: the keys are new and additive and live outside `DataKey`, so no existing key is read or changed and no migration is needed in either direction.
 
+### Key Transfer Restrictions Storage-Key Notes (#1511)
+
+Key transfer restrictions (issue #1511) use a `TransferRestrictionDataKey` enum in [`creator-keys/src/key_transfer_restrictions.rs`](../creator-keys/src/key_transfer_restrictions.rs). All entries are persistent and extended to the full `CREATOR_TTL_LEDGERS` window on write.
+
+| Field | Storage Key | Value | Read Ownership | Write Ownership |
+| ----- | ----------- | ----- | -------------- | --------------- |
+| Transfer restriction config | `TransferRestrictionDataKey::Config(key_id)` | `TransferRestrictionsConfig` | `read_transfer_restrictions_config`, `get_transfer_restrictions`, `assert_transfer_allowed` | `set_transfer_restrictions` (creator-auth only) |
+| Transfer allowlist | `TransferRestrictionDataKey::Allowlist(key_id)` | `Vec<Address>` | `read_transfer_allowlist`, `is_transfer_allowlisted`, `get_transfer_restrictions`, `assert_transfer_allowed` | `manage_transfer_allowlist` (creator-auth only) |
+
+**Invariants**:
+
+- An absent `Config(key_id)` means restrictions are disabled: `allowlist_enabled = false` and `transfer_lock_seconds = 0`. Existing keys keep transferring without a migration.
+- `Allowlist(key_id)` holds unique wallets. Adding an existing wallet or removing an absent wallet is a no-op, and the entry is removed when the allowlist becomes empty.
+- Every transfer path checks the restrictions before touching any balance, so a rejected transfer changes no balance or allowance and emits no transfer event.
+- The post-buy transfer lock reads `DataKey::LastBuyTimestamp(key_id, holder)`; it only blocks when that timestamp exists and less than `transfer_lock_seconds` have elapsed.
+
+**Storage layout / backward compatibility**: the keys are new and additive and live outside `DataKey`, so no existing key is read or changed and no migration is needed in either direction.
+
 ## Storage Invariants
 
 These invariants must hold true after every contract operation:
@@ -159,6 +180,8 @@ These invariants must hold true after every contract operation:
 ### 1. Creator Profile Invariants
 
 **Invariant**: A creator exists if and only if `DataKey::Creator(address)` is present in storage.
+
+Optional metadata at `DataKey::CreatorMetadataV1(address)` does not create a creator and is not required for registration. Reads without a sidecar return schema version `0` and empty fields. The sidecar may only be written by the creator and never changes the legacy `CreatorProfile` record. Future incompatible metadata belongs under a new versioned key rather than changing V1 or the legacy profile.
 
 ### Creator registration metadata ownership
 
@@ -189,18 +212,21 @@ These invariants must hold true after every contract operation:
 
 ### Holder registry invariants
 
-`HolderRegistry(creator)` is an append-only list of addresses that have received
-keys through purchases, transfers, airdrops, or claimed allocations. Every
-balance-credit path adds the recipient only if they are not already present.
-Selling or transferring all keys out never removes an address. The registry
-uses persistent storage and its TTL is extended to the full creator TTL window
-on every read of an existing entry and every write.
+The append-only holder registry is stored as fixed-size indexed persistent entries
+per creator (#1479):
 
-The storage key is additive, so no migration is required for existing state.
-Soroban storage cannot enumerate the full set of historical `KeyBalance`
-holders on upgrade; consequently, the registry tracks holders from their first
-successful balance credit after this version is deployed and does not backfill
-pre-upgrade history.
+- `HolderRegistryCount(creator) -> u32`: total unique wallets ever recorded.
+- `HolderRegistryEntry(creator, index) -> Address`: wallet at 0-based insertion `index`.
+- `HolderRegistrySeen(creator, holder) -> u32`: O(1) membership lookup (`holder -> index`).
+- `HolderRegistryMigrationCursor(creator) -> u32`: temporary cursor while migrating a
+  legacy `HolderRegistry(creator)` `Vec<Address>` in bounded batches.
+
+Every balance-credit path checks `HolderRegistrySeen` in O(1) and appends the recipient
+at `index = count` only if not already present, keeping insertion cost constant regardless
+of registry size. Selling or transferring all keys out never removes an address.
+Pre-upgrade `HolderRegistry(creator)` vectors are migrated in bounded batches via
+`migrate_holder_registry` (or transparently on first post-upgrade write) without losing
+entries or altering insertion order, and the legacy vector key is removed once complete.
 
 **Invariant**: For any registered creator, `profile.holder_count == count of non-zero KeyBalance(creator, *)`.
 
