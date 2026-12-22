@@ -219,7 +219,7 @@ mod test {
     }
 
     #[test]
-    fn many_grants_keep_roles_in_persistent_storage() {
+    fn many_grants_leave_admin_role_readable_from_persistent_storage() {
         let env = Env::default();
         let admin = Address::generate(&env);
         let contract_id = env.register(AccessControlContract, ());
@@ -241,7 +241,7 @@ mod test {
         // Roles must remain persistent, while only the bounded admin address
         // belongs in instance storage.
         env.as_contract(&contract_id, || {
-            let key = super::DataKey::Role(admin, Role::Admin);
+            let key = super::DataKey::Role(admin.clone(), Role::Admin);
             assert_eq!(env.storage().persistent().get::<_, bool>(&key), Some(true));
             assert!(!env.storage().instance().has(&key));
         });
