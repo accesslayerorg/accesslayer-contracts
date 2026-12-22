@@ -74,7 +74,6 @@
       "crateDir": "creator-keys",
       "interfaceSha256": "4deed09daa1e72bff4892dbc2d1dda260fa5321f9752ebc598e441244d4a9df2",
       "entrypoints": 582,
-
       "errorEnums": [
         "AllowanceError",
         "AttestationError",
@@ -337,7 +336,6 @@
       "crateDir": "creator-keys-factory",
       "interfaceSha256": "2d83f22422688c9f9f0806c5802734d4dc7df07eaf21650e4ec3bb34307a3f7d",
       "entrypoints": 591,
-
       "errorEnums": [
         "AllowanceError",
         "AttestationError",
