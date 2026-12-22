@@ -13,6 +13,10 @@ The same workflow also enforces two repository policies:
 - **Pinned actions**: `scripts/static_analysis/check_pinned_actions.py` fails when a workflow `uses:` an action by tag or branch instead of a full commit SHA.
 - **Suppression hygiene**: `scripts/static_analysis/check_suppressions.py` fails when a suppression has no reason, no expiry date, or has expired.
 
+### Known limitation: Scout and the pinned toolchain
+
+Scout 0.3.19 (the newest image) bundles `rustc 1.92.0-nightly`, which refuses to build this workspace because its crates declare `rust-version = "1.95.0"`. Scout therefore exits without a `report.json`, and the job records a warning and skips the baseline gate instead of failing. The gate still fails on any new critical/high finding as soon as a Scout image supports the toolchain; update `SCOUT_IMAGE` (tag and digest together) when one is published. The raw `scout.log` in the `scout-report` artifact shows the toolchain error.
+
 ## Reports and annotations
 
 Every run uploads its reports as workflow artifacts. Open the workflow run in the **Actions** tab, scroll to **Artifacts**, and download:
