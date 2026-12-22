@@ -600,7 +600,7 @@ pub fn assert_metadata_field_length(
 }
 
 /// Checks a key symbol's characters. The length is checked first, so the buffer below fits (#1405).
-pub fn assert_symbol_format(symbol: &String) -> Result<(), ContractError> {
+pub(crate) fn assert_symbol_format(symbol: &String) -> Result<(), ContractError> {
     let len = symbol.len() as usize;
     let mut bytes = [0u8; METADATA_SYMBOL_MAX_LEN as usize];
     symbol.copy_into_slice(&mut bytes[..len]);
