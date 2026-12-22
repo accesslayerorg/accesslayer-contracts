@@ -38,18 +38,6 @@ fn jump_to_slot(env: &soroban_sdk::Env, slot_id: u64) {
     }
 }
 
-fn count_events(env: &soroban_sdk::Env, expected: Symbol) -> u32 {
-    let mut count = 0;
-    for (_, topics, _) in env.events().all().iter() {
-        if let Some(t) = topics.get(0) {
-            if Symbol::try_from_val(env, &t) == Ok(expected.clone()) {
-                count += 1;
-            }
-        }
-    }
-    count
-}
-
 #[test]
 fn test_spotlight_bid_placed_event_emitted() {
     let env = test_env_with_auths();

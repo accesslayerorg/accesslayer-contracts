@@ -162,7 +162,10 @@ mod tests {
             }
             for i in 0..200u32 {
                 assert!(!env.storage().instance().has(&TKey::Record(i)));
-                assert_eq!(env.growing().get::<_, i128>(&TKey::Record(i)), Some(i as i128));
+                assert_eq!(
+                    env.growing().get::<_, i128>(&TKey::Record(i)),
+                    Some(i as i128)
+                );
             }
         });
     }

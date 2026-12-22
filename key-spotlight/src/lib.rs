@@ -1,5 +1,6 @@
 #![no_std]
 
+use common::guard::ReentrancyGuard;
 use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Address, Env, Vec};
 
 pub mod events;
@@ -64,6 +65,8 @@ pub enum ContractError {
     BidAlreadyClosed = 17,
     /// The epoch is closed for new bids or cancellations.
     EpochEnded = 18,
+    /// The token transfer delivered a different amount than expected.
+    UnsupportedToken = 19,
 }
 
 // ── Storage keys ──────────────────────────────────────────────────────────────
@@ -590,11 +593,14 @@ impl KeySpotlightContract {
         }
 
         // Escrow the bid atomically with the bid record.
-        TokenClient::new(&env, &token).transfer(
+        common::transfer_exact(
+            &env,
+            &token,
             &bidder,
             &env.current_contract_address(),
-            &bid_amount,
-        );
+            bid_amount,
+        )
+        .map_err(|_| ContractError::UnsupportedToken)?;
 
         let mut bids = read_epoch_bids(&env, &key_id, epoch_id);
         let bid_id = (bids.len() as u64)
@@ -682,11 +688,14 @@ impl KeySpotlightContract {
         bids.set(index, bid);
         write_epoch_bids(&env, &key_id, epoch_id, &bids);
 
-        TokenClient::new(&env, &token).transfer(
+        common::transfer_exact(
+            &env,
+            &token,
             &env.current_contract_address(),
             &bidder,
-            &refund_amount,
-        );
+            refund_amount,
+        )
+        .map_err(|_| ContractError::UnsupportedToken)?;
 
         env.events().publish(
             events::epoch_bid_cancelled_topics(&key_id, epoch_id),
@@ -806,14 +815,15 @@ impl KeySpotlightContract {
 
         // Winner bid goes to the creator's earnings ledger wallet (key_id is the
         // creator address, matching the creator-keys convention).
-        let token_client = TokenClient::new(&env, &token);
         let contract = env.current_contract_address();
-        token_client.transfer(&contract, &key_id, &winner.bid_amount);
+        common::transfer_exact(&env, &token, &contract, &key_id, winner.bid_amount)
+            .map_err(|_| ContractError::UnsupportedToken)?;
 
         // Refund every valid losing bidder exactly once.
         for index in loser_indices.iter() {
             let bid = bids.get(index).unwrap();
-            token_client.transfer(&contract, &bid.bidder, &bid.bid_amount);
+            common::transfer_exact(&env, &token, &contract, &bid.bidder, bid.bid_amount)
+                .map_err(|_| ContractError::UnsupportedToken)?;
         }
 
         env.events().publish(

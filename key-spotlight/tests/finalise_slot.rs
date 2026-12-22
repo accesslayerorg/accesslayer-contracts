@@ -110,6 +110,7 @@ fn test_outbid_amounts_recorded_in_bids_list() {
     assert_eq!(outbid.len(), 2, "two bidders were outbid");
 
     // The two outbid amounts are 100 and 200; both must be returned to their bidders.
+    let outbid_total: i128 = outbid.iter().map(|b| b.bid_amount).sum();
     assert_eq!(outbid_total, 300);
 }
 

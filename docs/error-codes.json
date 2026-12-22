@@ -3384,6 +3384,86 @@
     "value": 9
   },
   {
+    "contract": "key-spotlight",
+    "description": "The spotlight escrow token has not been configured.",
+    "enum": "ContractError",
+    "name": "TokenNotSet",
+    "source": "key-spotlight/src/lib.rs",
+    "value": 10
+  },
+  {
+    "contract": "key-spotlight",
+    "description": "Epoch duration must be greater than zero.",
+    "enum": "ContractError",
+    "name": "InvalidEpochDuration",
+    "source": "key-spotlight/src/lib.rs",
+    "value": 11
+  },
+  {
+    "contract": "key-spotlight",
+    "description": "No epoch exists for this key.",
+    "enum": "ContractError",
+    "name": "EpochNotFound",
+    "source": "key-spotlight/src/lib.rs",
+    "value": 12
+  },
+  {
+    "contract": "key-spotlight",
+    "description": "The epoch has not reached its end ledger yet.",
+    "enum": "ContractError",
+    "name": "EpochNotEnded",
+    "source": "key-spotlight/src/lib.rs",
+    "value": 13
+  },
+  {
+    "contract": "key-spotlight",
+    "description": "The epoch has already been settled.",
+    "enum": "ContractError",
+    "name": "EpochAlreadySettled",
+    "source": "key-spotlight/src/lib.rs",
+    "value": 14
+  },
+  {
+    "contract": "key-spotlight",
+    "description": "The previous epoch is still unsettled; settle it before starting another.",
+    "enum": "ContractError",
+    "name": "EpochAlreadyActive",
+    "source": "key-spotlight/src/lib.rs",
+    "value": 15
+  },
+  {
+    "contract": "key-spotlight",
+    "description": "No bid with the given id exists in the epoch.",
+    "enum": "ContractError",
+    "name": "BidNotFound",
+    "source": "key-spotlight/src/lib.rs",
+    "value": 16
+  },
+  {
+    "contract": "key-spotlight",
+    "description": "The bid has already been cancelled or refunded.",
+    "enum": "ContractError",
+    "name": "BidAlreadyClosed",
+    "source": "key-spotlight/src/lib.rs",
+    "value": 17
+  },
+  {
+    "contract": "key-spotlight",
+    "description": "The epoch is closed for new bids or cancellations.",
+    "enum": "ContractError",
+    "name": "EpochEnded",
+    "source": "key-spotlight/src/lib.rs",
+    "value": 18
+  },
+  {
+    "contract": "key-spotlight",
+    "description": "The token transfer delivered a different amount than expected.",
+    "enum": "ContractError",
+    "name": "UnsupportedToken",
+    "source": "key-spotlight/src/lib.rs",
+    "value": 19
+  },
+  {
     "contract": "key-staking-contract",
     "description": "",
     "enum": "KeyStakingError",

@@ -72,8 +72,8 @@
       "name": "creator-keys",
       "crate": "creator-keys",
       "crateDir": "creator-keys",
-      "interfaceSha256": "21eb296522ad53abcfdafe948aa85495bbdad65697528488e663f84e57a1c60a",
-      "entrypoints": 575,
+      "interfaceSha256": "9dbe22f631d80c7b0d930edf5122541df3bdca4ff59bb15197ab4c056a3af5d2",
+      "entrypoints": 578,
       "errorEnums": [
         "AllowanceError",
         "AttestationError",
@@ -307,6 +307,8 @@
         "tl_exec",
         "tl_prop",
         "tl_upd",
+        "tr_alw",
+        "tr_rest",
         "treas_out",
         "ttl_ext",
         "twap_upd",
@@ -330,8 +332,8 @@
       "name": "creator-keys-factory",
       "crate": "creator-keys-factory",
       "crateDir": "creator-keys-factory",
-      "interfaceSha256": "9ee546bbaf637b0c5311ad90a64971f39ee63bd5adecc0c281aad633f95d58db",
-      "entrypoints": 584,
+      "interfaceSha256": "721928b85d492bc0100b5987324810336466e9c3d5ac3f30e05f2beaec78a101",
+      "entrypoints": 587,
       "errorEnums": [
         "AllowanceError",
         "AttestationError",
@@ -550,10 +552,11 @@
       "name": "key-spotlight",
       "crate": "key-spotlight",
       "crateDir": "key-spotlight",
-      "interfaceSha256": "1d27b8d33aa4c261d29c00e97fafb94534d92e29b96fb774f8c3c3b9a099a960",
-      "entrypoints": 9,
+      "interfaceSha256": "a8ac59ef18db8175b5c9d2747b22886f05b58297b9009527af2056591c412952",
+      "entrypoints": 23,
       "errorEnums": [
-        "ContractError"
+        "ContractError",
+        "Error"
       ],
       "events": []
     },
@@ -834,10 +837,11 @@
       "name": "storage-cleanup",
       "crate": "storage-cleanup",
       "crateDir": "storage-cleanup",
-      "interfaceSha256": "099fce5dc83990f2842e1db041c940c796c53cd4de3e836217c1e607479d08e3",
+      "interfaceSha256": "002c163a9397240a20965dc428112085065d80b1495a00a95d2931c116fab872",
       "entrypoints": 9,
       "errorEnums": [
-        "CleanupError"
+        "CleanupError",
+        "Error"
       ],
       "events": []
     },

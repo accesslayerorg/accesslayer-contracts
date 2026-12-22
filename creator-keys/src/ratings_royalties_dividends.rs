@@ -3,8 +3,8 @@
     deny(clippy::arithmetic_side_effects, clippy::cast_possible_truncation)
 )]
 
-use crate::ContractError;
 use crate::growing_storage::GrowingStorage;
+use crate::ContractError;
 use common::math::{checked_mul_div, RoundingDirection};
 use soroban_sdk::{contracttype, symbol_short, Address, Env, Symbol};
 
@@ -71,13 +71,11 @@ pub fn record_key_rating(
     let rater_key = DevPeterDataKey::HolderRating(creator.clone(), rater.clone());
 
     let mut summary: KeyRatingSummary =
-        env.growing()
-            .get(&summary_key)
-            .unwrap_or(KeyRatingSummary {
-                total_score: 0,
-                count: 0,
-                average_score_scaled: 0,
-            });
+        env.growing().get(&summary_key).unwrap_or(KeyRatingSummary {
+            total_score: 0,
+            count: 0,
+            average_score_scaled: 0,
+        });
 
     let previous_rating: Option<u32> = env.growing().get(&rater_key);
 
@@ -199,14 +197,11 @@ pub fn distribute_holder_dividends(
     }
 
     let pool_key = DevPeterDataKey::DividendPool(creator.clone());
-    let mut pool: DividendPoolState =
-        env.growing()
-            .get(&pool_key)
-            .unwrap_or(DividendPoolState {
-                total_distributed: 0,
-                current_cycle: 0,
-                last_snapshot_ledger: env.ledger().sequence(),
-            });
+    let mut pool: DividendPoolState = env.growing().get(&pool_key).unwrap_or(DividendPoolState {
+        total_distributed: 0,
+        current_cycle: 0,
+        last_snapshot_ledger: env.ledger().sequence(),
+    });
 
     pool.total_distributed = pool
         .total_distributed
@@ -240,7 +235,8 @@ pub fn claim_holder_dividend(
     let pool_key = DevPeterDataKey::DividendPool(creator.clone());
     let claim_key = DevPeterDataKey::HolderDividendClaim(creator.clone(), holder.clone());
 
-    let pool: DividendPoolState = env.growing()
+    let pool: DividendPoolState = env
+        .growing()
         .get(&pool_key)
         .ok_or(ContractError::NoDividendClaimable)?;
 
@@ -261,8 +257,7 @@ pub fn claim_holder_dividend(
         return Err(ContractError::NoDividendClaimable);
     }
 
-    env.growing()
-        .set(&claim_key, &pool.current_cycle);
+    env.growing().set(&claim_key, &pool.current_cycle);
 
     env.events().publish(
         (DIVIDEND_CLAIMED_EVENT, creator.clone(), holder.clone()),
@@ -274,7 +269,9 @@ pub fn claim_holder_dividend(
 
 /// #943: Get dynamic fee percentage based on 24h rolling volume.
 pub fn calculate_dynamic_fee(env: &Env, creator: &Address, rolling_24h_volume: i128) -> u32 {
-    let config: VolumeFeeConfig = env.storage().instance()
+    let config: VolumeFeeConfig = env
+        .storage()
+        .instance()
         .get(&DevPeterDataKey::VolumeFeeConfig)
         .unwrap_or(VolumeFeeConfig {
             threshold_low_volume: 100_000_000_000,    // 10k XLM
