@@ -9,8 +9,8 @@
 //! Each feature is a standalone contract. Keys and payout assets are token
 //! contracts, so every transfer goes through the standard token interface.
 
-use soroban_sdk::{contract, contractclient, contractimpl, contracttype, Address, Env, Symbol};
 use crate::growing_storage::GrowingStorage;
+use soroban_sdk::{contract, contractclient, contractimpl, contracttype, Address, Env, Symbol};
 
 use crate::ContractError;
 use common::math::{checked_add, checked_mul_div, RoundingDirection};
@@ -85,7 +85,8 @@ pub mod swap_contract {
             )
             .map_err(|_| ContractError::UnsupportedToken)?;
 
-            let id: u32 = env.growing()
+            let id: u32 = env
+                .growing()
                 .get(&SwapKey::NextId)
                 .unwrap_or(0u32)
                 .checked_add(1)
@@ -302,7 +303,8 @@ pub mod stream_contract {
             if rate_per_ledger <= 0 || cap <= 0 {
                 return Err(ContractError::NotPositiveAmount);
             }
-            let id: u32 = env.growing()
+            let id: u32 = env
+                .growing()
                 .get(&StreamKey::NextId)
                 .unwrap_or(0u32)
                 .checked_add(1)
