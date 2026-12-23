@@ -1,8 +1,9 @@
 //! Length and format tests for user-supplied strings (#1405). Written, not run.
 
+use crate::helpers::assert_symbol_format;
 use crate::{
-    assert_metadata_field_length, assert_symbol_format, validate_creator_handle, ContractError,
-    HANDLE_LEN_MAX, HANDLE_LEN_MIN, METADATA_SYMBOL_MAX_LEN,
+    assert_metadata_field_length, validate_creator_handle, ContractError, HANDLE_LEN_MAX,
+    HANDLE_LEN_MIN, METADATA_SYMBOL_MAX_LEN,
 };
 use soroban_sdk::{Env, String};
 

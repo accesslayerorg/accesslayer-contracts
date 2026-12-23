@@ -389,9 +389,10 @@ Same event name with different topics or payloads. Review before indexing.
 | creator-keys | `PRO_RATA_CLAIMED_EVENT` | `claim_pro_rata_cycle_dividend` | `creator-keys/src/price_impact_dividends_royalty.rs:175` | `(PRO_RATA_CLAIMED_EVENT, creator.clone(), holder.clone())` | `(pool.current_cycle, share_amount)` |
 | creator-keys | `BUY_CAP_SET_EVENT` | `set_tx_buy_cap` | `creator-keys/src/price_impact_dividends_royalty.rs:193` | `(BUY_CAP_SET_EVENT, creator.clone())` | `cap` |
 | creator-keys | `SECONDARY_ROYALTY_PAID_EVENT` | `route_secondary_royalty` | `creator-keys/src/price_impact_dividends_royalty.rs:262` | `( SECONDARY_ROYALTY_PAID_EVENT, creator.clone(), sender.clone(), )` | `royalty` |
-| creator-keys | `gov_new` | `create_proposal` | `creator-keys/src/protocol_governance.rs:206` | `(symbol_short!("gov_new"), proposer)` | `proposal` |
-| creator-keys | `gov_vote` | `cast_proposal_vote` | `creator-keys/src/protocol_governance.rs:248` | `(symbol_short!("gov_vote"), proposal_id, voter)` | `(support, weight)` |
-| creator-keys | `gov_exec` | `execute_proposal` | `creator-keys/src/protocol_governance.rs:298` | `(symbol_short!("gov_exec"), proposal_id)` | `proposal` |
+| creator-keys | `gov_new` | `create_proposal` | `creator-keys/src/protocol_governance.rs:378` | `(symbol_short!("gov_new"), proposer)` | `proposal` |
+| creator-keys | `gov_vote` | `cast_proposal_vote` | `creator-keys/src/protocol_governance.rs:423` | `(symbol_short!("gov_vote"), proposal_id, voter)` | `(support, weight)` |
+| creator-keys | `crate::events::ragequit_topics(proposal_id, &holder)` | `ragequit` | `creator-keys/src/protocol_governance.rs:573` | `crate::events::ragequit_topics(proposal_id, &holder)` | `crate::events::RagequitEvent { holder, proposal_id, key_id: proposal.key_id, amount, payout, total_exited, remaining_supply, }` |
+| creator-keys | `gov_exec` | `execute_proposal` | `creator-keys/src/protocol_governance.rs:650` | `(symbol_short!("gov_exec"), proposal_id)` | `proposal` |
 | creator-keys | `UPGRADE_EXECUTED_EVENT_NAME` | `emit_upgrade_executed` | `creator-keys/src/proxy.rs:84` | `(UPGRADE_EXECUTED_EVENT_NAME, old_impl, new_impl)` | `payload` |
 | creator-keys | `KEY_RATED_EVENT` | `record_key_rating` | `creator-keys/src/ratings_royalties_dividends.rs:113` | `(KEY_RATED_EVENT, creator.clone(), rater.clone())` | `(score, summary.average_score_scaled, summary.count)` |
 | creator-keys | `ROYALTY_PAID_EVENT` | `process_transfer_royalty` | `creator-keys/src/ratings_royalties_dividends.rs:180` | `(ROYALTY_PAID_EVENT, creator.clone(), from.clone())` | `royalty_amount` |

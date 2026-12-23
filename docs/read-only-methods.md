@@ -589,6 +589,27 @@ Returns an empty vector for a key that was never frozen.
 
 ---
 
+## Protocol parameter governance reads
+
+### `ragequit_open(proposal_id: u32) -> bool`
+
+Returns `true` while a passed proposal is in its configured ledger-counted
+rage-quit window. Returns `false` before voting ends, for a failed or executed
+proposal, when rage-quitting is disabled, or after the window closes. Returns
+`ProposalNotFound` for an unknown proposal.
+
+### `get_protocol_ragequit_config() -> RagequitConfig`
+
+Returns the admin-configured `ragequit_window_ledgers` and
+`max_ragequit_bps` used for new proposals. Both fields are zero until
+`configure_protocol_ragequit` runs.
+
+### `get_ragequit_exited(proposal_id: u32) -> u32`
+
+Returns the cumulative key amount burned through rage-quits for the proposal.
+Returns `0` before the first exit and `ProposalNotFound` for an unknown
+proposal.
+
 ## Precision and units
 
 All monetary values (`price`, `creator_fee`, `protocol_fee`, `total_amount`) are raw `i128` integers in the same seven-decimal unit as the stored key price (one unit is `10^-7` XLM). No decimal conversion or asset normalization is performed on-chain. This package has no multi-asset payment-token path. Off-chain callers should divide by `10^get_key_decimals()` for human-readable XLM display.
