@@ -25,6 +25,7 @@ pub struct Tier {
     pub threshold: i128,
     pub discount_bps: u32,
 }
+use common::bps;
 use common::keys::fee_discount_contract::Key;
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -82,7 +83,7 @@ impl FeeDiscountContract {
         caller.require_auth();
         let mut last = 0i128;
         for t in tiers.iter() {
-            if t.threshold <= last || t.discount_bps > 10_000 {
+            if t.threshold <= last || !bps::is_valid_bps(t.discount_bps) {
                 return Err(Error::InvalidTier);
             }
             last = t.threshold;
