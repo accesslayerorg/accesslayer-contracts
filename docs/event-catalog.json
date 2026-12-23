@@ -524,6 +524,24 @@
     },
     {
       "contract": "creator-keys",
+      "file": "creator-keys/src/community_poll_voting.rs",
+      "line": 162,
+      "entrypoint": "create_poll",
+      "event": "COMMUNITY_POLL_CREATED_EVENT_NAME",
+      "topics": "( COMMUNITY_POLL_CREATED_EVENT_NAME, key_id.clone(), creator.clone(), )",
+      "data": "CommunityPollCreatedEvent { poll_id: id, creator: creator.clone(), key_id: key_id.clone(), question_hash: question_hash.clone(), option_count, expires_ledger, }"
+    },
+    {
+      "contract": "creator-keys",
+      "file": "creator-keys/src/community_poll_voting.rs",
+      "line": 243,
+      "entrypoint": "vote",
+      "event": "COMMUNITY_POLL_VOTE_EVENT_NAME",
+      "topics": "(COMMUNITY_POLL_VOTE_EVENT_NAME, poll_id, voter.clone())",
+      "data": "CommunityPollVoteCastEvent { poll_id, voter: voter.clone(), option_index, weight, replaced, }"
+    },
+    {
+      "contract": "creator-keys",
       "file": "creator-keys/src/community_polls.rs",
       "line": 176,
       "entrypoint": "create_snapshot_poll",
@@ -1146,7 +1164,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 1187,
+      "line": 1190,
       "entrypoint": "register_creator",
       "event": "events::ALLOCATION_LOCKED_EVENT_NAME",
       "topics": "(events::ALLOCATION_LOCKED_EVENT_NAME, creator.clone())",
@@ -1155,7 +1173,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 1277,
+      "line": 1280,
       "entrypoint": "register_creator",
       "event": "events::register_event_topics(&profile.creator)",
       "topics": "events::register_event_topics(&profile.creator)",
@@ -1164,7 +1182,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 1361,
+      "line": 1364,
       "entrypoint": "rate_key",
       "event": "events::key_rated_topics(&creator, &rater)",
       "topics": "events::key_rated_topics(&creator, &rater)",
@@ -1173,7 +1191,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 1714,
+      "line": 1717,
       "entrypoint": "buy_keys_core",
       "event": "events::cooldown_violation_topics(&creator, &buyer)",
       "topics": "events::cooldown_violation_topics(&creator, &buyer)",
@@ -1182,7 +1200,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 1797,
+      "line": 1800,
       "entrypoint": "buy_keys_core",
       "event": "events::circuit_breaker_triggered_topics()",
       "topics": "(events::circuit_breaker_triggered_topics(),)",
@@ -1191,7 +1209,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 1845,
+      "line": 1848,
       "entrypoint": "buy_keys_core",
       "event": "events::ceiling_hit_topics(&creator, &buyer)",
       "topics": "events::ceiling_hit_topics(&creator, &buyer)",
@@ -1200,7 +1218,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 1942,
+      "line": 1945,
       "entrypoint": "buy_keys_core",
       "event": "events::launch_cap_hit_topics(&creator, &buyer)",
       "topics": "events::launch_cap_hit_topics(&creator, &buyer)",
@@ -1209,7 +1227,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 2052,
+      "line": 2055,
       "entrypoint": "buy_keys_core",
       "event": "events::supply_cap_reached_topics(&creator)",
       "topics": "events::supply_cap_reached_topics(&creator)",
@@ -1218,7 +1236,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 2092,
+      "line": 2095,
       "entrypoint": "buy_keys_core",
       "event": "events::cooldown_blocked_topics(&creator, &buyer)",
       "topics": "events::cooldown_blocked_topics(&creator, &buyer)",
@@ -1227,7 +1245,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 2136,
+      "line": 2139,
       "entrypoint": "buy_keys_core",
       "event": "events::lp_allocation_sent_topics(&lp_address)",
       "topics": "events::lp_allocation_sent_topics(&lp_address)",
@@ -1236,7 +1254,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 2183,
+      "line": 2186,
       "entrypoint": "buy_keys_core",
       "event": "events::referral_fee_paid_topics()",
       "topics": "(events::referral_fee_paid_topics(),)",
@@ -1245,7 +1263,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 2216,
+      "line": 2219,
       "entrypoint": "buy_keys_core",
       "event": "events::auction_purchase_topics(&creator, &buyer)",
       "topics": "events::auction_purchase_topics(&creator, &buyer)",
@@ -1254,7 +1272,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 2238,
+      "line": 2241,
       "entrypoint": "buy_keys_core",
       "event": "events::buy_event_topics(&creator, &buyer)",
       "topics": "events::buy_event_topics(&creator, &buyer)",
@@ -1263,7 +1281,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 2373,
+      "line": 2376,
       "entrypoint": "execute_buy",
       "event": "events::cooldown_violation_topics(&creator, &buyer)",
       "topics": "events::cooldown_violation_topics(&creator, &buyer)",
@@ -1272,7 +1290,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 2436,
+      "line": 2439,
       "entrypoint": "execute_buy",
       "event": "events::circuit_breaker_triggered_topics()",
       "topics": "(events::circuit_breaker_triggered_topics(),)",
@@ -1281,7 +1299,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 2547,
+      "line": 2550,
       "entrypoint": "execute_buy",
       "event": "events::cooldown_blocked_topics(&creator, &buyer)",
       "topics": "events::cooldown_blocked_topics(&creator, &buyer)",
@@ -1290,7 +1308,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 2621,
+      "line": 2624,
       "entrypoint": "execute_buy",
       "event": "events::supply_cap_reached_topics(&creator)",
       "topics": "events::supply_cap_reached_topics(&creator)",
@@ -1299,7 +1317,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 2706,
+      "line": 2709,
       "entrypoint": "execute_buy",
       "event": "events::referral_reward_allocated_topics()",
       "topics": "(events::referral_reward_allocated_topics(),)",
@@ -1308,7 +1326,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 2715,
+      "line": 2718,
       "entrypoint": "execute_buy",
       "event": "events::referral_fee_paid_topics()",
       "topics": "(events::referral_fee_paid_topics(),)",
@@ -1317,7 +1335,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 2748,
+      "line": 2751,
       "entrypoint": "execute_buy",
       "event": "events::auction_purchase_topics(&creator, &buyer)",
       "topics": "events::auction_purchase_topics(&creator, &buyer)",
@@ -1326,7 +1344,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 2770,
+      "line": 2773,
       "entrypoint": "execute_buy",
       "event": "events::buy_event_topics(&creator, &buyer)",
       "topics": "events::buy_event_topics(&creator, &buyer)",
@@ -1335,7 +1353,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 2892,
+      "line": 2895,
       "entrypoint": "sell_key_core",
       "event": "events::lockup_blocked_topics(&creator, &seller)",
       "topics": "events::lockup_blocked_topics(&creator, &seller)",
@@ -1344,7 +1362,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 2923,
+      "line": 2926,
       "entrypoint": "sell_key_core",
       "event": "events::cooldown_violation_topics(&creator, &seller)",
       "topics": "events::cooldown_violation_topics(&creator, &seller)",
@@ -1353,7 +1371,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 3034,
+      "line": 3037,
       "entrypoint": "sell_key_core",
       "event": "events::sell_tax_collected_topics(&creator, &seller)",
       "topics": "events::sell_tax_collected_topics(&creator, &seller)",
@@ -1362,7 +1380,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 3070,
+      "line": 3073,
       "entrypoint": "sell_key_core",
       "event": "events::launch_penalty_applied_topics(&creator, &seller)",
       "topics": "events::launch_penalty_applied_topics(&creator, &seller)",
@@ -1371,7 +1389,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 3094,
+      "line": 3097,
       "entrypoint": "sell_key_core",
       "event": "events::SELL_EVENT_NAME",
       "topics": "(events::SELL_EVENT_NAME, creator.clone(), seller.clone())",
@@ -1380,7 +1398,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 3195,
+      "line": 3198,
       "entrypoint": "buyback",
       "event": "events::buyback_event_topics(&creator)",
       "topics": "events::buyback_event_topics(&creator)",
@@ -1389,7 +1407,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 3311,
+      "line": 3314,
       "entrypoint": "deprecate_key",
       "event": "events::key_deprecated_topics(&creator)",
       "topics": "events::key_deprecated_topics(&creator)",
@@ -1398,7 +1416,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 3461,
+      "line": 3464,
       "entrypoint": "deprecate",
       "event": "events::key_deprecated_topics(&key_id)",
       "topics": "events::key_deprecated_topics(&key_id)",
@@ -1407,7 +1425,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 3594,
+      "line": 3597,
       "entrypoint": "propose_deprecation",
       "event": "events::deprecation_proposed_topics(&key_id)",
       "topics": "events::deprecation_proposed_topics(&key_id)",
@@ -1416,7 +1434,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 3723,
+      "line": 3726,
       "entrypoint": "execute_deprecation",
       "event": "events::deprecation_executed_topics(&key_id)",
       "topics": "events::deprecation_executed_topics(&key_id)",
@@ -1425,7 +1443,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 3840,
+      "line": 3843,
       "entrypoint": "propose_retirement",
       "event": "events::retirement_proposed_topics(&key_id)",
       "topics": "events::retirement_proposed_topics(&key_id)",
@@ -1434,7 +1452,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 4043,
+      "line": 4046,
       "entrypoint": "execute_retirement",
       "event": "events::retirement_executed_topics(&key_id)",
       "topics": "events::retirement_executed_topics(&key_id)",
@@ -1443,7 +1461,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 4205,
+      "line": 4208,
       "entrypoint": "redeem",
       "event": "events::keys_redeemed_topics(&creator, &holder)",
       "topics": "events::keys_redeemed_topics(&creator, &holder)",
@@ -1452,7 +1470,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 4375,
+      "line": 4378,
       "entrypoint": "airdrop_keys",
       "event": "events::keys_airdropped_topics(&creator)",
       "topics": "events::keys_airdropped_topics(&creator)",
@@ -1461,7 +1479,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 4400,
+      "line": 4403,
       "entrypoint": "pause",
       "event": "events::PAUSE_EVENT_NAME",
       "topics": "(events::PAUSE_EVENT_NAME, admin.clone())",
@@ -1470,7 +1488,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 4402,
+      "line": 4405,
       "entrypoint": "pause",
       "event": "events::pause_state_changed_topics()",
       "topics": "events::pause_state_changed_topics()",
@@ -1479,7 +1497,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 4419,
+      "line": 4422,
       "entrypoint": "unpause",
       "event": "events::UNPAUSE_EVENT_NAME",
       "topics": "(events::UNPAUSE_EVENT_NAME, admin.clone())",
@@ -1488,7 +1506,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 4421,
+      "line": 4424,
       "entrypoint": "unpause",
       "event": "events::pause_state_changed_topics()",
       "topics": "events::pause_state_changed_topics()",
@@ -1497,7 +1515,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 4624,
+      "line": 4627,
       "entrypoint": "approve_upgrade",
       "event": "events::upgrade_approved_topics(action_id)",
       "topics": "events::upgrade_approved_topics(action_id)",
@@ -1506,7 +1524,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 4713,
+      "line": 4716,
       "entrypoint": "set_global_deadline",
       "event": "events::GLOBAL_DEADLINE_SET_EVENT_NAME",
       "topics": "(events::GLOBAL_DEADLINE_SET_EVENT_NAME, admin)",
@@ -1515,7 +1533,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 4738,
+      "line": 4741,
       "entrypoint": "blacklist_wallet",
       "event": "events::BLACKLIST_ADDED_EVENT_NAME",
       "topics": "(events::BLACKLIST_ADDED_EVENT_NAME, wallet)",
@@ -1524,7 +1542,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 4757,
+      "line": 4760,
       "entrypoint": "remove_from_blacklist",
       "event": "events::BLACKLIST_REMOVED_EVENT_NAME",
       "topics": "(events::BLACKLIST_REMOVED_EVENT_NAME, wallet)",
@@ -1533,7 +1551,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 4792,
+      "line": 4795,
       "entrypoint": "self_freeze",
       "event": "events::SELF_FREEZE_APPLIED_EVENT_NAME",
       "topics": "( events::SELF_FREEZE_APPLIED_EVENT_NAME, key_id.clone(), wallet.clone(), )",
@@ -1542,7 +1560,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 4830,
+      "line": 4833,
       "entrypoint": "self_unfreeze",
       "event": "events::SELF_FREEZE_LIFTED_EVENT_NAME",
       "topics": "( events::SELF_FREEZE_LIFTED_EVENT_NAME, key_id.clone(), wallet.clone(), )",
@@ -1551,7 +1569,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 5173,
+      "line": 5176,
       "entrypoint": "set_min_hold_for_access",
       "event": "MIN_HOLD",
       "topics": "(soroban_sdk::symbol_short!(\"MIN_HOLD\"), creator)",
@@ -1560,7 +1578,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 5380,
+      "line": 5383,
       "entrypoint": "set_creator_metadata",
       "event": "events::CREATOR_METADATA_UPDATED_EVENT_NAME",
       "topics": "(events::CREATOR_METADATA_UPDATED_EVENT_NAME, creator)",
@@ -1569,7 +1587,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 5659,
+      "line": 5662,
       "entrypoint": "take_snapshot",
       "event": "events::snapshot_taken_topics(&creator, snapshot_id)",
       "topics": "events::snapshot_taken_topics(&creator, snapshot_id)",
@@ -1578,7 +1596,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 5756,
+      "line": 5759,
       "entrypoint": "distribute_protocol_revenue",
       "event": "events::protocol_revenue_distributed_topics(&creator, snapshot_id)",
       "topics": "events::protocol_revenue_distributed_topics(&creator, snapshot_id)",
@@ -1587,7 +1605,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 6097,
+      "line": 6100,
       "entrypoint": "distribute_revenue",
       "event": "events::revenue_distributed_topics(&key_id, distribution_id)",
       "topics": "events::revenue_distributed_topics(&key_id, distribution_id)",
@@ -1596,7 +1614,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 6165,
+      "line": 6168,
       "entrypoint": "claim_revenue_share",
       "event": "events::revenue_share_claimed_topics(distribution_id, &claimant)",
       "topics": "events::revenue_share_claimed_topics(distribution_id, &claimant)",
@@ -1605,7 +1623,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 6260,
+      "line": 6263,
       "entrypoint": "set_co_creator",
       "event": "events::co_creator_set_topics(&creator, &co_creator)",
       "topics": "events::co_creator_set_topics(&creator, &co_creator)",
@@ -1614,7 +1632,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 6292,
+      "line": 6295,
       "entrypoint": "remove_co_creator",
       "event": "events::co_creator_role_removed_topics(&creator, &caller)",
       "topics": "events::co_creator_role_removed_topics(&creator, &caller)",
@@ -1623,7 +1641,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 6310,
+      "line": 6313,
       "entrypoint": "remove_co_creator",
       "event": "events::co_creator_removed_topics(&creator, &removed_address)",
       "topics": "events::co_creator_removed_topics(&creator, &removed_address)",
@@ -1632,7 +1650,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 6365,
+      "line": 6368,
       "entrypoint": "configure_auction",
       "event": "events::auction_configured_topics(&creator)",
       "topics": "events::auction_configured_topics(&creator)",
@@ -1641,7 +1659,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 6398,
+      "line": 6401,
       "entrypoint": "cancel_auction",
       "event": "events::auction_cancelled_topics(&creator)",
       "topics": "events::auction_cancelled_topics(&creator)",
@@ -1650,7 +1668,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 6446,
+      "line": 6449,
       "entrypoint": "initialise_key",
       "event": "events::key_initialised_topics(&creator)",
       "topics": "events::key_initialised_topics(&creator)",
@@ -1659,7 +1677,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 6512,
+      "line": 6515,
       "entrypoint": "post_announcement",
       "event": "events::announcement_posted_topics(&key_id, announcement_id)",
       "topics": "events::announcement_posted_topics(&key_id, announcement_id)",
@@ -1668,7 +1686,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 6649,
+      "line": 6652,
       "entrypoint": "register_key",
       "event": "events::key_registered_topics(&creator)",
       "topics": "events::key_registered_topics(&creator)",
@@ -1677,7 +1695,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 6722,
+      "line": 6725,
       "entrypoint": "update_metadata",
       "event": "events::metadata_updated_topics(&key_id)",
       "topics": "events::metadata_updated_topics(&key_id)",
@@ -1686,7 +1704,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 6807,
+      "line": 6810,
       "entrypoint": "update_config",
       "event": "events::config_updated_topics(&admin)",
       "topics": "events::config_updated_topics(&admin)",
@@ -1695,7 +1713,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 6850,
+      "line": 6853,
       "entrypoint": "set_governance_address",
       "event": "events::governance_address_set_topics(&admin)",
       "topics": "events::governance_address_set_topics(&admin)",
@@ -1704,7 +1722,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 6971,
+      "line": 6974,
       "entrypoint": "take_snapshot_governance",
       "event": "events::snapshot_taken_topics(&creator, snapshot_id)",
       "topics": "events::snapshot_taken_topics(&creator, snapshot_id)",
@@ -1713,7 +1731,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 7089,
+      "line": 7092,
       "entrypoint": "take_leaderboard_snapshot",
       "event": "events::leaderboard_snapshot_taken_topics(&creator, snapshot_ledger)",
       "topics": "events::leaderboard_snapshot_taken_topics(&creator, snapshot_ledger)",
@@ -1722,7 +1740,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 7156,
+      "line": 7159,
       "entrypoint": "set_leaderboard_config",
       "event": "events::leaderboard_config_updated_topics(&admin)",
       "topics": "events::leaderboard_config_updated_topics(&admin)",
@@ -1731,7 +1749,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 7348,
+      "line": 7351,
       "entrypoint": "batch_buy_v2",
       "event": "events::slippage_check_passed_topics(&creator)",
       "topics": "events::slippage_check_passed_topics(&creator)",
@@ -1740,7 +1758,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 7360,
+      "line": 7363,
       "entrypoint": "batch_buy_v2",
       "event": "events::batch_buy_fee_collected_topics(&creator, &buyer)",
       "topics": "events::batch_buy_fee_collected_topics(&creator, &buyer)",
@@ -1749,7 +1767,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 7372,
+      "line": 7375,
       "entrypoint": "batch_buy_v2",
       "event": "events::buy_event_topics(&creator, &buyer)",
       "topics": "events::buy_event_topics(&creator, &buyer)",
@@ -1758,7 +1776,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 7398,
+      "line": 7401,
       "entrypoint": "batch_buy_v2",
       "event": "events::batch_buy_completed_topics(&buyer)",
       "topics": "events::batch_buy_completed_topics(&buyer)",
@@ -1767,7 +1785,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 7506,
+      "line": 7509,
       "entrypoint": "initialize",
       "event": "events::CONTRACT_INITIALIZED_EVENT_NAME",
       "topics": "(events::CONTRACT_INITIALIZED_EVENT_NAME, admin.clone())",
@@ -1776,7 +1794,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 7516,
+      "line": 7519,
       "entrypoint": "initialize",
       "event": "events::FEE_CONFIG_UPDATED_EVENT_NAME",
       "topics": "(events::FEE_CONFIG_UPDATED_EVENT_NAME, admin)",
@@ -1785,7 +1803,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 7587,
+      "line": 7590,
       "entrypoint": "set_fee_config",
       "event": "events::CONTRACT_INITIALIZED_EVENT_NAME",
       "topics": "(events::CONTRACT_INITIALIZED_EVENT_NAME, admin.clone())",
@@ -1794,7 +1812,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 7599,
+      "line": 7602,
       "entrypoint": "set_fee_config",
       "event": "events::FEE_CONFIG_UPDATED_EVENT_NAME",
       "topics": "(events::FEE_CONFIG_UPDATED_EVENT_NAME, admin)",
@@ -1803,7 +1821,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 7649,
+      "line": 7652,
       "entrypoint": "set_lp_contract_address",
       "event": "addr_chg",
       "topics": "( soroban_sdk::symbol_short!(\"addr_chg\"), Symbol::new(&env, \"lp_contract\"), )",
@@ -1812,7 +1830,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 7801,
+      "line": 7804,
       "entrypoint": "set_treasury_address",
       "event": "addr_chg",
       "topics": "( soroban_sdk::symbol_short!(\"addr_chg\"), Symbol::new(&env, \"treasury\"), )",
@@ -1821,7 +1839,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 8143,
+      "line": 8146,
       "entrypoint": "set_protocol_admin",
       "event": "addr_chg",
       "topics": "( soroban_sdk::symbol_short!(\"addr_chg\"), Symbol::new(&env, \"protocol_admin\"), )",
@@ -1830,7 +1848,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 8215,
+      "line": 8218,
       "entrypoint": "set_protocol_fee_recipient",
       "event": "events::PROTOCOL_FEE_RECIPIENT_UPDATED_EVENT_NAME",
       "topics": "(events::PROTOCOL_FEE_RECIPIENT_UPDATED_EVENT_NAME, admin)",
@@ -1839,7 +1857,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 8641,
+      "line": 8644,
       "entrypoint": "swap",
       "event": "events::trade_limit_exceeded_topics(&creator)",
       "topics": "events::trade_limit_exceeded_topics(&creator)",
@@ -1848,7 +1866,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 8668,
+      "line": 8671,
       "entrypoint": "swap",
       "event": "events::swap_slippage_exceeded_topics(&creator)",
       "topics": "events::swap_slippage_exceeded_topics(&creator)",
@@ -1857,7 +1875,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 8806,
+      "line": 8809,
       "entrypoint": "atomic_swap",
       "event": "events::atomic_swap_topics(&key_a, &key_b)",
       "topics": "events::atomic_swap_topics(&key_a, &key_b)",
@@ -1866,7 +1884,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 8860,
+      "line": 8863,
       "entrypoint": "distribute_dividend",
       "event": "events::dividend_distributed_topics(&creator)",
       "topics": "events::dividend_distributed_topics(&creator)",
@@ -1875,7 +1893,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 8902,
+      "line": 8905,
       "entrypoint": "claim_dividend",
       "event": "events::dividend_claimed_topics(&creator, &holder)",
       "topics": "events::dividend_claimed_topics(&creator, &holder)",
@@ -1884,7 +1902,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 8972,
+      "line": 8975,
       "entrypoint": "distribute_dividend_claimable",
       "event": "events::dividend_credited_topics(&creator, &holder)",
       "topics": "events::dividend_credited_topics(&creator, &holder)",
@@ -1893,7 +1911,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 8982,
+      "line": 8985,
       "entrypoint": "distribute_dividend_claimable",
       "event": "events::dividend_distributed_topics(&creator)",
       "topics": "events::dividend_distributed_topics(&creator)",
@@ -1902,7 +1920,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 9026,
+      "line": 9029,
       "entrypoint": "claim_dividend_claimable",
       "event": "events::dividend_claimed_topics(&creator, &holder)",
       "topics": "events::dividend_claimed_topics(&creator, &holder)",
@@ -1911,7 +1929,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 9072,
+      "line": 9075,
       "entrypoint": "batch_claim_dividend",
       "event": "events::dividend_claimed_topics(&creator, &holder)",
       "topics": "events::dividend_claimed_topics(&creator, &holder)",
@@ -1920,7 +1938,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 9147,
+      "line": 9150,
       "entrypoint": "claim_locked_allocation",
       "event": "events::ALLOCATION_CLAIMED_EVENT_NAME",
       "topics": "(events::ALLOCATION_CLAIMED_EVENT_NAME, creator.clone())",
@@ -1929,7 +1947,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 9194,
+      "line": 9197,
       "entrypoint": "update_protocol_fee_recipient",
       "event": "events::PROTOCOL_FEE_RECIPIENT_UPDATED_EVENT_NAME",
       "topics": "(events::PROTOCOL_FEE_RECIPIENT_UPDATED_EVENT_NAME, admin)",
@@ -1938,7 +1956,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 9234,
+      "line": 9237,
       "entrypoint": "set_trade_limit",
       "event": "events::trade_limit_updated_topics(&key_id)",
       "topics": "events::trade_limit_updated_topics(&key_id)",
@@ -1947,7 +1965,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 9276,
+      "line": 9279,
       "entrypoint": "set_price_floor",
       "event": "events::price_floor_set_topics(&key_id)",
       "topics": "events::price_floor_set_topics(&key_id)",
@@ -1956,7 +1974,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 9310,
+      "line": 9313,
       "entrypoint": "update_creator_fee_recipient",
       "event": "events::CREATOR_FEE_RECIPIENT_UPDATED_EVENT_NAME",
       "topics": "( events::CREATOR_FEE_RECIPIENT_UPDATED_EVENT_NAME, creator.clone(), )",
@@ -1965,7 +1983,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 9414,
+      "line": 9417,
       "entrypoint": "update_holder_cap",
       "event": "events::holder_cap_updated_topics(&key_id)",
       "topics": "events::holder_cap_updated_topics(&key_id)",
@@ -1974,7 +1992,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 9491,
+      "line": 9494,
       "entrypoint": "set_cooldown",
       "event": "events::cooldown_set_topics(&key_id)",
       "topics": "events::cooldown_set_topics(&key_id)",
@@ -1983,7 +2001,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 9569,
+      "line": 9572,
       "entrypoint": "set_max_buy_quantity",
       "event": "events::max_buy_quantity_updated_topics(&creator)",
       "topics": "events::max_buy_quantity_updated_topics(&creator)",
@@ -1992,7 +2010,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 9677,
+      "line": 9680,
       "entrypoint": "set_launch_penalty",
       "event": "events::launch_penalty_set_topics(&creator)",
       "topics": "events::launch_penalty_set_topics(&creator)",
@@ -2001,7 +2019,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 9731,
+      "line": 9734,
       "entrypoint": "set_price_ceiling",
       "event": "events::ceiling_set_topics(&creator)",
       "topics": "events::ceiling_set_topics(&creator)",
@@ -2010,7 +2028,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 9831,
+      "line": 9834,
       "entrypoint": "create_lockup",
       "event": "events::lockup_created_topics(&wallet, &key_id)",
       "topics": "events::lockup_created_topics(&wallet, &key_id)",
@@ -2019,7 +2037,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 9866,
+      "line": 9869,
       "entrypoint": "emergency_unlock",
       "event": "events::lockup_released_topics(&wallet, &key_id)",
       "topics": "events::lockup_released_topics(&wallet, &key_id)",
@@ -2028,7 +2046,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 10050,
+      "line": 10053,
       "entrypoint": "transfer_keys",
       "event": "events::KEYS_TRANSFERRED_EVENT_NAME",
       "topics": "( events::KEYS_TRANSFERRED_EVENT_NAME, creator.clone(), from.clone(), )",
@@ -2037,7 +2055,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 10205,
+      "line": 10208,
       "entrypoint": "escape_redeem",
       "event": "events::escape_redeemed_topics(&holder, &key_id)",
       "topics": "events::escape_redeemed_topics(&holder, &key_id)",
@@ -2046,7 +2064,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 10269,
+      "line": 10272,
       "entrypoint": "transfer_and_call",
       "event": "Symbol::new(&env, events::TRANSFER_CALLED_EVENT_NAME)",
       "topics": "( Symbol::new(&env, events::TRANSFER_CALLED_EVENT_NAME), creator.clone(), to.clone(), )",
@@ -2055,7 +2073,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 10412,
+      "line": 10415,
       "entrypoint": "batch_transfer_keys",
       "event": "events::batch_transfer_completed_topics(&creator, &from)",
       "topics": "events::batch_transfer_completed_topics(&creator, &from)",
@@ -2064,7 +2082,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 10568,
+      "line": 10571,
       "entrypoint": "withdraw_treasury",
       "event": "events::treasury_withdrawal_event_topics(&recipient)",
       "topics": "events::treasury_withdrawal_event_topics(&recipient)",
@@ -2073,7 +2091,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 10893,
+      "line": 10896,
       "entrypoint": "stake_keys_locked",
       "event": "events::stake_topics(&creator, &holder, stake_id)",
       "topics": "events::stake_topics(&creator, &holder, stake_id)",
@@ -2082,7 +2100,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 10959,
+      "line": 10962,
       "entrypoint": "stake_extend",
       "event": "events::stake_extended_topics(&creator, &holder, stake_id)",
       "topics": "events::stake_extended_topics(&creator, &holder, stake_id)",
@@ -2091,7 +2109,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 11069,
+      "line": 11072,
       "entrypoint": "early_unstake",
       "event": "events::early_unstake_penalty_topics(&actual_key_id, &actual_wallet)",
       "topics": "events::early_unstake_penalty_topics(&actual_key_id, &actual_wallet)",
@@ -2100,7 +2118,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 11160,
+      "line": 11163,
       "entrypoint": "early_unstake_position",
       "event": "events::early_unstake_topics(&creator, &holder, stake_id)",
       "topics": "events::early_unstake_topics(&creator, &holder, stake_id)",
@@ -2109,7 +2127,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 11248,
+      "line": 11251,
       "entrypoint": "claim_stake_reward",
       "event": "events::stake_reward_claimed_topics(&creator, &holder, stake_id)",
       "topics": "events::stake_reward_claimed_topics(&creator, &holder, stake_id)",
@@ -2118,7 +2136,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 11364,
+      "line": 11367,
       "entrypoint": "set_supply_cap",
       "event": "events::supply_cap_set_topics(&creator)",
       "topics": "events::supply_cap_set_topics(&creator)",
@@ -2127,7 +2145,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 11452,
+      "line": 11455,
       "entrypoint": "pause_with_expiry",
       "event": "events::pause_expiry_set_topics(&creator)",
       "topics": "events::pause_expiry_set_topics(&creator)",
@@ -2136,7 +2154,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 11498,
+      "line": 11501,
       "entrypoint": "propose_pause",
       "event": "events::pause_proposed_topics(&creator)",
       "topics": "events::pause_proposed_topics(&creator)",
@@ -2145,7 +2163,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 11564,
+      "line": 11567,
       "entrypoint": "approve_pause",
       "event": "events::trading_paused_topics(&creator)",
       "topics": "events::trading_paused_topics(&creator)",
@@ -2154,7 +2172,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 11700,
+      "line": 11703,
       "entrypoint": "global_pause",
       "event": "events::global_pause_activated_topics(&caller)",
       "topics": "events::global_pause_activated_topics(&caller)",
@@ -2163,7 +2181,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 11737,
+      "line": 11740,
       "entrypoint": "global_resume",
       "event": "events::global_pause_lifted_topics(&caller)",
       "topics": "events::global_pause_lifted_topics(&caller)",
@@ -2172,7 +2190,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 11902,
+      "line": 11905,
       "entrypoint": "create_vesting",
       "event": "events::vesting_created_topics(&creator)",
       "topics": "events::vesting_created_topics(&creator)",
@@ -2181,7 +2199,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 11990,
+      "line": 11993,
       "entrypoint": "claim_scheduled_vesting",
       "event": "events::keys_claimed_topics(&creator, &beneficiary)",
       "topics": "events::keys_claimed_topics(&creator, &beneficiary)",
@@ -2190,7 +2208,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 12081,
+      "line": 12084,
       "entrypoint": "claim_vested_cliff",
       "event": "events::vesting_cliff_claimed_topics(&creator, &beneficiary)",
       "topics": "events::vesting_cliff_claimed_topics(&creator, &beneficiary)",
@@ -2199,7 +2217,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 12141,
+      "line": 12144,
       "entrypoint": "enable_whitelist",
       "event": "events::whitelist_enabled_topics(&creator)",
       "topics": "events::whitelist_enabled_topics(&creator)",
@@ -2208,7 +2226,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 12164,
+      "line": 12167,
       "entrypoint": "disable_whitelist",
       "event": "events::whitelist_disabled_topics(&key_id)",
       "topics": "events::whitelist_disabled_topics(&key_id)",
@@ -2217,7 +2235,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 12190,
+      "line": 12193,
       "entrypoint": "add_to_whitelist",
       "event": "events::whitelist_updated_topics(&creator)",
       "topics": "events::whitelist_updated_topics(&creator)",
@@ -2226,7 +2244,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 12199,
+      "line": 12202,
       "entrypoint": "add_to_whitelist",
       "event": "events::address_whitelisted_topics(&creator)",
       "topics": "events::address_whitelisted_topics(&creator)",
@@ -2235,7 +2253,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 12225,
+      "line": 12228,
       "entrypoint": "remove_from_whitelist",
       "event": "events::whitelist_updated_topics(&key_id)",
       "topics": "events::whitelist_updated_topics(&key_id)",
@@ -2244,7 +2262,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 12234,
+      "line": 12237,
       "entrypoint": "remove_from_whitelist",
       "event": "events::address_removed_topics(&key_id)",
       "topics": "events::address_removed_topics(&key_id)",
@@ -2253,7 +2271,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 12274,
+      "line": 12277,
       "entrypoint": "set_whitelist",
       "event": "events::whitelist_updated_topics(&key_id)",
       "topics": "events::whitelist_updated_topics(&key_id)",
@@ -2262,7 +2280,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 12335,
+      "line": 12338,
       "entrypoint": "set_holding_cap",
       "event": "events::holding_cap_updated_topics(&creator)",
       "topics": "events::holding_cap_updated_topics(&creator)",
@@ -2271,7 +2289,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 12373,
+      "line": 12376,
       "entrypoint": "set_early_access_mode",
       "event": "events::early_access_mode_changed_topics(&creator)",
       "topics": "events::early_access_mode_changed_topics(&creator)",
@@ -2280,7 +2298,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 12398,
+      "line": 12401,
       "entrypoint": "update_whitelist",
       "event": "events::whitelist_updated_topics(&creator)",
       "topics": "events::whitelist_updated_topics(&creator)",
@@ -2289,7 +2307,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 12447,
+      "line": 12450,
       "entrypoint": "register_referral",
       "event": "events::referral_registered_topics()",
       "topics": "(events::referral_registered_topics(),)",
@@ -2298,7 +2316,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 12473,
+      "line": 12476,
       "entrypoint": "claim_referral_rewards",
       "event": "events::referral_rewards_claimed_topics()",
       "topics": "(events::referral_rewards_claimed_topics(),)",
@@ -2307,7 +2325,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 12530,
+      "line": 12533,
       "entrypoint": "burn",
       "event": "events::keys_burned_topics(&key_id)",
       "topics": "events::keys_burned_topics(&key_id)",
@@ -2316,7 +2334,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 12605,
+      "line": 12608,
       "entrypoint": "propose_config_change",
       "event": "events::config_change_proposed_topics(&admin)",
       "topics": "events::config_change_proposed_topics(&admin)",
@@ -2325,7 +2343,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 12650,
+      "line": 12653,
       "entrypoint": "execute_config_change",
       "event": "events::config_change_executed_topics()",
       "topics": "(events::config_change_executed_topics(),)",
@@ -2334,7 +2352,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 12687,
+      "line": 12690,
       "entrypoint": "cancel_config_change",
       "event": "events::config_change_cancelled_topics()",
       "topics": "(events::config_change_cancelled_topics(),)",
@@ -2343,7 +2361,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 12809,
+      "line": 12812,
       "entrypoint": "cast_vote_with_snapshot",
       "event": "POLL_VOTE_EVENT_NAME",
       "topics": "(POLL_VOTE_EVENT_NAME, creator_id, poll_id, voter)",
@@ -2352,7 +2370,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 12842,
+      "line": 12845,
       "entrypoint": "delegate",
       "event": "events::delegation_set_topics(&creator_id, &delegator)",
       "topics": "events::delegation_set_topics(&creator_id, &delegator)",
@@ -2361,7 +2379,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 12858,
+      "line": 12861,
       "entrypoint": "revoke_delegate",
       "event": "events::delegation_revoked_topics(&creator_id, &delegator)",
       "topics": "events::delegation_revoked_topics(&creator_id, &delegator)",
@@ -2370,7 +2388,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 13011,
+      "line": 13014,
       "entrypoint": "cast_delegated_vote",
       "event": "POLL_VOTE_EVENT_NAME",
       "topics": "( POLL_VOTE_EVENT_NAME, creator_id.clone(), poll_id, delegator.clone(), )",
@@ -2379,7 +2397,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 13063,
+      "line": 13066,
       "entrypoint": "set_quorum_bps",
       "event": "events::quorum_updated_topics(&creator)",
       "topics": "events::quorum_updated_topics(&creator)",
@@ -2388,7 +2406,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 13231,
+      "line": 13234,
       "entrypoint": "batch_buy",
       "event": "events::buy_event_topics(&creator, &buyer)",
       "topics": "events::buy_event_topics(&creator, &buyer)",
@@ -2397,7 +2415,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 13255,
+      "line": 13258,
       "entrypoint": "batch_buy",
       "event": "events::batch_buy_completed_topics(&buyer)",
       "topics": "events::batch_buy_completed_topics(&buyer)",
@@ -2406,7 +2424,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 13369,
+      "line": 13372,
       "entrypoint": "batch_sell_v2",
       "event": "events::lockup_blocked_topics(&creator, &seller)",
       "topics": "events::lockup_blocked_topics(&creator, &seller)",
@@ -2415,7 +2433,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 13418,
+      "line": 13421,
       "entrypoint": "batch_sell_v2",
       "event": "events::sell_tax_collected_topics(&creator, &seller)",
       "topics": "events::sell_tax_collected_topics(&creator, &seller)",
@@ -2424,7 +2442,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 13455,
+      "line": 13458,
       "entrypoint": "batch_sell_v2",
       "event": "events::launch_penalty_applied_topics(&creator, &seller)",
       "topics": "events::launch_penalty_applied_topics(&creator, &seller)",
@@ -2433,7 +2451,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 13489,
+      "line": 13492,
       "entrypoint": "batch_sell_v2",
       "event": "events::SELL_EVENT_NAME",
       "topics": "(events::SELL_EVENT_NAME, creator.clone(), seller.clone())",
@@ -2442,7 +2460,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 13507,
+      "line": 13510,
       "entrypoint": "batch_sell_v2",
       "event": "events::batch_sell_completed_topics(&seller)",
       "topics": "events::batch_sell_completed_topics(&seller)",
@@ -2451,7 +2469,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 13580,
+      "line": 13583,
       "entrypoint": "batch_sell",
       "event": "events::lockup_blocked_topics(&creator, &seller)",
       "topics": "events::lockup_blocked_topics(&creator, &seller)",
@@ -2460,7 +2478,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 13679,
+      "line": 13682,
       "entrypoint": "batch_sell",
       "event": "events::launch_penalty_applied_topics(&creator, &seller)",
       "topics": "events::launch_penalty_applied_topics(&creator, &seller)",
@@ -2469,7 +2487,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 13712,
+      "line": 13715,
       "entrypoint": "batch_sell",
       "event": "events::SELL_EVENT_NAME",
       "topics": "(events::SELL_EVENT_NAME, creator.clone(), seller.clone())",
@@ -2478,7 +2496,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 13731,
+      "line": 13734,
       "entrypoint": "batch_sell",
       "event": "events::batch_sell_completed_topics(&seller)",
       "topics": "events::batch_sell_completed_topics(&seller)",
@@ -2487,7 +2505,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 13805,
+      "line": 13808,
       "entrypoint": "batch_trade",
       "event": "BatchTradeExecuted",
       "topics": "(Symbol::new(&env, \"BatchTradeExecuted\"), trader)",
@@ -2496,7 +2514,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 13915,
+      "line": 13918,
       "entrypoint": "secondary_market_buy",
       "event": "RoyaltyPaid",
       "topics": "(Symbol::new(&env, \"RoyaltyPaid\"), key_id, buyer, seller)",
@@ -2505,7 +2523,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 14001,
+      "line": 14004,
       "entrypoint": "propose_split",
       "event": "SplitProposed",
       "topics": "(Symbol::new(&env, \"SplitProposed\"), key_id)",
@@ -2514,7 +2532,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 14187,
+      "line": 14190,
       "entrypoint": "execute_split",
       "event": "SplitExecuted",
       "topics": "(Symbol::new(&env, \"SplitExecuted\"), proposal.key_id)",
@@ -2523,7 +2541,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 14501,
+      "line": 14504,
       "entrypoint": "propose_merge",
       "event": "MergeProposed",
       "topics": "( Symbol::new(&env, \"MergeProposed\"), proposal_id, key_a, key_b, )",
@@ -2532,7 +2550,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 14584,
+      "line": 14587,
       "entrypoint": "vote_merge",
       "event": "MergeVoteCast",
       "topics": "(Symbol::new(&env, \"MergeVoteCast\"), proposal_id, holder)",
@@ -2541,7 +2559,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 14979,
+      "line": 14982,
       "entrypoint": "execute_merge",
       "event": "MergeExecuted",
       "topics": "( Symbol::new(&env, \"MergeExecuted\"), proposal_id, proposal.key_a.clone(), proposal.key_b.clone(), )",
@@ -2550,7 +2568,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 15016,
+      "line": 15019,
       "entrypoint": "set_royalty",
       "event": "events::royalty_updated_topics(&creator)",
       "topics": "events::royalty_updated_topics(&creator)",
@@ -2559,7 +2577,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 15060,
+      "line": 15063,
       "entrypoint": "migrate_curve",
       "event": "events::curve_migrated_topics(&admin)",
       "topics": "events::curve_migrated_topics(&admin)",
@@ -2568,7 +2586,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 15287,
+      "line": 15290,
       "entrypoint": "reinvest_dividend",
       "event": "events::buy_event_topics(&key_id, &caller)",
       "topics": "events::buy_event_topics(&key_id, &caller)",
@@ -2577,7 +2595,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 15322,
+      "line": 15325,
       "entrypoint": "reinvest_dividend",
       "event": "events::dividend_reinvested_topics(&key_id, &caller)",
       "topics": "events::dividend_reinvested_topics(&key_id, &caller)",
@@ -2586,7 +2604,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 15797,
+      "line": 15800,
       "entrypoint": "set_oracle_address",
       "event": "addr_chg",
       "topics": "( soroban_sdk::symbol_short!(\"addr_chg\"), Symbol::new(&env, \"oracle\"), )",
@@ -2595,7 +2613,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 15876,
+      "line": 15879,
       "entrypoint": "set_oracle_price",
       "event": "events::oracle_price_updated_topics(&oracle)",
       "topics": "events::oracle_price_updated_topics(&oracle)",
@@ -2604,7 +2622,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 16097,
+      "line": 16100,
       "entrypoint": "oracle_report",
       "event": "oracle_outlier",
       "topics": "(Symbol::new(&env, \"oracle_outlier\"), feed.clone())",
@@ -2613,7 +2631,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 16220,
+      "line": 16223,
       "entrypoint": "schedule_timelocked_action",
       "event": "events::action_proposed_topics(action_id)",
       "topics": "events::action_proposed_topics(action_id)",
@@ -2622,7 +2640,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 16289,
+      "line": 16292,
       "entrypoint": "execute_action",
       "event": "events::action_executed_topics(action_id)",
       "topics": "events::action_executed_topics(action_id)",
@@ -2631,7 +2649,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 16357,
+      "line": 16360,
       "entrypoint": "apply_timelocked_upgrade",
       "event": "events::upgrade_executed_topics(admin)",
       "topics": "events::upgrade_executed_topics(admin)",
@@ -2640,7 +2658,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 16364,
+      "line": 16367,
       "entrypoint": "apply_timelocked_upgrade",
       "event": "events::logic_upgraded_topics(action_id)",
       "topics": "events::logic_upgraded_topics(action_id)",
@@ -2649,7 +2667,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 16415,
+      "line": 16418,
       "entrypoint": "cancel_action",
       "event": "events::action_cancelled_topics(action_id)",
       "topics": "events::action_cancelled_topics(action_id)",
@@ -2658,7 +2676,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 16505,
+      "line": 16508,
       "entrypoint": "vault_deposit",
       "event": "events::vault_deposit_topics(&creator, &holder)",
       "topics": "events::vault_deposit_topics(&creator, &holder)",
@@ -2667,7 +2685,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 16572,
+      "line": 16575,
       "entrypoint": "vault_withdraw",
       "event": "events::vault_withdraw_topics(&creator, &holder)",
       "topics": "events::vault_withdraw_topics(&creator, &holder)",
@@ -2676,7 +2694,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 16886,
+      "line": 16889,
       "entrypoint": "set_fee_router",
       "event": "addr_chg",
       "topics": "( soroban_sdk::symbol_short!(\"addr_chg\"), Symbol::new(&env, \"fee_router\"), )",
@@ -2685,7 +2703,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 16948,
+      "line": 16951,
       "entrypoint": "topup_reward_pool",
       "event": "events::reward_pool_topup_topics(&sender)",
       "topics": "events::reward_pool_topup_topics(&sender)",
@@ -2694,7 +2712,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 17008,
+      "line": 17011,
       "entrypoint": "set_spread_bps",
       "event": "events::spread_updated_topics(&creator)",
       "topics": "events::spread_updated_topics(&creator)",
@@ -2703,7 +2721,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 17239,
+      "line": 17242,
       "entrypoint": "set_governance_multisig",
       "event": "events::gov_address_topics(events::GOV_MULTISIG_UPDATED_EVENT_NAME, &admin)",
       "topics": "events::gov_address_topics(events::GOV_MULTISIG_UPDATED_EVENT_NAME, &admin)",
@@ -2712,7 +2730,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 17298,
+      "line": 17301,
       "entrypoint": "propose_policy_update_v2",
       "event": "events::gov_address_topics(events::GOV_POLICY_PROPOSED_EVENT_NAME, &admin)",
       "topics": "events::gov_address_topics(events::GOV_POLICY_PROPOSED_EVENT_NAME, &admin)",
@@ -2721,7 +2739,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 17346,
+      "line": 17349,
       "entrypoint": "execute_policy_update_v2",
       "event": "events::gov_address_topics(events::GOV_POLICY_EXECUTED_EVENT_NAME, &update.proposer)",
       "topics": "events::gov_address_topics(events::GOV_POLICY_EXECUTED_EVENT_NAME, &update.proposer)",
@@ -2730,7 +2748,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 17449,
+      "line": 17452,
       "entrypoint": "propose_governance_action_v2",
       "event": "events::gov_action_topics(events::GOV_ACTION_PROPOSED_EVENT_NAME, &hash)",
       "topics": "events::gov_action_topics(events::GOV_ACTION_PROPOSED_EVENT_NAME, &hash)",
@@ -2739,7 +2757,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 17518,
+      "line": 17521,
       "entrypoint": "approve_governance_action_v2",
       "event": "events::gov_action_topics(events::GOV_ACTION_APPROVED_EVENT_NAME, &action_hash)",
       "topics": "events::gov_action_topics(events::GOV_ACTION_APPROVED_EVENT_NAME, &action_hash)",
@@ -2748,7 +2766,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 17576,
+      "line": 17579,
       "entrypoint": "execute_governance_action_v2",
       "event": "events::gov_action_topics(events::GOV_ACTION_EXECUTED_EVENT_NAME, &action_hash)",
       "topics": "events::gov_action_topics(events::GOV_ACTION_EXECUTED_EVENT_NAME, &action_hash)",
@@ -2757,7 +2775,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 17622,
+      "line": 17625,
       "entrypoint": "cancel_governance_action_v2",
       "event": "events::gov_action_topics(events::GOV_ACTION_CANCELLED_EVENT_NAME, &action_hash)",
       "topics": "events::gov_action_topics(events::GOV_ACTION_CANCELLED_EVENT_NAME, &action_hash)",
@@ -2766,7 +2784,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 17658,
+      "line": 17661,
       "entrypoint": "expire_governance_action_v2",
       "event": "events::gov_action_topics(events::GOV_ACTION_EXPIRED_EVENT_NAME, &action_hash)",
       "topics": "events::gov_action_topics(events::GOV_ACTION_EXPIRED_EVENT_NAME, &action_hash)",
@@ -2775,7 +2793,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 17691,
+      "line": 17694,
       "entrypoint": "mark_policy_denied_v2",
       "event": "events::gov_action_topics(events::GOV_ACTION_DENIED_EVENT_NAME, &action_hash)",
       "topics": "events::gov_action_topics(events::GOV_ACTION_DENIED_EVENT_NAME, &action_hash)",
@@ -2784,7 +2802,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 17906,
+      "line": 17909,
       "entrypoint": "approve",
       "event": "events::approval_topics(&owner, &spender)",
       "topics": "events::approval_topics(&owner, &spender)",
@@ -2793,7 +2811,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 18092,
+      "line": 18095,
       "entrypoint": "transfer_from",
       "event": "events::transfer_from_topics(&key_id, &spender)",
       "topics": "events::transfer_from_topics(&key_id, &spender)",
@@ -2802,7 +2820,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 18156,
+      "line": 18159,
       "entrypoint": "set_sell_tax_bps",
       "event": "events::sell_tax_updated_topics(&creator)",
       "topics": "events::sell_tax_updated_topics(&creator)",
@@ -2811,7 +2829,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 18304,
+      "line": 18307,
       "entrypoint": "set_escalation_config",
       "event": "events::escalation_config_updated_topics(&admin)",
       "topics": "events::escalation_config_updated_topics(&admin)",
@@ -2820,7 +2838,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 18468,
+      "line": 18471,
       "entrypoint": "evaluate_poll_escalation",
       "event": "events::proposal_extended_topics(&creator_id, poll_id)",
       "topics": "events::proposal_extended_topics(&creator_id, poll_id)",
@@ -2829,7 +2847,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 18671,
+      "line": 18674,
       "entrypoint": "propose_curve_update",
       "event": "CurveUpdateProposed",
       "topics": "( Symbol::new(&env, \"CurveUpdateProposed\"), key_id, proposal_id, )",
@@ -2838,7 +2856,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 18711,
+      "line": 18714,
       "entrypoint": "execute_curve_update",
       "event": "CurveUpdateExecuted",
       "topics": "( Symbol::new(&env, \"CurveUpdateExecuted\"), proposal.key_id, proposal_id, )",
@@ -2847,7 +2865,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 18852,
+      "line": 18855,
       "entrypoint": "forward_buy",
       "event": "events::FORWARDED_BUY_EVENT_NAME",
       "topics": "( events::FORWARDED_BUY_EVENT_NAME, forwarder.clone(), buyer.clone(), )",
@@ -2856,7 +2874,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 18926,
+      "line": 18929,
       "entrypoint": "create_event",
       "event": "events::event_created_topics(&creator, &key_id, params.event_id)",
       "topics": "events::event_created_topics(&creator, &key_id, params.event_id)",
@@ -2865,7 +2883,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 19140,
+      "line": 19143,
       "entrypoint": "redeem_event",
       "event": "events::redeemed_topics(&key_id, event_id, &holder)",
       "topics": "events::redeemed_topics(&key_id, event_id, &holder)",
@@ -2874,7 +2892,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/lib.rs",
-      "line": 19198,
+      "line": 19201,
       "entrypoint": "close_event",
       "event": "events::event_closed_topics(&creator, &key_id, event_id)",
       "topics": "events::event_closed_topics(&creator, &key_id, event_id)",
@@ -4680,8 +4698,8 @@
       "event": "POLL_VOTE_EVENT_NAME",
       "emitters": [
         "creator-keys/src/events.rs:2007",
-        "creator-keys/src/lib.rs:12809",
-        "creator-keys/src/lib.rs:13011"
+        "creator-keys/src/lib.rs:12812",
+        "creator-keys/src/lib.rs:13014"
       ]
     },
     {
@@ -4726,11 +4744,11 @@
     {
       "event": "addr_chg",
       "emitters": [
-        "creator-keys/src/lib.rs:7649",
-        "creator-keys/src/lib.rs:7801",
-        "creator-keys/src/lib.rs:8143",
-        "creator-keys/src/lib.rs:15797",
-        "creator-keys/src/lib.rs:16886",
+        "creator-keys/src/lib.rs:7652",
+        "creator-keys/src/lib.rs:7804",
+        "creator-keys/src/lib.rs:8146",
+        "creator-keys/src/lib.rs:15800",
+        "creator-keys/src/lib.rs:16889",
         "creator-keys/src/performance_bonds.rs:85"
       ]
     },
@@ -4753,67 +4771,67 @@
     {
       "event": "events::CONTRACT_INITIALIZED_EVENT_NAME",
       "emitters": [
-        "creator-keys/src/lib.rs:7506",
-        "creator-keys/src/lib.rs:7587"
+        "creator-keys/src/lib.rs:7509",
+        "creator-keys/src/lib.rs:7590"
       ]
     },
     {
       "event": "events::FEE_CONFIG_UPDATED_EVENT_NAME",
       "emitters": [
-        "creator-keys/src/lib.rs:7516",
-        "creator-keys/src/lib.rs:7599"
+        "creator-keys/src/lib.rs:7519",
+        "creator-keys/src/lib.rs:7602"
       ]
     },
     {
       "event": "events::PROTOCOL_FEE_RECIPIENT_UPDATED_EVENT_NAME",
       "emitters": [
-        "creator-keys/src/lib.rs:8215",
-        "creator-keys/src/lib.rs:9194"
+        "creator-keys/src/lib.rs:8218",
+        "creator-keys/src/lib.rs:9197"
       ]
     },
     {
       "event": "events::auction_purchase_topics(&creator, &buyer)",
       "emitters": [
-        "creator-keys/src/lib.rs:2216",
-        "creator-keys/src/lib.rs:2748"
+        "creator-keys/src/lib.rs:2219",
+        "creator-keys/src/lib.rs:2751"
       ]
     },
     {
       "event": "events::buy_event_topics(&creator, &buyer)",
       "emitters": [
-        "creator-keys/src/lib.rs:2238",
-        "creator-keys/src/lib.rs:2770",
-        "creator-keys/src/lib.rs:7372",
-        "creator-keys/src/lib.rs:13231"
+        "creator-keys/src/lib.rs:2241",
+        "creator-keys/src/lib.rs:2773",
+        "creator-keys/src/lib.rs:7375",
+        "creator-keys/src/lib.rs:13234"
       ]
     },
     {
       "event": "events::dividend_claimed_topics(&creator, &holder)",
       "emitters": [
-        "creator-keys/src/lib.rs:8902",
-        "creator-keys/src/lib.rs:9026",
-        "creator-keys/src/lib.rs:9072"
+        "creator-keys/src/lib.rs:8905",
+        "creator-keys/src/lib.rs:9029",
+        "creator-keys/src/lib.rs:9075"
       ]
     },
     {
       "event": "events::dividend_distributed_topics(&creator)",
       "emitters": [
-        "creator-keys/src/lib.rs:8860",
-        "creator-keys/src/lib.rs:8982"
+        "creator-keys/src/lib.rs:8863",
+        "creator-keys/src/lib.rs:8985"
       ]
     },
     {
       "event": "events::pause_state_changed_topics()",
       "emitters": [
-        "creator-keys/src/lib.rs:4402",
-        "creator-keys/src/lib.rs:4421"
+        "creator-keys/src/lib.rs:4405",
+        "creator-keys/src/lib.rs:4424"
       ]
     },
     {
       "event": "events::sell_tax_collected_topics(&creator, &seller)",
       "emitters": [
-        "creator-keys/src/lib.rs:3034",
-        "creator-keys/src/lib.rs:13418"
+        "creator-keys/src/lib.rs:3037",
+        "creator-keys/src/lib.rs:13421"
       ]
     },
     {
@@ -4826,15 +4844,15 @@
     {
       "event": "events::whitelist_updated_topics(&creator)",
       "emitters": [
-        "creator-keys/src/lib.rs:12190",
-        "creator-keys/src/lib.rs:12398"
+        "creator-keys/src/lib.rs:12193",
+        "creator-keys/src/lib.rs:12401"
       ]
     },
     {
       "event": "events::whitelist_updated_topics(&key_id)",
       "emitters": [
-        "creator-keys/src/lib.rs:12225",
-        "creator-keys/src/lib.rs:12274"
+        "creator-keys/src/lib.rs:12228",
+        "creator-keys/src/lib.rs:12277"
       ]
     },
     {
