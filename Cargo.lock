@@ -925,6 +925,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "key-fee-discount-contract"
+version = "0.1.0"
+dependencies = [
+ "common",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "key-health-score"
 version = "0.1.0"
 dependencies = [

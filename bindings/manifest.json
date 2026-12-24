@@ -503,6 +503,18 @@
       "events": []
     },
     {
+      "name": "key-fee-discount-contract",
+      "crate": "key-fee-discount-contract",
+      "crateDir": "key-fee-discount-contract",
+      "interfaceSha256": "ff649eec6498d590fb3c21f460429c483639a1919652d107b7d294b665ee10d0",
+      "entrypoints": 7,
+      "errorEnums": [
+        "Error",
+        "Error_2"
+      ],
+      "events": []
+    },
+    {
       "name": "key-health-score",
       "crate": "key-health-score",
       "crateDir": "key-health-score",

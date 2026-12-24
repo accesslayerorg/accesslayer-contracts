@@ -237,7 +237,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/acl_dividend_twap_gov.rs",
-      "line": 317,
+      "line": 319,
       "entrypoint": "deposit_dividends",
       "event": "DIVIDEND_DEPOSITED_EVENT",
       "topics": "(DIVIDEND_DEPOSITED_EVENT, key_id.clone())",
@@ -246,7 +246,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/acl_dividend_twap_gov.rs",
-      "line": 401,
+      "line": 403,
       "entrypoint": "claim_dividends",
       "event": "DIVIDEND_CLAIMED_EVENT",
       "topics": "(DIVIDEND_CLAIMED_EVENT, key_id.clone(), holder.clone())",
@@ -255,7 +255,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/acl_dividend_twap_gov.rs",
-      "line": 585,
+      "line": 589,
       "entrypoint": "record_twap_trade",
       "event": "TWAP_UPDATED_EVENT",
       "topics": "(TWAP_UPDATED_EVENT, key_id.clone())",
@@ -264,7 +264,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/acl_dividend_twap_gov.rs",
-      "line": 825,
+      "line": 831,
       "entrypoint": "create_proposal",
       "event": "PROPOSAL_CREATED_EVENT",
       "topics": "( PROPOSAL_CREATED_EVENT, params.key_id.clone(), proposer.clone(), )",
@@ -273,7 +273,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/acl_dividend_twap_gov.rs",
-      "line": 881,
+      "line": 887,
       "entrypoint": "vote",
       "event": "PROPOSAL_VOTED_EVENT",
       "topics": "(PROPOSAL_VOTED_EVENT, proposal.key_id.clone(), voter.clone())",
@@ -282,7 +282,7 @@
     {
       "contract": "creator-keys",
       "file": "creator-keys/src/acl_dividend_twap_gov.rs",
-      "line": 924,
+      "line": 930,
       "entrypoint": "execute_proposal",
       "event": "PROPOSAL_EXECUTED_EVENT",
       "topics": "(PROPOSAL_EXECUTED_EVENT, proposal.key_id.clone())",
@@ -3637,6 +3637,15 @@
       "data": "data"
     },
     {
+      "contract": "key-fee-discount-contract",
+      "file": "key-fee-discount-contract/src/lib.rs",
+      "line": 288,
+      "entrypoint": "emit_fee_tier_applied",
+      "event": "Symbol::new(e, FEE_TIER_APPLIED_EVENT)",
+      "topics": "( Symbol::new(e, FEE_TIER_APPLIED_EVENT), key_id.clone(), wallet.clone(), )",
+      "data": "FeeTierApplied { key_id, wallet, fee_bps, volume_24h, }"
+    },
+    {
       "contract": "key-health-score",
       "file": "key-health-score/src/lib.rs",
       "line": 100,
@@ -4666,7 +4675,7 @@
     {
       "event": "DIVIDEND_CLAIMED_EVENT",
       "emitters": [
-        "creator-keys/src/acl_dividend_twap_gov.rs:401",
+        "creator-keys/src/acl_dividend_twap_gov.rs:403",
         "creator-keys/src/ratings_royalties_dividends.rs:262",
         "dividend-contract/src/lib.rs:494"
       ]
