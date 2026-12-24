@@ -52,6 +52,8 @@ jobs:
 
       - name: Check test snapshot policy
         run: python3 scripts/check-golden-snapshots.py
+      - name: Every contract entrypoint is documented
+        run: node scripts/check-contract-docs.mjs --report "$GITHUB_STEP_SUMMARY"
 
       - name: No unreviewed direct token transfers
         run: node scripts/check-direct-transfers.mjs

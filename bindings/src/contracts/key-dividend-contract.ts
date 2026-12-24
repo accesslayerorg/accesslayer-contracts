@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: key-dividend-contract
-// Interface SHA-256: 45a2a2637ab0d927b0c0841a31da1732b76d0a709d2b6f25302ce0cf42f3ce22
+// Interface SHA-256: 5aea3577605772c0a1c953fd6b7815facc8b1e39ea1e871f6fa0717ce065a9ff
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -91,29 +91,73 @@ export const Errors = {
 export interface Client {
   /**
    * Construct and simulate a get_dividend transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Returns dividend `dividend_id` of `key_id`.
+   *
+   * # Errors
+   *
+   * - `KeyDividendError::SnapshotNotFound`
    */
   get_dividend: ({key_id, dividend_id}: {key_id: string, dividend_id: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<KeyDividend>>>
 
   /**
    * Construct and simulate a claim_dividend transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Transfers `wallet`'s share of dividend `dividend_id` on `key_id` to it and returns the
+   * amount. Each wallet can claim a dividend once, until its expiry ledger.
+   *
+   * # Authorization
+   *
+   * `wallet` must authorize the call.
+   *
+   * # Errors
+   *
+   * - `KeyDividendError::AlreadyClaimed`
+   * - `KeyDividendError::DeadlinePassed`
+   * - `KeyDividendError::NoDividendClaimable`
+   * - `KeyDividendError::Overflow`
+   * - `KeyDividendError::SnapshotNotFound`
+   * - `KeyDividendError::UnsupportedToken`
    */
   claim_dividend: ({wallet, key_id, dividend_id}: {wallet: string, key_id: string, dividend_id: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<i128>>>
 
   /**
    * Construct and simulate a declare_dividend transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Snapshots holder balances and escrows a fixed pool for pro-rata claims.
+   *
+   * # Authorization
+   *
+   * `creator` must authorize the call.
+   *
+   * # Errors
+   *
+   * - `KeyDividendError::ZeroDistributionAmount`
+   * - `KeyDividendError::DeadlinePassed`
+   * - `KeyDividendError::Overflow`
+   * - `KeyDividendError::NoKeyHolders`
+   * - `KeyDividendError::UnsupportedToken`
    */
   declare_dividend: ({creator, key_id, token, total_amount, holders, expiry_ledger}: {creator: string, key_id: string, token: string, total_amount: i128, holders: Array<string>, expiry_ledger: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<u32>>>
 
   /**
    * Construct and simulate a get_dividend_claimable transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Returns the unclaimed pro-rata share, or zero when no claim is available.
+   *
+   * # Errors
+   *
+   * - `KeyDividendError::Overflow`
    */
   get_dividend_claimable: ({key_id, dividend_id, wallet}: {key_id: string, dividend_id: u32, wallet: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<i128>>>
 
   /**
    * Construct and simulate a reclaim_expired_dividend transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Returns unclaimed pool funds to the creator after expiry.
+   *
+   * # Errors
+   *
+   * - `KeyDividendError::TimelockNotElapsed`
+   * - `KeyDividendError::AlreadyClaimed`
+   * - `KeyDividendError::Overflow`
+   * - `KeyDividendError::SnapshotNotFound`
+   * - `KeyDividendError::UnsupportedToken`
    */
   reclaim_expired_dividend: ({key_id, dividend_id}: {key_id: string, dividend_id: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<i128>>>
 
@@ -135,13 +179,13 @@ export class Client extends ContractClient {
   }
   constructor(public readonly options: ContractClientOptions) {
     super(
-      new ContractSpec([ "AAAAAAAAAAAAAAAMZ2V0X2RpdmlkZW5kAAAAAgAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAAAAAAtkaXZpZGVuZF9pZAAAAAAEAAAAAQAAA+kAAAfQAAAAC0tleURpdmlkZW5kAAAAB9AAAAAQS2V5RGl2aWRlbmRFcnJvcg==",
+      new ContractSpec([ "AAAAAAAAAF1SZXR1cm5zIGRpdmlkZW5kIGBkaXZpZGVuZF9pZGAgb2YgYGtleV9pZGAuCgojIEVycm9ycwoKLSBgS2V5RGl2aWRlbmRFcnJvcjo6U25hcHNob3ROb3RGb3VuZGAAAAAAAAAMZ2V0X2RpdmlkZW5kAAAAAgAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAAAAAAtkaXZpZGVuZF9pZAAAAAAEAAAAAQAAA+kAAAfQAAAAC0tleURpdmlkZW5kAAAAB9AAAAAQS2V5RGl2aWRlbmRFcnJvcg==",
         "AAAAAQAAAAAAAAAAAAAAC0tleURpdmlkZW5kAAAAAAgAAAAAAAAAB2NsYWltZWQAAAAACwAAAAAAAAAHY3JlYXRvcgAAAAATAAAAAAAAAA1leHBpcnlfbGVkZ2VyAAAAAAAABAAAAAAAAAAJcmVjbGFpbWVkAAAAAAAAAQAAAAAAAAAPc25hcHNob3RfbGVkZ2VyAAAAAAQAAAAAAAAABXRva2VuAAAAAAAAEwAAAAAAAAAMdG90YWxfYW1vdW50AAAACwAAAAAAAAAMdG90YWxfc3VwcGx5AAAACw==",
-        "AAAAAAAAAAAAAAAOY2xhaW1fZGl2aWRlbmQAAAAAAAMAAAAAAAAABndhbGxldAAAAAAAEwAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAAAAAAtkaXZpZGVuZF9pZAAAAAAEAAAAAQAAA+kAAAALAAAH0AAAABBLZXlEaXZpZGVuZEVycm9y",
-        "AAAAAAAAAEdTbmFwc2hvdHMgaG9sZGVyIGJhbGFuY2VzIGFuZCBlc2Nyb3dzIGEgZml4ZWQgcG9vbCBmb3IgcHJvLXJhdGEgY2xhaW1zLgAAAAAQZGVjbGFyZV9kaXZpZGVuZAAAAAYAAAAAAAAAB2NyZWF0b3IAAAAAEwAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAAAAAAV0b2tlbgAAAAAAABMAAAAAAAAADHRvdGFsX2Ftb3VudAAAAAsAAAAAAAAAB2hvbGRlcnMAAAAD6gAAABMAAAAAAAAADWV4cGlyeV9sZWRnZXIAAAAAAAAEAAAAAQAAA+kAAAAEAAAH0AAAABBLZXlEaXZpZGVuZEVycm9y",
+        "AAAAAAAAAb5UcmFuc2ZlcnMgYHdhbGxldGAncyBzaGFyZSBvZiBkaXZpZGVuZCBgZGl2aWRlbmRfaWRgIG9uIGBrZXlfaWRgIHRvIGl0IGFuZCByZXR1cm5zIHRoZQphbW91bnQuIEVhY2ggd2FsbGV0IGNhbiBjbGFpbSBhIGRpdmlkZW5kIG9uY2UsIHVudGlsIGl0cyBleHBpcnkgbGVkZ2VyLgoKIyBBdXRob3JpemF0aW9uCgpgd2FsbGV0YCBtdXN0IGF1dGhvcml6ZSB0aGUgY2FsbC4KCiMgRXJyb3JzCgotIGBLZXlEaXZpZGVuZEVycm9yOjpBbHJlYWR5Q2xhaW1lZGAKLSBgS2V5RGl2aWRlbmRFcnJvcjo6RGVhZGxpbmVQYXNzZWRgCi0gYEtleURpdmlkZW5kRXJyb3I6Ok5vRGl2aWRlbmRDbGFpbWFibGVgCi0gYEtleURpdmlkZW5kRXJyb3I6Ok92ZXJmbG93YAotIGBLZXlEaXZpZGVuZEVycm9yOjpTbmFwc2hvdE5vdEZvdW5kYAotIGBLZXlEaXZpZGVuZEVycm9yOjpVbnN1cHBvcnRlZFRva2VuYAAAAAAADmNsYWltX2RpdmlkZW5kAAAAAAADAAAAAAAAAAZ3YWxsZXQAAAAAABMAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAALZGl2aWRlbmRfaWQAAAAABAAAAAEAAAPpAAAACwAAB9AAAAAQS2V5RGl2aWRlbmRFcnJvcg==",
+        "AAAAAAAAAUJTbmFwc2hvdHMgaG9sZGVyIGJhbGFuY2VzIGFuZCBlc2Nyb3dzIGEgZml4ZWQgcG9vbCBmb3IgcHJvLXJhdGEgY2xhaW1zLgoKIyBBdXRob3JpemF0aW9uCgpgY3JlYXRvcmAgbXVzdCBhdXRob3JpemUgdGhlIGNhbGwuCgojIEVycm9ycwoKLSBgS2V5RGl2aWRlbmRFcnJvcjo6WmVyb0Rpc3RyaWJ1dGlvbkFtb3VudGAKLSBgS2V5RGl2aWRlbmRFcnJvcjo6RGVhZGxpbmVQYXNzZWRgCi0gYEtleURpdmlkZW5kRXJyb3I6Ok92ZXJmbG93YAotIGBLZXlEaXZpZGVuZEVycm9yOjpOb0tleUhvbGRlcnNgCi0gYEtleURpdmlkZW5kRXJyb3I6OlVuc3VwcG9ydGVkVG9rZW5gAAAAAAAQZGVjbGFyZV9kaXZpZGVuZAAAAAYAAAAAAAAAB2NyZWF0b3IAAAAAEwAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAAAAAAV0b2tlbgAAAAAAABMAAAAAAAAADHRvdGFsX2Ftb3VudAAAAAsAAAAAAAAAB2hvbGRlcnMAAAAD6gAAABMAAAAAAAAADWV4cGlyeV9sZWRnZXIAAAAAAAAEAAAAAQAAA+kAAAAEAAAH0AAAABBLZXlEaXZpZGVuZEVycm9y",
         "AAAABAAAAAAAAAAAAAAAEEtleURpdmlkZW5kRXJyb3IAAAAKAAAAAAAAABNOb0RpdmlkZW5kQ2xhaW1hYmxlAAAAABMAAAAAAAAAFlplcm9EaXN0cmlidXRpb25BbW91bnQAAAAAABQAAAAAAAAADE5vS2V5SG9sZGVycwAAABUAAAAAAAAADkFscmVhZHlDbGFpbWVkAAAAAAAXAAAAAAAAAAhPdmVyZmxvdwAAAAMAAAAAAAAADkRlYWRsaW5lUGFzc2VkAAAAAAApAAAAAAAAABBQcm9wb3NhbE5vdEZvdW5kAAAALQAAAAAAAAAQU25hcHNob3ROb3RGb3VuZAAAAEcAAAAAAAAAElRpbWVsb2NrTm90RWxhcHNlZAAAAAAASgAAAAAAAAAQVW5zdXBwb3J0ZWRUb2tlbgAAAMg=",
-        "AAAAAAAAAElSZXR1cm5zIHRoZSB1bmNsYWltZWQgcHJvLXJhdGEgc2hhcmUsIG9yIHplcm8gd2hlbiBubyBjbGFpbSBpcyBhdmFpbGFibGUuAAAAAAAAFmdldF9kaXZpZGVuZF9jbGFpbWFibGUAAAAAAAMAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAALZGl2aWRlbmRfaWQAAAAABAAAAAAAAAAGd2FsbGV0AAAAAAATAAAAAQAAA+kAAAALAAAH0AAAABBLZXlEaXZpZGVuZEVycm9y",
-        "AAAAAAAAADlSZXR1cm5zIHVuY2xhaW1lZCBwb29sIGZ1bmRzIHRvIHRoZSBjcmVhdG9yIGFmdGVyIGV4cGlyeS4AAAAAAAAYcmVjbGFpbV9leHBpcmVkX2RpdmlkZW5kAAAAAgAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAAAAAAtkaXZpZGVuZF9pZAAAAAAEAAAAAQAAA+kAAAALAAAH0AAAABBLZXlEaXZpZGVuZEVycm9y",
+        "AAAAAAAAAHNSZXR1cm5zIHRoZSB1bmNsYWltZWQgcHJvLXJhdGEgc2hhcmUsIG9yIHplcm8gd2hlbiBubyBjbGFpbSBpcyBhdmFpbGFibGUuCgojIEVycm9ycwoKLSBgS2V5RGl2aWRlbmRFcnJvcjo6T3ZlcmZsb3dgAAAAABZnZXRfZGl2aWRlbmRfY2xhaW1hYmxlAAAAAAADAAAAAAAAAAZrZXlfaWQAAAAAABMAAAAAAAAAC2RpdmlkZW5kX2lkAAAAAAQAAAAAAAAABndhbGxldAAAAAAAEwAAAAEAAAPpAAAACwAAB9AAAAAQS2V5RGl2aWRlbmRFcnJvcg==",
+        "AAAAAAAAAP9SZXR1cm5zIHVuY2xhaW1lZCBwb29sIGZ1bmRzIHRvIHRoZSBjcmVhdG9yIGFmdGVyIGV4cGlyeS4KCiMgRXJyb3JzCgotIGBLZXlEaXZpZGVuZEVycm9yOjpUaW1lbG9ja05vdEVsYXBzZWRgCi0gYEtleURpdmlkZW5kRXJyb3I6OkFscmVhZHlDbGFpbWVkYAotIGBLZXlEaXZpZGVuZEVycm9yOjpPdmVyZmxvd2AKLSBgS2V5RGl2aWRlbmRFcnJvcjo6U25hcHNob3ROb3RGb3VuZGAKLSBgS2V5RGl2aWRlbmRFcnJvcjo6VW5zdXBwb3J0ZWRUb2tlbmAAAAAAGHJlY2xhaW1fZXhwaXJlZF9kaXZpZGVuZAAAAAIAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAALZGl2aWRlbmRfaWQAAAAABAAAAAEAAAPpAAAACwAAB9AAAAAQS2V5RGl2aWRlbmRFcnJvcg==",
         "AAAAAQAAAFJDYW5vbmljYWwgZmVlIHNwbGl0IGNvbmZpZ3VyYXRpb24gYWNyb3NzIHByb3RvY29sIGRlc3RpbmF0aW9ucyAoc3VtID0gMTAsMDAwIGJwcykuAAAAAAAAAAAACEZlZVNwbGl0AAAAAwAAAAAAAAAGbHBfYnBzAAAAAAAEAAAAAAAAAAtzdGFraW5nX2JwcwAAAAAEAAAAAAAAAAx0cmVhc3VyeV9icHMAAAAE",
         "AAAAAQAAADNNb25pdG9yaW5nIHN1bW1hcnkgZm9yIGFuIGVudHJ5IG5lYXJpbmcgVFRMIGV4cGlyeS4AAAAAAAAAAAtFeHBpcnlFbnRyeQAAAAAFAAAAAAAAAAhlbnRyeV9pZAAAAAYAAAAAAAAACmVudHJ5X3R5cGUAAAAAABEAAAAAAAAAF2VzdGltYXRlZF9leHBpcnlfbGVkZ2VyAAAAAAQAAAAAAAAAEmxhc3RfYnVtcGVkX2xlZGdlcgAAAAAABAAAAAAAAAAFb3duZXIAAAAAAAAT",
         "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAAAQAAAAAAAAAJUmVlbnRyYW50AAAAAAAAAQ==" ]),

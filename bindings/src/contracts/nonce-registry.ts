@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: nonce-registry
-// Interface SHA-256: 2fbafbabe7370806332b2bee569ae210f721288427dd6e2f3452e2efb902c060
+// Interface SHA-256: 692361644a2b7cac2602d37db5ea61f79a582aba62f35116dc611b8b55ebc549
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -83,7 +83,7 @@ export interface Client {
   /**
    * Construct and simulate a consume_nonce transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Marks `nonce` as consumed for `wallet`.
-   * 
+   *
    * Returns [`NonceRegistryError::NonceAlreadyUsed`] if the nonce was already
    * consumed, and emits `NonceConsumed` otherwise. Deliberately does not
    * require authorization: submission is performed by a relayer, and the
@@ -102,11 +102,15 @@ export interface Client {
   /**
    * Construct and simulate a bulk_invalidate transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Pre-emptively burns every nonce in `nonces` for `wallet`.
-   * 
+   *
    * Only the wallet itself may invalidate its nonces. Nonces that are
    * already consumed are skipped rather than rejected, so the call is
    * idempotent; the returned value is the number of newly consumed nonces.
    * `NonceConsumed` is emitted once per newly consumed nonce.
+   *
+   * # Authorization
+   *
+   * `wallet` must authorize the call.
    */
   bulk_invalidate: ({wallet, nonces}: {wallet: string, nonces: Array<u64>}, options?: MethodOptions) => Promise<AssembledTransaction<u32>>
 
@@ -130,7 +134,7 @@ export class Client extends ContractClient {
     super(
       new ContractSpec([ "AAAAAAAAAbBNYXJrcyBgbm9uY2VgIGFzIGNvbnN1bWVkIGZvciBgd2FsbGV0YC4KClJldHVybnMgW2BOb25jZVJlZ2lzdHJ5RXJyb3I6Ok5vbmNlQWxyZWFkeVVzZWRgXSBpZiB0aGUgbm9uY2Ugd2FzIGFscmVhZHkKY29uc3VtZWQsIGFuZCBlbWl0cyBgTm9uY2VDb25zdW1lZGAgb3RoZXJ3aXNlLiBEZWxpYmVyYXRlbHkgZG9lcyBub3QKcmVxdWlyZSBhdXRob3JpemF0aW9uOiBzdWJtaXNzaW9uIGlzIHBlcmZvcm1lZCBieSBhIHJlbGF5ZXIsIGFuZCB0aGUKc2lnbmVkIG1lc3NhZ2UgYmVpbmcgdmVyaWZpZWQgaXMgd2hhdCBhdXRob3JpemVzIHRoZSBhY3Rpb24uIEFzIGEKcmVzdWx0IGEgdGhpcmQgcGFydHkgY2FuIGJ1cm4gYSBub25jZSwgd2hpY2ggb25seSBpbnZhbGlkYXRlcyBhCm1ldGEtdHJhbnNhY3Rpb24gdGhhdCBoYXMgbm90IGJlZW4gc3VibWl0dGVkIHlldC4AAAANY29uc3VtZV9ub25jZQAAAAAAAAIAAAAAAAAABndhbGxldAAAAAAAEwAAAAAAAAAFbm9uY2UAAAAAAAAGAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAASTm9uY2VSZWdpc3RyeUVycm9yAAA=",
         "AAAAAAAAADdSZXR1cm5zIHdoZXRoZXIgYG5vbmNlYCBoYXMgYmVlbiBjb25zdW1lZCBmb3IgYHdhbGxldGAuAAAAAA1pc19ub25jZV91c2VkAAAAAAAAAgAAAAAAAAAGd2FsbGV0AAAAAAATAAAAAAAAAAVub25jZQAAAAAAAAYAAAABAAAAAQ==",
-        "AAAAAAAAAT9QcmUtZW1wdGl2ZWx5IGJ1cm5zIGV2ZXJ5IG5vbmNlIGluIGBub25jZXNgIGZvciBgd2FsbGV0YC4KCk9ubHkgdGhlIHdhbGxldCBpdHNlbGYgbWF5IGludmFsaWRhdGUgaXRzIG5vbmNlcy4gTm9uY2VzIHRoYXQgYXJlCmFscmVhZHkgY29uc3VtZWQgYXJlIHNraXBwZWQgcmF0aGVyIHRoYW4gcmVqZWN0ZWQsIHNvIHRoZSBjYWxsIGlzCmlkZW1wb3RlbnQ7IHRoZSByZXR1cm5lZCB2YWx1ZSBpcyB0aGUgbnVtYmVyIG9mIG5ld2x5IGNvbnN1bWVkIG5vbmNlcy4KYE5vbmNlQ29uc3VtZWRgIGlzIGVtaXR0ZWQgb25jZSBwZXIgbmV3bHkgY29uc3VtZWQgbm9uY2UuAAAAAA9idWxrX2ludmFsaWRhdGUAAAAAAgAAAAAAAAAGd2FsbGV0AAAAAAATAAAAAAAAAAZub25jZXMAAAAAA+oAAAAGAAAAAQAAAAQ=",
+        "AAAAAAAAAXNQcmUtZW1wdGl2ZWx5IGJ1cm5zIGV2ZXJ5IG5vbmNlIGluIGBub25jZXNgIGZvciBgd2FsbGV0YC4KCk9ubHkgdGhlIHdhbGxldCBpdHNlbGYgbWF5IGludmFsaWRhdGUgaXRzIG5vbmNlcy4gTm9uY2VzIHRoYXQgYXJlCmFscmVhZHkgY29uc3VtZWQgYXJlIHNraXBwZWQgcmF0aGVyIHRoYW4gcmVqZWN0ZWQsIHNvIHRoZSBjYWxsIGlzCmlkZW1wb3RlbnQ7IHRoZSByZXR1cm5lZCB2YWx1ZSBpcyB0aGUgbnVtYmVyIG9mIG5ld2x5IGNvbnN1bWVkIG5vbmNlcy4KYE5vbmNlQ29uc3VtZWRgIGlzIGVtaXR0ZWQgb25jZSBwZXIgbmV3bHkgY29uc3VtZWQgbm9uY2UuCgojIEF1dGhvcml6YXRpb24KCmB3YWxsZXRgIG11c3QgYXV0aG9yaXplIHRoZSBjYWxsLgAAAAAPYnVsa19pbnZhbGlkYXRlAAAAAAIAAAAAAAAABndhbGxldAAAAAAAEwAAAAAAAAAGbm9uY2VzAAAAAAPqAAAABgAAAAEAAAAE",
         "AAAAAQAAACVQYXlsb2FkIG9mIHRoZSBgTm9uY2VDb25zdW1lZGAgZXZlbnQuAAAAAAAAAAAAAA1Ob25jZUNvbnN1bWVkAAAAAAAAAgAAAAAAAAAFbm9uY2UAAAAAAAAGAAAAAAAAAAZ3YWxsZXQAAAAAABM=",
         "AAAABAAAAAAAAAAAAAAAEk5vbmNlUmVnaXN0cnlFcnJvcgAAAAAAAQAAADRUaGUgbm9uY2UgaGFzIGFscmVhZHkgYmVlbiBjb25zdW1lZCBmb3IgdGhpcyB3YWxsZXQuAAAAEE5vbmNlQWxyZWFkeVVzZWQAAAAB",
         "AAAAAQAAAFJDYW5vbmljYWwgZmVlIHNwbGl0IGNvbmZpZ3VyYXRpb24gYWNyb3NzIHByb3RvY29sIGRlc3RpbmF0aW9ucyAoc3VtID0gMTAsMDAwIGJwcykuAAAAAAAAAAAACEZlZVNwbGl0AAAAAwAAAAAAAAAGbHBfYnBzAAAAAAAEAAAAAAAAAAtzdGFraW5nX2JwcwAAAAAEAAAAAAAAAAx0cmVhc3VyeV9icHMAAAAE",

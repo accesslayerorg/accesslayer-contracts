@@ -171,6 +171,10 @@ impl VestingContract {
     }
 
     /// Initializes the vesting contract with an admin.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::AlreadyInitialized`
     pub fn init(env: Env, admin: Address) -> Result<(), ContractError> {
         if env.storage().instance().has(&DataKey::Admin) {
             return Err(ContractError::AlreadyInitialized);
@@ -193,6 +197,13 @@ impl VestingContract {
     /// Proposes `new_admin` as the next admin. The current admin keeps full
     /// rights until `new_admin` calls `accept_admin` before the expiry ledger.
     /// A new proposal replaces any earlier pending one.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::InvalidAdmin`
+    /// - `ContractError::ArithmeticOverflow`
+    /// - `ContractError::NotInitialized`
+    /// - `ContractError::Unauthorized`
     pub fn propose_admin(
         env: Env,
         admin: Address,
@@ -232,6 +243,17 @@ impl VestingContract {
 
     /// Finalizes the transfer. Only the pending admin can call this, and only
     /// up to and including the expiry ledger.
+    ///
+    /// # Authorization
+    ///
+    /// `new_admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NoPendingAdmin`
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::AdminTransferExpired`
+    /// - `ContractError::NotInitialized`
     pub fn accept_admin(env: Env, new_admin: Address) -> Result<(), ContractError> {
         let pending: PendingAdmin = env
             .storage()
@@ -273,6 +295,16 @@ impl VestingContract {
     }
 
     /// Clears the pending proposal. Admin-only.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call and must be the stored admin.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NoPendingAdmin`
+    /// - `ContractError::NotInitialized`
+    /// - `ContractError::Unauthorized`
     pub fn cancel_admin_transfer(env: Env, admin: Address) -> Result<(), ContractError> {
         Self::require_admin(&env, &admin)?;
         let pending: PendingAdmin = env
@@ -309,6 +341,14 @@ impl VestingContract {
     }
 
     /// Creates a new vesting schedule for a creator key allocation. Admin-only.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotInitialized`
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::InvalidDuration`
+    /// - `ContractError::InvalidCliff`
+    /// - `ContractError::ArithmeticOverflow`
     pub fn create_vest(
         env: Env,
         wallet: Address,
@@ -387,6 +427,10 @@ impl VestingContract {
     }
 
     /// Returns the full vesting schedule for a vest ID.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::VestNotFound`
     pub fn get_vest(env: Env, vest_id: u64) -> Result<VestSchedule, ContractError> {
         let key = DataKey::Vest(vest_id);
         let schedule: VestSchedule = env
@@ -408,6 +452,11 @@ impl VestingContract {
     }
 
     /// Returns total, claimed, and currently claimable amounts for a vest ID.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::ArithmeticOverflow`
+    /// - `ContractError::VestNotFound`
     pub fn get_vested_amount(env: Env, vest_id: u64) -> Result<VestedAmount, ContractError> {
         let schedule = Self::get_vest(env.clone(), vest_id)?;
         let now = env.ledger().timestamp();
@@ -425,6 +474,17 @@ impl VestingContract {
     }
 
     /// Claims unlocked vested tokens for a vest schedule. Callable by beneficiary.
+    ///
+    /// # Authorization
+    ///
+    /// The wallet of the vesting schedule must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::VestNotFound`
+    /// - `ContractError::ArithmeticOverflow`
+    /// - `ContractError::CliffNotReached`
+    /// - `ContractError::NoVestedTokens`
     pub fn claim_vested(env: Env, vest_id: u64) -> Result<i128, ContractError> {
         let key = DataKey::Vest(vest_id);
         let mut schedule: VestSchedule = env

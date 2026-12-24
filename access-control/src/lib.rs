@@ -77,6 +77,10 @@ fn require_admin(env: &Env, caller: &Address) -> Result<(), AccessControlError> 
 impl AccessControlContract {
     /// Set `admin` to the multisig contract address to require its threshold for
     /// every subsequent role change.
+    ///
+    /// # Errors
+    ///
+    /// - `AccessControlError::AlreadyInitialized` if the contract has already been initialized.
     pub fn initialize(env: Env, admin: Address) -> Result<(), AccessControlError> {
         if env.storage().instance().has(&DataKey::Admin) {
             return Err(AccessControlError::AlreadyInitialized);
@@ -91,6 +95,19 @@ impl AccessControlContract {
         Ok(())
     }
 
+    /// Grants `role` to `account` if it is not already granted.
+    ///
+    /// # Authorization
+    ///
+    /// The `caller` address must authorize the call and have the `Role::Admin` role.
+    ///
+    /// # Errors
+    ///
+    /// - `AccessControlError::Unauthorized` if caller does not have the Admin role.
+    ///
+    /// # Events
+    ///
+    /// Emits `RoleGranted` with `account` as the event topic and `role` as the event data when the role is newly granted.
     pub fn grant_role(
         env: Env,
         caller: Address,
@@ -107,6 +124,19 @@ impl AccessControlContract {
         Ok(())
     }
 
+    /// Revokes `role` from `account` if it is currently granted.
+    ///
+    /// # Authorization
+    ///
+    /// The `caller` address must authorize the call and have the `Role::Admin` role.
+    ///
+    /// # Errors
+    ///
+    /// - `AccessControlError::Unauthorized` if caller does not have the Admin role.
+    ///
+    /// # Events
+    ///
+    /// Emits `RoleRevoked` with `account` as the event topic and `role` as the event data when the role is revoked.
     pub fn revoke_role(
         env: Env,
         caller: Address,
@@ -123,10 +153,16 @@ impl AccessControlContract {
         Ok(())
     }
 
+    /// Returns whether `account` has `role`.
     pub fn has_role(env: Env, account: Address, role: Role) -> bool {
         role_granted(&env, &DataKey::Role(account, role))
     }
 
+    /// Returns the configured admin address.
+    ///
+    /// # Errors
+    ///
+    /// - `AccessControlError::NotInitialized` if no admin address has been configured.
     pub fn get_admin(env: Env) -> Result<Address, AccessControlError> {
         env.storage()
             .instance()
@@ -194,21 +230,21 @@ mod test {
             let user = Address::generate(&env);
             client.grant_role(&admin, &user, &Role::Operator);
             assert!(client.has_role(&user, &Role::Operator));
+            env.as_contract(&contract_id, || {
+                let key = super::DataKey::Role(user, Role::Operator);
+                assert_eq!(env.storage().persistent().get::<_, bool>(&key), Some(true));
+                assert!(!env.storage().instance().has(&key));
+            });
         }
-        // Role grants live in persistent storage; initialize must not leave an
-        // instance copy behind for the admin role.
-        let persistent_entry = env.as_contract(&contract_id, || {
-            env.storage()
-                .persistent()
-                .get::<_, bool>(&super::DataKey::Role(admin.clone(), Role::Admin))
+        assert!(client.has_role(&admin, &Role::Admin));
+        assert_eq!(client.get_admin(), admin);
+        // Roles must remain persistent, while only the bounded admin address
+        // belongs in instance storage.
+        env.as_contract(&contract_id, || {
+            let key = super::DataKey::Role(admin.clone(), Role::Admin);
+            assert_eq!(env.storage().persistent().get::<_, bool>(&key), Some(true));
+            assert!(!env.storage().instance().has(&key));
         });
-        assert_eq!(persistent_entry, Some(true));
-        let instance_entry = env.as_contract(&contract_id, || {
-            env.storage()
-                .instance()
-                .has(&super::DataKey::Role(admin.clone(), Role::Admin))
-        });
-        assert!(!instance_entry);
     }
 
     #[test]

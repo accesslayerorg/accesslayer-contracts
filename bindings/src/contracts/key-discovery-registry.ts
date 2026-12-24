@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: key-discovery-registry
-// Interface SHA-256: 3cc645a2adde69075c33a533b3ffef8405fb1db6e76dd6555be1439129e04c66
+// Interface SHA-256: 2d58a564956f348cab585cde176557850f6e52a422d40d1935bb4041b36ab3af
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -89,6 +89,10 @@ export interface Client {
   /**
    * Construct and simulate a initialise transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * One-time setup: records the admin allowed to manage authorisations.
+   *
+   * # Errors
+   *
+   * - `DiscoveryError::AlreadyInitialised` if the contract has already been initialised.
    */
   initialise: ({admin}: {admin: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
@@ -116,6 +120,16 @@ export interface Client {
    * Construct and simulate a register_key transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Registers a newly deployed key. Called by the factory (or a relayer)
    * when a `KeyDeployed` event fires.
+   *
+   * # Authorization
+   *
+   * `caller` must authorize the call.
+   *
+   * # Errors
+   *
+   * - `DiscoveryError::AlreadyRegistered` if the operation's required precondition is not satisfied.
+   * - `DiscoveryError::NotInitialised` if the contract has not been initialised.
+   * - `DiscoveryError::Unauthorized` if the caller or supplied address does not meet the required authorization check.
    */
   register_key: ({caller, key_id, creator}: {caller: string, key_id: string, creator: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
@@ -129,6 +143,17 @@ export interface Client {
    * Construct and simulate a record_volume transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Records trade volume for `key_id`. Called by the bonding curve on each
    * trade. Prunes records older than 48 hours, then appends the new one.
+   *
+   * # Authorization
+   *
+   * `caller` must authorize the call.
+   *
+   * # Errors
+   *
+   * - `DiscoveryError::KeyNotRegistered` if the operation's required precondition is not satisfied.
+   * - `DiscoveryError::NotInitialised` if the contract has not been initialised.
+   * - `DiscoveryError::NotPositiveAmount` if the amount does not satisfy the operation's positivity requirement.
+   * - `DiscoveryError::Unauthorized` if the caller or supplied address does not meet the required authorization check.
    */
   record_volume: ({caller, key_id, amount}: {caller: string, key_id: string, amount: i128}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
@@ -177,13 +202,13 @@ export class Client extends ContractClient {
       new ContractSpec([ "AAAAAAAAAHFSZW1vdmVzIHZvbHVtZSByZWNvcmRzIG9sZGVyIHRoYW4gNDggaG91cnMgZm9yIGBrZXlfaWRgLiBDYWxsYWJsZSBieQphbnlvbmU7IGl0IGlzIGEgcHVyZSBob3VzZWtlZXBpbmcgb3BlcmF0aW9uLgAAAAAAAAVwcnVuZQAAAAAAAAEAAAAAAAAABmtleV9pZAAAAAAAEwAAAAEAAAAB",
         "AAAAAgAAAAAAAAAAAAAAB0RhdGFLZXkAAAAABwAAAAAAAAAAAAAABUFkbWluAAAAAAAAAAAAAAAAAAALSW5pdGlhbGlzZWQAAAAAAQAAAAAAAAAJUmVnaXN0cmFyAAAAAAAAAQAAABMAAAABAAAAAAAAAAhSZWNvcmRlcgAAAAEAAAATAAAAAQAAAAAAAAAHS2V5SW5mbwAAAAABAAAAEwAAAAAAAAAAAAAACEtleUluZGV4AAAAAQAAAAAAAAAGVm9sdW1lAAAAAAABAAAAEw==",
         "AAAAAQAAACtSZWdpc3RyYXRpb24gbWV0YWRhdGEgZm9yIGEgZGlzY292ZXJlZCBrZXkuAAAAAAAAAAAHS2V5SW5mbwAAAAADAAAAAAAAAAdjcmVhdG9yAAAAABMAAAAAAAAAEGRlcGxveV90aW1lc3RhbXAAAAAGAAAAAAAAAAZrZXlfaWQAAAAAABM=",
-        "AAAAAAAAAENPbmUtdGltZSBzZXR1cDogcmVjb3JkcyB0aGUgYWRtaW4gYWxsb3dlZCB0byBtYW5hZ2UgYXV0aG9yaXNhdGlvbnMuAAAAAAppbml0aWFsaXNlAAAAAAABAAAAAAAAAAVhZG1pbgAAAAAAABMAAAABAAAD6QAAA+0AAAAAAAAH0AAAAA5EaXNjb3ZlcnlFcnJvcgAA",
+        "AAAAAAAAAKNPbmUtdGltZSBzZXR1cDogcmVjb3JkcyB0aGUgYWRtaW4gYWxsb3dlZCB0byBtYW5hZ2UgYXV0aG9yaXNhdGlvbnMuCgojIEVycm9ycwoKLSBgRGlzY292ZXJ5RXJyb3I6OkFscmVhZHlJbml0aWFsaXNlZGAgaWYgdGhlIGNvbnRyYWN0IGhhcyBhbHJlYWR5IGJlZW4gaW5pdGlhbGlzZWQuAAAAAAppbml0aWFsaXNlAAAAAAABAAAAAAAAAAVhZG1pbgAAAAAAABMAAAABAAAD6QAAA+0AAAAAAAAH0AAAAA5EaXNjb3ZlcnlFcnJvcgAA",
         "AAAAAAAAAD9SZWFkLW9ubHkgdmlldzogcmVnaXN0cmF0aW9uIG1ldGFkYXRhIGZvciBhIGtleSwgaWYgcmVnaXN0ZXJlZC4AAAAADGdldF9rZXlfaW5mbwAAAAEAAAAAAAAABmtleV9pZAAAAAAAEwAAAAEAAAPoAAAH0AAAAAdLZXlJbmZvAA==",
         "AAAAAAAAAFhSZWFkLW9ubHkgdmlldzogdXAgdG8gYGxpbWl0YCBrZXlzIGRlcGxveWVkIGF0IG9yIGFmdGVyIGBzaW5jZV90aW1lc3RhbXBgLApuZXdlc3QgZmlyc3QuAAAADGdldF9uZXdfa2V5cwAAAAIAAAAAAAAAD3NpbmNlX3RpbWVzdGFtcAAAAAAGAAAAAAAAAAVsaW1pdAAAAAAAAAQAAAABAAAD6gAAABM=",
         "AAAAAAAAAI1SZWFkLW9ubHkgdmlldzogdGhlIHRvcCBgbGltaXRgIGtleXMgYnkgMjRoIHZvbHVtZSwgZGVzY2VuZGluZy4gS2V5cyB3aXRoCnplcm8gMjRoIHZvbHVtZSBhcmUgb21pdHRlZC4gVGllcyBhcmUgYnJva2VuIGJ5IGVhcmxpZXIgZGVwbG95bWVudC4AAAAAAAAMZ2V0X3RyZW5kaW5nAAAAAQAAAAAAAAAFbGltaXQAAAAAAAAEAAAAAQAAA+oAAAfQAAAADVRyZW5kaW5nRW50cnkAAAA=",
-        "AAAAAAAAAGZSZWdpc3RlcnMgYSBuZXdseSBkZXBsb3llZCBrZXkuIENhbGxlZCBieSB0aGUgZmFjdG9yeSAob3IgYSByZWxheWVyKQp3aGVuIGEgYEtleURlcGxveWVkYCBldmVudCBmaXJlcy4AAAAAAAxyZWdpc3Rlcl9rZXkAAAADAAAAAAAAAAZjYWxsZXIAAAAAABMAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAAHY3JlYXRvcgAAAAATAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAAORGlzY292ZXJ5RXJyb3IAAA==",
+        "AAAAAAAAAcZSZWdpc3RlcnMgYSBuZXdseSBkZXBsb3llZCBrZXkuIENhbGxlZCBieSB0aGUgZmFjdG9yeSAob3IgYSByZWxheWVyKQp3aGVuIGEgYEtleURlcGxveWVkYCBldmVudCBmaXJlcy4KCiMgQXV0aG9yaXphdGlvbgoKYGNhbGxlcmAgbXVzdCBhdXRob3JpemUgdGhlIGNhbGwuCgojIEVycm9ycwoKLSBgRGlzY292ZXJ5RXJyb3I6OkFscmVhZHlSZWdpc3RlcmVkYCBpZiB0aGUgb3BlcmF0aW9uJ3MgcmVxdWlyZWQgcHJlY29uZGl0aW9uIGlzIG5vdCBzYXRpc2ZpZWQuCi0gYERpc2NvdmVyeUVycm9yOjpOb3RJbml0aWFsaXNlZGAgaWYgdGhlIGNvbnRyYWN0IGhhcyBub3QgYmVlbiBpbml0aWFsaXNlZC4KLSBgRGlzY292ZXJ5RXJyb3I6OlVuYXV0aG9yaXplZGAgaWYgdGhlIGNhbGxlciBvciBzdXBwbGllZCBhZGRyZXNzIGRvZXMgbm90IG1lZXQgdGhlIHJlcXVpcmVkIGF1dGhvcml6YXRpb24gY2hlY2suAAAAAAAMcmVnaXN0ZXJfa2V5AAAAAwAAAAAAAAAGY2FsbGVyAAAAAAATAAAAAAAAAAZrZXlfaWQAAAAAABMAAAAAAAAAB2NyZWF0b3IAAAAAEwAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADkRpc2NvdmVyeUVycm9yAAA=",
         "AAAAAAAAAC9BZG1pbiBhbGxvd3MgYHJlY29yZGVyYCB0byByZXBvcnQgdHJhZGUgdm9sdW1lLgAAAAAMc2V0X3JlY29yZGVyAAAAAgAAAAAAAAAIcmVjb3JkZXIAAAATAAAAAAAAAAdhbGxvd2VkAAAAAAEAAAABAAAD6QAAA+0AAAAAAAAH0AAAAA5EaXNjb3ZlcnlFcnJvcgAA",
-        "AAAAAAAAAItSZWNvcmRzIHRyYWRlIHZvbHVtZSBmb3IgYGtleV9pZGAuIENhbGxlZCBieSB0aGUgYm9uZGluZyBjdXJ2ZSBvbiBlYWNoCnRyYWRlLiBQcnVuZXMgcmVjb3JkcyBvbGRlciB0aGFuIDQ4IGhvdXJzLCB0aGVuIGFwcGVuZHMgdGhlIG5ldyBvbmUuAAAAAA1yZWNvcmRfdm9sdW1lAAAAAAAAAwAAAAAAAAAGY2FsbGVyAAAAAAATAAAAAAAAAAZrZXlfaWQAAAAAABMAAAAAAAAABmFtb3VudAAAAAAACwAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADkRpc2NvdmVyeUVycm9yAAA=",
+        "AAAAAAAAAldSZWNvcmRzIHRyYWRlIHZvbHVtZSBmb3IgYGtleV9pZGAuIENhbGxlZCBieSB0aGUgYm9uZGluZyBjdXJ2ZSBvbiBlYWNoCnRyYWRlLiBQcnVuZXMgcmVjb3JkcyBvbGRlciB0aGFuIDQ4IGhvdXJzLCB0aGVuIGFwcGVuZHMgdGhlIG5ldyBvbmUuCgojIEF1dGhvcml6YXRpb24KCmBjYWxsZXJgIG11c3QgYXV0aG9yaXplIHRoZSBjYWxsLgoKIyBFcnJvcnMKCi0gYERpc2NvdmVyeUVycm9yOjpLZXlOb3RSZWdpc3RlcmVkYCBpZiB0aGUgb3BlcmF0aW9uJ3MgcmVxdWlyZWQgcHJlY29uZGl0aW9uIGlzIG5vdCBzYXRpc2ZpZWQuCi0gYERpc2NvdmVyeUVycm9yOjpOb3RJbml0aWFsaXNlZGAgaWYgdGhlIGNvbnRyYWN0IGhhcyBub3QgYmVlbiBpbml0aWFsaXNlZC4KLSBgRGlzY292ZXJ5RXJyb3I6Ok5vdFBvc2l0aXZlQW1vdW50YCBpZiB0aGUgYW1vdW50IGRvZXMgbm90IHNhdGlzZnkgdGhlIG9wZXJhdGlvbidzIHBvc2l0aXZpdHkgcmVxdWlyZW1lbnQuCi0gYERpc2NvdmVyeUVycm9yOjpVbmF1dGhvcml6ZWRgIGlmIHRoZSBjYWxsZXIgb3Igc3VwcGxpZWQgYWRkcmVzcyBkb2VzIG5vdCBtZWV0IHRoZSByZXF1aXJlZCBhdXRob3JpemF0aW9uIGNoZWNrLgAAAAANcmVjb3JkX3ZvbHVtZQAAAAAAAAMAAAAAAAAABmNhbGxlcgAAAAAAEwAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAAAAAAZhbW91bnQAAAAAAAsAAAABAAAD6QAAA+0AAAAAAAAH0AAAAA5EaXNjb3ZlcnlFcnJvcgAA",
         "AAAAAAAAADlBZG1pbiBhbGxvd3MgYHJlZ2lzdHJhcmAgdG8gcmVnaXN0ZXIgbmV3bHkgZGVwbG95ZWQga2V5cy4AAAAAAAANc2V0X3JlZ2lzdHJhcgAAAAAAAAIAAAAAAAAACXJlZ2lzdHJhcgAAAAAAABMAAAAAAAAAB2FsbG93ZWQAAAAAAQAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADkRpc2NvdmVyeUVycm9yAAA=",
         "AAAAAQAAADpBIHNpbmdsZSB2b2x1bWUgb2JzZXJ2YXRpb24gcmVjb3JkZWQgYnkgdGhlIGJvbmRpbmcgY3VydmUuAAAAAAAAAAAAC1ZvbHVtZUVudHJ5AAAAAAIAAAAAAAAABmFtb3VudAAAAAAACwAAAAAAAAAJdGltZXN0YW1wAAAAAAAABg==",
         "AAAAAAAAADRSZWFkLW9ubHkgdmlldzogMjRoIHJvbGxpbmcgdm9sdW1lIGZvciBhIHNpbmdsZSBrZXkuAAAADmdldF92b2x1bWVfMjRoAAAAAAABAAAAAAAAAAZrZXlfaWQAAAAAABMAAAABAAAACw==",

@@ -199,6 +199,10 @@ fn sort_trending(entries: &mut Vec<TrendingEntry>) {
 #[contractimpl]
 impl KeyDiscoveryRegistry {
     /// One-time setup: records the admin allowed to manage authorisations.
+    ///
+    /// # Errors
+    ///
+    /// - `DiscoveryError::AlreadyInitialised` if the contract has already been initialised.
     pub fn initialise(env: Env, admin: Address) -> Result<(), DiscoveryError> {
         if is_initialised(&env) {
             return Err(DiscoveryError::AlreadyInitialised);
@@ -235,6 +239,16 @@ impl KeyDiscoveryRegistry {
 
     /// Registers a newly deployed key. Called by the factory (or a relayer)
     /// when a `KeyDeployed` event fires.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `DiscoveryError::AlreadyRegistered` if the operation's required precondition is not satisfied.
+    /// - `DiscoveryError::NotInitialised` if the contract has not been initialised.
+    /// - `DiscoveryError::Unauthorized` if the caller or supplied address does not meet the required authorization check.
     pub fn register_key(
         env: Env,
         caller: Address,
@@ -286,6 +300,17 @@ impl KeyDiscoveryRegistry {
 
     /// Records trade volume for `key_id`. Called by the bonding curve on each
     /// trade. Prunes records older than 48 hours, then appends the new one.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `DiscoveryError::KeyNotRegistered` if the operation's required precondition is not satisfied.
+    /// - `DiscoveryError::NotInitialised` if the contract has not been initialised.
+    /// - `DiscoveryError::NotPositiveAmount` if the amount does not satisfy the operation's positivity requirement.
+    /// - `DiscoveryError::Unauthorized` if the caller or supplied address does not meet the required authorization check.
     pub fn record_volume(
         env: Env,
         caller: Address,

@@ -28,6 +28,7 @@ cargo ci
 
 # Option 3: Running commands individually
 cargo fmt --all -- --check
+node scripts/check-contract-docs.mjs
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo check --workspace
@@ -41,7 +42,8 @@ cargo check --workspace
 - `make clippy` — Run linter with strict warnings-as-errors
 - `make test` — Run all tests
 - `make check` — Run compilation check
-- `make ci` — Run the full check sequence (format check + lint + tests + compile)
+- `make contract-docs` — Check that every contract entrypoint is documented (see the [Contract Function Contribution Guide](./docs/contract-function-contribution-guide.md#4-document-the-entrypoint))
+- `make ci` — Run the full check sequence (format check + entrypoint docs + lint + tests + compile)
 - `make all-checks` — Alias for `ci`
 
 **Cargo aliases** (defined in `.cargo/config.toml`):

@@ -71,7 +71,7 @@ volume: i128;
 
 /**
  * Event payload emitted when a daily analytics snapshot is recorded.
- * 
+ *
  * Topics emitted: `(Symbol("snp_take"), key_id: Address, date: u64)`.
  */
 export interface SnapshotTaken {
@@ -174,10 +174,10 @@ export interface Client {
   /**
    * Construct and simulate a initialize transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Initializes the key analytics contract with the creator-keys address.
-   * 
+   *
    * Can only be called once at deployment. There are no subsequent setters
    * and no administrative roles.
-   * 
+   *
    * # Errors
    * - [`AnalyticsSnapshotError::AlreadyInitialized`] if already initialized.
    */
@@ -186,9 +186,9 @@ export interface Client {
   /**
    * Construct and simulate a get_snapshot transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Returns the analytics snapshot for `key_id` at a specific `date`.
-   * 
+   *
    * Extends the persistent storage TTL of the accessed entry (~30 days).
-   * 
+   *
    * # Errors
    * - [`AnalyticsSnapshotError::SnapshotNotFound`] if no snapshot exists for `(key_id, date)`.
    */
@@ -203,10 +203,10 @@ export interface Client {
   /**
    * Construct and simulate a get_snapshot_range transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Returns all recorded snapshots for `key_id` across the `[from_date, to_date]` inclusive range.
-   * 
+   *
    * Missing days within the date range are omitted. Returned snapshots are strictly
    * ordered by ascending date. Extends persistent storage TTL on read.
-   * 
+   *
    * # Errors
    * - [`AnalyticsSnapshotError::InvalidRange`] if `from_date > to_date`.
    * - [`AnalyticsSnapshotError::RangeTooLarge`] if `(to_date - from_date + 1) > MAX_SNAPSHOT_RANGE_DAYS`.
@@ -216,17 +216,17 @@ export interface Client {
   /**
    * Construct and simulate a take_daily_snapshot transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Records a daily analytics snapshot for `key_id` at the current calendar day.
-   * 
+   *
    * Permissionless: any caller may invoke this once per calendar day per key.
    * The exact time of day is caller-chosen, recording the spot buy price and
    * state in effect at that moment. Volume is cumulative gross trade volume.
    * Market cap is derived on-chain as `buy_price * circulating_supply`.
-   * 
+   *
    * Sourced via a cross-contract view call to the immutable `creator-keys` contract.
    * The date index is derived deterministically as `ledger_timestamp / 86400`.
-   * 
+   *
    * Emits a `SnapshotTaken` event with topics `(Symbol("snp_take"), key_id, date)`.
-   * 
+   *
    * # Errors
    * - [`AnalyticsSnapshotError::SnapshotExists`] if a snapshot for `(key_id, date)` was already recorded.
    * - [`AnalyticsSnapshotError::NotInitialized`] if the `creator-keys` address is not configured.

@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: key-fee-discount-contract
-// Interface SHA-256: ff649eec6498d590fb3c21f460429c483639a1919652d107b7d294b665ee10d0
+// Interface SHA-256: 0683ecdafe2adf01c97c04dd9463fa6eb672665e1d67e90471dfb1e1dffd8b43
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -143,6 +143,16 @@ export interface Client {
    * Records a buy for `(key_id, wallet)`, rolls the 24h volume bucket,
    * resolves the tier, applies its `fee_bps` to `amount`, and emits
    * `fee_tier_applied`. Returns the applied fee.
+   *
+   * # Authorization
+   *
+   * `wallet` must authorize the call.
+   *
+   * # Errors
+   *
+   * - [`Error::InvalidTier`] if `amount` is negative.
+   * - [`Error::NotInitialized`] if no tiers have been configured for `key_id`.
+   * - [`Error::Overflow`] if volume or fee arithmetic overflows.
    */
   buy: ({key_id, wallet, amount}: {key_id: string, wallet: string, amount: i128}, options?: MethodOptions) => Promise<AssembledTransaction<Result<FeeApplied>>>
 
@@ -151,6 +161,16 @@ export interface Client {
    * Records a sell for `(key_id, wallet)`, rolls the 24h volume bucket,
    * resolves the tier, applies its `fee_bps` to `amount`, and emits
    * `fee_tier_applied`. Returns the applied fee.
+   *
+   * # Authorization
+   *
+   * `wallet` must authorize the call.
+   *
+   * # Errors
+   *
+   * - [`Error::InvalidTier`] if `amount` is negative.
+   * - [`Error::NotInitialized`] if no tiers have been configured for `key_id`.
+   * - [`Error::Overflow`] if volume or fee arithmetic overflows.
    */
   sell: ({key_id, wallet, amount}: {key_id: string, wallet: string, amount: i128}, options?: MethodOptions) => Promise<AssembledTransaction<Result<FeeApplied>>>
 
@@ -169,6 +189,14 @@ export interface Client {
   /**
    * Construct and simulate a initialize transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Sets the contract admin. Callable once at deployment.
+   *
+   * # Authorization
+   *
+   * `admin` must authorize the call.
+   *
+   * # Errors
+   *
+   * - [`Error::AlreadyInitialized`]
    */
   initialize: ({admin}: {admin: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
@@ -177,6 +205,10 @@ export interface Client {
    * Resolves the active fee tier for `(key_id, wallet)` from the current
    * rolling 24h volume. Returns `volume_to_next_tier == None` when the
    * highest tier is already active.
+   *
+   * # Errors
+   *
+   * - [`Error::NotInitialized`] if no tiers have been configured for `key_id`.
    */
   resolve_tier: ({key_id, wallet}: {key_id: string, wallet: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<TierResolution>>>
 
@@ -184,6 +216,17 @@ export interface Client {
    * Construct and simulate a initialize_tiers transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Configures the fee discount tiers for `key_id`. Admin-only; callable
    * once per key at creation. Validates threshold ordering and fee bounds.
+   *
+   * # Authorization
+   *
+   * `caller` must authorize the call.
+   *
+   * # Errors
+   *
+   * - [`Error::NotInitialized`] if the contract admin has not been set.
+   * - [`Error::Unauthorized`] if `caller` is not the contract admin.
+   * - [`Error::AlreadyInitialized`] if tiers already exist for `key_id`.
+   * - [`Error::InvalidTier`] if the tier thresholds or fee bounds are invalid.
    */
   initialize_tiers: ({caller, key_id, tiers}: {caller: string, key_id: string, tiers: Array<Tier>}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
@@ -205,17 +248,17 @@ export class Client extends ContractClient {
   }
   constructor(public readonly options: ContractClientOptions) {
     super(
-      new ContractSpec([ "AAAAAAAAAK9SZWNvcmRzIGEgYnV5IGZvciBgKGtleV9pZCwgd2FsbGV0KWAsIHJvbGxzIHRoZSAyNGggdm9sdW1lIGJ1Y2tldCwKcmVzb2x2ZXMgdGhlIHRpZXIsIGFwcGxpZXMgaXRzIGBmZWVfYnBzYCB0byBgYW1vdW50YCwgYW5kIGVtaXRzCmBmZWVfdGllcl9hcHBsaWVkYC4gUmV0dXJucyB0aGUgYXBwbGllZCBmZWUuAAAAAANidXkAAAAAAwAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAAAAAAZ3YWxsZXQAAAAAABMAAAAAAAAABmFtb3VudAAAAAAACwAAAAEAAAPpAAAH0AAAAApGZWVBcHBsaWVkAAAAAAAD",
-        "AAAAAAAAALBSZWNvcmRzIGEgc2VsbCBmb3IgYChrZXlfaWQsIHdhbGxldClgLCByb2xscyB0aGUgMjRoIHZvbHVtZSBidWNrZXQsCnJlc29sdmVzIHRoZSB0aWVyLCBhcHBsaWVzIGl0cyBgZmVlX2Jwc2AgdG8gYGFtb3VudGAsIGFuZCBlbWl0cwpgZmVlX3RpZXJfYXBwbGllZGAuIFJldHVybnMgdGhlIGFwcGxpZWQgZmVlLgAAAARzZWxsAAAAAwAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAAAAAAZ3YWxsZXQAAAAAABMAAAAAAAAABmFtb3VudAAAAAAACwAAAAEAAAPpAAAH0AAAAApGZWVBcHBsaWVkAAAAAAAD",
+      new ContractSpec([ "AAAAAAAAAahSZWNvcmRzIGEgYnV5IGZvciBgKGtleV9pZCwgd2FsbGV0KWAsIHJvbGxzIHRoZSAyNGggdm9sdW1lIGJ1Y2tldCwKcmVzb2x2ZXMgdGhlIHRpZXIsIGFwcGxpZXMgaXRzIGBmZWVfYnBzYCB0byBgYW1vdW50YCwgYW5kIGVtaXRzCmBmZWVfdGllcl9hcHBsaWVkYC4gUmV0dXJucyB0aGUgYXBwbGllZCBmZWUuCgojIEF1dGhvcml6YXRpb24KCmB3YWxsZXRgIG11c3QgYXV0aG9yaXplIHRoZSBjYWxsLgoKIyBFcnJvcnMKCi0gW2BFcnJvcjo6SW52YWxpZFRpZXJgXSBpZiBgYW1vdW50YCBpcyBuZWdhdGl2ZS4KLSBbYEVycm9yOjpOb3RJbml0aWFsaXplZGBdIGlmIG5vIHRpZXJzIGhhdmUgYmVlbiBjb25maWd1cmVkIGZvciBga2V5X2lkYC4KLSBbYEVycm9yOjpPdmVyZmxvd2BdIGlmIHZvbHVtZSBvciBmZWUgYXJpdGhtZXRpYyBvdmVyZmxvd3MuAAAAA2J1eQAAAAADAAAAAAAAAAZrZXlfaWQAAAAAABMAAAAAAAAABndhbGxldAAAAAAAEwAAAAAAAAAGYW1vdW50AAAAAAALAAAAAQAAA+kAAAfQAAAACkZlZUFwcGxpZWQAAAAAAAM=",
+        "AAAAAAAAAalSZWNvcmRzIGEgc2VsbCBmb3IgYChrZXlfaWQsIHdhbGxldClgLCByb2xscyB0aGUgMjRoIHZvbHVtZSBidWNrZXQsCnJlc29sdmVzIHRoZSB0aWVyLCBhcHBsaWVzIGl0cyBgZmVlX2Jwc2AgdG8gYGFtb3VudGAsIGFuZCBlbWl0cwpgZmVlX3RpZXJfYXBwbGllZGAuIFJldHVybnMgdGhlIGFwcGxpZWQgZmVlLgoKIyBBdXRob3JpemF0aW9uCgpgd2FsbGV0YCBtdXN0IGF1dGhvcml6ZSB0aGUgY2FsbC4KCiMgRXJyb3JzCgotIFtgRXJyb3I6OkludmFsaWRUaWVyYF0gaWYgYGFtb3VudGAgaXMgbmVnYXRpdmUuCi0gW2BFcnJvcjo6Tm90SW5pdGlhbGl6ZWRgXSBpZiBubyB0aWVycyBoYXZlIGJlZW4gY29uZmlndXJlZCBmb3IgYGtleV9pZGAuCi0gW2BFcnJvcjo6T3ZlcmZsb3dgXSBpZiB2b2x1bWUgb3IgZmVlIGFyaXRobWV0aWMgb3ZlcmZsb3dzLgAAAAAAAARzZWxsAAAAAwAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAAAAAAZ3YWxsZXQAAAAAABMAAAAAAAAABmFtb3VudAAAAAAACwAAAAEAAAPpAAAH0AAAAApGZWVBcHBsaWVkAAAAAAAD",
         "AAAAAQAAAJ1PbmUgY29uZmlndXJlZCBmZWUgdGllcjogYSB2b2x1bWUgdGhyZXNob2xkIGFuZCB0aGUgYGZlZV9icHNgIHRoYXQgYXBwbGllcwpvbmNlIHJvbGxpbmcgMjRoIHZvbHVtZSByZWFjaGVzIGl0LiBUaWVycyBtdXN0IGJlIHN0cmljdGx5IGFzY2VuZGluZyBieQp0aHJlc2hvbGQuAAAAAAAAAAAAAARUaWVyAAAAAgAAAAAAAAAHZmVlX2JwcwAAAAAEAAAAAAAAABB2b2x1bWVfdGhyZXNob2xkAAAACw==",
         "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAABQAAAERUaGUgY29udHJhY3QgYWRtaW4gb3IgdGhlIGtleSdzIHRpZXJzIGhhdmUgYWxyZWFkeSBiZWVuIGluaXRpYWxpemVkLgAAABJBbHJlYWR5SW5pdGlhbGl6ZWQAAAAAAAEAAAAlVGhlIGNhbGxlciBpcyBub3QgdGhlIGNvbnRyYWN0IGFkbWluLgAAAAAAAAxVbmF1dGhvcml6ZWQAAAACAAAAXlRoZSB0aWVyIGNvbmZpZ3VyYXRpb24gaXMgaW52YWxpZCAodGhyZXNob2xkcyBub3Qgc3RyaWN0bHkgYXNjZW5kaW5nIG9yCmZlZV9icHMgb3V0IG9mIHJhbmdlKS4AAAAAAAtJbnZhbGlkVGllcgAAAAADAAAAJFRoZSBrZXkgaGFzIG5vIHRpZXJzIGNvbmZpZ3VyZWQgeWV0LgAAAA5Ob3RJbml0aWFsaXplZAAAAAAABAAAAC1BbiBhbW91bnQgb3IgZmVlIGNvbXB1dGF0aW9uIG92ZXJmbG93ZWQgaTEyOC4AAAAAAAAIT3ZlcmZsb3cAAAAF",
         "AAAAAAAAADtDb25maWd1cmVkIHRpZXJzIGZvciBga2V5X2lkYCAoZW1wdHkgd2hlbiBub3QgaW5pdGlhbGl6ZWQpLgAAAAAJZ2V0X3RpZXJzAAAAAAAAAQAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAQAAA+oAAAfQAAAABFRpZXI=",
         "AAAAAAAAAElDdXJyZW50IHJvbGxpbmcgMjRoIHZvbHVtZSBmb3IgYChrZXlfaWQsIHdhbGxldClgIHdpdGhvdXQgbXV0YXRpbmcgc3RhdGUuAAAAAAAACmdldF92b2x1bWUAAAAAAAIAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAAGd2FsbGV0AAAAAAATAAAAAQAAAAs=",
-        "AAAAAAAAADVTZXRzIHRoZSBjb250cmFjdCBhZG1pbi4gQ2FsbGFibGUgb25jZSBhdCBkZXBsb3ltZW50LgAAAAAAAAppbml0aWFsaXplAAAAAAABAAAAAAAAAAVhZG1pbgAAAAAAABMAAAABAAAD6QAAA+0AAAAAAAAAAw==",
-        "AAAAAAAAAKdSZXNvbHZlcyB0aGUgYWN0aXZlIGZlZSB0aWVyIGZvciBgKGtleV9pZCwgd2FsbGV0KWAgZnJvbSB0aGUgY3VycmVudApyb2xsaW5nIDI0aCB2b2x1bWUuIFJldHVybnMgYHZvbHVtZV90b19uZXh0X3RpZXIgPT0gTm9uZWAgd2hlbiB0aGUKaGlnaGVzdCB0aWVyIGlzIGFscmVhZHkgYWN0aXZlLgAAAAAMcmVzb2x2ZV90aWVyAAAAAgAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAAAAAAZ3YWxsZXQAAAAAABMAAAABAAAD6QAAB9AAAAAOVGllclJlc29sdXRpb24AAAAAAAM=",
+        "AAAAAAAAAJNTZXRzIHRoZSBjb250cmFjdCBhZG1pbi4gQ2FsbGFibGUgb25jZSBhdCBkZXBsb3ltZW50LgoKIyBBdXRob3JpemF0aW9uCgpgYWRtaW5gIG11c3QgYXV0aG9yaXplIHRoZSBjYWxsLgoKIyBFcnJvcnMKCi0gW2BFcnJvcjo6QWxyZWFkeUluaXRpYWxpemVkYF0AAAAACmluaXRpYWxpemUAAAAAAAEAAAAAAAAABWFkbWluAAAAAAAAEwAAAAEAAAPpAAAD7QAAAAAAAAAD",
+        "AAAAAAAAAP1SZXNvbHZlcyB0aGUgYWN0aXZlIGZlZSB0aWVyIGZvciBgKGtleV9pZCwgd2FsbGV0KWAgZnJvbSB0aGUgY3VycmVudApyb2xsaW5nIDI0aCB2b2x1bWUuIFJldHVybnMgYHZvbHVtZV90b19uZXh0X3RpZXIgPT0gTm9uZWAgd2hlbiB0aGUKaGlnaGVzdCB0aWVyIGlzIGFscmVhZHkgYWN0aXZlLgoKIyBFcnJvcnMKCi0gW2BFcnJvcjo6Tm90SW5pdGlhbGl6ZWRgXSBpZiBubyB0aWVycyBoYXZlIGJlZW4gY29uZmlndXJlZCBmb3IgYGtleV9pZGAuAAAAAAAADHJlc29sdmVfdGllcgAAAAIAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAAGd2FsbGV0AAAAAAATAAAAAQAAA+kAAAfQAAAADlRpZXJSZXNvbHV0aW9uAAAAAAAD",
         "AAAAAQAAADtSZXN1bHQgb2YgYXBwbHlpbmcgdGhlIHJlc29sdmVkIHRpZXIgZmVlIHRvIGEgdHJhZGUgYW1vdW50LgAAAAAAAAAACkZlZUFwcGxpZWQAAAAAAAMAAAAAAAAACmZlZV9hbW91bnQAAAAAAAsAAAAAAAAAB2ZlZV9icHMAAAAABAAAAAAAAAAKdm9sdW1lXzI0aAAAAAAACw==",
         "AAAAAQAAADhSb2xsaW5nIDI0aCB2b2x1bWUgYnVja2V0IGZvciBhIGAoa2V5X2lkLCB3YWxsZXQpYCBwYWlyLgAAAAAAAAANUm9sbGluZ1ZvbHVtZQAAAAAAAAIAAAAAAAAACnZvbHVtZV8yNGgAAAAAAAsAAAAAAAAADHdpbmRvd19zdGFydAAAAAY=",
-        "AAAAAAAAAItDb25maWd1cmVzIHRoZSBmZWUgZGlzY291bnQgdGllcnMgZm9yIGBrZXlfaWRgLiBBZG1pbi1vbmx5OyBjYWxsYWJsZQpvbmNlIHBlciBrZXkgYXQgY3JlYXRpb24uIFZhbGlkYXRlcyB0aHJlc2hvbGQgb3JkZXJpbmcgYW5kIGZlZSBib3VuZHMuAAAAABBpbml0aWFsaXplX3RpZXJzAAAAAwAAAAAAAAAGY2FsbGVyAAAAAAATAAAAAAAAAAZrZXlfaWQAAAAAABMAAAAAAAAABXRpZXJzAAAAAAAD6gAAB9AAAAAEVGllcgAAAAEAAAPpAAAD7QAAAAAAAAAD",
+        "AAAAAAAAAd9Db25maWd1cmVzIHRoZSBmZWUgZGlzY291bnQgdGllcnMgZm9yIGBrZXlfaWRgLiBBZG1pbi1vbmx5OyBjYWxsYWJsZQpvbmNlIHBlciBrZXkgYXQgY3JlYXRpb24uIFZhbGlkYXRlcyB0aHJlc2hvbGQgb3JkZXJpbmcgYW5kIGZlZSBib3VuZHMuCgojIEF1dGhvcml6YXRpb24KCmBjYWxsZXJgIG11c3QgYXV0aG9yaXplIHRoZSBjYWxsLgoKIyBFcnJvcnMKCi0gW2BFcnJvcjo6Tm90SW5pdGlhbGl6ZWRgXSBpZiB0aGUgY29udHJhY3QgYWRtaW4gaGFzIG5vdCBiZWVuIHNldC4KLSBbYEVycm9yOjpVbmF1dGhvcml6ZWRgXSBpZiBgY2FsbGVyYCBpcyBub3QgdGhlIGNvbnRyYWN0IGFkbWluLgotIFtgRXJyb3I6OkFscmVhZHlJbml0aWFsaXplZGBdIGlmIHRpZXJzIGFscmVhZHkgZXhpc3QgZm9yIGBrZXlfaWRgLgotIFtgRXJyb3I6OkludmFsaWRUaWVyYF0gaWYgdGhlIHRpZXIgdGhyZXNob2xkcyBvciBmZWUgYm91bmRzIGFyZSBpbnZhbGlkLgAAAAAQaW5pdGlhbGl6ZV90aWVycwAAAAMAAAAAAAAABmNhbGxlcgAAAAAAEwAAAAAAAAAGa2V5X2lkAAAAAAATAAAAAAAAAAV0aWVycwAAAAAAA+oAAAfQAAAABFRpZXIAAAABAAAD6QAAA+0AAAAAAAAAAw==",
         "AAAAAQAAAChQYXlsb2FkIG9mIHRoZSBgZmVlX3RpZXJfYXBwbGllZGAgZXZlbnQuAAAAAAAAAA5GZWVUaWVyQXBwbGllZAAAAAAABAAAAAAAAAAHZmVlX2JwcwAAAAAEAAAAAAAAAAZrZXlfaWQAAAAAABMAAAAAAAAACnZvbHVtZV8yNGgAAAAAAAsAAAAAAAAABndhbGxldAAAAAAAEw==",
         "AAAAAQAAAEZSZXN1bHQgb2YgcmVzb2x2aW5nIHRoZSBhY3RpdmUgZmVlIHRpZXIgZm9yIGEgYChrZXlfaWQsIHdhbGxldClgIHBhaXIuAAAAAAAAAAAADlRpZXJSZXNvbHV0aW9uAAAAAAACAAAAAAAAAAdmZWVfYnBzAAAAAAQAAAAAAAAAE3ZvbHVtZV90b19uZXh0X3RpZXIAAAAD6AAAAAs=",
         "AAAAAQAAAFJDYW5vbmljYWwgZmVlIHNwbGl0IGNvbmZpZ3VyYXRpb24gYWNyb3NzIHByb3RvY29sIGRlc3RpbmF0aW9ucyAoc3VtID0gMTAsMDAwIGJwcykuAAAAAAAAAAAACEZlZVNwbGl0AAAAAwAAAAAAAAAGbHBfYnBzAAAAAAAEAAAAAAAAAAtzdGFraW5nX2JwcwAAAAAEAAAAAAAAAAx0cmVhc3VyeV9icHMAAAAE",

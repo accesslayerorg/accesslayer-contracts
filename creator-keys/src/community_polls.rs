@@ -72,6 +72,20 @@ impl CreatorKeysContract {
     ///
     /// `creator`-only; snapshots every current holder's balance at creation time so
     /// later trades cannot change already-cast or future vote weight for this poll.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::InvalidPollOption`
+    /// - `ContractError::InsufficientSupply`
+    /// - `ContractError::SnapshotHolderLimitExceeded`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::NotRegistered`
     pub fn create_snapshot_poll(
         env: Env,
         creator: Address,
@@ -180,6 +194,19 @@ impl CreatorKeysContract {
 
     /// Casts a vote on `poll_id` for `option_index`, weighted by the voter's
     /// snapshot balance taken when the poll was created.
+    ///
+    /// # Authorization
+    ///
+    /// `voter` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::PollClosed`
+    /// - `ContractError::InvalidPollOption`
+    /// - `ContractError::AlreadyVoted`
+    /// - `ContractError::NotAHolder`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::PollNotFound`
     pub fn cast_poll_vote(
         env: Env,
         voter: Address,
@@ -233,6 +260,12 @@ impl CreatorKeysContract {
     /// Permissionlessly closes `poll_id` once its voting window has elapsed,
     /// locking in the final tally and emitting a `poll_end` event with the
     /// final poll data.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::ActionNotPending`
+    /// - `ContractError::DeadlinePassed`
+    /// - `ContractError::PollNotFound`
     pub fn close_snapshot_poll(env: Env, poll_id: u32) -> Result<SnapshotPoll, ContractError> {
         let mut poll = read_poll(&env, poll_id)?;
         if poll.closed {

@@ -49,6 +49,15 @@ pub struct HolderInsurancePool;
 
 #[contractimpl]
 impl HolderInsurancePool {
+    /// Initializes the pool with `admin`, an empty pool balance and cover ids starting at 1.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::Unauthorized`
     pub fn initialize(e: Env, admin: Address) -> Result<(), Error> {
         if e.storage().instance().has(&Key::Admin) {
             return Err(Error::Unauthorized);
@@ -62,7 +71,16 @@ impl HolderInsurancePool {
             .publish((soroban_sdk::symbol_short!("init"), admin), ());
         Ok(())
     }
-
+    /// Adds `amount` to the recorded pool balance. This updates the contract's accounting only; it
+    /// does not transfer tokens.
+    ///
+    /// # Authorization
+    ///
+    /// `from` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::InvalidAmount`
     pub fn fund(e: Env, from: Address, amount: i128) -> Result<(), Error> {
         from.require_auth();
         if amount <= 0 {
@@ -81,7 +99,16 @@ impl HolderInsurancePool {
         Ok(())
     }
 
-    /// Update the on-chain reference price for a key (ported from `key-insurance`).
+    /// Sets the on-chain reference price for a key.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::Unauthorized`
+    /// - `Error::InvalidPrice`
     pub fn set_key_price(
         e: Env,
         admin: Address,
@@ -104,10 +131,23 @@ impl HolderInsurancePool {
         Ok(())
     }
 
+    /// Returns the stored reference price for `key_id`, if one is set.
     pub fn get_key_price(e: Env, key_id: Address) -> Option<i128> {
         e.storage().persistent().get(&Key::KeyPrice(key_id))
     }
 
+    /// Opens a cover of `amount` on `key_id` for `holder` that expires `duration` ledgers from now,
+    /// and returns its id. The total cover on a key cannot exceed `max_cover_ratio_bps` of the
+    /// pool.
+    ///
+    /// # Authorization
+    ///
+    /// `holder` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::InvalidAmount`
+    /// - `Error::CapExceeded`
     pub fn buy_cover(
         e: Env,
         holder: Address,
@@ -194,7 +234,20 @@ impl HolderInsurancePool {
         );
         Ok(id)
     }
-
+    /// Records a payout trigger for `key_id` with its type and evidence hash, so holders with an
+    /// active cover on that key can claim.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::Unauthorized`
+    ///
+    /// # Events
+    ///
+    /// Emits `trigger`.
     pub fn declare_trigger(
         e: Env,
         admin: Address,
@@ -222,9 +275,19 @@ impl HolderInsurancePool {
         Ok(())
     }
 
-    /// Triggers an insurance payout condition when the current oracle price
-    /// drops strictly below `purchase_price * threshold_bps / 10_000`
-    /// (ported from `key-insurance`).
+    /// Triggers a price-drop cover condition when the stored price is below the computed threshold.
+    /// This entrypoint is permissionless.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::InvalidPrice`
+    /// - `Error::InvalidThresholdBps`
+    /// - `Error::KeyPriceNotSet`
+    /// - `Error::PriceAboveThreshold`
+    ///
+    /// # Events
+    ///
+    /// Emits `trigger` with the key and threshold.
     pub fn trigger_price_drop(
         e: Env,
         key_id: Address,
@@ -258,6 +321,24 @@ impl HolderInsurancePool {
         Ok(())
     }
 
+    /// Pays out cover `cover_id` to `holder` after a trigger was declared on its key, and returns
+    /// the payout. The payout is capped at the pool balance.
+    ///
+    /// # Authorization
+    ///
+    /// `holder` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::NoTrigger`
+    /// - `Error::Unauthorized`
+    /// - `Error::AlreadyClaimed`
+    /// - `Error::Expired`
+    ///
+    /// - `Error::InvalidAmount` if the amount is invalid for this operation.
+    /// # Events
+    ///
+    /// Emits `claim`.
     pub fn claim(e: Env, holder: Address, cover_id: u64) -> Result<i128, Error> {
         holder.require_auth();
         let mut c: Cover = e
@@ -306,7 +387,16 @@ impl HolderInsurancePool {
             .publish((soroban_sdk::symbol_short!("claim"), holder), payout);
         Ok(payout)
     }
-
+    /// Withdraws `amount` from the recorded pool balance as long as the reserve stays covered.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::Unauthorized`
+    /// - `Error::ReserveViolation`
     pub fn withdraw_premium_surplus(e: Env, admin: Address, amount: i128) -> Result<(), Error> {
         let owner: Address = e
             .storage()
@@ -346,14 +436,17 @@ impl HolderInsurancePool {
         Ok(())
     }
 
+    /// Returns the stored cover for `cover_id`, or `None` if no cover is stored for that id.
     pub fn get_cover(e: Env, cover_id: u64) -> Option<Cover> {
         e.storage().persistent().get(&Key::Cover(cover_id))
     }
 
+    /// Returns the recorded pool balance, or `0` if no pool balance is stored.
     pub fn get_pool_balance(e: Env) -> i128 {
         e.storage().persistent().get(&Key::Pool).unwrap_or(0)
     }
 
+    /// Returns the recorded total cover, or `0` if no total cover value is stored.
     pub fn get_total_cover(e: Env) -> i128 {
         e.storage().persistent().get(&Key::TotalCover).unwrap_or(0)
     }
