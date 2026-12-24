@@ -623,6 +623,7 @@ function main() {
     'export { decodeEvent, type RawContractEvent, type DecodedContractEvent } from "./decode.js";',
     'export * from "./errors.js";',
     'export * from "./events.js";',
+    'export * from "./pagination.js";',
     "",
   );
   writeFileSync(join(srcDir, "index.ts"), indexLines.join("\n"));
