@@ -111,5 +111,9 @@ jobs:
         with:
           shared-key: test
 
+      - name: Protocol lifecycle scenarios
+        timeout-minutes: 10
+        run: cargo test --package creator-keys --test scenarios -- --nocapture
+
       - name: Test
         run: cargo test --workspace --no-fail-fast
