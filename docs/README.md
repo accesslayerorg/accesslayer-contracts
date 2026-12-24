@@ -51,6 +51,7 @@ Every document in this folder, by title. Paths are relative to this file.
 - [Reentrancy protection](security.md)
 - [Slippage protection for trading clients](slippage-protection.md)
 - [Stake position storage model](stake-position-storage.md)
+- [Static Analysis and Dependency Policy](static-analysis.md)
 - [Stellar Testnet Deployment](stellar-testnet-deployment.md)
 - [Storage Read Benchmarks and Hot Paths](storage-benchmarks.md)
 - [Storage Key Invariants](storage-key-invariants.md)
