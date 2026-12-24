@@ -3765,7 +3765,7 @@
     {
       "contract": "key-staking-contract",
       "file": "key-staking-contract/src/lib.rs",
-      "line": 417,
+      "line": 441,
       "entrypoint": "fund_epoch",
       "event": "EPOCH_FUNDED_EVENT_NAME",
       "topics": "(EPOCH_FUNDED_EVENT_NAME, epoch_id)",
@@ -3774,7 +3774,7 @@
     {
       "contract": "key-staking-contract",
       "file": "key-staking-contract/src/lib.rs",
-      "line": 449,
+      "line": 473,
       "entrypoint": "distribute_epoch",
       "event": "EPOCH_DISTRIBUTED_EVENT_NAME",
       "topics": "(EPOCH_DISTRIBUTED_EVENT_NAME, epoch_id)",
