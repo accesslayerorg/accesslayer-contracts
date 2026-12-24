@@ -79,6 +79,7 @@ Soroban's test runner writes disposable snapshots to `**/test_snapshots/`, which
 ## Documentation for contributors
 
 - **[CI Contract Checks](./docs/ci-contract-checks.md)**: Understanding the CI pipeline, running checks locally, and troubleshooting failures
+- **[Static Analysis and Dependency Policy](./docs/static-analysis.md)**: Scout, cargo-deny and cargo-audit in CI, how to triage a finding, and how to suppress one with a reason and an expiry date
 - **[Contract Function Contribution Guide](./docs/contract-function-contribution-guide.md)**: How new contract entrypoints should be placed, authorized, and emitted in the repo's existing patterns
 - **[Storage Key Invariants](./docs/storage-key-invariants.md)**: Storage model, key structure, and invariants that must be maintained across all operations
 - **[Storage Key Registry](./docs/storage-key-registry.md)**: Where storage keys are declared, how their encodings are locked by tests, and how to add a key safely
@@ -99,6 +100,7 @@ For testnet deployment steps, required CLI setup, and the release checklist used
 - Treat buy, sell, fee, and supply logic as high-sensitivity areas.
 - Complete the **Security review** checklist in the pull request template when you touch a sensitive path (see [docs/review.md](./docs/review.md)); CI fails until every item is ticked.
 - Prefer incremental contract changes over sweeping redesigns.
+- Pin every GitHub Action to a full commit SHA, and give every static-analysis suppression a reason and an expiry date (see [docs/static-analysis.md](./docs/static-analysis.md)); CI enforces both.
 - Add or update tests for every behavior change.
 - Keep names and comments specific to Access Layer and Stellar, not generic template wording.
 

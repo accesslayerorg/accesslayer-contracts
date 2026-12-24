@@ -74,6 +74,8 @@ import { Errors as keyAnalytics_Error } from "./contracts/key-analytics.js";
 import { DiscoveryError as keyDiscoveryRegistry_DiscoveryError } from "./contracts/key-discovery-registry.js";
 import { Errors as keyDividendContract_Error } from "./contracts/key-dividend-contract.js";
 import { KeyDividendError as keyDividendContract_KeyDividendError } from "./contracts/key-dividend-contract.js";
+import { Errors as keyFeeDiscountContract_Error } from "./contracts/key-fee-discount-contract.js";
+import { Errors_2 as keyFeeDiscountContract_Error_2 } from "./contracts/key-fee-discount-contract.js";
 import { HealthScoreError as keyHealthScore_HealthScoreError } from "./contracts/key-health-score.js";
 import { ContractError as keyInsurance_ContractError } from "./contracts/key-insurance.js";
 import { LiquidityDepthError as keyLiquidityDepth_LiquidityDepthError } from "./contracts/key-liquidity-depth.js";
@@ -234,6 +236,10 @@ export const contractErrorEnums = {
   "key-dividend-contract": {
     "Error": keyDividendContract_Error,
     "KeyDividendError": keyDividendContract_KeyDividendError,
+  },
+  "key-fee-discount-contract": {
+    "Error": keyFeeDiscountContract_Error,
+    "Error_2": keyFeeDiscountContract_Error_2,
   },
   "key-health-score": {
     "HealthScoreError": keyHealthScore_HealthScoreError,

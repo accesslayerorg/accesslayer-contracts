@@ -18,6 +18,7 @@ export * as keeperRegistry from "./contracts/keeper-registry.js";
 export * as keyAnalytics from "./contracts/key-analytics.js";
 export * as keyDiscoveryRegistry from "./contracts/key-discovery-registry.js";
 export * as keyDividendContract from "./contracts/key-dividend-contract.js";
+export * as keyFeeDiscountContract from "./contracts/key-fee-discount-contract.js";
 export * as keyHealthScore from "./contracts/key-health-score.js";
 export * as keyInsurance from "./contracts/key-insurance.js";
 export * as keyLiquidityDepth from "./contracts/key-liquidity-depth.js";
