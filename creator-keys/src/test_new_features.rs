@@ -648,7 +648,8 @@ fn test_referral_tier_multipliers_stats_and_sell_reward() {
     assert_eq!(stats.tier, 3);
 
     // Sell: price 100, protocol fee 10, 20% = 2, x2 = 4.
-    env.ledger().set_sequence_number(env.ledger().sequence() + 10);
+    env.ledger()
+        .set_sequence_number(env.ledger().sequence() + 10);
     client.sell_key(&creator, &trader, &None);
     assert_eq!(client.get_referral_earnings(&referrer), 7);
     assert_eq!(client.get_referral_stats(&referrer).total_rewards_earned, 7);

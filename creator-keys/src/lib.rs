@@ -2180,8 +2180,7 @@ impl CreatorKeysContract {
 
             // Split protocol fee between treasury and referrer only when a referrer is provided
             if let Some(referrer_addr) = referrer {
-                let referral_amount =
-                    credit_referral_reward(&env, &referrer_addr, protocol_fee)?;
+                let referral_amount = credit_referral_reward(&env, &referrer_addr, protocol_fee)?;
                 let treasury_amount = protocol_fee
                     .checked_sub(referral_amount)
                     .ok_or(ContractError::Overflow)?;
@@ -2672,8 +2671,7 @@ impl CreatorKeysContract {
 
             // Split protocol fee between treasury and referrer only when a referrer is provided
             if let Some(referrer_addr) = referrer {
-                let referral_amount =
-                    credit_referral_reward(&env, &referrer_addr, protocol_fee)?;
+                let referral_amount = credit_referral_reward(&env, &referrer_addr, protocol_fee)?;
                 let treasury_amount = protocol_fee
                     .checked_sub(referral_amount)
                     .ok_or(ContractError::Overflow)?;
@@ -12417,9 +12415,7 @@ impl CreatorKeysContract {
         extend_key_ttl_to_full_window(&env, &key);
 
         let old_count = helpers::read_referral_count(&env, &referrer);
-        let new_count = old_count
-            .checked_add(1)
-            .ok_or(ContractError::Overflow)?;
+        let new_count = old_count.checked_add(1).ok_or(ContractError::Overflow)?;
         let count_key = ReferralKey::Count(referrer.clone());
         env.storage().persistent().set(&count_key, &new_count);
         extend_key_ttl_to_full_window(&env, &count_key);

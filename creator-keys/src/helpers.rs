@@ -1129,17 +1129,13 @@ pub fn credit_referral_reward(
 
     let balance_key = constants::storage::referral_earnings(referrer);
     let current: i128 = env.storage().persistent().get(&balance_key).unwrap_or(0);
-    let updated = current
-        .checked_add(reward)
-        .ok_or(ContractError::Overflow)?;
+    let updated = current.checked_add(reward).ok_or(ContractError::Overflow)?;
     env.storage().persistent().set(&balance_key, &updated);
     extend_key_ttl_to_full_window(env, &balance_key);
 
     let total_key = ReferralKey::TotalRewards(referrer.clone());
     let total: i128 = env.storage().persistent().get(&total_key).unwrap_or(0);
-    let new_total = total
-        .checked_add(reward)
-        .ok_or(ContractError::Overflow)?;
+    let new_total = total.checked_add(reward).ok_or(ContractError::Overflow)?;
     env.storage().persistent().set(&total_key, &new_total);
     extend_key_ttl_to_full_window(env, &total_key);
 
