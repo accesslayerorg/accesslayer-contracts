@@ -72,8 +72,8 @@
       "name": "creator-keys",
       "crate": "creator-keys",
       "crateDir": "creator-keys",
-      "interfaceSha256": "9dbe22f631d80c7b0d930edf5122541df3bdca4ff59bb15197ab4c056a3af5d2",
-      "entrypoints": 578,
+      "interfaceSha256": "bed05f5ba45d662387b5eab15bb663a450c606c4b4ba14692ec2cd1a33f71594",
+      "entrypoints": 585,
       "errorEnums": [
         "AllowanceError",
         "AttestationError",
@@ -162,6 +162,8 @@
         "change_executed",
         "change_proposed",
         "co_set",
+        "cp_vote",
+        "cpoll_new",
         "curve_mig",
         "curve_rst",
         "CurveUpdateExecuted",
@@ -183,6 +185,7 @@
         "evt_rdm",
         "fee_adj",
         "fee_coll",
+        "fee_splt",
         "fee_tier",
         "fee_upd",
         "fl_block",
@@ -332,8 +335,8 @@
       "name": "creator-keys-factory",
       "crate": "creator-keys-factory",
       "crateDir": "creator-keys-factory",
-      "interfaceSha256": "721928b85d492bc0100b5987324810336466e9c3d5ac3f30e05f2beaec78a101",
-      "entrypoints": 587,
+      "interfaceSha256": "0143e553c8cfb16bea428da204ff3bbc3bdae30844180cc6621a3f269120c28d",
+      "entrypoints": 594,
       "errorEnums": [
         "AllowanceError",
         "AttestationError",
@@ -497,6 +500,18 @@
       "errorEnums": [
         "Error",
         "KeyDividendError"
+      ],
+      "events": []
+    },
+    {
+      "name": "key-fee-discount-contract",
+      "crate": "key-fee-discount-contract",
+      "crateDir": "key-fee-discount-contract",
+      "interfaceSha256": "ff649eec6498d590fb3c21f460429c483639a1919652d107b7d294b665ee10d0",
+      "entrypoints": 7,
+      "errorEnums": [
+        "Error",
+        "Error_2"
       ],
       "events": []
     },

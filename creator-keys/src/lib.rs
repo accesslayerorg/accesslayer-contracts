@@ -59,6 +59,7 @@ pub mod balance_attestation;
 pub mod balance_checkpoints;
 pub mod bundle;
 pub mod co_creators;
+pub mod community_poll_voting;
 pub mod community_polls;
 pub mod content_gating;
 /// Bonding-curve migration, key subscriptions, and atomic swaps.
@@ -69,6 +70,7 @@ pub mod content_gating;
 pub mod curve_subscriptions_swaps;
 pub mod dynamic_fees;
 pub mod emergency_pause;
+pub mod fee_split;
 pub mod key_merge;
 pub mod payouts;
 pub mod performance_bonds;
@@ -7769,6 +7771,39 @@ impl CreatorKeysContract {
 
     pub fn get_fee_config(env: Env) -> Option<fee::FeeConfig> {
         read_protocol_fee_config(&env)
+    }
+
+    /// Sets the per-key trade fee split (issue #1514). Admin only.
+    ///
+    /// `treasury_bps + creator_bps + lp_pool_bps` must equal 10 000, otherwise
+    /// the call reverts with [`ContractError::InvalidFeeConfig`].
+    pub fn set_fee_split(
+        env: Env,
+        admin: Address,
+        key_id: Address,
+        treasury_bps: u32,
+        creator_bps: u32,
+        lp_pool_bps: u32,
+    ) -> Result<(), ContractError> {
+        fee_split::set_config(
+            &env,
+            &admin,
+            &key_id,
+            treasury_bps,
+            creator_bps,
+            lp_pool_bps,
+        )
+    }
+
+    /// Read-only view: the per-key fee split allocation and the current
+    /// protocol treasury address.
+    pub fn get_fee_split(env: Env, key_id: Address) -> fee_split::FeeSplitView {
+        fee_split::get_view(&env, &key_id)
+    }
+
+    /// Read-only view: the accumulated LP reward pool balance for `key_id`.
+    pub fn get_lp_pool_fee_balance(env: Env, key_id: Address) -> i128 {
+        fee_split::get_lp_pool_balance(&env, &key_id)
     }
 
     /// Sets the protocol treasury address.
