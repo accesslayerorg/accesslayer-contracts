@@ -173,6 +173,38 @@ Key transfer restrictions (issue #1511) use a `TransferRestrictionDataKey` enum 
 
 **Storage layout / backward compatibility**: the keys are new and additive and live outside `DataKey`, so no existing key is read or changed and no migration is needed in either direction.
 
+### Referral Storage-Key Notes (#1513)
+
+Referral registration and reward routing (issue #1513) use the main `DataKey`
+enum in [`creator-keys/src/lib.rs`](../creator-keys/src/lib.rs) and the
+auxiliary `ReferralKey` enum in
+[`creator-keys/src/storage_keys.rs`](../creator-keys/src/storage_keys.rs). All
+entries are persistent and are extended to the full `CREATOR_TTL_LEDGERS`
+window when written.
+
+| Field | Storage Key | Value | Read Ownership | Write Ownership |
+| ----- | ----------- | ----- | -------------- | --------------- |
+| Registered referrer of a wallet | `DataKey::Referrer(referee)` | `Address` | `get_referrer`, `resolve_registered_referrer` (every buy and sell) | `register_referral` (referee-auth only) |
+| Referral rate | `DataKey::ReferralFeeBps` | `u32` bps (default `5000`, max `10000`) | `compute_referral_reward` | `set_referral_fee_bps` (admin-auth only) |
+| Claimable referral earnings | `DataKey::ReferralEarnings(referrer)` | `i128` | `get_referral_earnings`, `claim_referral_rewards`, `credit_referral_reward` | `credit_referral_reward` adds; `claim_referral_rewards` resets to `0` |
+| Number of registered referees | `ReferralKey::Count(referrer)` | `u32` | `read_referral_count` (reward tier and `get_referral_stats`) | `register_referral` increments by one |
+| Cumulative referral rewards | `ReferralKey::TotalRewards(referrer)` | `i128` | `get_referral_stats` | `credit_referral_reward` adds the credited reward |
+
+**Invariants**:
+
+- `Referrer(referee)` is set at most once per referee and never changes. `register_referral` requires `referee.require_auth()` and rejects `referee == referrer` with `SelfReferral`.
+- `ReferralKey::Count(referrer)` equals the number of distinct referees whose `Referrer` entry is `referrer`. It increases by exactly one per successful `register_referral` and never decreases.
+- `ReferralEarnings(referrer)` is always `>= 0`. `ReferralKey::TotalRewards(referrer)` is the lifetime sum of credited rewards and is not reduced by a claim. Missing entries default to `0`.
+- The reward is `floor(floor(protocol_fee * rate_bps / 10000) * tier_multiplier_bps / 10000)` and is capped at `protocol_fee`. It is paid out of the protocol fee share, so `treasury_amount = protocol_fee - reward` is never negative.
+- Tier is derived from `Count`, not stored: `0..=9` is tier 1 (1x), `10..=49` is tier 2 (1.5x), and `50+` is tier 3 (2x).
+
+**Storage layout / backward compatibility**: `Referrer`, `ReferralFeeBps` and
+`ReferralEarnings` existed before this change. `ReferralKey::Count` and
+`ReferralKey::TotalRewards` are new additive keys in a separate enum, so no
+existing key encoding changes. `DataKey::ReferralSettled` is kept for encoding
+compatibility but is no longer written or read. Missing count or total entries
+default to `0`, so no migration is needed in either direction.
+
 ## Storage Invariants
 
 These invariants must hold true after every contract operation:
