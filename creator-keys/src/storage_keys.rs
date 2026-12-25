@@ -562,3 +562,16 @@ pub enum LeaderboardKey {
     /// Protocol-wide leaderboard configuration -> `LeaderboardConfig`.
     Config,
 }
+
+/// Storage keys for the referral code registration and tier reward routing.
+///
+/// Kept separate from [`DataKey`] to stay within Soroban's 50-variant
+/// `#[contracttype]` cap.
+#[derive(Clone, Debug, PartialEq)]
+#[contracttype]
+pub enum ReferralKey {
+    /// Referrer -> number of wallets that registered this referrer -> `u32`.
+    Count(Address),
+    /// Referrer -> cumulative referral rewards credited across all trades -> `i128`.
+    TotalRewards(Address),
+}
