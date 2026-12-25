@@ -654,3 +654,33 @@ fn test_referral_tier_multipliers_stats_and_sell_reward() {
     assert_eq!(client.get_referral_earnings(&referrer), 7);
     assert_eq!(client.get_referral_stats(&referrer).total_rewards_earned, 7);
 }
+
+#[test]
+// Invariant: INV-FEE-007 (referral reward is capped at the protocol fee share)
+fn test_referral_reward_capped_at_protocol_fee_at_high_rate() {
+    let (env, client, admin, _treasury) = setup_test();
+    let creator = Address::generate(&env);
+    register_creator(&env, &client, &creator);
+    client.set_circuit_breaker_threshold(&admin, &500u32);
+    client.set_referral_fee_bps(&admin, &10_000u32);
+
+    let referrer = Address::generate(&env);
+    for _ in 0..10 {
+        let referee = Address::generate(&env);
+        client.register_referral(&referee, &referrer);
+    }
+
+    let trader = Address::generate(&env);
+    client.register_referral(&trader, &referrer);
+
+    // Tier 2 at a 100% rate computes 15 on a protocol fee of 10. The reward
+    // caps at 10, so the treasury share is 0 and the trade does not overflow.
+    let treasury_before = client.get_treasury_balance();
+    client.buy_key(&creator, &trader, &1000i128, &None);
+    assert_eq!(client.get_referral_earnings(&referrer), 10);
+    assert_eq!(
+        client.get_referral_stats(&referrer).total_rewards_earned,
+        10
+    );
+    assert_eq!(client.get_treasury_balance(), treasury_before);
+}

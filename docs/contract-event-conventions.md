@@ -152,6 +152,13 @@ Notes for indexers:
 - Tiers are ratchet-only (`Bronze` = 0, `Silver` = 1, `Gold` = 2) and never downgrade regardless of subsequent volume drops.
 - `reward_rate_bps` reports the new reward rate in basis points (10,000 bps = 100%).
 
+`creator-keys` uses the same `tier_upg` event for its referral-count tiers:
+
+- `register_referral` emits `ref_reg` for every new link. When the referrer's referral count crosses 10 or 50, it also emits `tier_upg`.
+- For `creator-keys`, tiers are `1` (0–9 referrals, 1x), `2` (10–49, 1.5x) and `3` (50+, 2x). They only increase.
+- For `creator-keys`, `volume` carries the new referral count and `reward_rate_bps` carries the new tier multiplier (`10000`, `15000` or `20000`).
+- Each credited reward emits `ref_paid`. A buy whose referrer came from `register_referral` also emits `ref_rwd`. `claim_referral_rewards` emits `ref_clm`.
+
 ### LP Reward Rate Update Events (#1032)
 
 | Event Name | Topics (Index 0, 1) | Data Fields | Data Type |

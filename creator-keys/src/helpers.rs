@@ -1109,9 +1109,14 @@ pub fn compute_referral_reward(
         .checked_mul(i128::from(rate_bps))
         .ok_or(ContractError::Overflow)?
         / i128::from(fee::BPS_MAX);
-    base.checked_mul(i128::from(multiplier_bps))
-        .ok_or(ContractError::Overflow)
-        .map(|reward| reward / i128::from(fee::BPS_MAX))
+    let reward = base
+        .checked_mul(i128::from(multiplier_bps))
+        .ok_or(ContractError::Overflow)?
+        / i128::from(fee::BPS_MAX);
+    // The reward is paid from the protocol fee share, so it can never exceed
+    // the fee itself. A tier multiplier above 1x could otherwise exceed the
+    // fee when a high referral rate is configured.
+    Ok(reward.min(trade_fee))
 }
 
 /// Computes and credits a referral reward to `referrer`'s earnings ledger and

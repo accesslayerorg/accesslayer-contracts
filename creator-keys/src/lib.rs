@@ -12412,8 +12412,9 @@ impl CreatorKeysContract {
         is_wallet_whitelisted(&env, &creator, &wallet)
     }
 
-    /// Admin sets the share of the protocol fee (in bps) paid to a referrer on
-    /// a referee's first registered trade. Defaults to 5000 (50%) when unset.
+    /// Admin sets the share of the protocol fee (in bps) paid to a referrer.
+    /// Defaults to 5000 (50%) when unset. The share is scaled by the
+    /// referrer's tier multiplier and capped at the protocol fee.
     pub fn set_referral_fee_bps(env: Env, admin: Address, bps: u32) -> Result<(), ContractError> {
         admin.require_auth();
         assert_is_admin(&env, &admin)?;
