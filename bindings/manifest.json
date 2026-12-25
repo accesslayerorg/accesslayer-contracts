@@ -72,8 +72,8 @@
       "name": "creator-keys",
       "crate": "creator-keys",
       "crateDir": "creator-keys",
-      "interfaceSha256": "821706fb6246055dd72d06f6695a97d2d3cfb71c52a44b84035231ec090c3294",
-      "entrypoints": 583,
+      "interfaceSha256": "73a7da20dd9d6d142b013608b3f76081fdb06563bb46c1f98d82da322dfabb62",
+      "entrypoints": 586,
       "errorEnums": [
         "AllowanceError",
         "AttestationError",
@@ -185,6 +185,7 @@
         "evt_rdm",
         "fee_adj",
         "fee_coll",
+        "fee_splt",
         "fee_tier",
         "fee_upd",
         "fl_block",
@@ -334,8 +335,8 @@
       "name": "creator-keys-factory",
       "crate": "creator-keys-factory",
       "crateDir": "creator-keys-factory",
-      "interfaceSha256": "6a3425878e41c09e142abe40763132a96e1364ee83f0ba03fa675c767257f699",
-      "entrypoints": 592,
+      "interfaceSha256": "a94171f6538f4e97f94a1b17022dcb3c3d0f5485bb16c1d7b2e19de5866efea8",
+      "entrypoints": 595,
       "errorEnums": [
         "AllowanceError",
         "AttestationError",
@@ -499,6 +500,18 @@
       "errorEnums": [
         "Error",
         "KeyDividendError"
+      ],
+      "events": []
+    },
+    {
+      "name": "key-fee-discount-contract",
+      "crate": "key-fee-discount-contract",
+      "crateDir": "key-fee-discount-contract",
+      "interfaceSha256": "ff649eec6498d590fb3c21f460429c483639a1919652d107b7d294b665ee10d0",
+      "entrypoints": 7,
+      "errorEnums": [
+        "Error",
+        "Error_2"
       ],
       "events": []
     },

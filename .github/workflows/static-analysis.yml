@@ -1,0 +1,178 @@
+name: Static analysis
+
+# Static analysis and dependency policy for every pull request and push to main.
+# Each job uploads its report as a downloadable artifact and annotates the PR.
+# Triage, suppressions (reason + expiry required) and baselines are described
+# in docs/static-analysis.md.
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to the same branch or PR cancels the superseded run.
+concurrency:
+  group: static-analysis-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_DENY_VERSION: 0.22.3
+  CARGO_DENY_SHA256: f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c
+  # Scout 0.3.19 image, pinned by digest. Update tag and digest together.
+  SCOUT_IMAGE: coinfabrik/scout:0.3.19@sha256:cd0cf6ae9687a340b8a511449c6594a7618475a94addacfb42ed233dd566647a
+
+jobs:
+  policy:
+    name: Pinned actions and suppressions
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Self-test the policy scripts
+        run: python3 -m unittest discover -s scripts/static_analysis/tests -v
+
+      - name: Every action is pinned to a commit SHA
+        run: python3 scripts/static_analysis/check_pinned_actions.py
+
+      - name: Every suppression has a reason and an unexpired expiry
+        run: python3 scripts/static_analysis/check_suppressions.py
+
+  cargo-deny:
+    name: cargo-deny (advisories, licenses, sources)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: 1.95.0
+
+      - name: Install cargo-deny
+        run: |
+          name="cargo-deny-${CARGO_DENY_VERSION}-x86_64-unknown-linux-musl"
+          curl -sSfL -o "$RUNNER_TEMP/cargo-deny.tar.gz" \
+            "https://github.com/EmbarkStudios/cargo-deny/releases/download/${CARGO_DENY_VERSION}/${name}.tar.gz"
+          echo "${CARGO_DENY_SHA256}  $RUNNER_TEMP/cargo-deny.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/cargo-deny.tar.gz" -C "$RUNNER_TEMP"
+          install -m 0755 "$RUNNER_TEMP/${name}/cargo-deny" "$HOME/.cargo/bin/cargo-deny"
+          cargo deny --version
+
+      - name: cargo deny check
+        run: |
+          mkdir -p "$RUNNER_TEMP/reports"
+          set +e
+          cargo deny --format json --log-level warn check 2> "$RUNNER_TEMP/reports/cargo-deny.jsonl"
+          status=$?
+          set -e
+          python3 scripts/static_analysis/deny_annotate.py \
+            --report "$RUNNER_TEMP/reports/cargo-deny.jsonl" \
+            --summary "$RUNNER_TEMP/reports/cargo-deny.md"
+          cat "$RUNNER_TEMP/reports/cargo-deny.md" >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - name: License inventory
+        if: always()
+        run: cargo deny list --format json --layout crate > "$RUNNER_TEMP/reports/licenses.json" || true
+
+      - name: Upload cargo-deny report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cargo-deny-report
+          path: ${{ runner.temp }}/reports/
+          if-no-files-found: warn
+          retention-days: 30
+
+  scout:
+    name: Scout (Soroban)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      # Only this job uploads SARIF to code scanning.
+      security-events: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Run Scout
+        id: scout
+        run: |
+          mkdir -p "$RUNNER_TEMP/scout"
+          set +e
+          docker run --rm --platform linux/amd64 \
+            -e SCOUT_OFFLINE=1 \
+            -e INPUT_TARGET=/scoutme \
+            -e INPUT_SCOUT_ARGS="--output-format json,md-gh" \
+            -v "$GITHUB_WORKSPACE:/scoutme" \
+            "$SCOUT_IMAGE" 2>&1 | tee "$RUNNER_TEMP/scout/scout.log"
+          echo "Scout exited with status ${PIPESTATUS[0]}"
+          set -e
+          # Scout writes its reports into the analysed directory.
+          for report in report.json report.md; do
+            if [ -f "$report" ]; then cp "$report" "$RUNNER_TEMP/scout/"; fi
+          done
+          if [ -f "$RUNNER_TEMP/scout/report.json" ]; then
+            echo "report=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "report=no" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Scout 0.3.19 bundles rustc 1.92.0-nightly, which cannot build this
+      # workspace (rust-version 1.95.0), so it exits without a report. That is a
+      # tool limitation, not a finding: warn and keep the job green until a
+      # Scout image supports the toolchain. The gate below still fails on any
+      # new critical/high finding whenever a report is produced.
+      - name: Scout could not analyze this workspace
+        if: steps.scout.outputs.report != 'yes'
+        run: |
+          echo "::warning title=Scout did not run::Scout produced no report (see the scout.log artifact). Scout 0.3.19 bundles rustc 1.92.0-nightly, which cannot build this workspace's rust-version 1.95.0 crates. The baseline gate is skipped until a Scout image supports the toolchain."
+
+      - name: Compare with the reviewed baseline
+        id: gate
+        if: steps.scout.outputs.report == 'yes'
+        run: >-
+          python3 scripts/static_analysis/scout_gate.py
+          --report "$RUNNER_TEMP/scout/report.json"
+          --sarif "$RUNNER_TEMP/scout/scout.sarif"
+          --summary "$RUNNER_TEMP/scout/summary.md"
+          --candidate "$RUNNER_TEMP/scout/scout-baseline-candidate.json"
+
+      - name: Job summary
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/scout/summary.md" ]; then
+            cat "$RUNNER_TEMP/scout/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload Scout report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scout-report
+          path: ${{ runner.temp }}/scout/
+          if-no-files-found: warn
+          retention-days: 30
+
+      # Pull requests from forks get a read-only token, so code scanning upload
+      # is skipped there; the ::error/::warning annotations still show on the PR.
+      - name: Upload SARIF to code scanning
+        if: >-
+          always() && (steps.gate.outcome == 'success' || steps.gate.outcome == 'failure') &&
+          (github.event_name != 'pull_request' ||
+          github.event.pull_request.head.repo.full_name == github.repository)
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ runner.temp }}/scout/scout.sarif
+          category: scout
