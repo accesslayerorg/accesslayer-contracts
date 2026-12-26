@@ -66,6 +66,17 @@ You can also use the helper targets from the `Makefile` at the repo root (`make 
 
 Shared setup for `creator-keys` integration tests lives in `creator-keys/tests/contract_test_env/`. Import the module with `mod contract_test_env;` and call the small helpers (env with mocked auths, register contract, set key price, set fees, register a test creator) instead of duplicating boilerplate in every file.
 
+### Creator-keys test organization
+
+Keep `creator-keys` tests organized by the feature they exercise, rather than by
+the issue that originally introduced them. Use descriptive `test_<feature>.rs`
+filenames and matching `test_<feature>` modules in `creator-keys/src/lib.rs`.
+When a file covers several closely related features, use a concise descriptive
+umbrella name. Issue numbers may remain in comments for historical context, but
+must not be used in test filenames or module names. New tests should be added to
+the existing feature file when one exists; otherwise create a feature-named
+file. The CI filename check prevents regressions to issue-numbered test files.
+
 For the minimum test categories expected when adding a new contract function (happy path, error cases, state assertions), see [docs/minimum-viable-test-structure.md](./docs/minimum-viable-test-structure.md).
 
 For guidance on writing deterministic quote tests, see [docs/deterministic-quote-tests.md](./docs/deterministic-quote-tests.md).

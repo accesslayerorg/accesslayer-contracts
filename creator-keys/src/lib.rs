@@ -112,7 +112,7 @@ pub use governance_v2::{
 };
 
 pub mod test_feature_impl;
-pub mod test_issues_1086_1087_1088_1093;
+pub mod test_key_lifecycle;
 pub mod test_new_features;
 // New features for issues #1283-#1286
 pub mod badge_access_control;
@@ -121,7 +121,7 @@ pub mod creator_allocation;
 pub mod english_auction;
 pub mod holder_enumeration;
 pub mod joint_keys;
-pub mod test_issues_1283_1284_1285_1286;
+pub mod test_creator_features;
 
 // Contract error variants stability and ordering:
 //
@@ -20534,7 +20534,7 @@ mod tests {
 }
 
 #[cfg(test)]
-mod test_issues;
+mod test_core_invariants;
 
 #[cfg(test)]
 mod test_parameter_bounds;
@@ -20546,10 +20546,10 @@ mod test_string_limits;
 mod test;
 
 #[cfg(test)]
-mod test_issues_778_779_781_782;
+mod test_holder_metadata_and_trading_guards;
 
 #[cfg(test)]
-mod test_issues_884_885_887_889;
+mod test_upgrade_transfer_and_pause_events;
 
 #[cfg(test)]
 mod test_staking_lifecycle;
@@ -20558,10 +20558,10 @@ mod test_staking_lifecycle;
 mod test_staking_multipliers;
 
 #[cfg(test)]
-mod test_issues_904_905_906_908;
+mod test_timelocks_oracles_and_staking;
 
 #[cfg(test)]
-mod test_issues_924;
+mod test_leaderboard;
 
 #[cfg(test)]
 mod test_timelocked_upgrade;
@@ -20573,10 +20573,10 @@ mod test_unique_traders;
 mod test_lp_reward;
 
 #[cfg(test)]
-mod test_issue_998;
+mod test_whitelist;
 
 #[cfg(test)]
-mod test_issue_1000;
+mod test_emergency_pause;
 
 #[cfg(test)]
 mod test_proxy;
@@ -20636,16 +20636,16 @@ impl CreatorKeysContract {
 }
 
 #[cfg(test)]
+mod test_atomic_swaps_dividends_payouts_oracles;
+#[cfg(test)]
 mod test_community_polls;
 #[cfg(test)]
-mod test_issue_1056;
+mod test_dynamic_fees;
 #[cfg(test)]
-mod test_issue_1172;
+mod test_fee_tiers;
 #[cfg(test)]
-mod test_issue_1177;
+mod test_multi_asset_payments;
 #[cfg(test)]
-mod test_issue_1259;
+mod test_oracle_failover;
 #[cfg(test)]
-mod test_issue_1394;
-#[cfg(test)]
-mod test_issues_1072_1186_1250_1251;
+mod test_slippage_protection;
