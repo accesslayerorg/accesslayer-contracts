@@ -6,7 +6,8 @@ use contract_test_env::{
 use creator_keys::{
     constants,
     protocol_governance::{
-        GovernanceKey, ProtocolParameter, ProtocolProposal, EXECUTION_DELAY_SECONDS, VOTING_SECONDS,
+        FundingProposal, GovernanceKey, ProtocolParameter, ProtocolProposal, CONVICTION_SCALE,
+        EXECUTION_DELAY_SECONDS, VOTING_SECONDS,
     },
     ContractError, CreatorProfile, LeaderboardConfig, LeaderboardKey,
 };
@@ -78,7 +79,7 @@ fn threshold_snapshot_quorum_timelock_and_execution() {
         &String::from_str(&env, "raise price"),
     );
     let (_, topics, data) = env.events().all().last().unwrap();
-    let name: Symbol = topics.get(0).unwrap().into_val(&env);
+    let name: Symbol = topics.get(0).unwrap().into_val(env);
     assert_eq!(name, Symbol::new(&env, "gov_new"));
     let created: ProtocolProposal = data.into_val(&env);
     assert_eq!(created.id, id);
@@ -165,4 +166,111 @@ fn threshold_snapshot_quorum_timelock_and_execution() {
         assert_eq!(leaderboard.top_n, 5);
         assert_eq!(leaderboard.retention_ledgers, 100);
     });
+}
+
+fn setup_funding_governance() -> (
+    &'static Env,
+    creator_keys::CreatorKeysContractClient<'static>,
+    Address,
+    Address,
+    Address,
+) {
+    let env = test_env_with_auths();
+    let (client, contract) = register_creator_keys(&env);
+    let admin = set_pricing_and_fees(&env, &client, 1_000, 9_000, 1_000);
+    let creator = register_test_creator(&env, &client, "funding");
+    let holder = Address::generate(&env);
+    env.as_contract(&contract, || {
+        let key = constants::storage::creator(&creator);
+        let mut profile: CreatorProfile = env.storage().persistent().get(&key).unwrap();
+        profile.supply = 10;
+        env.storage().persistent().set(&key, &profile);
+        env.storage().persistent().set(
+            &constants::storage::holder_registry(&creator),
+            &Vec::from_array(&env, [holder.clone()]),
+        );
+        env.storage().persistent().set(
+            &constants::storage::holder_balance_key(&creator, &holder),
+            &10u32,
+        );
+        env.storage()
+            .persistent()
+            .set(&constants::storage::TREASURY_BALANCE, &100i128);
+    });
+    client.configure_protocol_governance(&admin, &creator, &1);
+    // The client borrows `env`; leak only this test environment so the helper
+    // can return the client without changing the production API.
+    let env = Box::leak(Box::new(env));
+    let client = creator_keys::CreatorKeysContractClient::new(env, &contract);
+    (env, client, contract, creator, holder)
+}
+
+#[test]
+fn conviction_grows_and_decays_after_withdrawal() {
+    let (env, client, _contract, _creator, holder) = setup_funding_governance();
+    let proposal_id = client.create_funding_proposal(
+        &holder,
+        &1,
+        &String::from_str(&env, "community grant"),
+    );
+    client.stake_on(&holder, &proposal_id, &5);
+    assert_eq!(client.conviction_of(&proposal_id), 0);
+
+    env.ledger().with_mut(|ledger| ledger.sequence_number += 1);
+    let after_one = client.conviction_of(&proposal_id);
+    assert_eq!(after_one, 5 * CONVICTION_SCALE);
+
+    env.ledger().with_mut(|ledger| ledger.sequence_number += 1);
+    let after_two = client.conviction_of(&proposal_id);
+    assert!(after_two > after_one);
+
+    client.withdraw_stake(&holder, &proposal_id, &5);
+    env.ledger().with_mut(|ledger| ledger.sequence_number += 1);
+    assert!(client.conviction_of(&proposal_id) < after_two);
+}
+
+#[test]
+fn funding_stake_is_capped_across_proposals_and_threshold_scales() {
+    let (env, client, _contract, _creator, holder) = setup_funding_governance();
+    let first = client.create_funding_proposal(
+        &holder,
+        &1,
+        &String::from_str(&env, "first"),
+    );
+    let second = client.create_funding_proposal(
+        &holder,
+        &1,
+        &String::from_str(&env, "second"),
+    );
+    client.stake_on(&holder, &first, &10);
+    assert_eq!(
+        client.try_stake_on(&holder, &second, &1),
+        Err(Ok(ContractError::InsufficientBalance))
+    );
+    assert_eq!(client.threshold_for(&1), CONVICTION_SCALE / 100);
+    assert_eq!(client.threshold_for(&10), CONVICTION_SCALE / 10);
+}
+
+#[test]
+fn funding_executes_after_threshold_and_cannot_execute_twice() {
+    let (env, client, _contract, _creator, holder) = setup_funding_governance();
+    let proposal_id = client.create_funding_proposal(
+        &holder,
+        &1,
+        &String::from_str(&env, "threshold grant"),
+    );
+    client.stake_on(&holder, &proposal_id, &10);
+    env.ledger().with_mut(|ledger| ledger.sequence_number += 1);
+    assert!(client.conviction_of(&proposal_id) >= client.threshold_for(&1));
+    client.execute(&proposal_id);
+    assert_eq!(client.get_treasury_balance(), 99);
+    assert_eq!(
+        client.try_execute(&proposal_id),
+        Err(Ok(ContractError::ActionNotPending))
+    );
+    let (_, topics, data) = env.events().all().last().unwrap();
+    let name: Symbol = topics.get(0).unwrap().into_val(&env);
+    assert_eq!(name, Symbol::new(&env, "proposal_executed"));
+    let executed: FundingProposal = data.into_val(env);
+    assert!(executed.executed);
 }
