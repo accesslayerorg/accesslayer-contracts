@@ -2904,6 +2904,46 @@
     "value": 200
   },
   {
+    "contract": "key-fee-discount-contract",
+    "description": "The contract admin or the key's tiers have already been initialized.",
+    "enum": "Error",
+    "name": "AlreadyInitialized",
+    "source": "key-fee-discount-contract/src/lib.rs",
+    "value": 1
+  },
+  {
+    "contract": "key-fee-discount-contract",
+    "description": "The caller is not the contract admin.",
+    "enum": "Error",
+    "name": "Unauthorized",
+    "source": "key-fee-discount-contract/src/lib.rs",
+    "value": 2
+  },
+  {
+    "contract": "key-fee-discount-contract",
+    "description": "The tier configuration is invalid (thresholds not strictly ascending or fee_bps out of range).",
+    "enum": "Error",
+    "name": "InvalidTier",
+    "source": "key-fee-discount-contract/src/lib.rs",
+    "value": 3
+  },
+  {
+    "contract": "key-fee-discount-contract",
+    "description": "The key has no tiers configured yet.",
+    "enum": "Error",
+    "name": "NotInitialized",
+    "source": "key-fee-discount-contract/src/lib.rs",
+    "value": 4
+  },
+  {
+    "contract": "key-fee-discount-contract",
+    "description": "An amount or fee computation overflowed i128.",
+    "enum": "Error",
+    "name": "Overflow",
+    "source": "key-fee-discount-contract/src/lib.rs",
+    "value": 5
+  },
+  {
     "contract": "key-health-score",
     "description": "",
     "enum": "HealthScoreError",

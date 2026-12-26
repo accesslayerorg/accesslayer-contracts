@@ -20,6 +20,7 @@ members = [
     "key-analytics",
     "key-discovery-registry",
     "key-dividend-contract",
+    "key-fee-discount-contract",
     "key-health-score",
     "key-insurance",
     "key-liquidity-depth",

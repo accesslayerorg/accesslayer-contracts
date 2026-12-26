@@ -94,6 +94,26 @@ To run tests matching a pattern:
 cargo test --package creator-keys -- buy_price
 ```
 
+### Protocol lifecycle scenarios
+
+The deterministic protocol scenarios run with the regular in-memory Soroban
+test environment. Each step checks its applicable supply, fee, or escrow
+solvency invariant, prints its fixed seed on failure, and reports its estimated
+storage resources when run with `--nocapture`. The CI test job runs this suite
+separately before the workspace tests.
+
+Run the full scenario suite:
+
+```bash
+cargo test --package creator-keys --test scenarios -- --nocapture
+```
+
+Run one scenario by test name:
+
+```bash
+cargo test --package creator-keys --test scenarios launch_auction_graduates_into_curve_trading -- --nocapture
+```
+
 ### Interpreting output
 
 - `test result: ok. N passed; 0 failed` — all tests pass.
