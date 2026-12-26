@@ -344,6 +344,7 @@ pub(crate) fn check_price_alerts(env: &Env, key_id: &Address, prev_supply: u32, 
     }
 
     let mut remaining = Vec::new(env);
+    // loop-bound: MAX_ACTIVE_ALERTS_PER_KEY
     for alert in alerts.iter() {
         if crossed(alert.direction, alert.target_price, prev_price, new_price) {
             env.events().publish(

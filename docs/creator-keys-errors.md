@@ -6,6 +6,46 @@ Error codes in Soroban contracts are defined using the `#[contracterror]` attrib
 
 ---
 
+## Reserved error numbers
+
+The variants below were never returned by any entrypoint. Their variants were
+removed so the error reference matches the code, but the numeric codes remain
+reserved for ABI compatibility and must not be reused with a new meaning.
+
+### `ContractError`
+
+| Code | Former variant |
+|:---:|---|
+| `52` | `LockupPeriodActive` |
+| `81` | `InvalidSpreadConfig` |
+| `102` | `CircuitBreakerTripped` |
+| `168` | `RebalanceTimelock` |
+| `169` | `RebalanceLimitExceeded` |
+| `174` | `ProposalActive` |
+| `181` | `BadgeRequired` |
+| `187` | `NoticePeriodActive` |
+| `188` | `CyclicReferral` |
+
+### Removed or reserved sub-enum codes
+
+| Enum | Reserved codes | Reason |
+|---|---|---|
+| `BundleError` | `1`-`9` | The whole enum was unused and removed. |
+| `SwapError` | `1`-`6` | The whole enum was unused and removed. |
+| `CooldownError` | `4` | Former `CooldownViolation`; trades return `ContractError::CooldownActive` and emit `CooldownViolationEvent`. |
+| `SellTaxError` | `4` | Former `Overflow`. |
+| `EscalationError` | `10` | Former `NotRegistered`. |
+| `CurveConfigError` | `5` | Former `Overflow`. |
+| `RatingError` | `7` | Former `Overflow`. |
+| `GovernanceError` (`governance_v2`) | `10`, `14` | Former `StaleConfiguration`, `SelectorDenied`. |
+
+Other contracts reserve: `KeeperRegistryError` code `13` (former
+`AlreadyRewarded`), key-spotlight `ContractError` code `6` (former
+`TreasuryNotSet`), referral `ContractError` code `12` (former
+`InvalidReferralConfig`), and `QuoteError` code `14` (former `QuoteMismatch`).
+
+---
+
 ## `ContractError` Reference
 
 Defined in [`creator-keys/src/lib.rs`](../creator-keys/src/lib.rs#L50-L83) as `pub enum ContractError`.
@@ -50,6 +90,7 @@ Defined in [`creator-keys/src/lib.rs`](../creator-keys/src/lib.rs#L50-L83) as `p
 | `98` | `InvalidUpgradePayload` | A `TimelockChangeType::Upgrade` payload is not a 32-byte WASM hash | Triggered in [`decode_upgrade_payload`](../creator-keys/src/lib.rs) when the payload does not convert to `BytesN<32>`. |
 | `99` | `ContractFrozen` | A timelocked upgrade was attempted while the protocol is frozen | Triggered in [`assert_upgrade_not_frozen`](../creator-keys/src/lib.rs) during a normal pause, or during a global pause with fewer than the required approvals. |
 | `100` | `InvalidChangeType` | The supplied timelocked action is not of the change type the caller requires | Triggered in [`approve_upgrade`](../creator-keys/src/lib.rs) when the action is not a `TimelockChangeType::Upgrade`. |
+| `206` | `TooManyItems` | A stored collection exceeds the maximum size accepted by the call | Triggered by bounded holder-registry reads used by key merges when the registry or union exceeds `MAX_MERGE_HOLDERS` (1,000). |
 
 **Backward compatibility for 97-100**: these four codes are appended after the
 previously highest code (`96`, `TargetWeightsNotNormalized`). No existing variant

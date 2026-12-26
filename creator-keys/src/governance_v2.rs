@@ -87,16 +87,14 @@ pub enum GovernanceError {
     ThresholdNotReached = 8,
     /// This admin already approved the action.
     DuplicateApproval = 9,
-    /// The approval was recorded under an older multisig version/threshold.
-    StaleConfiguration = 10,
+    // Error code 10 is reserved for ABI compatibility (formerly StaleConfiguration).
     /// The caller is neither the protocol admin nor a current multisig admin.
     UnauthorizedActor = 11,
     /// No allowlist rule is configured for the target/selector pair.
     PolicyNotConfigured = 12,
     /// The target contract is not authorised for this action.
     TargetDenied = 13,
-    /// The function selector is not authorised on this target.
-    SelectorDenied = 14,
+    // Error code 14 is reserved for ABI compatibility (formerly SelectorDenied).
     /// A policy update is already queued.
     PolicyUpdatePending = 15,
     /// There is no queued policy update to execute/cancel.
