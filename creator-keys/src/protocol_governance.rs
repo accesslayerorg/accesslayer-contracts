@@ -11,6 +11,12 @@ pub const VOTING_SECONDS: u64 = 72 * 60 * 60;
 pub const EXECUTION_DELAY_SECONDS: u64 = 24 * 60 * 60;
 pub const MAX_GOVERNANCE_HOLDERS: u32 = 1_000;
 
+/// Fixed-point precision used by conviction voting.
+pub const CONVICTION_SCALE: i128 = 1_000_000;
+/// Per-ledger decay factor (99%).  Keeping this as an integer ratio makes the
+/// recurrence deterministic on-chain and avoids floating point arithmetic.
+pub const CONVICTION_DECAY: i128 = 990_000;
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[contracttype]
 pub enum ProtocolParameter {
@@ -43,6 +49,18 @@ pub struct ProtocolProposal {
     pub executed: bool,
 }
 
+/// A treasury funding request governed by continuous conviction.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct FundingProposal {
+    pub id: u32,
+    pub proposer: Address,
+    pub requested_amount: i128,
+    pub description: String,
+    pub created_at_ledger: u32,
+    pub executed: bool,
+}
+
 #[derive(Clone)]
 #[contracttype]
 pub enum GovernanceKey {
@@ -51,6 +69,87 @@ pub enum GovernanceKey {
     ProtocolGovProposal(u32),
     ProtocolGovWeight(u32, Address),
     ProtocolGovVoted(u32, Address),
+    FundingProposal(u32),
+    FundingStake(u32, Address),
+    FundingStakeTotal(Address),
+    FundingProposalStakeTotal(u32),
+    FundingConviction(u32),
+    FundingLastLedger(u32),
+}
+
+fn funding_proposal(env: &Env, id: u32) -> Result<FundingProposal, ContractError> {
+    let key = GovernanceKey::FundingProposal(id);
+    let proposal = env
+        .storage()
+        .persistent()
+        .get(&key)
+        .ok_or(ContractError::ProposalNotFound)?;
+    extend_key_ttl_to_full_window(env, &key);
+    Ok(proposal)
+}
+
+fn fixed_pow(mut base: i128, mut exponent: u32) -> i128 {
+    let mut result = CONVICTION_SCALE;
+    while exponent > 0 {
+        if exponent & 1 == 1 {
+            result = result * base / CONVICTION_SCALE;
+        }
+        exponent >>= 1;
+        if exponent > 0 {
+            base = base * base / CONVICTION_SCALE;
+        }
+    }
+    result
+}
+
+/// Applies x' = x * decay + stake for every elapsed ledger, in closed form.
+/// The closed form avoids an unbounded loop when a proposal is not touched for
+/// a long time while retaining the same fixed-point recurrence.
+fn conviction_at(env: &Env, proposal_id: u32, stake: i128) -> Result<i128, ContractError> {
+    let current: i128 = env
+        .storage()
+        .persistent()
+        .get(&GovernanceKey::FundingConviction(proposal_id))
+        .unwrap_or(0);
+    let last: u32 = env
+        .storage()
+        .persistent()
+        .get(&GovernanceKey::FundingLastLedger(proposal_id))
+        .unwrap_or(env.ledger().sequence());
+    let elapsed = env.ledger().sequence().saturating_sub(last);
+    if elapsed == 0 || stake == 0 {
+        return Ok(current);
+    }
+    let decay_n = fixed_pow(CONVICTION_DECAY, elapsed);
+    let retained = current
+        .checked_mul(decay_n)
+        .ok_or(ContractError::Overflow)?
+        / CONVICTION_SCALE;
+    let geometric = CONVICTION_SCALE
+        .checked_sub(decay_n)
+        .ok_or(ContractError::Overflow)?;
+    let accumulated = stake
+        .checked_mul(CONVICTION_SCALE)
+        .ok_or(ContractError::Overflow)?
+        .checked_mul(geometric)
+        .ok_or(ContractError::Overflow)?
+        / (CONVICTION_SCALE - CONVICTION_DECAY);
+    retained
+        .checked_add(accumulated)
+        .ok_or(ContractError::Overflow)
+}
+
+fn refresh_conviction(env: &Env, proposal_id: u32, stake: i128) -> Result<i128, ContractError> {
+    let conviction = conviction_at(env, proposal_id, stake)?;
+    let key = GovernanceKey::FundingConviction(proposal_id);
+    env.storage().persistent().set(&key, &conviction);
+    env.storage().persistent().set(
+        &GovernanceKey::FundingLastLedger(proposal_id),
+        &env.ledger().sequence(),
+    );
+    extend_key_ttl_to_full_window(env, &key);
+    extend_key_ttl_to_full_window(env, &GovernanceKey::FundingLastLedger(proposal_id));
+    Ok(conviction)
 }
 
 fn read_proposal(env: &Env, id: u32) -> Result<ProtocolProposal, ContractError> {
@@ -66,6 +165,246 @@ fn read_proposal(env: &Env, id: u32) -> Result<ProtocolProposal, ContractError> 
 
 #[contractimpl]
 impl CreatorKeysContract {
+    /// Creates a treasury funding request whose support is accumulated over
+    /// time instead of being decided by a one-shot vote.
+    pub fn create_funding_proposal(
+        env: Env,
+        proposer: Address,
+        requested_amount: i128,
+        description: String,
+    ) -> Result<u32, ContractError> {
+        proposer.require_auth();
+        if requested_amount <= 0 || description.is_empty() || description.len() > 1_024 {
+            return Err(ContractError::NotPositiveAmount);
+        }
+        let config: GovernanceConfig = env
+            .storage()
+            .persistent()
+            .get(&GovernanceKey::ProtocolGovConfig)
+            .ok_or(ContractError::Unauthorized)?;
+        let balance = Self::get_key_balance(env.clone(), config.key_id, proposer.clone());
+        if balance < config.minimum_balance {
+            return Err(ContractError::InsufficientBalance);
+        }
+        let id: u32 = env
+            .storage()
+            .persistent()
+            .get(&GovernanceKey::ProtocolGovNextId)
+            .unwrap_or(0);
+        let next_id = id.checked_add(1).ok_or(ContractError::Overflow)?;
+        let proposal = FundingProposal {
+            id,
+            proposer: proposer.clone(),
+            requested_amount,
+            description,
+            created_at_ledger: env.ledger().sequence(),
+            executed: false,
+        };
+        env.storage()
+            .persistent()
+            .set(&GovernanceKey::FundingProposal(id), &proposal);
+        env.storage()
+            .persistent()
+            .set(&GovernanceKey::FundingConviction(id), &0i128);
+        env.storage().persistent().set(
+            &GovernanceKey::FundingLastLedger(id),
+            &env.ledger().sequence(),
+        );
+        env.storage()
+            .persistent()
+            .set(&GovernanceKey::ProtocolGovNextId, &next_id);
+        extend_key_ttl_to_full_window(&env, &GovernanceKey::FundingProposal(id));
+        extend_key_ttl_to_full_window(&env, &GovernanceKey::FundingConviction(id));
+        extend_key_ttl_to_full_window(&env, &GovernanceKey::FundingLastLedger(id));
+        extend_key_ttl_to_full_window(&env, &GovernanceKey::ProtocolGovNextId);
+        env.events()
+            .publish((symbol_short!("fund_new"), id, proposer), proposal);
+        Ok(id)
+    }
+
+    /// Adds holder stake to a funding request. A holder's aggregate stake is
+    /// capped by their current key balance across all funding proposals.
+    pub fn stake_on(
+        env: Env,
+        holder: Address,
+        proposal_id: u32,
+        amount: i128,
+    ) -> Result<(), ContractError> {
+        holder.require_auth();
+        let proposal = funding_proposal(&env, proposal_id)?;
+        if proposal.executed || amount <= 0 {
+            return Err(ContractError::ActionNotPending);
+        }
+        let config: GovernanceConfig = env
+            .storage()
+            .persistent()
+            .get(&GovernanceKey::ProtocolGovConfig)
+            .ok_or(ContractError::Unauthorized)?;
+        let balance = i128::from(Self::get_key_balance(
+            env.clone(),
+            config.key_id,
+            holder.clone(),
+        ));
+        let total_key = GovernanceKey::FundingStakeTotal(holder.clone());
+        let total: i128 = env.storage().persistent().get(&total_key).unwrap_or(0);
+        if amount > balance.saturating_sub(total) {
+            return Err(ContractError::InsufficientBalance);
+        }
+        let stake_key = GovernanceKey::FundingStake(proposal_id, holder.clone());
+        let old: i128 = env.storage().persistent().get(&stake_key).unwrap_or(0);
+        let new_stake = old.checked_add(amount).ok_or(ContractError::Overflow)?;
+        let new_total = total.checked_add(amount).ok_or(ContractError::Overflow)?;
+        let proposal_total_key = GovernanceKey::FundingProposalStakeTotal(proposal_id);
+        let proposal_total: i128 = env
+            .storage()
+            .persistent()
+            .get(&proposal_total_key)
+            .unwrap_or(0);
+        refresh_conviction(&env, proposal_id, proposal_total)?;
+        env.storage().persistent().set(&stake_key, &new_stake);
+        env.storage().persistent().set(&total_key, &new_total);
+        env.storage().persistent().set(
+            &proposal_total_key,
+            &(proposal_total
+                .checked_add(amount)
+                .ok_or(ContractError::Overflow)?),
+        );
+        extend_key_ttl_to_full_window(&env, &stake_key);
+        extend_key_ttl_to_full_window(&env, &total_key);
+        env.events()
+            .publish((symbol_short!("staked"), proposal_id, holder), amount);
+        Ok(())
+    }
+
+    /// Removes a holder's stake and refreshes the proposal's decayed signal.
+    pub fn withdraw_stake(
+        env: Env,
+        holder: Address,
+        proposal_id: u32,
+        amount: i128,
+    ) -> Result<(), ContractError> {
+        holder.require_auth();
+        let proposal = funding_proposal(&env, proposal_id)?;
+        if proposal.executed || amount <= 0 {
+            return Err(ContractError::ActionNotPending);
+        }
+        let stake_key = GovernanceKey::FundingStake(proposal_id, holder.clone());
+        let old: i128 = env.storage().persistent().get(&stake_key).unwrap_or(0);
+        if amount > old {
+            return Err(ContractError::InsufficientBalance);
+        }
+        let new_stake = old.checked_sub(amount).ok_or(ContractError::Overflow)?;
+        let total_key = GovernanceKey::FundingStakeTotal(holder.clone());
+        let total: i128 = env.storage().persistent().get(&total_key).unwrap_or(0);
+        let proposal_total_key = GovernanceKey::FundingProposalStakeTotal(proposal_id);
+        let proposal_total: i128 = env
+            .storage()
+            .persistent()
+            .get(&proposal_total_key)
+            .unwrap_or(0);
+        refresh_conviction(&env, proposal_id, proposal_total)?;
+        env.storage().persistent().set(&stake_key, &new_stake);
+        env.storage()
+            .persistent()
+            .set(&total_key, &total.saturating_sub(amount));
+        env.storage()
+            .persistent()
+            .set(&proposal_total_key, &proposal_total.saturating_sub(amount));
+        extend_key_ttl_to_full_window(&env, &stake_key);
+        extend_key_ttl_to_full_window(&env, &total_key);
+        env.events()
+            .publish((symbol_short!("unstaked"), proposal_id, holder), amount);
+        Ok(())
+    }
+
+    /// Returns the current conviction signal, including decay since its last
+    /// write, without mutating storage.
+    pub fn conviction_of(env: Env, proposal_id: u32) -> Result<i128, ContractError> {
+        let _ = funding_proposal(&env, proposal_id)?;
+        let conviction: i128 = env
+            .storage()
+            .persistent()
+            .get(&GovernanceKey::FundingConviction(proposal_id))
+            .unwrap_or(0);
+        let stake: i128 = env
+            .storage()
+            .persistent()
+            .get(&GovernanceKey::FundingProposalStakeTotal(proposal_id))
+            .unwrap_or(0);
+        let last: u32 = env
+            .storage()
+            .persistent()
+            .get(&GovernanceKey::FundingLastLedger(proposal_id))
+            .unwrap_or(env.ledger().sequence());
+        let elapsed = env.ledger().sequence().saturating_sub(last);
+        if elapsed == 0 {
+            return Ok(conviction);
+        }
+        let decay_n = fixed_pow(CONVICTION_DECAY, elapsed);
+        let retained = conviction
+            .checked_mul(decay_n)
+            .ok_or(ContractError::Overflow)?
+            / CONVICTION_SCALE;
+        let accumulated = stake
+            .checked_mul(CONVICTION_SCALE)
+            .ok_or(ContractError::Overflow)?
+            .checked_mul(CONVICTION_SCALE - decay_n)
+            .ok_or(ContractError::Overflow)?
+            / (CONVICTION_SCALE - CONVICTION_DECAY);
+        retained
+            .checked_add(accumulated)
+            .ok_or(ContractError::Overflow)
+    }
+
+    /// Returns the threshold for a treasury request. It scales linearly with
+    /// the requested share of the current treasury balance.
+    pub fn threshold_for(env: Env, requested_amount: i128) -> Result<i128, ContractError> {
+        if requested_amount <= 0 {
+            return Err(ContractError::NotPositiveAmount);
+        }
+        let treasury = crate::read_treasury_balance(&env).max(1);
+        requested_amount
+            .checked_mul(CONVICTION_SCALE)
+            .ok_or(ContractError::Overflow)
+            .map(|v| v / treasury)
+    }
+
+    /// Executes a funding request once its decayed conviction crosses the
+    /// treasury-share threshold. The treasury is debited atomically.
+    pub fn execute(env: Env, proposal_id: u32) -> Result<(), ContractError> {
+        let _guard = ReentrancyGuard::enter(&env);
+        let mut proposal = funding_proposal(&env, proposal_id)?;
+        if proposal.executed {
+            return Err(ContractError::ActionNotPending);
+        }
+        let total_stake: i128 = env
+            .storage()
+            .persistent()
+            .get(&GovernanceKey::FundingProposalStakeTotal(proposal_id))
+            .unwrap_or(0);
+        let conviction = refresh_conviction(&env, proposal_id, total_stake)?;
+        if conviction < Self::threshold_for(env.clone(), proposal.requested_amount)? {
+            return Err(ContractError::Unauthorized);
+        }
+        let treasury = crate::read_treasury_balance(&env);
+        if proposal.requested_amount > treasury {
+            return Err(ContractError::InsufficientTreasuryBalance);
+        }
+        let remaining = treasury
+            .checked_sub(proposal.requested_amount)
+            .ok_or(ContractError::Overflow)?;
+        env.storage()
+            .persistent()
+            .set(&constants::storage::TREASURY_BALANCE, &remaining);
+        extend_key_ttl_to_full_window(&env, &constants::storage::TREASURY_BALANCE);
+        proposal.executed = true;
+        env.storage()
+            .persistent()
+            .set(&GovernanceKey::FundingProposal(proposal_id), &proposal);
+        env.events()
+            .publish((symbol_short!("proposal_executed"), proposal_id), proposal);
+        Ok(())
+    }
     /// Admin selects the protocol's electorate once. Proposers cannot choose
     /// their own quorum, eligibility, voting window or executable parameter set.
     pub fn configure_protocol_governance(
