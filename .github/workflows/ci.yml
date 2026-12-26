@@ -96,7 +96,9 @@ jobs:
     name: Tests
     needs: [format, clippy]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # A cold test cache rebuilds 273 creator-keys test targets, so allow
+    # enough time for a full workspace build plus the full test run.
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
