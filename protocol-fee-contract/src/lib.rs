@@ -1,6 +1,6 @@
 #![no_std]
 
-use common::{FeeReceiverClient, FeeSplit};
+use common::{bps, FeeReceiverClient, FeeSplit};
 use soroban_sdk::{
     contract, contracterror, contractimpl, contracttype, symbol_short, Address, Env, Symbol,
 };
@@ -53,14 +53,29 @@ pub struct FeeSplitUpdatedEvent {
 pub struct ProtocolFeeContract;
 
 fn validate_split(split: &FeeSplit) -> bool {
-    split.treasury_bps <= 10_000
-        && split.lp_bps <= 10_000
-        && split.staking_bps <= 10_000
+    bps::is_valid_bps(split.treasury_bps)
+        && bps::is_valid_bps(split.lp_bps)
+        && bps::is_valid_bps(split.staking_bps)
         && split
             .treasury_bps
             .checked_add(split.lp_bps)
             .and_then(|value| value.checked_add(split.staking_bps))
-            == Some(10_000)
+            == Some(bps::MAX_BPS)
+}
+
+/// Basis point share of `amount`, rejecting products that cannot be represented
+/// in `i128`.
+///
+/// The bound check keeps the previous `amount.checked_mul(bps)` overflow
+/// behaviour, so an amount that used to be rejected is still rejected; the
+/// arithmetic itself now comes from the shared `common::bps` helpers, which also
+/// floor the share.
+fn share_of(env: &Env, amount: i128, bps_points: u32) -> Result<i128, FeeError> {
+    if bps_points != 0 && amount > i128::MAX / i128::from(bps_points) {
+        return Err(FeeError::ArithmeticOverflow);
+    }
+
+    bps::bps_of(env, amount, bps_points).map_err(|_| FeeError::ArithmeticOverflow)
 }
 
 fn require_admin(env: &Env, caller: &Address) -> Result<(), FeeError> {
@@ -172,14 +187,9 @@ impl ProtocolFeeContract {
             .instance()
             .get(&DataKey::Split)
             .ok_or(FeeError::InvalidSplit)?;
-        let treasury_amount = amount
-            .checked_mul(split.treasury_bps as i128)
-            .ok_or(FeeError::ArithmeticOverflow)?
-            / 10_000;
-        let lp_amount = amount
-            .checked_mul(split.lp_bps as i128)
-            .ok_or(FeeError::ArithmeticOverflow)?
-            / 10_000;
+        // Fee legs floor their share, exactly as the previous inline maths did.
+        let treasury_amount = share_of(&env, amount, split.treasury_bps)?;
+        let lp_amount = share_of(&env, amount, split.lp_bps)?;
         let staking_amount = amount
             .checked_sub(treasury_amount)
             .and_then(|value| value.checked_sub(lp_amount))
@@ -499,5 +509,39 @@ mod test {
         // Unauthorized withdraw emits no event.
         assert_eq!(client.try_withdraw(&rogue), Err(Ok(FeeError::Unauthorized)));
         assert_eq!(env.events().all().len(), 0);
+    }
+}
+
+/// Equivalence checks for the shared `common::bps` conversion (#1480): the fee
+/// legs must keep matching the inline `amount * bps / MAX_BPS` formula they
+/// replaced, including its overflow rejection.
+#[cfg(test)]
+mod bps_equivalence_tests {
+    use super::*;
+
+    const SHARES: [u32; 7] = [0, 1, 250, 333, 2_500, 5_000, bps::MAX_BPS];
+
+    #[test]
+    fn fee_legs_match_the_legacy_formula() {
+        let env = Env::default();
+        for amount in [0i128, 1, 999, 12_345, 987_654_321, i128::MAX / 20_000] {
+            for bps_points in SHARES {
+                let expected = amount * i128::from(bps_points) / i128::from(bps::MAX_BPS);
+                assert_eq!(share_of(&env, amount, bps_points), Ok(expected));
+            }
+        }
+    }
+
+    #[test]
+    fn shares_whose_product_overflowed_i128_still_error() {
+        let env = Env::default();
+        assert_eq!(
+            share_of(&env, i128::MAX, bps::MAX_BPS),
+            Err(FeeError::ArithmeticOverflow)
+        );
+        assert_eq!(
+            share_of(&env, i128::MAX, 1),
+            Ok(i128::MAX / i128::from(bps::MAX_BPS))
+        );
     }
 }
