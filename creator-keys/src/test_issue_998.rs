@@ -1,5 +1,5 @@
-//! Unit and integration tests for issue #998:
-//! Whitelist-gated buy function for early access keys.
+//! Whitelist-gated buy function tests for early access keys.
+//! Covers whitelist management, gating, events, and creator isolation.
 
 use crate::{
     events::{WhitelistUpdatedEvent, WHITELIST_UPDATED_EVENT_NAME},

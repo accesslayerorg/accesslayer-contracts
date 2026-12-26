@@ -1,5 +1,4 @@
-//! Unit tests for Issue #1259:
-//! Add multi-asset payment support with allowlisted tokens and decimal normalization.
+//! Unit tests for multi-asset payment support with allowlisted tokens and decimal normalization.
 
 use crate::multi_asset_payment::{self, PaymentAssetInfo};
 use crate::{ContractError, CreatorKeysContract, CreatorKeysContractClient, RegisterCreatorParams};
@@ -42,7 +41,7 @@ fn setup_test() -> TestContext {
     client.set_protocol_fee_recipient(&admin, &treasury);
 
     client.register_creator(
-        &RegisterCreatorParams {
+        &RegisterCreatorParams{
             creator: creator.clone(),
             handle: String::from_str(&env, "creator_alice"),
         },
@@ -68,26 +67,26 @@ fn test_decimal_normalization_conversions() {
     // 6 decimals (e.g., USDC)
     let amount_6 = 1_000_000i128; // 1 USDC
     let internal_6 = multi_asset_payment::to_internal(amount_6, 6).unwrap();
-    assert_eq!(internal_6, 10_000_000i128); // 1.0 in 7 decimals
+    assert_eq(internal_6, 10_000_000i128); // 1.0 in 7 decimals
     let back_6 = multi_asset_payment::from_internal(internal_6, 6).unwrap();
-    assert_eq!(back_6, amount_6);
+    assert_eq(back_6, amount_6);
 
     // 7 decimals (native XLM stroops)
     let amount_7 = 50_000_000i128; // 5 XLM
     let internal_7 = multi_asset_payment::to_internal(amount_7, 7).unwrap();
-    assert_eq!(internal_7, amount_7);
-    let back_7 = multi_asset_payment::from_internal(internal_7, 7).unwrap();
-    assert_eq!(back_7, amount_7);
+    assert_eq(internal_7, amount_7);
+    let back__7 = multi_asset_payment::from_internal(internal_7, 7).unwrap();
+    assert_eq(back__7, amount_7);
 
     // 18 decimals (e.g., DAI / ETH)
     let amount_18 = 2_500_000_000_000_000_000i128; // 2.5 tokens
     let internal_18 = multi_asset_payment::to_internal(amount_18, 18).unwrap();
-    assert_eq!(internal_18, 25_000_000i128); // 2.5 in 7 decimals
+    assert_eq(internal_18, 25_000_000i128); // 2.5 in 7 decimals
     let back_18 = multi_asset_payment::from_internal(internal_18, 18).unwrap();
-    assert_eq!(back_18, amount_18);
+    assert_eq(back_18, amount_18);
 
     // Rounding preserves value within one unit
-    let exact_18 = 1_234_567_890_123_456_789i128;
+    let exact_18 = 1_234_567__890_123__456_789i128;
     let internal_round = multi_asset_payment::to_internal(exact_18, 18).unwrap();
     let back_round = multi_asset_payment::from_internal(internal_round, 18).unwrap();
     let diff = (exact_18 - back_round).abs();
@@ -101,14 +100,14 @@ fn test_allowlist_management_and_views() {
     let oracle = Address::generate(&ctx.env);
 
     // Initially allowlist is empty
-    assert_eq!(ctx.client.payment_assets().len(), 0);
+    assert_eq(ctx.client.payment_assets().len(), 0);
 
     // Non-admin cannot add asset
     let fake_admin = Address::generate(&ctx.env);
     let res = ctx
         .client
         .try_add_payment_asset(&fake_admin, &token_usdc, &6, &oracle);
-    assert_eq!(res, Err(Ok(ContractError::Unauthorized)));
+    assert_eq(res, Err(Ok(ContractError::Unauthorized)));
 
     // Admin adds payment asset
     ctx.client.allowlist_token(&ctx.admin, &token_usdc);
@@ -116,10 +115,10 @@ fn test_allowlist_management_and_views() {
         .add_payment_asset(&ctx.admin, &token_usdc, &6, &oracle);
 
     let assets = ctx.client.payment_assets();
-    assert_eq!(assets.len(), 1);
-    assert_eq!(
+    assert_eq(assets.len(), 1);
+    assert_eq(
         assets.get(0).unwrap(),
-        PaymentAssetInfo {
+        PaymentAssetInfo{
             token: token_usdc.clone(),
             decimals: 6,
         }
@@ -129,7 +128,7 @@ fn test_allowlist_management_and_views() {
     ctx.client.remove_payment_asset(&ctx.admin, &token_usdc);
 
     // After removal, active allowlist is empty
-    assert_eq!(ctx.client.payment_assets().len(), 0);
+    assert_eq(ctx.client.payment_assets().len(), 0);
 }
 
 #[test]
@@ -144,7 +143,7 @@ fn test_tokens_not_on_allowlist_are_rejected() {
         &unapproved_token,
         &10_000_000i128,
     );
-    assert_eq!(res, Err(Ok(ContractError::Unauthorized)));
+    assert_eq(res, Err(Ok(ContractError::Unauthorized)));
 }
 
 #[test]
@@ -192,14 +191,14 @@ fn test_buy_with_6_7_and_18_decimal_tokens() {
     let supply_1 = ctx
         .client
         .buy_with(&ctx.buyer, &ctx.creator, &1u32, &token_6, &50_000_000i128);
-    assert_eq!(supply_1, 1);
+    assert_eq(supply_1, 1);
     assert!(ctx.client.get_payment_asset_reserve(&token_6) > 0);
 
     // 2. Buy 1 key with 7-decimal token
     let supply_2 = ctx
         .client
         .buy_with(&ctx.buyer, &ctx.creator, &1u32, &token_7, &50_000_000i128);
-    assert_eq!(supply_2, 2);
+    assert_eq(supply_2, 2);
     assert!(ctx.client.get_payment_asset_reserve(&token_7) > 0);
 
     // 3. Buy 1 key with 18-decimal token
@@ -210,7 +209,7 @@ fn test_buy_with_6_7_and_18_decimal_tokens() {
         &token_18,
         &50_000_000_000_000_000_000i128,
     );
-    assert_eq!(supply_3, 3);
+    assert_eq(supply_3, 3);
     assert!(ctx.client.get_payment_asset_reserve(&token_18) > 0);
 
     // Reserve accounting across assets
@@ -236,7 +235,7 @@ fn test_max_pay_protection_reverts_on_rate_movement() {
     let res = ctx
         .client
         .try_buy_with(&ctx.buyer, &ctx.creator, &1u32, &token, &1i128);
-    assert_eq!(res, Err(Ok(ContractError::SlippageExceeded)));
+    assert_eq(res, Err(Ok(ContractError::SlippageExceeded)));
 }
 
 #[test]
@@ -263,7 +262,7 @@ fn test_oracle_staleness_guard() {
     let res = ctx
         .client
         .try_buy_with(&ctx.buyer, &ctx.creator, &1u32, &token, &10_000_000i128);
-    assert_eq!(res, Err(Ok(ContractError::OraclePriceNotSet)));
+    assert_eq(res, Err(Ok(ContractError::OraclePriceNotSet)));
 
     // Refresh rate -> succeeds
     ctx.client
@@ -271,7 +270,7 @@ fn test_oracle_staleness_guard() {
     let supply = ctx
         .client
         .buy_with(&ctx.buyer, &ctx.creator, &1u32, &token, &10_000_000i128);
-    assert_eq!(supply, 1);
+    assert_eq(supply, 1);
 }
 
 #[test]
@@ -303,12 +302,12 @@ fn test_removing_asset_blocks_new_buys_but_allows_reserve_redemption() {
     let res = ctx
         .client
         .try_buy_with(&ctx.buyer, &ctx.creator, &1u32, &token, &10_000_000i128);
-    assert_eq!(res, Err(Ok(ContractError::Unauthorized)));
+    assert_eq(res, Err(Ok(ContractError::Unauthorized)));
 
     // Existing reserve can still be redeemed
     let redeemed = ctx
         .client
         .redeem_payment_asset(&ctx.admin, &token, &reserve);
-    assert_eq!(redeemed, reserve);
-    assert_eq!(ctx.client.get_payment_asset_reserve(&token), 0);
+    assert_eq(redeemed, reserve);
+    assert_eq(ctx.client.get_payment_asset_reserve(&token), 0);
 }
