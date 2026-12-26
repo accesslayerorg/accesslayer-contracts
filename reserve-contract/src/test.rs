@@ -232,3 +232,40 @@ fn invariant_res_003_solvency_matches_reserves_and_liabilities() {
     client.set_outstanding_liabilities(&100);
     assert!(client.is_solvent(&100));
 }
+
+#[test]
+fn deploy_reserve_distinguishes_cap_exceeded_from_insufficient_reserve() {
+    let (env, client, _, key_id) = setup();
+    client.accrue_reserve(&key_id, &2_000);
+    assert_eq!(client.get_reserve_balance(&key_id), 100);
+    env.mock_all_auths();
+
+    // Deploying exactly the full balance (100 == balance) is within balance,
+    // so it must fail with ExceedsDeploymentCap rather than InsufficientReserve.
+    assert_eq!(
+        client.try_deploy_reserve(&key_id, &100),
+        Err(Ok(ReserveError::ExceedsDeploymentCap))
+    );
+
+    // Deploying strictly more than the current reserve balance (101 > balance)
+    // must fail with InsufficientReserve.
+    assert_eq!(
+        client.try_deploy_reserve(&key_id, &101),
+        Err(Ok(ReserveError::InsufficientReserve))
+    );
+    assert_eq!(client.get_reserve_balance(&key_id), 100);
+}
+
+#[test]
+fn set_outstanding_liabilities_accepts_zero() {
+    let (env, client, admin, _key_id) = setup();
+    env.mock_all_auths();
+
+    client.set_outstanding_liabilities(&0);
+    assert_eq!(event_count(&env), 1);
+
+    let data = assert_single_event(&env, LIABILITIES_SET_EVENT_NAME);
+    let ev = LiabilitiesSetEvent::try_from_val(&env, &data).unwrap();
+    assert_eq!(ev.admin, admin);
+    assert_eq!(ev.amount, 0);
+}

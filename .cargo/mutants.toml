@@ -1,0 +1,51 @@
+# cargo-mutants configuration for accesslayer-contracts.
+#
+# Targets security-critical fee, bonding-curve, reserve, vesting, and
+# authorization modules across the workspace.
+#
+# Run locally with:
+#   ./scripts/mutants.sh [all|fee|curve|reserve|vesting|auth|<path.rs>]
+#
+# See docs/testing/mutants-baseline.md for baseline results, exclusion
+# rationale, and instructions for triaging surviving mutants.
+
+examine_globs = [
+    # Fee modules
+    "fee-discount-contract/src/lib.rs",
+    "creator-keys/src/dynamic_fees.rs",
+    "creator-keys/src/math.rs",
+    # Curve modules (creator-keys/src/math.rs also contains bonding-curve pricing)
+    "creator-keys/src/curve_subscriptions_swaps.rs",
+    # Reserve modules
+    "reserve-contract/src/lib.rs",
+    "holder-insurance-pool/src/lib.rs",
+    # Vesting modules
+    "vesting-contract/src/lib.rs",
+    "creator-keys/src/vesting.rs",
+    # Authorization modules
+    "common/src/guard.rs",
+    "multisig-admin/src/lib.rs",
+    "timelock/src/lib.rs",
+    "creator-keys/src/acl_roles.rs",
+    "creator-keys/src/badge_access_control.rs",
+]
+
+exclude_globs = [
+    # Never mutate test suites or test harnesses.
+    "**/test.rs",
+    "**/test_*.rs",
+    "**/tests/**",
+    "**/*_tests.rs",
+]
+
+exclude_re = [
+    # Equivalent mutant in common/src/guard.rs:
+    # ReentrancyGuard::exit(self) consumes `self` by value and calls `drop(self)`.
+    # Replacing its body with `()` still drops `self` immediately when `exit`
+    # returns, producing identical storage and runtime behavior.
+    "replace ReentrancyGuard::exit with \\(\\)",
+]
+
+# Ensure rustc lints do not turn testable mutants into false unviable failures.
+cap_lints = true
+minimum_test_timeout = 30
