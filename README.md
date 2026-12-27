@@ -86,6 +86,42 @@ The initial `creator-keys` contract is only a starting point. It currently suppo
 * a basic purchase action that increments creator supply
 * reading stored creator data
 
+## Local development sandbox
+
+The repository includes a disposable Stellar quickstart network with Soroban RPC,
+a pinned development container, and deterministic seed accounts. Docker Desktop
+or Docker Engine, Docker Compose, Rust, and Stellar CLI 30.0.1 are required on a
+host setup. From the repository root:
+
+```bash
+./scripts/dev-up.sh
+```
+
+The command starts `stellar/quickstart:testing` in standalone mode, builds and
+deploys `creator-keys`, and writes the network, contract ID, and CLI config to
+`.env.local`. It also creates funded `dev-admin`, `dev-alice`, `dev-bob`, and
+`dev-carol` identities and writes the seeded fixture manifest to
+`.soroban/seed.json`. The seed is safe to rerun and is intentionally local-only;
+it contains no production credentials.
+
+To discard all local ledger data, identities, deployments, and seed state:
+
+```bash
+./scripts/dev-reset.sh
+```
+
+The same toolchain is available through the repository devcontainer. Open the
+repository in VS Code or GitHub Codespaces and choose **Reopen in Container**;
+the container pins Rust 1.95, the `wasm32v1-none` target, rustfmt, clippy, and
+Stellar CLI 30.0.1. The Docker socket is mounted so the container can run the
+quickstart network with `./scripts/dev-up.sh`.
+
+The first sandbox deployment currently covers the production-facing
+`creator-keys` contract, which is the workspace's deployable reference contract.
+Additional contract packages can be added to `scripts/dev-up.sh` by appending a
+build/deploy entry and exporting its alias in `.env.local`; keeping deployment
+metadata in one generated file prevents clients from relying on stale addresses.
+
 ## Verification
 
 For first-time local setup, install the required Soroban tooling with [docs/local-soroban-prerequisites.md](./docs/local-soroban-prerequisites.md).

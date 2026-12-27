@@ -1,0 +1,20 @@
+{
+  "name": "Access Layer Contracts",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": ".."
+  },
+  "workspaceFolder": "/workspace",
+  "mounts": [
+    "source=${localWorkspaceFolder}/.soroban,target=/workspace/.soroban,type=bind,consistency=cached",
+    "source=/var/run/docker.sock,target=/var/run/docker.sock,type=bind"
+  ],
+  "runArgs": ["--init"],
+  "remoteUser": "vscode",
+  "postCreateCommand": "rustup show active-toolchain && stellar --version && cargo test -p creator-keys --no-run",
+  "customizations": {
+    "vscode": {
+      "extensions": ["rust-lang.rust-analyzer", "tamasfe.even-better-toml"]
+    }
+  }
+}
