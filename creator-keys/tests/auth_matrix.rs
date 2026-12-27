@@ -138,6 +138,7 @@ const AUTH_MATRIX: &[MatrixEntry] = &[
     MatrixEntry { name: "configure_auction", role: Role::Creator },
     MatrixEntry { name: "configure_graduated_curve", role: Role::Creator },
     MatrixEntry { name: "configure_protocol_governance", role: Role::Admin },
+    MatrixEntry { name: "create_community_poll", role: Role::Creator },
     MatrixEntry { name: "create_event", role: Role::Creator },
     MatrixEntry { name: "create_lockup", role: Role::Holder },
     MatrixEntry { name: "create_poll", role: Role::Admin },
@@ -275,6 +276,7 @@ const AUTH_MATRIX: &[MatrixEntry] = &[
     MatrixEntry { name: "set_escalation_config", role: Role::Admin },
     MatrixEntry { name: "set_fee_config", role: Role::Admin },
     MatrixEntry { name: "set_fee_router", role: Role::Admin },
+    MatrixEntry { name: "set_fee_split", role: Role::Admin },
     MatrixEntry { name: "set_fee_tiers", role: Role::Admin },
     MatrixEntry { name: "set_feed_price", role: Role::Admin },
     MatrixEntry { name: "set_flash_loan_guard_ledgers", role: Role::Admin },
@@ -364,6 +366,7 @@ const AUTH_MATRIX: &[MatrixEntry] = &[
     MatrixEntry { name: "upgrade", role: Role::Admin },
     MatrixEntry { name: "vault_deposit", role: Role::Holder },
     MatrixEntry { name: "vault_withdraw", role: Role::Holder },
+    MatrixEntry { name: "vote", role: Role::Holder },
     MatrixEntry { name: "vote_merge", role: Role::Holder },
     MatrixEntry { name: "withdraw_treasury", role: Role::Admin },
 ];
@@ -406,6 +409,7 @@ const READ_ONLY_ENTRYPOINTS: &[&str] = &[
     "get_co_creator_role",
     "get_co_creator_threshold",
     "get_co_creators",
+    "get_community_poll",
     "get_cooldown_remaining",
     "get_cooldown_status",
     "get_created_at_ledger",
@@ -440,6 +444,7 @@ const READ_ONLY_ENTRYPOINTS: &[&str] = &[
     "get_fee_config",
     "get_fee_discount",
     "get_fee_router",
+    "get_fee_split",
     "get_flash_loan_guard_ledgers",
     "get_freeze_log",
     "get_gate_config",
@@ -484,6 +489,7 @@ const READ_ONLY_ENTRYPOINTS: &[&str] = &[
     "get_lockup_duration",
     "get_logic_address",
     "get_lp_contract_address",
+    "get_lp_pool_fee_balance",
     "get_lp_pool_rewards",
     "get_lp_position",
     "get_lp_rewards",
@@ -559,6 +565,7 @@ const READ_ONLY_ENTRYPOINTS: &[&str] = &[
     "get_supply",
     "get_supply_info",
     "get_supply_milestones",
+    "get_tally",
     "get_tier",
     "get_tier_subscription",
     "get_timelock_delay",
@@ -1172,6 +1179,47 @@ fn admin_entrypoints_enforce_authorization_matrix() {
         );
     }
 
+    // set_fee_split
+    {
+        let args: Vec<Val> = (
+            s.admin.clone(),
+            s.creator.clone(),
+            3_000u32,
+            5_000u32,
+            2_000u32,
+        )
+            .into_val(env);
+        verify_protected_entrypoint(
+            &s,
+            "set_fee_split",
+            Role::Admin,
+            &s.admin,
+            &s.stranger,
+            args,
+            || {
+                s.client
+                    .try_set_fee_split(&s.admin, &s.creator, &3_000, &5_000, &2_000)
+            },
+        );
+        verify_wrong_role_caller_reverts(
+            &s,
+            "set_fee_split",
+            &s.stranger,
+            (
+                s.stranger.clone(),
+                s.creator.clone(),
+                3_000u32,
+                5_000u32,
+                2_000u32,
+            )
+                .into_val(env),
+            || {
+                s.client
+                    .try_set_fee_split(&s.stranger, &s.creator, &3_000, &5_000, &2_000)
+            },
+        );
+    }
+
     // set_protocol_admin (last so earlier admin calls keep using `s.admin`)
     {
         let next_admin = Address::generate(env);
@@ -1541,6 +1589,59 @@ fn creator_entrypoints_enforce_authorization_matrix() {
         );
     }
 
+    // create_community_poll
+    {
+        let question_hash = BytesN::from_array(env, &[7u8; 32]);
+        let expires_ledger = env.ledger().sequence() + 100;
+        let args: Vec<Val> = (
+            s.creator.clone(),
+            s.creator.clone(),
+            question_hash.clone(),
+            2u32,
+            expires_ledger,
+        )
+            .into_val(env);
+        verify_protected_entrypoint(
+            &s,
+            "create_community_poll",
+            Role::Creator,
+            &s.creator,
+            &s.stranger,
+            args,
+            || {
+                s.client.try_create_community_poll(
+                    &s.creator,
+                    &s.creator,
+                    &question_hash,
+                    &2,
+                    &expires_ledger,
+                )
+            },
+        );
+        verify_wrong_role_caller_reverts(
+            &s,
+            "create_community_poll",
+            &s.stranger,
+            (
+                s.stranger.clone(),
+                s.creator.clone(),
+                question_hash.clone(),
+                2u32,
+                expires_ledger,
+            )
+                .into_val(env),
+            || {
+                s.client.try_create_community_poll(
+                    &s.stranger,
+                    &s.creator,
+                    &question_hash,
+                    &2,
+                    &expires_ledger,
+                )
+            },
+        );
+    }
+
     // propose_transfer & cancel_transfer
     {
         let new_owner = Address::generate(env);
@@ -1835,6 +1936,37 @@ fn holder_entrypoints_enforce_authorization_matrix() {
             &s.stranger,
             remove_args,
             || s.client.try_remove_liquidity(&1),
+        );
+    }
+
+    // vote (live-weight community poll)
+    {
+        let question_hash = BytesN::from_array(env, &[9u8; 32]);
+        let expires_ledger = env.ledger().sequence() + 100;
+        s.env.mock_all_auths();
+        let poll_id = s.client.create_community_poll(
+            &s.creator,
+            &s.creator,
+            &question_hash,
+            &2,
+            &expires_ledger,
+        );
+        let args: Vec<Val> = (s.holder.clone(), poll_id, 0u32).into_val(env);
+        verify_protected_entrypoint(
+            &s,
+            "vote",
+            Role::Holder,
+            &s.holder,
+            &s.stranger,
+            args,
+            || s.client.try_vote(&s.holder, &poll_id, &0),
+        );
+        verify_wrong_role_caller_reverts(
+            &s,
+            "vote",
+            &s.stranger,
+            (s.stranger.clone(), poll_id, 0u32).into_val(env),
+            || s.client.try_vote(&s.stranger, &poll_id, &0),
         );
     }
 
