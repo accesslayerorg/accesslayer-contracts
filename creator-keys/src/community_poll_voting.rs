@@ -53,6 +53,10 @@ pub struct CommunityPoll {
     /// Per-option cumulative vote weight, indexed `0..option_count`.
     pub tally: Vec<u64>,
     pub total_voters: u32,
+    /// Total key supply captured when the proposal was created.
+    pub total_supply_at_snapshot: u64,
+    /// Quorum threshold captured when the proposal was created.
+    pub quorum_bps_at_snapshot: u32,
 }
 
 /// A wallet's stored vote, retained so a later vote can replace its weight.
@@ -70,6 +74,11 @@ pub struct CommunityPollTally {
     /// `(option_index, total_weight)` pairs for every option, including zeroes.
     pub tally: Vec<(u32, u64)>,
     pub total_voters: u32,
+    /// Whether participation has reached the configured key quorum.
+    pub quorum_met: bool,
+    /// Participation as a percentage of the required quorum, capped at 10000
+    /// (100%).
+    pub quorum_progress_pct: u32,
 }
 
 /// Event payload emitted when a community poll is created.
@@ -153,6 +162,12 @@ pub fn create_poll(
         expires_ledger,
         tally,
         total_voters: 0,
+        total_supply_at_snapshot: u64::from(profile.supply),
+        quorum_bps_at_snapshot: env
+            .storage()
+            .persistent()
+            .get(&constants::storage::quorum_bps(key_id))
+            .unwrap_or(1_000),
     };
     write_poll(env, id, &poll);
 
@@ -257,18 +272,33 @@ pub fn vote(
 pub fn get_tally(env: &Env, poll_id: u32) -> Result<CommunityPollTally, ContractError> {
     let poll = read_poll(env, poll_id)?;
     let mut entries: Vec<(u32, u64)> = Vec::new(env);
+    let mut total_voted_weight = 0u64;
     let mut index = 0u32;
     while index < poll.option_count {
         let total_weight = poll
             .tally
             .get(index)
             .ok_or(ContractError::InvalidPollOption)?;
+        total_voted_weight = total_voted_weight
+            .checked_add(total_weight)
+            .ok_or(ContractError::Overflow)?;
         entries.push_back((index, total_weight));
         index += 1;
     }
+    let required =
+        u128::from(poll.total_supply_at_snapshot) * u128::from(poll.quorum_bps_at_snapshot);
+    let participation = u128::from(total_voted_weight) * 10_000;
+    let quorum_met = participation >= required;
+    let quorum_progress_pct = if required == 0 {
+        10_000
+    } else {
+        ((participation * 10_000) / required).min(10_000) as u32
+    };
     Ok(CommunityPollTally {
         tally: entries,
         total_voters: poll.total_voters,
+        quorum_met,
+        quorum_progress_pct,
     })
 }
 
@@ -279,6 +309,26 @@ pub fn get_poll(env: &Env, poll_id: u32) -> Result<CommunityPoll, ContractError>
 
 #[contractimpl]
 impl CreatorKeysContract {
+    /// Configures the minimum participation required for key-governance polls.
+    /// Only the protocol admin may change it; values are basis points of the
+    /// supply snapshot captured when each poll is created.
+    pub fn set_quorum_threshold(
+        env: Env,
+        admin: Address,
+        key_id: Address,
+        quorum_bps: u32,
+    ) -> Result<(), ContractError> {
+        admin.require_auth();
+        crate::assert_is_admin(&env, &admin)?;
+        if quorum_bps == 0 || quorum_bps > 10_000 {
+            return Err(ContractError::InvalidFeeConfig);
+        }
+        let key = constants::storage::quorum_bps(&key_id);
+        env.storage().persistent().set(&key, &quorum_bps);
+        extend_key_ttl_to_full_window(&env, &key);
+        Ok(())
+    }
+
     /// Creates a live-weight community poll for the creator's key holders.
     pub fn create_community_poll(
         env: Env,
