@@ -16,7 +16,11 @@ fn rejects_zero_negative_and_min_table() {
         if *ok {
             assert_eq!(got, Ok(*amount), "amount {amount} should be accepted");
         } else {
-            assert_eq!(got, Err(NonPositiveAmountError), "amount {amount} should be rejected");
+            assert_eq!(
+                got,
+                Err(NonPositiveAmountError),
+                "amount {amount} should be rejected"
+            );
         }
     }
 }
@@ -24,8 +28,17 @@ fn rejects_zero_negative_and_min_table() {
 #[test]
 fn batch_rejects_when_any_element_invalid() {
     assert_eq!(require_all_positive(&[1, 2, 3]), Ok(()));
-    assert_eq!(require_all_positive(&[1, 0, 3]), Err(NonPositiveAmountError));
-    assert_eq!(require_all_positive(&[1, -5, 3]), Err(NonPositiveAmountError));
-    assert_eq!(require_all_positive(&[1, i128::MIN]), Err(NonPositiveAmountError));
+    assert_eq!(
+        require_all_positive(&[1, 0, 3]),
+        Err(NonPositiveAmountError)
+    );
+    assert_eq!(
+        require_all_positive(&[1, -5, 3]),
+        Err(NonPositiveAmountError)
+    );
+    assert_eq!(
+        require_all_positive(&[1, i128::MIN]),
+        Err(NonPositiveAmountError)
+    );
     assert_eq!(require_all_positive(&[]), Ok(()));
 }

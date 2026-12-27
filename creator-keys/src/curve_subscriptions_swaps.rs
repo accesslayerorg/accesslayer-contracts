@@ -3,8 +3,8 @@
     deny(clippy::arithmetic_side_effects, clippy::cast_possible_truncation)
 )]
 
-use crate::ContractError;
 use crate::growing_storage::GrowingStorage;
+use crate::ContractError;
 use common::math::{checked_mul_div, RoundingDirection};
 use soroban_sdk::{contracttype, symbol_short, Address, Env, Symbol};
 
@@ -95,7 +95,8 @@ pub fn execute_curve_migration(
     admin.require_auth();
 
     let migration_key = EmdevelopaDataKey::CurveMigration(creator.clone());
-    let mut proposal: CurveMigrationProposal = env.growing()
+    let mut proposal: CurveMigrationProposal = env
+        .growing()
         .get(&migration_key)
         .ok_or(ContractError::Unauthorized)?;
 
@@ -263,7 +264,8 @@ pub fn configure_payment_asset(
         is_enabled,
     };
 
-    env.storage().instance()
+    env.storage()
+        .instance()
         .set(&EmdevelopaDataKey::PaymentAsset(asset.clone()), &config);
 
     env.events().publish(
@@ -280,7 +282,9 @@ pub fn convert_payment_asset_to_xlm(
     asset: &Address,
     asset_amount: i128,
 ) -> Result<i128, ContractError> {
-    let config: PaymentAssetConfig = env.storage().instance()
+    let config: PaymentAssetConfig = env
+        .storage()
+        .instance()
         .get(&EmdevelopaDataKey::PaymentAsset(asset.clone()))
         .ok_or(ContractError::Unauthorized)?;
 

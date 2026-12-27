@@ -3,8 +3,8 @@
 //! Moved out of lib.rs (#1413). Values and names are unchanged.
 
 #![allow(unused_imports)]
-use soroban_sdk::{symbol_short, Address, Env, String, Symbol};
 use crate::*;
+use soroban_sdk::{symbol_short, Address, Env, String, Symbol};
 
 /// Initial protocol state version for read-only consumers.
 ///

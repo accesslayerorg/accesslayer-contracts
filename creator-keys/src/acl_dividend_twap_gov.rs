@@ -46,9 +46,7 @@ pub fn add_to_acl(
     let key = AclDataKey::Acl(contract_addr.clone());
     let list_key = AclDataKey::AclAddressList;
 
-    let mut address_list: Vec<Address> = env.growing()
-        .get(&list_key)
-        .unwrap_or(Vec::new(env));
+    let mut address_list: Vec<Address> = env.growing().get(&list_key).unwrap_or(Vec::new(env));
 
     let mut exists = false;
     for addr in address_list.iter() {
@@ -125,9 +123,7 @@ pub fn is_permitted(env: &Env, contract_addr: &Address, function_selector: &Symb
 /// Returns full whitelist with function sets.
 pub fn get_acl(env: &Env) -> Vec<AclEntry> {
     let list_key = AclDataKey::AclAddressList;
-    let address_list: Vec<Address> = env.growing()
-        .get(&list_key)
-        .unwrap_or(Vec::new(env));
+    let address_list: Vec<Address> = env.growing().get(&list_key).unwrap_or(Vec::new(env));
 
     let mut result = Vec::new(env);
     for addr in address_list.iter() {
@@ -142,6 +138,7 @@ pub fn get_acl(env: &Env) -> Vec<AclEntry> {
     result
 }
 
+#[cfg(not(target_family = "wasm"))]
 pub mod acl_contract {
     use super::*;
 
@@ -205,6 +202,7 @@ pub mod acl_contract {
         }
     }
 }
+#[cfg(not(target_family = "wasm"))]
 pub use acl_contract::{AclWhitelistContract, AclWhitelistContractClient};
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -301,15 +299,12 @@ pub fn deposit_dividends(
     }
 
     let dist_key = DividendDataKey::EpochDistribution(key_id.clone(), epoch);
-    let mut snapshot: DividendSnapshot =
-        env.growing()
-            .get(&dist_key)
-            .unwrap_or(DividendSnapshot {
-                epoch,
-                total_amount: 0,
-                total_supply_snapshot: 0,
-                timestamp: env.ledger().timestamp(),
-            });
+    let mut snapshot: DividendSnapshot = env.growing().get(&dist_key).unwrap_or(DividendSnapshot {
+        epoch,
+        total_amount: 0,
+        total_supply_snapshot: 0,
+        timestamp: env.ledger().timestamp(),
+    });
 
     snapshot.total_amount += amount;
     snapshot.timestamp = env.ledger().timestamp();
@@ -317,9 +312,7 @@ pub fn deposit_dividends(
 
     // Update distribution history
     let hist_key = DividendDataKey::DistributionHistory(key_id.clone());
-    let mut history: Vec<DividendSnapshot> = env.growing()
-        .get(&hist_key)
-        .unwrap_or(Vec::new(env));
+    let mut history: Vec<DividendSnapshot> = env.growing().get(&hist_key).unwrap_or(Vec::new(env));
     history.push_back(snapshot.clone());
     env.growing().set(&hist_key, &history);
 
@@ -348,9 +341,7 @@ pub fn get_pending_dividends(env: &Env, key_id: &Address, holder: &Address) -> i
         }
 
         let dist_key = DividendDataKey::EpochDistribution(key_id.clone(), epoch);
-        if let Some(snapshot) = env.growing()
-            .get::<_, DividendSnapshot>(&dist_key)
-        {
+        if let Some(snapshot) = env.growing().get::<_, DividendSnapshot>(&dist_key) {
             if snapshot.total_amount <= 0 || snapshot.total_supply_snapshot <= 0 {
                 continue;
             }
@@ -394,9 +385,7 @@ pub fn claim_dividends(
         }
 
         let dist_key = DividendDataKey::EpochDistribution(key_id.clone(), epoch);
-        if let Some(snapshot) = env.growing()
-            .get::<_, DividendSnapshot>(&dist_key)
-        {
+        if let Some(snapshot) = env.growing().get::<_, DividendSnapshot>(&dist_key) {
             if snapshot.total_amount <= 0 || snapshot.total_supply_snapshot <= 0 {
                 continue;
             }
@@ -430,11 +419,10 @@ pub fn claim_dividends(
 /// Retrieve distribution history for a key.
 pub fn get_distribution_history(env: &Env, key_id: &Address) -> Vec<DividendSnapshot> {
     let hist_key = DividendDataKey::DistributionHistory(key_id.clone());
-    env.growing()
-        .get(&hist_key)
-        .unwrap_or(Vec::new(env))
+    env.growing().get(&hist_key).unwrap_or(Vec::new(env))
 }
 
+#[cfg(not(target_family = "wasm"))]
 pub mod dividend_contract {
     use super::*;
 
@@ -486,6 +474,7 @@ pub mod dividend_contract {
         }
     }
 }
+#[cfg(not(target_family = "wasm"))]
 pub use dividend_contract::{DividendPoolContract, DividendPoolContractClient};
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -528,8 +517,7 @@ pub fn record_twap_trade(
     }
 
     let key = TwapDataKey::TwapObservations(key_id.clone());
-    let mut observations: Vec<TwapObservation> =
-        env.growing().get(&key).unwrap_or(Vec::new(env));
+    let mut observations: Vec<TwapObservation> = env.growing().get(&key).unwrap_or(Vec::new(env));
 
     let now = env.ledger().timestamp();
     let config = get_twap_config(env, key_id);
@@ -613,7 +601,8 @@ pub fn get_twap(env: &Env, key_id: &Address, window_seconds: u64) -> Result<i128
     }
 
     let key = TwapDataKey::TwapObservations(key_id.clone());
-    let observations: Vec<TwapObservation> = env.growing()
+    let observations: Vec<TwapObservation> = env
+        .growing()
         .get(&key)
         .ok_or(ContractError::OraclePriceNotSet)?;
 
@@ -701,6 +690,7 @@ pub fn set_twap_config(
     Ok(())
 }
 
+#[cfg(not(target_family = "wasm"))]
 pub mod twap_contract {
     use super::*;
 
@@ -737,6 +727,7 @@ pub mod twap_contract {
         }
     }
 }
+#[cfg(not(target_family = "wasm"))]
 pub use twap_contract::{TwapOracleContract, TwapOracleContractClient};
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -864,7 +855,8 @@ pub fn vote(
     }
 
     let prop_key = GovDataKey::Proposal(proposal_id);
-    let mut proposal: Proposal = env.growing()
+    let mut proposal: Proposal = env
+        .growing()
         .get(&prop_key)
         .ok_or(ContractError::ProposalNotFound)?;
 
@@ -909,7 +901,8 @@ pub fn execute_proposal(
     caller.require_auth();
 
     let prop_key = GovDataKey::Proposal(proposal_id);
-    let mut proposal: Proposal = env.growing()
+    let mut proposal: Proposal = env
+        .growing()
         .get(&prop_key)
         .ok_or(ContractError::ProposalNotFound)?;
 
@@ -950,7 +943,8 @@ pub fn execute_proposal(
 /// Read proposal status and full vote tally.
 pub fn get_proposal(env: &Env, proposal_id: u32) -> Result<Proposal, ContractError> {
     let prop_key = GovDataKey::Proposal(proposal_id);
-    let mut proposal: Proposal = env.growing()
+    let mut proposal: Proposal = env
+        .growing()
         .get(&prop_key)
         .ok_or(ContractError::ProposalNotFound)?;
 
@@ -974,6 +968,7 @@ pub fn get_proposal(env: &Env, proposal_id: u32) -> Result<Proposal, ContractErr
     Ok(proposal)
 }
 
+#[cfg(not(target_family = "wasm"))]
 pub mod gov_contract {
     use super::*;
 
@@ -1021,4 +1016,5 @@ pub mod gov_contract {
         }
     }
 }
+#[cfg(not(target_family = "wasm"))]
 pub use gov_contract::{GovernanceProposalContract, GovernanceProposalContractClient};

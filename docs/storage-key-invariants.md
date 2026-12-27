@@ -155,6 +155,24 @@ Key-level freeze/unfreeze (issue #1174) uses its own `KeyFreezeDataKey` enum in 
 
 **Storage layout / backward compatibility**: the keys are new and additive and live outside `DataKey`, so no existing key is read or changed and no migration is needed in either direction.
 
+### Key Transfer Restrictions Storage-Key Notes (#1511)
+
+Key transfer restrictions (issue #1511) use a `TransferRestrictionDataKey` enum in [`creator-keys/src/key_transfer_restrictions.rs`](../creator-keys/src/key_transfer_restrictions.rs). All entries are persistent and extended to the full `CREATOR_TTL_LEDGERS` window on write.
+
+| Field | Storage Key | Value | Read Ownership | Write Ownership |
+| ----- | ----------- | ----- | -------------- | --------------- |
+| Transfer restriction config | `TransferRestrictionDataKey::Config(key_id)` | `TransferRestrictionsConfig` | `read_transfer_restrictions_config`, `get_transfer_restrictions`, `assert_transfer_allowed` | `set_transfer_restrictions` (creator-auth only) |
+| Transfer allowlist | `TransferRestrictionDataKey::Allowlist(key_id)` | `Vec<Address>` | `read_transfer_allowlist`, `is_transfer_allowlisted`, `get_transfer_restrictions`, `assert_transfer_allowed` | `manage_transfer_allowlist` (creator-auth only) |
+
+**Invariants**:
+
+- An absent `Config(key_id)` means restrictions are disabled: `allowlist_enabled = false` and `transfer_lock_seconds = 0`. Existing keys keep transferring without a migration.
+- `Allowlist(key_id)` holds unique wallets. Adding an existing wallet or removing an absent wallet is a no-op, and the entry is removed when the allowlist becomes empty.
+- Every transfer path checks the restrictions before touching any balance, so a rejected transfer changes no balance or allowance and emits no transfer event.
+- The post-buy transfer lock reads `DataKey::LastBuyTimestamp(key_id, holder)`; it only blocks when that timestamp exists and less than `transfer_lock_seconds` have elapsed.
+
+**Storage layout / backward compatibility**: the keys are new and additive and live outside `DataKey`, so no existing key is read or changed and no migration is needed in either direction.
+
 ## Storage Invariants
 
 These invariants must hold true after every contract operation:

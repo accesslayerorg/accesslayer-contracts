@@ -667,6 +667,25 @@ pub struct FeeConfigUpdatedEvent {
     pub updated_at_ledger: u32,
 }
 
+/// Event name for per-key trade fee split distribution (issue #1514).
+pub const FEE_SPLIT_DISTRIBUTED_EVENT_NAME: Symbol = symbol_short!("fee_splt");
+
+/// Emitted on every trade that routes a fee through a per-key split.
+///
+/// Event shape:
+/// - topics: `(FEE_SPLIT_DISTRIBUTED_EVENT_NAME, key_id)`
+/// - data: `FeeSplitDistributed`
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct FeeSplitDistributed {
+    pub key_id: Address,
+    pub total_fee: i128,
+    pub treasury_amount: i128,
+    pub creator_amount: i128,
+    pub lp_pool_amount: i128,
+    pub ledger: u32,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[contracttype]
 pub struct CoCreatorFeeEarned {
@@ -5041,6 +5060,59 @@ pub fn key_frozen_topics(key_id: &Address) -> (Symbol, Address) {
 /// Shared key-unfrozen event topics tuple.
 pub fn key_unfrozen_topics(key_id: &Address) -> (Symbol, Address) {
     (KEY_UNFROZEN_EVENT_NAME, key_id.clone())
+}
+
+/// Event name for transfer restriction configuration updates (#1511).
+pub const TRANSFER_RESTRICTIONS_UPDATED_EVENT_NAME: Symbol = symbol_short!("tr_rest");
+
+/// Event name for transfer allowlist updates (#1511).
+pub const TRANSFER_ALLOWLIST_UPDATED_EVENT_NAME: Symbol = symbol_short!("tr_alw");
+
+/// Stable payload emitted when a creator updates a key's transfer restrictions.
+///
+/// Event shape:
+/// - topics: `(TRANSFER_RESTRICTIONS_UPDATED_EVENT_NAME, key_id)`
+/// - data: `TransferRestrictionsUpdatedEvent`
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct TransferRestrictionsUpdatedEvent {
+    pub key_id: Address,
+    pub allowlist_enabled: bool,
+    pub transfer_lock_seconds: u64,
+    pub ledger: u32,
+}
+
+/// Stable payload emitted when a creator adds or removes a wallet on a key's
+/// transfer allowlist.
+///
+/// Event shape:
+/// - topics: `(TRANSFER_ALLOWLIST_UPDATED_EVENT_NAME, key_id, wallet)`
+/// - data: `TransferAllowlistUpdatedEvent`
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct TransferAllowlistUpdatedEvent {
+    pub key_id: Address,
+    pub wallet: Address,
+    pub allowed: bool,
+    pub allowlist_size: u32,
+    pub ledger: u32,
+}
+
+/// Shared transfer-restrictions-updated event topics tuple.
+pub fn transfer_restrictions_updated_topics(key_id: &Address) -> (Symbol, Address) {
+    (TRANSFER_RESTRICTIONS_UPDATED_EVENT_NAME, key_id.clone())
+}
+
+/// Shared transfer-allowlist-updated event topics tuple.
+pub fn transfer_allowlist_updated_topics(
+    key_id: &Address,
+    wallet: &Address,
+) -> (Symbol, Address, Address) {
+    (
+        TRANSFER_ALLOWLIST_UPDATED_EVENT_NAME,
+        key_id.clone(),
+        wallet.clone(),
+    )
 }
 
 /// Event name for a purchase rejected by the launch-window wallet cap.

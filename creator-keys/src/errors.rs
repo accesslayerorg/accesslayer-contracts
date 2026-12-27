@@ -2,15 +2,9 @@
 
 #![allow(unused_imports, dead_code)]
 
+use crate::growing_storage::GrowingStorage;
 use crate::*;
 use common::guard::ReentrancyGuard;
-use crate::growing_storage::GrowingStorage;
-use soroban_sdk::{
-    auth::{ContractContext, InvokerContractAuthEntry, SubContractInvocation},
-    contract, contractclient, contracterror, contractimpl, contracttype,
-    xdr::ToXdr,
-    Address, Bytes, BytesN, Env, IntoVal, Map, String, Symbol, TryFromVal, Val, Vec,
-};
 pub use common::{KeyReceiver, KeyReceiverClient, KEY_RECEIVED_ACK};
 pub use events::{SlippageExceeded, SlippageExceededEvent};
 pub use multi_asset_payment::{
@@ -18,9 +12,15 @@ pub use multi_asset_payment::{
     PaymentAssetRemovedEvent,
 };
 pub use protocol_constants::*;
-pub use subscription_tiers::{SubscriptionTier, SubscriptionTierError, TierSubscription};
 #[cfg(not(target_family = "wasm"))]
 pub use proxy::{BondingCurveProxy, BondingCurveProxyClient};
+use soroban_sdk::{
+    auth::{ContractContext, InvokerContractAuthEntry, SubContractInvocation},
+    contract, contractclient, contracterror, contractimpl, contracttype,
+    xdr::ToXdr,
+    Address, Bytes, BytesN, Env, IntoVal, Map, String, Symbol, TryFromVal, Val, Vec,
+};
+pub use subscription_tiers::{SubscriptionTier, SubscriptionTierError, TierSubscription};
 pub use vote_delegation::VoteDelegationKey;
 
 #[contracterror]
@@ -379,6 +379,9 @@ pub enum ContractError {
     InvalidSymbolCharacter = 203,
     /// Optional creator metadata exceeded a configured byte or entry bound.
     InvalidCreatorMetadata = 204,
+    /// The transfer is blocked by the key's active transfer restrictions
+    /// (recipient not on the transfer allowlist or the transfer lock is active).
+    TransferNotAllowed = 205,
 }
 
 /// Errors raised by the redeemable event-pass key entrypoints
@@ -544,6 +547,8 @@ pub enum AllowanceError {
     KeyFrozen = 12,
     /// A receiver callback is in progress, so a nested transfer is rejected.
     CallbackInProgress = 13,
+    /// The key's transfer restrictions block the delegated transfer.
+    TransferNotAllowed = 14,
 }
 
 /// Errors raised by the sell-tax entrypoints
@@ -740,4 +745,3 @@ pub enum TradeLimitError {
     /// The caller is not the protocol admin.
     Unauthorized = 3,
 }
-
