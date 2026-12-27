@@ -356,15 +356,39 @@ impl KeyStakingContract {
             .amount
             .checked_add(compute_rewards(&env, &stake, current)?.accrued)
             .ok_or(KeyStakingError::ArithmeticOverflow)?;
-        let amount = if current < stake.end_epoch {
+        let penalty = if current < stake.end_epoch {
             gross
-                - gross
-                    .checked_mul(EARLY_EXIT_PENALTY_BPS)
-                    .ok_or(KeyStakingError::ArithmeticOverflow)?
-                    / 10_000
+                .checked_mul(EARLY_EXIT_PENALTY_BPS)
+                .ok_or(KeyStakingError::ArithmeticOverflow)?
+                / 10_000
         } else {
-            gross
+            0
         };
+        let amount = gross
+            .checked_sub(penalty)
+            .ok_or(KeyStakingError::ArithmeticOverflow)?;
+
+        // Remove the exiting stake from every epoch in which it would otherwise
+        // remain eligible. Credit its penalty to the current epoch only after
+        // removing its weight, so it is shared by the remaining active stakers
+        // rather than being partially returned to the exiting position.
+        if current < stake.end_epoch {
+            for epoch_id in current..stake.end_epoch {
+                let mut state = read_epoch(&env, epoch_id);
+                state.total_weight = state
+                    .total_weight
+                    .checked_sub(stake.amount)
+                    .ok_or(KeyStakingError::ArithmeticOverflow)?;
+                if epoch_id == current && penalty > 0 {
+                    state.funded = state
+                        .funded
+                        .checked_add(penalty)
+                        .ok_or(KeyStakingError::ArithmeticOverflow)?;
+                }
+                write_epoch(&env, epoch_id, &state);
+            }
+        }
+
         stake.is_closed = true;
         write_stake(&env, &stake);
         let request = UnbondingRequest {

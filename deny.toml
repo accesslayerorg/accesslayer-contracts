@@ -1,0 +1,72 @@
+# cargo-deny policy for the Access Layer contracts workspace.
+#
+# Run locally with `cargo deny check` (see docs/static-analysis.md).
+# CI runs it in .github/workflows/static-analysis.yml on every pull request.
+#
+# Every entry in an `ignore` list is a reviewed suppression. Each one MUST
+# carry a `reason` (why it is safe to accept, and what removes it) and an
+# `expiry` date (YYYY-MM-DD, at most 180 days out). cargo-deny reports an
+# expired entry, and scripts/check_suppressions.py fails CI when an entry has
+# no reason, no expiry, or an expiry in the past.
+
+[graph]
+all-features = true
+
+[output]
+feature-depth = 1
+
+[advisories]
+# Vulnerabilities always fail. Unmaintained and unsound crates fail anywhere in
+# the graph, and yanked crate versions fail, unless reviewed below.
+unmaintained = "all"
+unsound = "all"
+yanked = "deny"
+ignore = [
+    # All entries below are transitive dependencies of soroban-sdk 22.0.11
+    # (host-side: soroban-env-host, soroban-ledger-snapshot, stellar-xdr).
+    # They run in the native test and tooling host or at build time, not in
+    # the contract WASM executed on-chain. Each reason says what clears it.
+    { id = "RUSTSEC-2026-0387", reason = "crypto-bigint 0.5.5 timing variability: via k256/p256 in soroban-env-host, used only by the native test host; contract WASM does not link it. Clears with a soroban-sdk upgrade.", expiry = "2027-03-31" },
+    { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 4.1.3 AVX-512 backend bug: via ed25519-dalek in soroban-env-host, native test host only; the AVX-512 backend is not enabled by default. Clears with a soroban-sdk upgrade.", expiry = "2027-03-31" },
+    { id = "RUSTSEC-2026-0649", reason = "serde_json 1.0.149 RawValue validation: build-time use in crate-git-revision/soroban-sdk-macros on trusted input only. A semver-compatible fix exists: clears with `cargo update -p serde_json` in a dedicated lockfile PR.", expiry = "2027-03-31" },
+    { id = "RUSTSEC-2026-0650", reason = "serde_json 1.0.149 stack overflow on untrusted input: build-time and test-host use on trusted input only. A semver-compatible fix exists: clears with `cargo update -p serde_json` in a dedicated lockfile PR.", expiry = "2027-03-31" },
+    { id = "RUSTSEC-2026-0659", reason = "serde_json 1.0.149 non-UTF-8 error message: build-time and test-host use on trusted input only. A semver-compatible fix exists: clears with `cargo update -p serde_json` in a dedicated lockfile PR.", expiry = "2027-03-31" },
+    { id = "RUSTSEC-2026-0543", reason = "chrono 0.4.44 unmaintained notice: in Cargo.lock via serde_with (stellar-xdr serde support) but outside the feature-resolved graph, so cargo deny reports it as not encountered; listed so the weekly cargo-audit lockfile scan treats it as reviewed. No known vulnerability. Clears with a soroban-sdk upgrade.", expiry = "2027-03-31" },
+    { id = "RUSTSEC-2024-0388", reason = "derivative 2.2.0 unmaintained (proc-macro): via ark-ec in soroban-env-host; compile-time only, no known vulnerability. Clears with a soroban-sdk upgrade.", expiry = "2027-03-31" },
+    { id = "RUSTSEC-2024-0436", reason = "paste 1.0.15 unmaintained (proc-macro): via ark-ff in soroban-env-host; compile-time only, no known vulnerability. Clears with a soroban-sdk upgrade.", expiry = "2027-03-31" },
+    { id = "RUSTSEC-2026-0097", reason = "rand 0.8.5 unsound with a custom logger: via ark-std in soroban-env-host, native test host only; no custom logger is installed. Fixed in rand 0.8.6: clears with `cargo update -p rand@0.8.5` in a dedicated lockfile PR.", expiry = "2027-03-31" },
+    { crate = "spin@0.9.8", reason = "Yanked spin 0.9.8: pinned by soroban-wasmi 0.31.1-soroban.20.0.1 in soroban-env-host; native test host only. Clears with a soroban-sdk upgrade.", expiry = "2027-03-31" },
+]
+
+[licenses]
+# Only these licenses are accepted in the dependency tree. Adding a license
+# needs maintainer review: update this list in its own pull request.
+allow = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-1-Clause",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "MIT",
+    "Unicode-3.0",
+    "Unlicense",
+]
+confidence-threshold = 0.9
+exceptions = []
+
+[licenses.private]
+# Workspace crates are `publish = false`; they are covered by the root LICENSE.
+ignore = true
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+# Only crates.io is allowed. Git and other registries fail the build until a
+# maintainer adds them here with a review.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

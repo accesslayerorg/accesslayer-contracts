@@ -1,13 +1,11 @@
 #![no_std]
 #![allow(clippy::enum_variant_names)] // `contracttype` macro-generated enums share prefixes by design
 
-use common::guard::ReentrancyGuard;
 use crate::growing_storage::GrowingStorage;
+use common::guard::ReentrancyGuard;
 use soroban_sdk::{
-    auth::{ContractContext, InvokerContractAuthEntry, SubContractInvocation},
-    contract, contractclient, contracterror, contractimpl, contracttype,
-    xdr::ToXdr,
-    Address, Bytes, BytesN, Env, IntoVal, Map, String, Symbol, TryFromVal, Val, Vec,
+    contract, contractclient, contractimpl, xdr::ToXdr, Address, Bytes, BytesN, Env, String,
+    Symbol, Vec,
 };
 pub mod bootstrapping;
 pub use common::{KeyReceiver, KeyReceiverClient, KEY_RECEIVED_ACK};
@@ -34,11 +32,6 @@ pub trait CircuitBreaker {
     ) -> Result<bool, CircuitBreakerRemoteError>;
 }
 
-
-
-// Standalone example contracts whose exported symbols (`init`) collide with the
-// main contract in a wasm build. Native (test) builds only, see #1309.
-#[cfg(not(target_family = "wasm"))]
 pub mod growing_storage;
 pub mod protocol_constants;
 pub use protocol_constants::*;
@@ -56,6 +49,9 @@ pub mod types;
 pub use types::*;
 pub mod helpers;
 pub use helpers::*;
+// Standalone example contracts whose exported symbols (`init`) collide with the
+// main contract in a wasm build. Native (test) builds only, see #1309.
+#[cfg(not(target_family = "wasm"))]
 pub mod acl_dividend_twap_gov;
 pub mod acl_limits_merge_sunset;
 pub mod acl_roles;
@@ -63,6 +59,7 @@ pub mod balance_attestation;
 pub mod balance_checkpoints;
 pub mod bundle;
 pub mod co_creators;
+pub mod community_poll_voting;
 pub mod community_polls;
 pub mod content_gating;
 /// Bonding-curve migration, key subscriptions, and atomic swaps.
@@ -73,6 +70,7 @@ pub mod content_gating;
 pub mod curve_subscriptions_swaps;
 pub mod dynamic_fees;
 pub mod emergency_pause;
+pub mod fee_split;
 pub mod key_merge;
 pub mod payouts;
 pub mod performance_bonds;
@@ -150,15 +148,6 @@ impl ContractError {
     #[allow(non_upper_case_globals)]
     pub const DeprecationWindowClosed: Self = Self::DeprecationNoticePeriodActive;
 }
-
-
-
-
-
-
-
-
-
 
 pub mod fee {
     #![cfg_attr(
@@ -1003,21 +992,6 @@ pub mod constants {
     }
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 /// TTL (time-to-live) extension decision logic.
 ///
 /// Storage TTL extension should only fire when the remaining TTL drops below
@@ -1034,191 +1008,31 @@ pub mod ttl {
     }
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 // ---------------------------------------------------------------------------
 // Reputation scoring
 // ---------------------------------------------------------------------------
-
-
-
-
-
-
-
 
 // ---------------------------------------------------------------------------
 // Sell tax and buyback pool
 // ---------------------------------------------------------------------------
 
-
 // ---------------------------------------------------------------------------
 // Notice-period key deprecation
 // ---------------------------------------------------------------------------
-
-
 
 // ---------------------------------------------------------------------------
 // Governance quorum escalation
 // ---------------------------------------------------------------------------
 
-
-
-
-
-
-
-
-
 // --- Staking and stake receipt NFT ---
-
-
-
-
 
 // --- Dynamic fee tiers ---
 
-
-
-
 // --- Vault rebalancing ---
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 // =========================================================================
 // #973 â€” Key deprecation and successor designation
 // =========================================================================
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 /// Maps a [`TradeLimitError`] onto the primary [`ContractError`] surface so the
 /// per-key trade-limit flow can return through `swap`'s `Result<i128,
@@ -1233,98 +1047,9 @@ impl From<TradeLimitError> for ContractError {
     }
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 // ============================================================================
 // Timelocked contract upgrade â€” helpers
 // ============================================================================
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 /// Archive retention configuration module with canonical defaults.
 pub mod retention {
@@ -1339,8 +1064,6 @@ pub mod retention {
     /// Default batch size for archive processing (100).
     pub const DEFAULT_BATCH_SIZE: u32 = 100;
 }
-
-
 
 /// Leaderboard configuration defaults and hard caps (issue #924).
 pub mod leaderboard {
@@ -1370,126 +1093,19 @@ pub mod leaderboard {
     pub const MAX_RETAINED_SNAPSHOTS: u32 = 100;
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 // â”€â”€â”€ TWAP ring-buffer oracle â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
-
-
-
-
-
 
 // â”€â”€â”€ end TWAP ring-buffer oracle â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-
-
-
-
-
-
-
-
-
-
 /// Default timelock delay in seconds (48 hours).
 pub(crate) const DEFAULT_TIMELOCK_DELAY_SECS: u64 = 172_800;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 // ============================================================================
 // Feature structs: key ratings, bundle offerings, performance bonds, atomic swaps
 // ============================================================================
 
-
-
-
-
-
-
-
-
 #[contract]
 pub struct CreatorKeysContract;
-
 
 #[contractimpl]
 impl CreatorKeysContract {
@@ -8166,6 +7782,39 @@ impl CreatorKeysContract {
         read_protocol_fee_config(&env)
     }
 
+    /// Sets the per-key trade fee split (issue #1514). Admin only.
+    ///
+    /// `treasury_bps + creator_bps + lp_pool_bps` must equal 10 000, otherwise
+    /// the call reverts with [`ContractError::InvalidFeeConfig`].
+    pub fn set_fee_split(
+        env: Env,
+        admin: Address,
+        key_id: Address,
+        treasury_bps: u32,
+        creator_bps: u32,
+        lp_pool_bps: u32,
+    ) -> Result<(), ContractError> {
+        fee_split::set_config(
+            &env,
+            &admin,
+            &key_id,
+            treasury_bps,
+            creator_bps,
+            lp_pool_bps,
+        )
+    }
+
+    /// Read-only view: the per-key fee split allocation and the current
+    /// protocol treasury address.
+    pub fn get_fee_split(env: Env, key_id: Address) -> fee_split::FeeSplitView {
+        fee_split::get_view(&env, &key_id)
+    }
+
+    /// Read-only view: the accumulated LP reward pool balance for `key_id`.
+    pub fn get_lp_pool_fee_balance(env: Env, key_id: Address) -> i128 {
+        fee_split::get_lp_pool_balance(&env, &key_id)
+    }
+
     /// Sets the protocol treasury address.
     ///
     /// Only callable by an authorized admin. Stores the treasury address used
@@ -10647,11 +10296,13 @@ impl CreatorKeysContract {
         )?;
 
         if is_contract_address(&env, &to) {
-            env.storage().instance()
+            env.storage()
+                .instance()
                 .set(&DataKey::KeyReceiverCallbackActive, &true);
             let acknowledgement =
                 KeyReceiverClient::new(&env, &to).on_key_received(&from, &creator, &amount, &data);
-            env.storage().instance()
+            env.storage()
+                .instance()
                 .remove(&DataKey::KeyReceiverCallbackActive);
             if acknowledgement != KEY_RECEIVED_ACK {
                 return Err(ContractError::TransferNotAccepted);
@@ -19704,66 +19355,33 @@ impl CreatorKeysContract {
 // STAKING & STAKE RECEIPT NFT (Feature 1)
 // ============================================================================
 
-
-
-
-
-
-
-
-
 // ============================================================================
 // VAULT REBALANCING (Feature 2)
 // ============================================================================
-
-
-
-
-
-
-
 
 // ============================================================================
 // DYNAMIC FEE TIERS (Feature 3)
 // ============================================================================
 
-
-
-
-
-
-
-
 // ============================================================================
 // BONDING CURVE RESET (Feature 4)
 // ============================================================================
-
 
 // ============================================================================
 // STAKING & STAKE RECEIPT NFT (Feature 1)
 // ============================================================================
 
-
-
 // ============================================================================
 // VAULT REBALANCING (Feature 2)
 // ============================================================================
-
-
-
-
 
 // ============================================================================
 // DYNAMIC FEE TIERS (Feature 3)
 // ============================================================================
 
-
-
-
 // ============================================================================
 // BONDING CURVE RESET (Feature 4)
 // ============================================================================
-
 
 // ============================================================================
 // HELPER FUNCTIONS FOR NEW FEATURES
@@ -19771,57 +19389,11 @@ impl CreatorKeysContract {
 
 // --- Staking helpers ---
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 // --- Vault helpers ---
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 // --- Dynamic fee helpers ---
 
-
-
-
-
-
-
-
-
-
-
-
 // --- Curve reset helpers ---
-
-
 
 #[cfg(test)]
 mod tests {
@@ -21073,7 +20645,6 @@ impl CreatorKeysContract {
         social_recovery::cancel_recovery(&env, &owner)
     }
 }
-
 
 #[cfg(test)]
 mod test_community_polls;

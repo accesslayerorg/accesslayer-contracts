@@ -667,6 +667,25 @@ pub struct FeeConfigUpdatedEvent {
     pub updated_at_ledger: u32,
 }
 
+/// Event name for per-key trade fee split distribution (issue #1514).
+pub const FEE_SPLIT_DISTRIBUTED_EVENT_NAME: Symbol = symbol_short!("fee_splt");
+
+/// Emitted on every trade that routes a fee through a per-key split.
+///
+/// Event shape:
+/// - topics: `(FEE_SPLIT_DISTRIBUTED_EVENT_NAME, key_id)`
+/// - data: `FeeSplitDistributed`
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct FeeSplitDistributed {
+    pub key_id: Address,
+    pub total_fee: i128,
+    pub treasury_amount: i128,
+    pub creator_amount: i128,
+    pub lp_pool_amount: i128,
+    pub ledger: u32,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[contracttype]
 pub struct CoCreatorFeeEarned {

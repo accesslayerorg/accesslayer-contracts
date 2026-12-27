@@ -71,7 +71,8 @@ pub fn create_basket(
     if sum != BPS_SCALE {
         return Err(ContractError::InvalidWeights);
     }
-    let basket_id: u32 = env.growing()
+    let basket_id: u32 = env
+        .growing()
         .get(&Symbol::new(env, "basket_next"))
         .unwrap_or(1);
     let basket = Basket {
@@ -85,8 +86,7 @@ pub fn create_basket(
         last_rebalance_ledger: env.ledger().sequence(),
         total_units: 0,
     };
-    env.growing()
-        .set(&BasketKey::Basket(basket_id), &basket);
+    env.growing().set(&BasketKey::Basket(basket_id), &basket);
     env.growing()
         .set(&Symbol::new(env, "basket_next"), &(basket_id + 1));
     env.events()
@@ -104,7 +104,8 @@ pub fn mint(
     if units <= 0 {
         return Err(ContractError::NotPositiveAmount);
     }
-    let mut basket: Basket = env.growing()
+    let mut basket: Basket = env
+        .growing()
         .get(&BasketKey::Basket(basket_id))
         .ok_or(ContractError::BasketNotFound)?;
     for i in 0..basket.keys.len() {
@@ -138,8 +139,7 @@ pub fn mint(
         .total_units
         .checked_add(units)
         .ok_or(ContractError::Overflow)?;
-    env.growing()
-        .set(&BasketKey::Basket(basket_id), &basket);
+    env.growing().set(&BasketKey::Basket(basket_id), &basket);
     env.events().publish(
         (Symbol::new(env, "basket_minted"), basket_id),
         (depositor, units),
@@ -162,7 +162,8 @@ pub fn redeem(
     if held < units {
         return Err(ContractError::InsufficientSupply);
     }
-    let mut basket: Basket = env.growing()
+    let mut basket: Basket = env
+        .growing()
         .get(&BasketKey::Basket(basket_id))
         .ok_or(ContractError::BasketNotFound)?;
     for i in 0..basket.keys.len() {
@@ -176,8 +177,7 @@ pub fn redeem(
     }
     write_units(env, &units_key, held - units);
     basket.total_units = basket.total_units.saturating_sub(units);
-    env.growing()
-        .set(&BasketKey::Basket(basket_id), &basket);
+    env.growing().set(&BasketKey::Basket(basket_id), &basket);
     env.events().publish(
         (Symbol::new(env, "basket_redeemed"), basket_id),
         (holder, units),

@@ -165,6 +165,25 @@ pub mod fee_discount_contract {
     }
 }
 
+/// Storage keys of the `key-fee-discount-contract` contract.
+pub mod key_fee_discount_contract {
+    use soroban_sdk::Address;
+
+    crate::storage_keys! {
+        /// Storage keys used by the key fee discount tier registry contract.
+        #[derive(Clone, Debug, Eq, PartialEq)]
+        pub enum Key for "key-fee-discount-contract" {
+            /// Contract admin, stored in instance storage.
+            Admin => Instance,
+            /// Tier configuration per key: `Tiers(key_id)` -> `Vec<Tier>`.
+            Tiers(Address) => Persistent,
+            /// Rolling 24h volume bucket per key and wallet:
+            /// `Volume(key_id, wallet)` -> `RollingVolume`.
+            Volume(Address, Address) => Persistent,
+        }
+    }
+}
+
 /// Storage keys of the `holder-insurance-pool` contract.
 pub mod holder_insurance_pool {
     use soroban_sdk::Address;
