@@ -209,6 +209,16 @@ impl HolderMilestonesContract {
     /// Configure the default 30/90/180/365-day schedule for `key_id`.
     ///
     /// `rewards` must contain exactly four positive amounts in ascending-duration order.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::AdminNotSet` if the operation's required precondition is not satisfied.
+    /// - `ContractError::InvalidSchedule` if the milestone schedule does not meet the required ordering and amount constraints.
+    /// - `ContractError::Unauthorised` if the caller or supplied address does not meet the required authorisation check.
     pub fn set_milestone_schedule(
         env: Env,
         admin: Address,
@@ -240,6 +250,16 @@ impl HolderMilestonesContract {
     /// Configure an arbitrary four-milestone schedule for `key_id`.
     ///
     /// Durations must be strictly ascending; all reward amounts must be > 0.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::AdminNotSet` if the operation's required precondition is not satisfied.
+    /// - `ContractError::InvalidSchedule` if the milestone schedule does not meet the required ordering and amount constraints.
+    /// - `ContractError::Unauthorised` if the caller or supplied address does not meet the required authorisation check.
     pub fn set_custom_schedule(
         env: Env,
         admin: Address,
@@ -317,6 +337,19 @@ impl HolderMilestonesContract {
     /// - The milestone must not have been claimed already.
     ///
     /// Emits [`events::MilestoneRewardClaimedEvent`].
+    ///
+    /// # Authorization
+    ///
+    /// `wallet` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::AlreadyClaimed` if the reward or claim has already been claimed.
+    /// - `ContractError::DurationNotMet` if the wallet has not held the position for the required duration.
+    /// - `ContractError::HoldingNotStarted` if the wallet has no active holding record.
+    /// - `ContractError::InvalidMilestoneIndex` if the milestone index is outside the supported range.
+    /// - `ContractError::Overflow` if an arithmetic operation overflows or underflows.
+    /// - `ContractError::ScheduleNotFound` if no schedule is stored for the requested key.
     pub fn claim_milestone_reward(
         env: Env,
         wallet: Address,
@@ -381,6 +414,10 @@ impl HolderMilestonesContract {
     ///
     /// `held_secs` is 0 when the wallet has no active position.
     /// Each `MilestoneStatus` entry reflects the current claimed/claimable state.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::ScheduleNotFound` if no schedule is stored for the requested key.
     pub fn get_milestone_status(
         env: Env,
         wallet: Address,

@@ -73,6 +73,19 @@ fn require_admin(env: &Env, caller: &Address) -> Result<(), FeeError> {
 
 #[contractimpl]
 impl ProtocolFeeContract {
+    /// Initializes the contract once, storing the admin, swap contract, fee destinations, and default split (5,000/2,500/2,500 basis points).
+    ///
+    /// # Authorization
+    ///
+    /// The `admin` address must authorize the invocation.
+    ///
+    /// # Errors
+    ///
+    /// - `FeeError::AlreadyInitialized` if an admin is already stored.
+    ///
+    /// # Events
+    ///
+    /// Emits the initialization event with topic `init` and a `ProtocolFeeInitializedEvent` payload.
     pub fn initialize(
         env: Env,
         admin: Address,
@@ -117,6 +130,20 @@ impl ProtocolFeeContract {
         Ok(())
     }
 
+    /// Validates and stores a new fee split whose components sum to 10,000 basis points and are each at most 10,000.
+    ///
+    /// # Authorization
+    ///
+    /// The `caller` must authorize the invocation and be the configured admin.
+    ///
+    /// # Errors
+    ///
+    /// - `FeeError::Unauthorized` if `caller` is not the configured admin.
+    /// - `FeeError::InvalidSplit` if the split is invalid.
+    ///
+    /// # Events
+    ///
+    /// Emits the `split_upd` configuration-change event with the old and new split.
     pub fn set_split(env: Env, caller: Address, split: FeeSplit) -> Result<(), FeeError> {
         require_admin(&env, &caller)?;
         if !validate_split(&split) {
@@ -146,6 +173,23 @@ impl ProtocolFeeContract {
     }
 
     #[deprecated(note = "Consolidated into TreasuryContract::collect_fee")]
+    /// Legacy entrypoint that allocates a positive fee among the configured treasury, LP, and staking destinations and records the resulting balances. The staking share receives the remainder after the treasury and LP shares. It is deprecated after a treasury contract is configured.
+    ///
+    /// # Authorization
+    ///
+    /// Unless disabled by migration, the `caller` must authorize the invocation and equal the configured swap contract.
+    ///
+    /// # Errors
+    ///
+    /// - `FeeError::Deprecated` if a treasury contract has been configured.
+    /// - `FeeError::Unauthorized` if the configured swap contract or a fee destination is missing, or `caller` is not the swap contract.
+    /// - `FeeError::InvalidAmount` if `amount` is not positive.
+    /// - `FeeError::InvalidSplit` if no fee split is stored.
+    /// - `FeeError::ArithmeticOverflow` if share calculation or balance accumulation overflows.
+    ///
+    /// # Events
+    ///
+    /// Emits `FeeCollected` with `key_id` in the topics and the amount and allocated shares as data.
     pub fn collect_fee(
         env: Env,
         caller: Address,
@@ -214,6 +258,7 @@ impl ProtocolFeeContract {
         Ok(())
     }
 
+    /// Returns the stored balance for `destination`, or `0` if no balance is stored.
     pub fn get_balance(env: Env, destination: Address) -> i128 {
         env.storage()
             .persistent()
@@ -221,6 +266,15 @@ impl ProtocolFeeContract {
             .unwrap_or(0)
     }
 
+    /// Returns the recorded balance for a configured treasury, LP, or staking destination. A positive balance is removed from storage and sent to the destination through `receive_fee`; a zero or negative balance is returned without removal or a receiver call.
+    ///
+    /// # Errors
+    ///
+    /// - `FeeError::Unauthorized` if `destination` is not a configured fee destination.
+    ///
+    /// # Events
+    ///
+    /// Emits the `withdrawn` event only when a positive balance is sent successfully.
     pub fn withdraw(env: Env, destination: Address) -> Result<i128, FeeError> {
         let configured = [
             env.storage()
@@ -254,6 +308,14 @@ impl ProtocolFeeContract {
 
     /// Migrates all remaining destination balances to the canonical `TreasuryContract`
     /// and disables future `collect_fee` calls on this legacy contract.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `FeeError::ArithmeticOverflow` if a checked arithmetic operation overflows or underflows.
     pub fn migrate_to_treasury(
         env: Env,
         caller: Address,

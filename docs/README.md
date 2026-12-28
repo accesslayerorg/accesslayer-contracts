@@ -58,6 +58,7 @@ Every document in this folder, by title. Paths are relative to this file.
 - [Storage Key Registry](storage-key-registry.md)
 - [Contract Storage Layout](storage-layout.md)
 - [Testing Utilities](testing.md)
+- [Mutation Testing Baseline & Guide](testing/mutants-baseline.md)
 - [Contract Testnet Release Checklist](testnet-release-checklist.md)
 - [Threat Model and Trust Assumptions](threat-model.md)
 - [Time comparison rules](time.md)

@@ -90,7 +90,8 @@ Defined in [`creator-keys/src/lib.rs`](../creator-keys/src/lib.rs#L50-L83) as `p
 | `98` | `InvalidUpgradePayload` | A `TimelockChangeType::Upgrade` payload is not a 32-byte WASM hash | Triggered in [`decode_upgrade_payload`](../creator-keys/src/lib.rs) when the payload does not convert to `BytesN<32>`. |
 | `99` | `ContractFrozen` | A timelocked upgrade was attempted while the protocol is frozen | Triggered in [`assert_upgrade_not_frozen`](../creator-keys/src/lib.rs) during a normal pause, or during a global pause with fewer than the required approvals. |
 | `100` | `InvalidChangeType` | The supplied timelocked action is not of the change type the caller requires | Triggered in [`approve_upgrade`](../creator-keys/src/lib.rs) when the action is not a `TimelockChangeType::Upgrade`. |
-| `206` | `TooManyItems` | A stored collection exceeds the maximum size accepted by the call | Triggered by bounded holder-registry reads used by key merges when the registry or union exceeds `MAX_MERGE_HOLDERS` (1,000). |
+| `206` | `SelfReferral` | A wallet attempted to register itself as its own referrer | Triggered by `register_referral` when `referee == referrer`. |
+| `207` | `TooManyItems` | A stored collection exceeds the maximum size accepted by the call | Triggered by bounded holder-registry reads used by key merges when the registry or union exceeds `MAX_MERGE_HOLDERS` (1,000). |
 
 **Backward compatibility for 97-100**: these four codes are appended after the
 previously highest code (`96`, `TargetWeightsNotNormalized`). No existing variant

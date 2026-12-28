@@ -22,6 +22,15 @@ use common::keys::sponsored_transactions::Key;
 pub struct SponsoredTransactions;
 #[contractimpl]
 impl SponsoredTransactions {
+    /// Initializes the contract with `admin`.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::AlreadyInitialized`
     pub fn initialize(e: Env, admin: Address) -> Result<(), Error> {
         if e.storage().instance().has(&Key::Admin) {
             return Err(Error::AlreadyInitialized);
@@ -32,6 +41,12 @@ impl SponsoredTransactions {
     }
     /// Records a relayed invocation after the user has authenticated its nonce and expiry.
     /// Execution of the target call remains atomic in the caller; this contract prevents replay.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::Expired`
+    /// - `Error::InvalidFee`
+    /// - `Error::NonceUsed`
     pub fn authorize(
         e: Env,
         user: Address,
@@ -62,6 +77,7 @@ impl SponsoredTransactions {
         );
         Ok(())
     }
+    /// Returns `true` once `nonce` of `user` was used by a sponsored call.
     pub fn is_used(e: Env, user: Address, nonce: u64) -> bool {
         e.storage().persistent().has(&Key::Nonce(user, nonce))
     }

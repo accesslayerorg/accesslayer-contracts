@@ -12,7 +12,7 @@ fn reserved_error_codes_are_not_reused() {
     assert_eq!(ContractError::KeyNotDeprecated as u32, 82);
     assert_eq!(ContractError::AlreadyMigrated as u32, 194);
     assert_eq!(ContractError::TransferNotAllowed as u32, 205);
-    assert_eq!(ContractError::TooManyItems as u32, 206);
+    assert_eq!(ContractError::TooManyItems as u32, 207);
     assert_eq!(MAX_MERGE_HOLDERS, 1_000);
     assert_eq!(MAX_SNAPSHOT_PRUNE_BATCH, 100);
 }

@@ -1,4 +1,4 @@
-.PHONY: fmt fmt-check clippy test check ci wasm bindings bindings-check transfers-check loops-check
+.PHONY: fmt fmt-check clippy test check contract-docs ci wasm bindings bindings-check transfers-check loops-check
 
 ## Code formatting targets
 fmt:
@@ -18,6 +18,10 @@ test:
 ## Basic compilation check
 check:
 	cargo check --workspace
+
+## Every contract entrypoint has a doc comment naming its signers and errors
+contract-docs:
+	node scripts/check-contract-docs.mjs
 
 ## Refresh the committed WASM test fixture used by the upgrade tests.
 ##
@@ -62,9 +66,9 @@ loops-check:
 	python3 scripts/check-unbounded-loops.py
 	python3 scripts/check-unbounded-loops.py --self-test
 
-## Full CI workflow: runs format check, lint, tests, and compilation
+## Full CI workflow: runs format check, entrypoint docs check, direct-transfer check, loop-bound check, lint, tests, and compilation
 ## This is the standard check sequence to run before pushing to a branch
-ci: fmt-check transfers-check loops-check clippy test check
+ci: fmt-check contract-docs transfers-check loops-check clippy test check
 	@echo "✓ All CI checks passed"
 
 ## Convenience alias for running format checks and fixes

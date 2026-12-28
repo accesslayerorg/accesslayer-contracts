@@ -68,12 +68,13 @@ fn quote(m: &KeyMarket, i: &SwapItem) -> Result<SwapResult, Error> {
         .ok_or(Error::Overflow)?
         / 10_000;
     let out = i.amount.checked_mul(p).ok_or(Error::Overflow)? / 1_000_000;
-    let impact = if m.liquidity <= 0 {
+    // INV-SLP-001: impact is computed identically in quote and batch_swap.
+    // Use checked multiplication to avoid silent overflow on large amounts.
+    let impact: u32 = if m.liquidity <= 0 {
         10_000
     } else {
-        i.amount
-            .checked_mul(10_000)
-            .ok_or(Error::Overflow)?
+        let numer = i.amount.checked_mul(10_000).ok_or(Error::Overflow)?;
+        numer
             .checked_div(m.liquidity)
             .ok_or(Error::InvalidMarket)?
             .min(10_000) as u32
@@ -88,9 +89,19 @@ fn quote(m: &KeyMarket, i: &SwapItem) -> Result<SwapResult, Error> {
 }
 #[contractimpl]
 impl BatchTradeContract {
+    /// Stores the buy and sell price used to quote trades of `key`. The contract does not check
+    /// authorization, so any caller can overwrite a market price.
     pub fn set_market(e: Env, key: Address, market: KeyMarket) {
         e.storage().persistent().set(&Key::Market(key), &market)
     }
+    /// Quotes every swap in `items` without moving funds. A key with no stored market uses a buy
+    /// and sell price of `1_000_000`.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::TooManyItems`
+    /// - `Error::InvalidAmount`
+    /// - `Error::Overflow`
     pub fn get_batch_quote(e: Env, items: Vec<SwapItem>) -> Result<Vec<SwapResult>, Error> {
         if items.len() > MAX_ITEMS {
             return Err(Error::TooManyItems);
@@ -111,6 +122,23 @@ impl BatchTradeContract {
         }
         Ok(out)
     }
+    /// Quotes every swap in `items` and records the batch for `caller`. The whole batch fails if
+    /// any item's price impact is above its `max_slippage_bps`.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::SlippageExceeded`
+    /// - `Error::TooManyItems`
+    /// - `Error::InvalidAmount`
+    /// - `Error::Overflow`
+    ///
+    /// # Events
+    ///
+    /// Emits `batch`.
     pub fn batch_swap(
         e: Env,
         caller: Address,

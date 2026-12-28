@@ -1,0 +1,50 @@
+name: Resolve PR merge conflict
+"on":
+  push:
+    branches:
+      - "fix/issues-1311-1482-clean"
+permissions:
+  contents: write
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Rebuild clean merge commit
+        shell: bash
+        run: |
+          set -x
+          exec > >(tee /tmp/debug.log) 2>&1
+          set -euo pipefail
+          cat .merge-parts/p?? | base64 -d | gunzip > /tmp/merge.patch
+          git fetch https://github.com/accesslayerorg/accesslayer-contracts.git main
+          git checkout --detach 2312737ff49ba85e7573e8e68c420db8eb56d8d5
+          git apply --unidiff-zero --index --whitespace=nowarn /tmp/merge.patch
+          rm -rf .github/workflows
+          mkdir -p .github/workflows
+          git archive "$GITHUB_SHA" .github/workflows | tar -x
+          git add -A .github/workflows
+          tree="$(git write-tree)"
+          echo "resolved tree: $tree"
+          git config user.name "JerryOJJ"
+          git config user.email "110501575+JerryOJJ@users.noreply.github.com"
+          commit="$(git commit-tree "$tree" -p d748714a1b92e0d540c30a45de3b332b04cfaa4d -p 2312737ff49ba85e7573e8e68c420db8eb56d8d5 -m 'Merge upstream main into fix/issues-1311-1482-clean')"
+          echo "resolved commit: $commit"
+          git push --force origin "$commit:refs/heads/fix/issues-1311-1482-clean"
+      - name: Report failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          body = open('/tmp/debug.log').read()[-12000:]
+          url = os.environ['GITHUB_API_URL'] + '/repos/' + os.environ['GITHUB_REPOSITORY'] + '/commits/' + os.environ['GITHUB_SHA'] + '/comments'
+          req = urllib.request.Request(url, data=json.dumps({'body': '```\n' + body + '\n```'}).encode(), headers={'Authorization': 'Bearer ' + os.environ['GH_TOKEN'], 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json'}, method='POST')
+          try:
+              print(urllib.request.urlopen(req).status)
+          except Exception as e:
+              print(e)
+          PY
