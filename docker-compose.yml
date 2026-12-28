@@ -1,0 +1,23 @@
+services:
+  stellar:
+    image: stellar/quickstart:testing
+    command:
+      - --standalone
+      - --enable-soroban-rpc
+      - --protocol-version
+      - "22"
+    ports:
+      - "8000:8000"
+      - "8001:8001"
+      - "8002:8002"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/soroban/rpc -H 'content-type: application/json' --data '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"getHealth\"}' | grep -q 'healthy'"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    volumes:
+      - stellar-data:/opt/stellar
+
+volumes:
+  stellar-data:
