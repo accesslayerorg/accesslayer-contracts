@@ -1890,6 +1890,19 @@ impl CreatorKeysContract {
     ///
     /// The creator address must authorize the call. Polls expire at the current ledger
     /// sequence plus `duration_ledgers`, and the returned `poll_id` is scoped to the creator.
+    ///
+    /// # Authorization
+    ///
+    /// `creator_id` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `PollError::NotRegistered`
+    /// - `PollError::QuestionTooLong`
+    /// - `PollError::Overflow`
+    /// - `PollError::InvalidOptionCount`
+    /// - `PollError::InvalidOption`
+    /// - `PollError::OptionTooLong`
     pub fn create_poll(
         env: Env,
         creator_id: Address,
@@ -1947,6 +1960,16 @@ impl CreatorKeysContract {
     /// The voter must authorize the call and must currently hold at least one liquid key for
     /// the creator. Re-voting before expiry removes the previous weight and adds the voter's
     /// current liquid key balance to the selected option.
+    ///
+    /// # Errors
+    ///
+    /// - `PollError::AlreadyClosed`
+    /// - `PollError::PollExpired`
+    /// - `PollError::InvalidOption`
+    /// - `PollError::Unauthorized`
+    /// - `PollError::NotAHolder`
+    /// - `PollError::Overflow`
+    /// - `PollError::PollNotFound`
     pub fn cast_vote(
         env: Env,
         creator_id: Address,
@@ -2065,6 +2088,13 @@ impl CreatorKeysContract {
     /// [`PollClosedEvent::quorum_reached`] always reports the real participation
     /// outcome; a close that was only permitted because the extension budget ran
     /// out is reported by [`PollClosedEvent::finalized_by_exhaustion`] instead.
+    ///
+    /// # Errors
+    ///
+    /// - `PollError::AlreadyClosed`
+    /// - `PollError::Overflow`
+    /// - `PollError::QuorumNotReached`
+    /// - `PollError::PollNotFound`
     pub fn close_poll(
         env: Env,
         creator_id: Address,

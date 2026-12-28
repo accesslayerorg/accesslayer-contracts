@@ -52,6 +52,15 @@ mod test;
 
 #[contractimpl]
 impl SafeModeContract {
+    /// Initializes the contract with `admin` and the `Normal` mode.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::Unauthorized`
     pub fn initialize(e: Env, admin: Address) -> Result<(), Error> {
         if e.storage().instance().has(&Key::Admin) {
             return Err(Error::Unauthorized);
@@ -62,6 +71,21 @@ impl SafeModeContract {
         common::events::publish_init(&e, &admin, Mode::Normal);
         Ok(())
     }
+    /// Switches the contract to `mode` and records `reason`.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::NotInitialized`
+    /// - `Error::Unauthorized`
+    /// - `Error::Timelock`
+    ///
+    /// # Events
+    ///
+    /// Emits `mode`.
     pub fn set_mode(e: Env, admin: Address, mode: Mode, reason: String) -> Result<(), Error> {
         let owner: Address = e
             .storage()
@@ -101,6 +125,17 @@ impl SafeModeContract {
         );
         Ok(())
     }
+    /// Returns the contract to `Normal` mode.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::NotInitialized`
+    /// - `Error::Unauthorized`
+    /// - `Error::Timelock`
     pub fn activate_normal(e: Env, admin: Address) -> Result<(), Error> {
         let owner: Address = e
             .storage()
@@ -144,6 +179,13 @@ impl SafeModeContract {
         );
         Ok(())
     }
+    /// Succeeds when the current mode allows `action`. Other contracts call this before an action.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::NotInitialized`
+    /// - `Error::SafeMode`
+    /// - `Error::Paused`
     pub fn require_mode(e: Env, action: Action) -> Result<(), Error> {
         let mode: Mode = e
             .storage()
@@ -159,6 +201,11 @@ impl SafeModeContract {
             (Mode::Paused, _) => Err(Error::Paused),
         }
     }
+    /// Returns the current mode.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::NotInitialized`
     pub fn mode(e: Env) -> Result<Mode, Error> {
         e.storage()
             .instance()

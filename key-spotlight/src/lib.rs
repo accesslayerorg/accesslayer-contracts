@@ -154,6 +154,15 @@ impl KeySpotlightContract {
     }
 
     /// Set the treasury address that receives winning bid proceeds.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::AdminNotSet` if the operation's required precondition is not satisfied.
+    /// - `ContractError::Unauthorised` if the caller or supplied address does not meet the required authorisation check.
     pub fn set_treasury(env: Env, admin: Address, treasury: Address) -> Result<(), ContractError> {
         admin.require_auth();
         let stored = read_admin(&env).ok_or(ContractError::AdminNotSet)?;
@@ -166,6 +175,7 @@ impl KeySpotlightContract {
         Ok(())
     }
 
+    /// Returns the configured treasury address, or `None` if no treasury address is stored.
     pub fn get_treasury(env: Env) -> Option<Address> {
         read_treasury(&env)
     }
@@ -188,6 +198,17 @@ impl KeySpotlightContract {
     /// and winners only.
     ///
     /// Emits [`events::SpotlightBidPlacedEvent`].
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::BidTooLow` if the bid is below the minimum or does not exceed the current leader.
+    /// - `ContractError::InvalidDuration` if the requested duration is zero or exceeds the maximum.
+    /// - `ContractError::SlotAlreadyStarted` if the slot has not started yet or bidding is no longer allowed for it.
+    /// - `ContractError::StartTimeInPast` if the requested start time is earlier than the current ledger timestamp.
     pub fn place_spotlight_bid(
         env: Env,
         key_id: Address,
@@ -269,6 +290,11 @@ impl KeySpotlightContract {
     /// outcome on-chain and emits the canonical event.
     ///
     /// Can be called by anyone once `slot_id <= now` (permissionless finalisation).
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NoActiveSpotlight` if no active spotlight leader is stored for the slot.
+    /// - `ContractError::SlotAlreadyStarted` if the slot has not started yet or bidding is no longer allowed for it.
     pub fn finalise_slot(env: Env, slot_id: u64) -> Result<SlotLeader, ContractError> {
         let now = env.ledger().timestamp();
         if slot_id > now {
@@ -312,6 +338,11 @@ impl KeySpotlightContract {
     ///
     /// Callers are expected to track which slots have been finalised and pass the
     /// relevant `slot_id`. This design avoids unbounded on-chain iteration.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NoActiveSpotlight` if no active spotlight leader is stored for the slot.
+    /// - `ContractError::Overflow` if an arithmetic operation overflows or underflows.
     pub fn get_active_spotlight(
         env: Env,
         slot_id: u64,

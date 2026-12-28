@@ -72,6 +72,12 @@ pub enum TreasuryError {
     ArithmeticOverflow = 6,
     InsufficientBalance = 7,
     LengthMismatch = 8,
+    /// A distribution would spend funds already reserved as a liability.
+    InsufficientSpendableBalance = 9,
+    /// Reserving this liability would exceed the collected treasury balance.
+    ReserveExceedsBalance = 10,
+    /// Releasing more than was reserved for this liability key.
+    ReleaseExceedsReserved = 11,
 }
 
 fn validate_split(split: &FeeSplit) -> bool {
@@ -120,6 +126,11 @@ fn spendable(env: &Env) -> i128 {
 
 #[contractimpl]
 impl TreasuryContract {
+    /// Initializes the treasury with `admin` as administrator, zero balance, epoch and liabilities, and the default 100% treasury split.
+    ///
+    /// # Errors
+    ///
+    /// - `TreasuryError::AlreadyInitialized` if an administrator is already stored.
     pub fn initialize(env: Env, admin: Address) -> Result<(), TreasuryError> {
         if env.storage().instance().has(&DataKey::Admin) {
             return Err(TreasuryError::AlreadyInitialized);
@@ -141,6 +152,16 @@ impl TreasuryContract {
         Ok(())
     }
 
+    /// Sets whether `collector` is authorized to collect fees.
+    ///
+    /// # Authorization
+    ///
+    /// The `admin` address must authorize the call and match the stored administrator.
+    ///
+    /// # Errors
+    ///
+    /// - `TreasuryError::NotInitialized` if no administrator is stored.
+    /// - `TreasuryError::Unauthorized` if `admin` is not the stored administrator.
     pub fn set_collector(
         env: Env,
         admin: Address,
@@ -154,6 +175,7 @@ impl TreasuryContract {
         Ok(())
     }
 
+    /// Returns whether `collector` is authorized to collect fees; returns `false` when no authorization value is stored.
     pub fn is_collector(env: Env, collector: Address) -> bool {
         env.storage()
             .persistent()
@@ -161,6 +183,16 @@ impl TreasuryContract {
             .unwrap_or(false)
     }
 
+    /// Stores the treasury, LP pool, and staking pool destination addresses used for fee routing and withdrawals.
+    ///
+    /// # Authorization
+    ///
+    /// The `admin` address must authorize the call and match the stored administrator.
+    ///
+    /// # Errors
+    ///
+    /// - `TreasuryError::NotInitialized` if no administrator is stored.
+    /// - `TreasuryError::Unauthorized` if `admin` is not the stored administrator.
     pub fn configure_destinations(
         env: Env,
         admin: Address,
@@ -179,6 +211,17 @@ impl TreasuryContract {
         Ok(())
     }
 
+    /// Validates and stores a fee split whose components each fit the basis-point denominator and sum to it.
+    ///
+    /// # Authorization
+    ///
+    /// The `admin` address must authorize the call and match the stored administrator.
+    ///
+    /// # Errors
+    ///
+    /// - `TreasuryError::NotInitialized` if no administrator is stored.
+    /// - `TreasuryError::Unauthorized` if `admin` is not the stored administrator.
+    /// - `TreasuryError::InvalidSplit` if the split is invalid.
     pub fn set_split(env: Env, admin: Address, split: FeeSplit) -> Result<(), TreasuryError> {
         require_admin(&env, &admin)?;
         if !validate_split(&split) {
@@ -188,6 +231,7 @@ impl TreasuryContract {
         Ok(())
     }
 
+    /// Returns the stored fee split, or the default 100% treasury split if no split is stored.
     pub fn get_split(env: Env) -> FeeSplit {
         env.storage()
             .instance()
@@ -204,6 +248,12 @@ impl TreasuryContract {
     /// Requires `caller` to be an authorized collector, splits `amount` according
     /// to the configured `FeeSplit`, and credits either the configured destinations
     /// (for push-payment `withdraw`) or the treasury's distributable `Balance`.
+    ///
+    /// # Errors
+    ///
+    /// - `TreasuryError::ArithmeticOverflow` if a checked arithmetic operation overflows or underflows.
+    /// - `TreasuryError::InvalidAmount` if the amount is invalid for this operation.
+    /// - `TreasuryError::Unauthorized` if the caller or supplied address does not meet the required authorization check.
     pub fn collect_fee(
         env: Env,
         caller: Address,
@@ -290,6 +340,11 @@ impl TreasuryContract {
     }
 
     /// Receives fees pushed from another contract (including legacy migration).
+    ///
+    /// # Errors
+    ///
+    /// - `TreasuryError::ArithmeticOverflow` if a checked arithmetic operation overflows or underflows.
+    /// - `TreasuryError::InvalidAmount` if the amount is invalid for this operation.
     pub fn receive_fee(env: Env, amount: i128) -> Result<(), TreasuryError> {
         if amount <= 0 {
             return Err(TreasuryError::InvalidAmount);
@@ -305,6 +360,15 @@ impl TreasuryContract {
     }
 
     /// Accounts for legacy balances migrated from a deprecated fee contract.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `TreasuryError::ArithmeticOverflow` if a checked arithmetic operation overflows or underflows.
+    /// - `TreasuryError::InvalidAmount` if the amount is invalid for this operation.
     pub fn migrate_balance(
         env: Env,
         admin: Address,
@@ -343,6 +407,7 @@ impl TreasuryContract {
         Ok(())
     }
 
+    /// Returns the amount recorded as migrated from `source_contract`, or zero if no migrated balance is stored.
     pub fn get_migrated_balance(env: Env, source_contract: Address) -> i128 {
         env.storage()
             .persistent()
@@ -350,8 +415,23 @@ impl TreasuryContract {
             .unwrap_or(0)
     }
 
-    /// Reserves `amount` against collected fees for an already-incurred
-    /// obligation. Reserved funds are excluded from `spendable` immediately.
+    /// Adds `amount` to the liability identified by `kind` and `reference` and to total liabilities. The reservation succeeds only when resulting liabilities do not exceed the stored treasury balance.
+    ///
+    /// # Authorization
+    ///
+    /// The `admin` address must authorize the call and match the stored administrator.
+    ///
+    /// # Errors
+    ///
+    /// - `TreasuryError::NotInitialized` if no administrator is stored.
+    /// - `TreasuryError::Unauthorized` if `admin` is not the stored administrator.
+    /// - `TreasuryError::InvalidAmount` if `amount` is not positive.
+    /// - `TreasuryError::ArithmeticOverflow` if a checked addition overflows.
+    /// - `TreasuryError::ReserveExceedsBalance` if resulting total liabilities would exceed the stored balance.
+    ///
+    /// # Events
+    ///
+    /// Emits `LiabilityReserved` with `kind` and `reference` as topics and `amount` as data.
     pub fn reserve_liability(
         env: Env,
         admin: Address,
@@ -397,9 +477,23 @@ impl TreasuryContract {
         Ok(())
     }
 
-    /// Releases a reservation only after the obligation has been settled from
-    /// another account or cancelled. On a failed transfer the reservation must
-    /// be left in place so the funds remain protected for a retry.
+    /// Subtracts `amount` from the liability identified by `kind` and `reference` and from total liabilities; removes the keyed liability when its remainder reaches zero.
+    ///
+    /// # Authorization
+    ///
+    /// The `admin` address must authorize the call and match the stored administrator.
+    ///
+    /// # Errors
+    ///
+    /// - `TreasuryError::NotInitialized` if no administrator is stored.
+    /// - `TreasuryError::Unauthorized` if `admin` is not the stored administrator.
+    /// - `TreasuryError::InvalidAmount` if `amount` is not positive.
+    /// - `TreasuryError::ReleaseExceedsReserved` if `amount` exceeds the recorded liability.
+    /// - `TreasuryError::ArithmeticOverflow` if subtracting from total liabilities underflows.
+    ///
+    /// # Events
+    ///
+    /// Emits `LiabilityReleased` with `kind` and `reference` as topics and `amount` as data.
     pub fn release_liability(
         env: Env,
         admin: Address,
@@ -445,6 +539,7 @@ impl TreasuryContract {
         Ok(())
     }
 
+    /// Returns the amount reserved for the liability identified by `kind` and `reference`, or zero if none is stored.
     pub fn get_liability(env: Env, kind: LiabilityKind, reference: String) -> i128 {
         env.storage()
             .instance()
@@ -452,16 +547,17 @@ impl TreasuryContract {
             .unwrap_or(0)
     }
 
+    /// Returns the stored total amount of reserved liabilities, or zero if no total is stored.
     pub fn get_total_liabilities(env: Env) -> i128 {
         total_liabilities(&env)
     }
 
+    /// Returns the stored treasury balance less total liabilities, floored at zero.
     pub fn get_spendable_balance(env: Env) -> i128 {
         spendable(&env)
     }
 
-    /// Single reconciliation view so quote, execution, and read APIs can all
-    /// agree on the same amounts without recomputing them differently.
+    /// Returns the stored treasury balance, total liabilities, and spendable amount (balance less liabilities, floored at zero).
     pub fn get_treasury_position(env: Env) -> TreasuryPosition {
         TreasuryPosition {
             balance: balance(&env),
@@ -470,10 +566,12 @@ impl TreasuryContract {
         }
     }
 
+    /// Returns the stored treasury balance, or zero if no balance is stored.
     pub fn get_treasury_balance(env: Env) -> i128 {
-        balance(&env)
+        env.storage().instance().get(&DataKey::Balance).unwrap_or(0)
     }
 
+    /// Returns the recorded amount for `destination`, or zero if no destination balance is stored.
     pub fn get_destination_balance(env: Env, destination: Address) -> i128 {
         env.storage()
             .persistent()
@@ -481,6 +579,11 @@ impl TreasuryContract {
             .unwrap_or(0)
     }
 
+    /// Withdraws the recorded balance to `destination` if it is one of the configured treasury, LP, or staking destinations. Returns zero when no positive balance is recorded; otherwise removes the recorded balance and calls the destination's `receive_fee` entrypoint.
+    ///
+    /// # Errors
+    ///
+    /// - `TreasuryError::Unauthorized` if `destination` is not one of the configured addresses.
     pub fn withdraw(env: Env, destination: Address) -> Result<i128, TreasuryError> {
         let configured = [
             env.storage()
@@ -506,6 +609,24 @@ impl TreasuryContract {
         Ok(amount)
     }
 
+    /// Records a distribution of positive amounts to recipients, subtracts their sum from the treasury balance, stores recipient and amount vectors in the current epoch history, and advances the epoch. This records a distribution; it does not transfer funds to recipients.
+    ///
+    /// # Authorization
+    ///
+    /// The stored administrator address must authorize the invocation.
+    ///
+    /// # Errors
+    ///
+    /// - `TreasuryError::NotInitialized` if no administrator is stored.
+    /// - `TreasuryError::LengthMismatch` if the recipient and amount vectors have different lengths.
+    /// - `TreasuryError::InvalidAmount` if an amount is not positive.
+    /// - `TreasuryError::ArithmeticOverflow` if summing the amounts overflows.
+    /// - `TreasuryError::InsufficientBalance` if the total exceeds the stored balance.
+    /// - `TreasuryError::InsufficientSpendableBalance` if the total exceeds the spendable balance.
+    ///
+    /// # Events
+    ///
+    /// Emits `FeeDistributed` with the current epoch as a topic and the recorded `EpochDistribution` as data.
     pub fn distribute(
         env: Env,
         recipients: Vec<Address>,
@@ -563,6 +684,7 @@ impl TreasuryContract {
         Ok(())
     }
 
+    /// Returns the recorded `EpochDistribution` for `epoch`, or `None` if no history is stored for that epoch.
     pub fn get_distribution_history(env: Env, epoch: u32) -> Option<EpochDistribution> {
         env.storage()
             .persistent()

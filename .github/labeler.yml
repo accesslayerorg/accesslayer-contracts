@@ -1,4 +1,4 @@
-# Area labels applied by .github/workflows/labeler.yml (actions/labeler v5).
+# Area-label mappings for actions/labeler v5; no labeling workflow is currently configured.
 #
 # The `area: <sensitive>` globs mirror .github/sensitive-paths.yml; the
 # security-review workflow fails if they drift.

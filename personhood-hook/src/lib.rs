@@ -43,6 +43,16 @@ fn require_admin(env: &Env, caller: &Address) -> Result<(), PersonhoodError> {
 
 #[contractimpl]
 impl PersonhoodHookContract {
+    /// Initializes the hook with `admin`, the maximum number of wallets one person can link, and
+    /// the cooldown before a wallet can be unlinked.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `PersonhoodError::AlreadyInitialized`
     pub fn initialize(
         env: Env,
         admin: Address,
@@ -63,6 +73,15 @@ impl PersonhoodHookContract {
         Ok(())
     }
 
+    /// Sets the attestor whose signed attestations `link_person` accepts.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call and must be the stored admin.
+    ///
+    /// # Errors
+    ///
+    /// - `PersonhoodError::Unauthorized`
     pub fn set_personhood_provider(
         env: Env,
         admin: Address,
@@ -75,6 +94,24 @@ impl PersonhoodHookContract {
         Ok(())
     }
 
+    /// Links `wallet` to `person_id` using an attestation that is valid until `valid_until`.
+    /// `signature` is only checked to be non-empty; it is not yet verified against the provider.
+    ///
+    /// # Authorization
+    ///
+    /// `wallet` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `PersonhoodError::AttestationExpired`
+    /// - `PersonhoodError::InvalidAttestation`
+    /// - `PersonhoodError::WalletAlreadyLinked`
+    /// - `PersonhoodError::MaxWalletsReached`
+    /// - `PersonhoodError::ArithmeticOverflow`
+    ///
+    /// # Events
+    ///
+    /// Emits `person_linked`.
     pub fn link_person(
         env: Env,
         wallet: Address,
@@ -141,6 +178,21 @@ impl PersonhoodHookContract {
         Ok(())
     }
 
+    /// Unlinks `wallet` from its person once the unlink cooldown has passed.
+    ///
+    /// # Authorization
+    ///
+    /// `wallet` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `PersonhoodError::UnverifiedWallet`
+    /// - `PersonhoodError::ArithmeticOverflow`
+    /// - `PersonhoodError::CooldownActive`
+    ///
+    /// # Events
+    ///
+    /// Emits `person_unlinked`.
     pub fn unlink_person(env: Env, wallet: Address) -> Result<(), PersonhoodError> {
         wallet.require_auth();
 
@@ -199,12 +251,19 @@ impl PersonhoodHookContract {
         Ok(())
     }
 
+    /// Returns the person id linked to `wallet`, if any.
     pub fn person_of(env: Env, wallet: Address) -> Option<BytesN<32>> {
         env.storage()
             .persistent()
             .get(&DataKey::WalletToPerson(wallet))
     }
 
+    /// Sets whether buyers of `key_id` must be linked to a person. The contract does not check that
+    /// `creator` owns `key_id`.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
     pub fn set_key_requires_personhood(
         env: Env,
         creator: Address,
@@ -218,6 +277,12 @@ impl PersonhoodHookContract {
         Ok(())
     }
 
+    /// Sets how much of `key_id` a wallet that is not linked to a person can buy. The contract does
+    /// not check that `creator` owns `key_id`.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
     pub fn set_unverified_cap(
         env: Env,
         creator: Address,
@@ -231,6 +296,18 @@ impl PersonhoodHookContract {
         Ok(())
     }
 
+    /// Records a purchase of `amount` of `key_id` by `wallet` and enforces the per-person cap. Keys
+    /// that do not require personhood are not tracked.
+    ///
+    /// # Authorization
+    ///
+    /// `wallet` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `PersonhoodError::ArithmeticOverflow`
+    /// - `PersonhoodError::CapExceeded`
+    /// - `PersonhoodError::UnverifiedWallet`
     pub fn record_purchase(
         env: Env,
         wallet: Address,
@@ -296,6 +373,7 @@ impl PersonhoodHookContract {
         }
     }
 
+    /// Returns how much of `key_id` all wallets of `person_id` have bought.
     pub fn get_person_purchases(env: Env, person_id: BytesN<32>, key_id: Address) -> i128 {
         env.storage()
             .persistent()

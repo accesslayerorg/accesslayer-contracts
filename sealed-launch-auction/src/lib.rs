@@ -85,6 +85,7 @@ impl SealedLaunchAuction {
         AUCTION_RULE_VERSION
     }
 
+    /// Returns the auction identified by `auction_id`, if it exists.
     pub fn get_auction(e: Env, auction_id: u32) -> Option<Auction> {
         e.storage().persistent().get(&Key::Auction(auction_id))
     }
@@ -97,6 +98,18 @@ impl SealedLaunchAuction {
             .unwrap_or(0)
     }
 
+    /// Creates a sealed-bid auction of `supply` keys of `key_id` with a minimum price, and returns
+    /// its id. Bids are accepted for `bid_ledgers` ledgers, then revealed for `reveal_ledgers`
+    /// ledgers.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::Phase`
+    /// - `Error::ArithmeticOverflow` if a checked arithmetic operation overflows or underflows.
     pub fn create_sealed_auction(
         e: Env,
         creator: Address,
@@ -159,6 +172,16 @@ impl SealedLaunchAuction {
         );
         Ok(id)
     }
+    /// Places a sealed bid on `auction_id` with a commitment and a deposit during the bid phase.
+    ///
+    /// # Authorization
+    ///
+    /// `bidder` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::NotFound`
+    /// - `Error::Phase`
     pub fn bid(
         e: Env,
         bidder: Address,
@@ -203,6 +226,21 @@ impl SealedLaunchAuction {
         );
         Ok(())
     }
+    /// Reveals `bidder`'s sealed bid on `auction_id` during the reveal phase. The commitment must
+    /// equal `salt` followed by the big-endian `price` and `quantity`.
+    ///
+    /// # Authorization
+    ///
+    /// `bidder` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::NotFound`
+    /// - `Error::Phase`
+    /// - `Error::InvalidCommitment`
+    /// - `Error::ArithmeticOverflow` if a checked arithmetic operation overflows or underflows.
+    /// - `Error::BidNotFound` if no unrevealed bid for this bidder is stored in the auction.
+    /// - `Error::InvalidBid` if the revealed price or quantity is invalid, or the deposit is insufficient.
     pub fn reveal(
         e: Env,
         bidder: Address,
@@ -271,6 +309,19 @@ impl SealedLaunchAuction {
         );
         Ok(())
     }
+    /// Settles `auction_id` after the reveal phase and returns the clearing price. Anyone can
+    /// settle.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::NotFound`
+    /// - `Error::AlreadySettled`
+    /// - `Error::Phase`
+    ///
+    /// - `Error::ArithmeticOverflow` if a checked arithmetic operation overflows or underflows.
+    /// # Events
+    ///
+    /// Emits `settled`.
     pub fn settle(e: Env, auction_id: u32) -> Result<i128, Error> {
         let mut a: Auction = e
             .storage()
