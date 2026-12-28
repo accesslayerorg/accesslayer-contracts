@@ -34,7 +34,7 @@ pub struct LpPosition {
     pub provider: Address,
     pub key_id: Address,
     pub contribution: i128,
-    pub share: i128, // Proportional share in basis points (0..=10_000) allow-bps-literal: doc comment
+    pub share: i128, // Proportional share in basis points (0..=BPS_DENOMINATOR)
     pub pending_rewards: i128,
 }
 
