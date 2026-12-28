@@ -41,6 +41,9 @@ jobs:
       - name: Check contract crate READMEs
         run: python3 scripts/check-crate-readmes.py
 
+      - name: Check creator-keys test naming
+        run: python3 scripts/check-creator-keys-test-names.py
+
       - name: Format check
         run: cargo fmt --all -- --check
 
