@@ -964,6 +964,7 @@ dependencies = [
 name = "key-spotlight"
 version = "0.1.0"
 dependencies = [
+ "common",
  "soroban-sdk",
 ]
 

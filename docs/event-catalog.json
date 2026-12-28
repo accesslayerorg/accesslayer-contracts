@@ -3738,7 +3738,7 @@
     {
       "contract": "key-spotlight",
       "file": "key-spotlight/src/lib.rs",
-      "line": 269,
+      "line": 417,
       "entrypoint": "place_spotlight_bid",
       "event": "events::spotlight_bid_placed_topics(&key_id, slot_id)",
       "topics": "events::spotlight_bid_placed_topics(&key_id, slot_id)",
@@ -3747,11 +3747,56 @@
     {
       "contract": "key-spotlight",
       "file": "key-spotlight/src/lib.rs",
-      "line": 318,
+      "line": 466,
       "entrypoint": "finalise_slot",
       "event": "events::spotlight_awarded_topics(&leader.key_id, slot_id)",
       "topics": "events::spotlight_awarded_topics(&leader.key_id, slot_id)",
       "data": "events::SpotlightAwardedEvent { key_id: leader.key_id.clone(), slot_id, winning_amount: leader.bid_amount, duration_days: leader.duration_days, }"
+    },
+    {
+      "contract": "key-spotlight",
+      "file": "key-spotlight/src/lib.rs",
+      "line": 599,
+      "entrypoint": "start_epoch",
+      "event": "events::epoch_started_topics(&key_id, epoch_id)",
+      "topics": "events::epoch_started_topics(&key_id, epoch_id)",
+      "data": "events::EpochStartedEvent { key_id: key_id.clone(), epoch_id, start_ledger, epoch_end_ledger, }"
+    },
+    {
+      "contract": "key-spotlight",
+      "file": "key-spotlight/src/lib.rs",
+      "line": 686,
+      "entrypoint": "place_epoch_bid",
+      "event": "events::epoch_bid_placed_topics(&key_id, epoch_id)",
+      "topics": "events::epoch_bid_placed_topics(&key_id, epoch_id)",
+      "data": "events::EpochBidPlacedEvent { key_id: key_id.clone(), epoch_id, bid_id, bidder, bid_amount, bid_ledger: current_ledger, }"
+    },
+    {
+      "contract": "key-spotlight",
+      "file": "key-spotlight/src/lib.rs",
+      "line": 768,
+      "entrypoint": "cancel_epoch_bid",
+      "event": "events::epoch_bid_cancelled_topics(&key_id, epoch_id)",
+      "topics": "events::epoch_bid_cancelled_topics(&key_id, epoch_id)",
+      "data": "events::EpochBidCancelledEvent { key_id: key_id.clone(), epoch_id, bid_id, bidder, refunded_amount: refund_amount, }"
+    },
+    {
+      "contract": "key-spotlight",
+      "file": "key-spotlight/src/lib.rs",
+      "line": 908,
+      "entrypoint": "settle_epoch",
+      "event": "events::epoch_settled_topics(&key_id, epoch_id)",
+      "topics": "events::epoch_settled_topics(&key_id, epoch_id)",
+      "data": "events::EpochSettledEvent { key_id: key_id.clone(), epoch_id, winner_wallet: winner.bidder.clone(), winning_bid: winner.bid_amount, next_epoch_expiry_ledger, refunded_count: loser_indices.len(), refunded_amount, }"
+    },
+    {
+      "contract": "key-spotlight",
+      "file": "key-spotlight/src/lib.rs",
+      "line": 920,
+      "entrypoint": "settle_epoch",
+      "event": "events::spotlight_assigned_topics(&key_id, epoch_id)",
+      "topics": "events::spotlight_assigned_topics(&key_id, epoch_id)",
+      "data": "events::SpotlightAssignedEvent { key_id: key_id.clone(), winner_wallet: winner.bidder, epoch_id, next_epoch_expiry_ledger, }"
     },
     {
       "contract": "key-staking-contract",

@@ -81,6 +81,7 @@ import { ContractError as keyInsurance_ContractError } from "./contracts/key-ins
 import { LiquidityDepthError as keyLiquidityDepth_LiquidityDepthError } from "./contracts/key-liquidity-depth.js";
 import { ContractError as keyReputation_ContractError } from "./contracts/key-reputation.js";
 import { ContractError as keySpotlight_ContractError } from "./contracts/key-spotlight.js";
+import { Errors as keySpotlight_Error } from "./contracts/key-spotlight.js";
 import { Errors as keyStakingContract_Error } from "./contracts/key-staking-contract.js";
 import { KeyStakingError as keyStakingContract_KeyStakingError } from "./contracts/key-staking-contract.js";
 import { AuctionError as launchAuction_AuctionError } from "./contracts/launch-auction.js";
@@ -255,6 +256,7 @@ export const contractErrorEnums = {
   },
   "key-spotlight": {
     "ContractError": keySpotlight_ContractError,
+    "Error": keySpotlight_Error,
   },
   "key-staking-contract": {
     "Error": keyStakingContract_Error,

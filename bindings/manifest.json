@@ -567,10 +567,11 @@
       "name": "key-spotlight",
       "crate": "key-spotlight",
       "crateDir": "key-spotlight",
-      "interfaceSha256": "fd17eb21e724cba01b8cc5d7fae8d0a1d2c869302424d35652f08b2cc552a6b0",
-      "entrypoints": 9,
+      "interfaceSha256": "2ac65cc9cfc0b9282e74a7f5addee53dfa42a156aa5d84bd07750152a7f8a39a",
+      "entrypoints": 23,
       "errorEnums": [
-        "ContractError"
+        "ContractError",
+        "Error"
       ],
       "events": []
     },
