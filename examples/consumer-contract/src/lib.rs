@@ -235,6 +235,8 @@ impl ConsumerContract {
     /// * [`ConsumerError::QuoteUnavailable`] if the key is not registered or
     ///   no base price is set.
     /// * [`ConsumerError::ProtocolCallFailed`] for any other failure.
+    /// * `ProtocolError::NotRegistered`
+    /// * `ProtocolError::KeyPriceNotSet`
     pub fn current_quote(env: Env) -> Result<QuoteResponse, ConsumerError> {
         let config = read_config(&env);
         match CreatorKeysClient::new(&env, &config.keys_contract).try_get_buy_quote(&config.key_id)

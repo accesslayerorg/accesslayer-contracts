@@ -280,6 +280,17 @@ pub fn get_poll(env: &Env, poll_id: u32) -> Result<CommunityPoll, ContractError>
 #[contractimpl]
 impl CreatorKeysContract {
     /// Creates a live-weight community poll for the creator's key holders.
+    ///
+    /// # Authorization
+    /// Requires authorization from `creator`, who must be the registered
+    /// creator for `key_id`.
+    ///
+    /// # Errors
+    /// Returns [`ContractError::NotRegistered`] if `key_id` has no registered
+    /// creator, [`ContractError::Unauthorized`] if `creator` is not that
+    /// registered creator, [`ContractError::InvalidPollOption`] if
+    /// `option_count` is outside the supported range, or
+    /// [`ContractError::Overflow`] if the next poll ID cannot be incremented.
     pub fn create_community_poll(
         env: Env,
         creator: Address,
@@ -299,6 +310,16 @@ impl CreatorKeysContract {
     }
 
     /// Casts or replaces the caller's weighted vote on a community poll.
+    ///
+    /// # Authorization
+    /// Requires authorization from `voter`.
+    ///
+    /// # Errors
+    /// Returns [`ContractError::PollNotFound`] if `poll_id` does not exist,
+    /// [`ContractError::PollClosed`] if the poll has expired,
+    /// [`ContractError::InvalidPollOption`] if `option_index` is out of range,
+    /// [`ContractError::NotAHolder`] if `voter` has no balance for the key, or
+    /// [`ContractError::Overflow`] if a voter count or tally cannot be updated.
     pub fn vote(
         env: Env,
         voter: Address,

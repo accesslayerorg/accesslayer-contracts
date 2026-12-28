@@ -71,6 +71,15 @@ fn require_admin(env: &Env, caller: &Address) -> Result<(), HealthScoreError> {
 
 #[contractimpl]
 impl KeyHealthScoreContract {
+    /// Initializes the contract with `admin` and the default health weights.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `HealthScoreError::AlreadyInitialized`
     pub fn initialize(env: Env, admin: Address) -> Result<(), HealthScoreError> {
         if env.storage().instance().has(&DataKey::Admin) {
             return Err(HealthScoreError::AlreadyInitialized);
@@ -108,6 +117,17 @@ impl KeyHealthScoreContract {
         Ok(())
     }
 
+    /// Replaces the weights used to compute health scores. The four weights must add up to 100.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call and must be the stored admin.
+    ///
+    /// # Errors
+    ///
+    /// - `HealthScoreError::ArithmeticOverflow`
+    /// - `HealthScoreError::InvalidWeights`
+    /// - `HealthScoreError::Unauthorized`
     pub fn set_health_weights(
         env: Env,
         admin: Address,
@@ -143,6 +163,16 @@ impl KeyHealthScoreContract {
         Ok(())
     }
 
+    /// Sets the minimum health score, from 0 to 100, a key needs to use `feature`.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call and must be the stored admin.
+    ///
+    /// # Errors
+    ///
+    /// - `HealthScoreError::InvalidWeights`
+    /// - `HealthScoreError::Unauthorized`
     pub fn set_min_health_for(
         env: Env,
         admin: Address,
@@ -173,6 +203,8 @@ impl KeyHealthScoreContract {
         Ok(())
     }
 
+    /// Returns the health score of `key_id`, from 0 to 100, computed from its recorded data and the
+    /// current weights.
     pub fn health_score(env: Env, key_id: Address) -> u32 {
         let weights: HealthWeights =
             env.storage()
@@ -199,6 +231,7 @@ impl KeyHealthScoreContract {
         total.min(100)
     }
 
+    /// Returns the health score of `key_id` together with each weighted component.
     pub fn health_breakdown(env: Env, key_id: Address) -> HealthBreakdown {
         let weights: HealthWeights =
             env.storage()
@@ -258,6 +291,7 @@ impl KeyHealthScoreContract {
         }
     }
 
+    /// Returns the minimum health score required for `feature`, or 50 when none was set.
     pub fn min_health_for(env: Env, feature: Feature) -> u32 {
         env.storage()
             .instance()
@@ -265,6 +299,11 @@ impl KeyHealthScoreContract {
             .unwrap_or(50)
     }
 
+    /// Succeeds when the health score of `key_id` meets the minimum set for `feature`.
+    ///
+    /// # Errors
+    ///
+    /// - `HealthScoreError::InsufficientHealth`
     pub fn assert_health_for_feature(
         env: Env,
         key_id: Address,
@@ -361,6 +400,20 @@ impl KeyHealthScoreContract {
     }
 
     // Admin function to update key data (for testing/demo)
+    /// Records the reserve, top holder share, 7-day volume and creation time of `key_id` that its
+    /// health score is computed from.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call and must be the stored admin.
+    ///
+    /// # Errors
+    ///
+    /// - `HealthScoreError::Unauthorized`
+    ///
+    /// # Events
+    ///
+    /// Emits `health_updated`.
     pub fn update_key_data(
         env: Env,
         admin: Address,

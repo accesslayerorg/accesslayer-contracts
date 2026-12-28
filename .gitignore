@@ -26,3 +26,8 @@ bindings/node_modules/
 bindings/dist/
 examples/**/node_modules/
 examples/**/dist/
+
+# Mutation testing output
+mutants.out/
+mutants.out.old/
+

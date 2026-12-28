@@ -667,6 +667,25 @@ pub struct FeeConfigUpdatedEvent {
     pub updated_at_ledger: u32,
 }
 
+/// Event name for per-key trade fee split distribution (issue #1514).
+pub const FEE_SPLIT_DISTRIBUTED_EVENT_NAME: Symbol = symbol_short!("fee_splt");
+
+/// Emitted on every trade that routes a fee through a per-key split.
+///
+/// Event shape:
+/// - topics: `(FEE_SPLIT_DISTRIBUTED_EVENT_NAME, key_id)`
+/// - data: `FeeSplitDistributed`
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct FeeSplitDistributed {
+    pub key_id: Address,
+    pub total_fee: i128,
+    pub treasury_amount: i128,
+    pub creator_amount: i128,
+    pub lp_pool_amount: i128,
+    pub ledger: u32,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[contracttype]
 pub struct CoCreatorFeeEarned {
@@ -1871,6 +1890,19 @@ impl CreatorKeysContract {
     ///
     /// The creator address must authorize the call. Polls expire at the current ledger
     /// sequence plus `duration_ledgers`, and the returned `poll_id` is scoped to the creator.
+    ///
+    /// # Authorization
+    ///
+    /// `creator_id` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `PollError::NotRegistered`
+    /// - `PollError::QuestionTooLong`
+    /// - `PollError::Overflow`
+    /// - `PollError::InvalidOptionCount`
+    /// - `PollError::InvalidOption`
+    /// - `PollError::OptionTooLong`
     pub fn create_poll(
         env: Env,
         creator_id: Address,
@@ -1928,6 +1960,16 @@ impl CreatorKeysContract {
     /// The voter must authorize the call and must currently hold at least one liquid key for
     /// the creator. Re-voting before expiry removes the previous weight and adds the voter's
     /// current liquid key balance to the selected option.
+    ///
+    /// # Errors
+    ///
+    /// - `PollError::AlreadyClosed`
+    /// - `PollError::PollExpired`
+    /// - `PollError::InvalidOption`
+    /// - `PollError::Unauthorized`
+    /// - `PollError::NotAHolder`
+    /// - `PollError::Overflow`
+    /// - `PollError::PollNotFound`
     pub fn cast_vote(
         env: Env,
         creator_id: Address,
@@ -2046,6 +2088,13 @@ impl CreatorKeysContract {
     /// [`PollClosedEvent::quorum_reached`] always reports the real participation
     /// outcome; a close that was only permitted because the extension budget ran
     /// out is reported by [`PollClosedEvent::finalized_by_exhaustion`] instead.
+    ///
+    /// # Errors
+    ///
+    /// - `PollError::AlreadyClosed`
+    /// - `PollError::Overflow`
+    /// - `PollError::QuorumNotReached`
+    /// - `PollError::PollNotFound`
     pub fn close_poll(
         env: Env,
         creator_id: Address,

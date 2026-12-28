@@ -20,6 +20,7 @@ ALLOWED_ROOT_FILES = {
     "README.md",
     "SECURITY.md",
     "SUPPORT.md",
+    "deny.toml",
     "rust-toolchain.toml",
 }
 

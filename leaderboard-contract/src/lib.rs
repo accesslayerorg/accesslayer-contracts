@@ -48,6 +48,15 @@ mod test;
 
 #[contractimpl]
 impl LeaderboardContract {
+    /// Initializes the contract by storing the admin address.
+    ///
+    /// # Authorization
+    ///
+    /// The `admin` address must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::AlreadyInitialized` if an admin is already stored.
     pub fn initialize(env: Env, admin: Address) -> Result<(), Error> {
         if env.storage().instance().has(&Key::Admin) {
             return Err(Error::AlreadyInitialized);
@@ -57,6 +66,15 @@ impl LeaderboardContract {
         Ok(())
     }
 
+    /// Sets whether `contract` is authorized to update leaderboard scores.
+    ///
+    /// # Authorization
+    ///
+    /// The `admin` address must authorize the call and must match the stored admin.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::Unauthorized` if no admin is stored or `admin` does not match the stored admin.
     pub fn set_authorized(
         env: Env,
         admin: Address,
@@ -79,6 +97,15 @@ impl LeaderboardContract {
     }
 
     /// Sets a wallet's absolute score. Only configured integration contracts may call this.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::InvalidScore` if the score is outside the supported range.
+    /// - `Error::Unauthorized` if the caller or supplied address does not meet the required authorization check.
     pub fn update_leaderboard(
         env: Env,
         caller: Address,
@@ -158,6 +185,11 @@ impl LeaderboardContract {
         Ok(())
     }
 
+    /// Returns up to `limit` entries from the stored leaderboard for `key_id` and `metric_type`, preserving their stored order. Returns an empty vector if no leaderboard is stored.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::InvalidLimit` if `limit` is greater than 100.
     pub fn get_leaderboard(
         env: Env,
         key_id: Address,

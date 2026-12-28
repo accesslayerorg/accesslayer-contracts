@@ -1,0 +1,120 @@
+name: Weekly cargo audit
+
+# Scans Cargo.lock against the RustSec advisory database once a week.
+# Advisories reviewed in deny.toml [advisories].ignore (reason + unexpired
+# expiry) are accepted; any other advisory opens one tracking issue, or
+# updates the open one, and fails the run. See docs/static-analysis.md.
+
+on:
+  schedule:
+    # Mondays 06:17 UTC.
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cargo-audit
+  cancel-in-progress: false
+
+env:
+  CARGO_AUDIT_VERSION: 0.23.0
+  CARGO_AUDIT_SHA256: 4f01c74ed84b2dffd0b1d37012a62cdf2a92c96e25bdf8eec7fcc0d4d3eb7811
+
+jobs:
+  audit:
+    name: cargo audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # Only this job may open or update the tracking issue.
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install cargo-audit
+        run: |
+          name="cargo-audit-x86_64-unknown-linux-musl-v${CARGO_AUDIT_VERSION}"
+          curl -sSfL -o "$RUNNER_TEMP/cargo-audit.tgz" \
+            "https://github.com/rustsec/rustsec/releases/download/cargo-audit%2Fv${CARGO_AUDIT_VERSION}/${name}.tgz"
+          echo "${CARGO_AUDIT_SHA256}  $RUNNER_TEMP/cargo-audit.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/cargo-audit.tgz" -C "$RUNNER_TEMP"
+          mkdir -p "$RUNNER_TEMP/bin"
+          install -m 0755 "$RUNNER_TEMP/${name}/cargo-audit" "$RUNNER_TEMP/bin/cargo-audit"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Run cargo audit
+        run: |
+          mkdir -p "$RUNNER_TEMP/reports"
+          set +e
+          cargo-audit audit --json > "$RUNNER_TEMP/reports/cargo-audit.json"
+          echo "cargo audit exited with status $?"
+          cargo-audit audit > "$RUNNER_TEMP/reports/cargo-audit.txt" 2>&1
+          set -e
+
+      - name: Find unreviewed advisories
+        id: report
+        run: >-
+          python3 scripts/static_analysis/audit_report.py
+          --audit "$RUNNER_TEMP/reports/cargo-audit.json"
+          --issue-body "$RUNNER_TEMP/reports/issue-body.md"
+          --new-json "$RUNNER_TEMP/reports/new-advisories.json"
+          --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+      - name: Upload cargo-audit report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cargo-audit-report
+          path: ${{ runner.temp }}/reports/
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Open or update the tracking issue
+        if: >-
+          always() && steps.report.outcome != 'skipped' &&
+          (steps.report.outcome == 'failure' || steps.report.outputs.new_count != '0')
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          BODY_PATH: ${{ runner.temp }}/reports/issue-body.md
+          FINGERPRINT: ${{ steps.report.outputs.fingerprint }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- cargo-audit-tracker -->';
+            const title = 'cargo audit: unreviewed RustSec advisories';
+            const body = fs.existsSync(process.env.BODY_PATH)
+              ? fs.readFileSync(process.env.BODY_PATH, 'utf8')
+              : `${marker}\nThe weekly \`cargo audit\` run failed before it produced a report.\n\nRun: ${process.env.RUN_URL}\n`;
+            const fingerprint = process.env.FINGERPRINT || 'no-report';
+            const { owner, repo } = context.repo;
+            const open = await github.paginate(github.rest.issues.listForRepo, {
+              owner, repo, state: 'open', per_page: 100,
+            });
+            const existing = open.find((i) => !i.pull_request && (i.body || '').includes(marker));
+            if (!existing) {
+              const created = await github.rest.issues.create({ owner, repo, title, body });
+              core.notice(`Opened tracking issue #${created.data.number}`);
+              return;
+            }
+            const changed = !(existing.body || '').includes(`cargo-audit-fingerprint: ${fingerprint}`);
+            await github.rest.issues.update({ owner, repo, issue_number: existing.number, body });
+            if (changed) {
+              await github.rest.issues.createComment({
+                owner, repo, issue_number: existing.number,
+                body: `The set of unreviewed advisories changed in the latest weekly run: ${process.env.RUN_URL}`,
+              });
+            }
+            core.notice(`Updated tracking issue #${existing.number}`);
+
+      - name: Fail on unreviewed advisories
+        if: steps.report.outputs.new_count != '0'
+        env:
+          NEW_COUNT: ${{ steps.report.outputs.new_count }}
+        run: |
+          echo "::error title=cargo audit::${NEW_COUNT} unreviewed RustSec advisories. See the tracking issue and docs/static-analysis.md."
+          exit 1

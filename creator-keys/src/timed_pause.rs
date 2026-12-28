@@ -73,6 +73,17 @@ pub(crate) fn assert_not_paused(env: &Env) -> Result<(), ContractError> {
 #[contractimpl]
 impl CreatorKeysContract {
     /// Halt trading for a bounded duration. An active halt cannot be extended.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::PlatformPaused`
     pub fn pause_all(
         env: Env,
         admin: Address,
@@ -108,6 +119,20 @@ impl CreatorKeysContract {
         Ok(())
     }
 
+    /// Ends the active timed platform pause before its scheduled resume time.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::ActionNotPending`
+    /// - `ContractError::Unauthorized`
+    ///
+    /// # Events
+    ///
+    /// Emits `all_resum`.
     pub fn resume_all(env: Env, admin: Address) -> Result<(), ContractError> {
         admin.require_auth();
         assert_is_admin(&env, &admin)?;

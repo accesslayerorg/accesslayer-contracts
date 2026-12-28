@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: key-liquidity-depth
-// Interface SHA-256: 11d8c5d109ac438906a459fe8587475cdd4789ea1703bfc79837ddde949712b2
+// Interface SHA-256: 374b5aae412c1f7ab7dbc40299b55cb783329418ee2a5b7f2ee181e3f7affc06
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -72,7 +72,7 @@ volume: i128;
 
 /**
  * Event payload emitted when order book depth changes.
- * 
+ *
  * Event shape:
  * - topics: `(DEPTH_UPDATED_EVENT_NAME, key_id)`
  * - data: `DepthUpdated`
@@ -152,7 +152,7 @@ export interface Client {
   /**
    * Construct and simulate a get_depth transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Returns top `levels` bid and ask price levels with cumulative volume.
-   * 
+   *
    * - Bids are sorted in descending order of price (highest bid first).
    * - Asks are sorted in ascending order of price (lowest ask first).
    * - Cumulative volume accumulates from top of book downward.
@@ -174,18 +174,31 @@ export interface Client {
   /**
    * Construct and simulate a record_order transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Records an order volume at the specified price level for a creator key.
-   * 
+   *
    * Called by swap and limit order contracts on order placement.
    * Updates depth atomically and emits a [`DepthUpdated`] event.
+   *
+   * # Errors
+   *
+   * - `LiquidityDepthError::InvalidPrice`
+   * - `LiquidityDepthError::InvalidAmount`
+   * - `LiquidityDepthError::ArithmeticOverflow`
    */
   record_order: ({key_id, price, amount, side}: {key_id: string, price: i128, amount: i128, side: OrderSide}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a cancel_order_depth transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Removes cancelled or filled order volume from depth at a price level.
-   * 
+   *
    * Called by swap and limit order contracts on order cancellation or settlement.
    * Updates depth atomically and emits a [`DepthUpdated`] event.
+   *
+   * # Errors
+   *
+   * - `LiquidityDepthError::InvalidPrice`
+   * - `LiquidityDepthError::InvalidAmount`
+   * - `LiquidityDepthError::PriceLevelNotFound`
+   * - `LiquidityDepthError::InsufficientDepth`
    */
   cancel_order_depth: ({key_id, price, amount, side}: {key_id: string, price: i128, amount: i128, side: OrderSide}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
@@ -218,12 +231,12 @@ export class Client extends ContractClient {
         "AAAAAAAAAEpSZXR1cm5zIHRoZSBsYXJnZXN0IGJ1eSBhbW91bnQgd2hvc2UgcXVvdGVkIGltcGFjdCBzdGF5cyB3aXRoaW4gdGhlIGxpbWl0LgAAAAAAC2dldF9tYXhfYnV5AAAAAAIAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAAObWF4X2ltcGFjdF9icHMAAAAAAAQAAAABAAAH0AAAAA5MaXF1aWRpdHlRdW90ZQAA",
         "AAAAAwAAACNTaWRlIG9mIGFuIG9yZGVyIGluIHRoZSBvcmRlciBib29rLgAAAAAAAAAACU9yZGVyU2lkZQAAAAAAAAIAAAAqQnV5IG9yZGVyIChCaWQpIC0gYnV5ZXJzIGJpZGRpbmcgZm9yIGtleXMuAAAAAAADQnV5AAAAAAAAAAApU2VsbCBvcmRlciAoQXNrKSAtIHNlbGxlcnMgb2ZmZXJpbmcga2V5cy4AAAAAAAAEU2VsbAAAAAE=",
         "AAAAAAAAAEtSZXR1cm5zIHRoZSBsYXJnZXN0IHNlbGwgYW1vdW50IHdob3NlIHF1b3RlZCBpbXBhY3Qgc3RheXMgd2l0aGluIHRoZSBsaW1pdC4AAAAADGdldF9tYXhfc2VsbAAAAAIAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAAObWluX2ltcGFjdF9icHMAAAAAAAQAAAABAAAH0AAAAA5MaXF1aWRpdHlRdW90ZQAA",
-        "AAAAAAAAAMJSZWNvcmRzIGFuIG9yZGVyIHZvbHVtZSBhdCB0aGUgc3BlY2lmaWVkIHByaWNlIGxldmVsIGZvciBhIGNyZWF0b3Iga2V5LgoKQ2FsbGVkIGJ5IHN3YXAgYW5kIGxpbWl0IG9yZGVyIGNvbnRyYWN0cyBvbiBvcmRlciBwbGFjZW1lbnQuClVwZGF0ZXMgZGVwdGggYXRvbWljYWxseSBhbmQgZW1pdHMgYSBbYERlcHRoVXBkYXRlZGBdIGV2ZW50LgAAAAAADHJlY29yZF9vcmRlcgAAAAQAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAAFcHJpY2UAAAAAAAALAAAAAAAAAAZhbW91bnQAAAAAAAsAAAAAAAAABHNpZGUAAAfQAAAACU9yZGVyU2lkZQAAAAAAAAEAAAPpAAAD7QAAAAAAAAfQAAAAE0xpcXVpZGl0eURlcHRoRXJyb3IA",
+        "AAAAAAAAAUZSZWNvcmRzIGFuIG9yZGVyIHZvbHVtZSBhdCB0aGUgc3BlY2lmaWVkIHByaWNlIGxldmVsIGZvciBhIGNyZWF0b3Iga2V5LgoKQ2FsbGVkIGJ5IHN3YXAgYW5kIGxpbWl0IG9yZGVyIGNvbnRyYWN0cyBvbiBvcmRlciBwbGFjZW1lbnQuClVwZGF0ZXMgZGVwdGggYXRvbWljYWxseSBhbmQgZW1pdHMgYSBbYERlcHRoVXBkYXRlZGBdIGV2ZW50LgoKIyBFcnJvcnMKCi0gYExpcXVpZGl0eURlcHRoRXJyb3I6OkludmFsaWRQcmljZWAKLSBgTGlxdWlkaXR5RGVwdGhFcnJvcjo6SW52YWxpZEFtb3VudGAKLSBgTGlxdWlkaXR5RGVwdGhFcnJvcjo6QXJpdGhtZXRpY092ZXJmbG93YAAAAAAADHJlY29yZF9vcmRlcgAAAAQAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAAFcHJpY2UAAAAAAAALAAAAAAAAAAZhbW91bnQAAAAAAAsAAAAAAAAABHNpZGUAAAfQAAAACU9yZGVyU2lkZQAAAAAAAAEAAAPpAAAD7QAAAAAAAAfQAAAAE0xpcXVpZGl0eURlcHRoRXJyb3IA",
         "AAAAAQAAAERBIHNpbmdsZSBwcmljZSBsZXZlbCBpbiB0aGUgb3JkZXIgYm9vayBkZXB0aCB3aXRoIGN1bXVsYXRpdmUgdm9sdW1lLgAAAAAAAAAKRGVwdGhMZXZlbAAAAAAAAwAAADdDdW11bGF0aXZlIHZvbHVtZSB1cCB0byBhbmQgaW5jbHVkaW5nIHRoaXMgcHJpY2UgbGV2ZWwuAAAAABFjdW11bGF0aXZlX3ZvbHVtZQAAAAAAAAsAAAAdUHJpY2UgcGVyIHVuaXQgYXQgdGhpcyBsZXZlbC4AAAAAAAAFcHJpY2UAAAAAAAALAAAALlZvbHVtZSBhdmFpbGFibGUgYXQgdGhpcyBzcGVjaWZpYyBwcmljZSBsZXZlbC4AAAAAAAZ2b2x1bWUAAAAAAAs=",
         "AAAAAQAAAIhFdmVudCBwYXlsb2FkIGVtaXR0ZWQgd2hlbiBvcmRlciBib29rIGRlcHRoIGNoYW5nZXMuCgpFdmVudCBzaGFwZToKLSB0b3BpY3M6IGAoREVQVEhfVVBEQVRFRF9FVkVOVF9OQU1FLCBrZXlfaWQpYAotIGRhdGE6IGBEZXB0aFVwZGF0ZWRgAAAAAAAAAAxEZXB0aFVwZGF0ZWQAAAAFAAAAIE9yZGVyIGFtb3VudCBhZGRlZCBvciBjYW5jZWxsZWQuAAAABmFtb3VudAAAAAAACwAAACZDcmVhdG9yIGtleSB3aG9zZSBvcmRlciBkZXB0aCBjaGFuZ2VkLgAAAAAABmtleV9pZAAAAAAAEwAAABVQcmljZSBsZXZlbCBhZmZlY3RlZC4AAAAAAAAFcHJpY2UAAAAAAAALAAAAGU9yZGVyIHNpZGUgKEJ1eSBvciBTZWxsKS4AAAAAAAAEc2lkZQAAB9AAAAAJT3JkZXJTaWRlAAAAAAAAPFJlbWFpbmluZyB0b3RhbCB2b2x1bWUgYXQgdGhpcyBwcmljZSBsZXZlbCBhZnRlciB0aGUgdXBkYXRlLgAAAAZ2b2x1bWUAAAAAAAs=",
         "AAAAAQAAAD9GdWxsIGxpcXVpZGl0eSBkZXB0aCBzdW1tYXJ5IGNvbnRhaW5pbmcgdG9wIGJpZCBhbmQgYXNrIGxldmVscy4AAAAAAAAAAA5MaXF1aWRpdHlEZXB0aAAAAAAAAgAAADpBc2sgbGV2ZWxzIHNvcnRlZCBpbiBhc2NlbmRpbmcgb3JkZXIgKGxvd2VzdCBwcmljZSBmaXJzdCkuAAAAAAAEYXNrcwAAA+oAAAfQAAAACkRlcHRoTGV2ZWwAAAAAADxCaWQgbGV2ZWxzIHNvcnRlZCBpbiBkZXNjZW5kaW5nIG9yZGVyIChoaWdoZXN0IHByaWNlIGZpcnN0KS4AAAAEYmlkcwAAA+oAAAfQAAAACkRlcHRoTGV2ZWwAAA==",
         "AAAAAQAAAAAAAAAAAAAADkxpcXVpZGl0eVF1b3RlAAAAAAADAAAAAAAAAAZhbW91bnQAAAAAAAsAAAAAAAAADmV4cGVjdGVkX3ByaWNlAAAAAAALAAAAAAAAABBwcmljZV9pbXBhY3RfYnBzAAAABA==",
-        "AAAAAAAAANFSZW1vdmVzIGNhbmNlbGxlZCBvciBmaWxsZWQgb3JkZXIgdm9sdW1lIGZyb20gZGVwdGggYXQgYSBwcmljZSBsZXZlbC4KCkNhbGxlZCBieSBzd2FwIGFuZCBsaW1pdCBvcmRlciBjb250cmFjdHMgb24gb3JkZXIgY2FuY2VsbGF0aW9uIG9yIHNldHRsZW1lbnQuClVwZGF0ZXMgZGVwdGggYXRvbWljYWxseSBhbmQgZW1pdHMgYSBbYERlcHRoVXBkYXRlZGBdIGV2ZW50LgAAAAAAABJjYW5jZWxfb3JkZXJfZGVwdGgAAAAAAAQAAAAAAAAABmtleV9pZAAAAAAAEwAAAAAAAAAFcHJpY2UAAAAAAAALAAAAAAAAAAZhbW91bnQAAAAAAAsAAAAAAAAABHNpZGUAAAfQAAAACU9yZGVyU2lkZQAAAAAAAAEAAAPpAAAD7QAAAAAAAAfQAAAAE0xpcXVpZGl0eURlcHRoRXJyb3IA",
+        "AAAAAAAAAYBSZW1vdmVzIGNhbmNlbGxlZCBvciBmaWxsZWQgb3JkZXIgdm9sdW1lIGZyb20gZGVwdGggYXQgYSBwcmljZSBsZXZlbC4KCkNhbGxlZCBieSBzd2FwIGFuZCBsaW1pdCBvcmRlciBjb250cmFjdHMgb24gb3JkZXIgY2FuY2VsbGF0aW9uIG9yIHNldHRsZW1lbnQuClVwZGF0ZXMgZGVwdGggYXRvbWljYWxseSBhbmQgZW1pdHMgYSBbYERlcHRoVXBkYXRlZGBdIGV2ZW50LgoKIyBFcnJvcnMKCi0gYExpcXVpZGl0eURlcHRoRXJyb3I6OkludmFsaWRQcmljZWAKLSBgTGlxdWlkaXR5RGVwdGhFcnJvcjo6SW52YWxpZEFtb3VudGAKLSBgTGlxdWlkaXR5RGVwdGhFcnJvcjo6UHJpY2VMZXZlbE5vdEZvdW5kYAotIGBMaXF1aWRpdHlEZXB0aEVycm9yOjpJbnN1ZmZpY2llbnREZXB0aGAAAAASY2FuY2VsX29yZGVyX2RlcHRoAAAAAAAEAAAAAAAAAAZrZXlfaWQAAAAAABMAAAAAAAAABXByaWNlAAAAAAAACwAAAAAAAAAGYW1vdW50AAAAAAALAAAAAAAAAARzaWRlAAAH0AAAAAlPcmRlclNpZGUAAAAAAAABAAAD6QAAA+0AAAAAAAAH0AAAABNMaXF1aWRpdHlEZXB0aEVycm9yAA==",
         "AAAABAAAADNFcnJvcnMgcmV0dXJuZWQgYnkgdGhlIGtleSBsaXF1aWRpdHkgZGVwdGggdHJhY2tlci4AAAAAAAAAABNMaXF1aWRpdHlEZXB0aEVycm9yAAAAAAUAAAAmUHJpY2UgbXVzdCBiZSBzdHJpY3RseSBwb3NpdGl2ZSAoPiAwKS4AAAAAAAxJbnZhbGlkUHJpY2UAAAABAAAAJ0Ftb3VudCBtdXN0IGJlIHN0cmljdGx5IHBvc2l0aXZlICg+IDApLgAAAAANSW52YWxpZEFtb3VudAAAAAAAAAIAAAA6UHJpY2UgbGV2ZWwgd2FzIG5vdCBmb3VuZCB3aGVuIGF0dGVtcHRpbmcgdG8gY2FuY2VsIGRlcHRoLgAAAAAAElByaWNlTGV2ZWxOb3RGb3VuZAAAAAAAAwAAAEpDYW5jZWxsYXRpb24gYW1vdW50IGV4Y2VlZHMgdGhlIGF2YWlsYWJsZSBkZXB0aCB2b2x1bWUgYXQgdGhlIHByaWNlIGxldmVsLgAAAAAAEUluc3VmZmljaWVudERlcHRoAAAAAAAABAAAACpBcml0aG1ldGljIG92ZXJmbG93IGluIHZvbHVtZSBjYWxjdWxhdGlvbi4AAAAAABJBcml0aG1ldGljT3ZlcmZsb3cAAAAAAAU=",
         "AAAAAAAAAEJSZWFkLW9ubHkgdmlldyBvZiB0b3RhbCB2b2x1bWUgcmVjb3JkZWQgYXQgYSBzcGVjaWZpYyBwcmljZSBsZXZlbC4AAAAAABZnZXRfcHJpY2VfbGV2ZWxfdm9sdW1lAAAAAAADAAAAAAAAAAZrZXlfaWQAAAAAABMAAAAAAAAABXByaWNlAAAAAAAACwAAAAAAAAAEc2lkZQAAB9AAAAAJT3JkZXJTaWRlAAAAAAAAAQAAAAs=" ]),
       options
