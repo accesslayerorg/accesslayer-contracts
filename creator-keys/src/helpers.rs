@@ -4050,7 +4050,7 @@ pub fn stake_key(
             .checked_sub(1)
             .ok_or(ContractError::SellUnderflow)?;
     }
-    env.storage().persistent().set(&bal_key, &new_l);
+    crate::balance_checkpoints::write_holder_balance(&env, &creator, &staker, new_l);
     env.storage()
         .persistent()
         .set(&constants::storage::creator(&creator), &profile);
@@ -4957,7 +4957,7 @@ pub fn release_position(
             .checked_add(1)
             .ok_or(ContractError::SellUnderflow)?;
     }
-    env.storage().persistent().set(&bal_key, &new_liquid);
+    crate::balance_checkpoints::write_holder_balance(env, creator, owner, new_liquid);
     env.storage()
         .persistent()
         .set(&constants::storage::creator(creator), &profile);

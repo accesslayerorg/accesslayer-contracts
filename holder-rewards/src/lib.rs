@@ -6,6 +6,7 @@ use soroban_sdk::{
 };
 
 pub mod events;
+pub mod key_snapshots;
 
 #[cfg(test)]
 mod test;
@@ -51,6 +52,12 @@ pub enum ContractError {
     NoHolders = 10,
     /// Token transfer received an unexpected amount or token is not allowlisted.
     UnsupportedToken = 11,
+    /// No key-holder balance snapshot exists with the given id.
+    SnapshotNotFound = 12,
+    /// The requested snapshot ledger is after the current ledger sequence.
+    FutureLedger = 13,
+    /// The key has more non-zero holders than `MAX_SNAPSHOT_HOLDERS`.
+    SnapshotHolderLimitExceeded = 14,
 }
 
 // ── Storage keys ──────────────────────────────────────────────────────────────
@@ -72,6 +79,10 @@ pub enum DataKey {
     Claimed(u64, Address),
     /// Admin-vetted reward token allowlist: `DataKey::TokenAllowlist(token)`.
     TokenAllowlist(Address),
+    /// Monotonic key-holder snapshot id counter (in instance storage).
+    NextKeySnapshotId,
+    /// Key-holder balance snapshot record: `DataKey::KeyHolderSnapshot(snapshot_id)`.
+    KeyHolderSnapshot(u64),
 }
 
 // ── Data types ────────────────────────────────────────────────────────────────
@@ -120,6 +131,10 @@ pub trait CreatorKeysInterface {
     fn get_holder_registry(env: Env, key_id: Address) -> Vec<Address>;
     /// Current key balance of `wallet` for `creator`.
     fn get_key_balance(env: Env, creator: Address, wallet: Address) -> u32;
+    /// Liquid key balance of `holder` for `key_id` in force at `ledger`,
+    /// read from creator-keys ledger-indexed balance checkpoints (`0` before
+    /// the first retained checkpoint; never falls back to live balance).
+    fn balance_at(env: Env, holder: Address, key_id: Address, ledger: u32) -> u32;
 }
 
 // ── Internal helpers ──────────────────────────────────────────────────────────
@@ -230,6 +245,9 @@ impl HolderRewardsContract {
             .instance()
             .set(&DataKey::CreatorKeys, &creator_keys_contract);
         env.storage().instance().set(&DataKey::NextAirdropId, &1u64);
+        env.storage()
+            .instance()
+            .set(&DataKey::NextKeySnapshotId, &1u64);
         refresh_instance(&env);
 
         Ok(())

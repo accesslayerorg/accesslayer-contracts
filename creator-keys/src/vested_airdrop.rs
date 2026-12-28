@@ -218,7 +218,7 @@ pub fn claim_vested(
         &locked.checked_add(amount).ok_or(ContractError::Overflow)?,
     );
     extend_key_ttl_to_full_window(env, &locked_key);
-    env.storage().persistent().set(&balance_key, &new_balance);
+    crate::balance_checkpoints::write_holder_balance(env, &airdrop.key_id, claimer, new_balance);
     profile.supply = profile
         .supply
         .checked_add(amount)
@@ -372,7 +372,12 @@ pub fn revoke_unvested(
     let balance_key = constants::storage::holder_balance_key(&position.key_id, &position.holder);
     let balance: u32 = env.storage().persistent().get(&balance_key).unwrap_or(0);
     let new_balance = balance.saturating_sub(unvested);
-    env.storage().persistent().set(&balance_key, &new_balance);
+    crate::balance_checkpoints::write_holder_balance(
+        env,
+        &position.key_id,
+        &position.holder,
+        new_balance,
+    );
     let profile_key = constants::storage::creator(&position.key_id);
     if let Some(mut profile) = env
         .storage()

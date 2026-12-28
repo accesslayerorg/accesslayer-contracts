@@ -102,12 +102,8 @@ pub fn merge(
         let migrated = a
             .checked_add(scaled(b, merge_ratio_a_bps)?)
             .ok_or(ContractError::Overflow)?;
-        if migrated > 0 {
-            env.storage().persistent().set(&a_key, &migrated);
-        } else {
-            env.storage().persistent().remove(&a_key);
-        }
-        env.storage().persistent().remove(&b_key);
+        crate::balance_checkpoints::write_holder_balance(env, key_a, &holder, migrated);
+        crate::balance_checkpoints::write_holder_balance(env, key_b, &holder, 0);
 
         let a_staked_key = constants::storage::staked_balance(key_a, &holder);
         let b_staked_key = constants::storage::staked_balance(key_b, &holder);

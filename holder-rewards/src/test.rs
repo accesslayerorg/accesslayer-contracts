@@ -21,6 +21,7 @@ use test_utils::ShortDeliveringToken;
 pub enum MockKey {
     Registry(Address),
     Balance(Address, Address),
+    BalanceAt(Address, Address, u32),
 }
 
 /// Minimal stand-in for the creator-keys contract exposing the read-only
@@ -53,6 +54,19 @@ impl MockCreatorKeys {
         env.storage()
             .instance()
             .get(&MockKey::Balance(creator, wallet))
+            .unwrap_or(0)
+    }
+
+    pub fn set_balance_at(env: Env, creator: Address, wallet: Address, ledger: u32, balance: u32) {
+        env.storage()
+            .instance()
+            .set(&MockKey::BalanceAt(creator, wallet, ledger), &balance);
+    }
+
+    pub fn balance_at(env: Env, holder: Address, key_id: Address, ledger: u32) -> u32 {
+        env.storage()
+            .instance()
+            .get(&MockKey::BalanceAt(key_id, holder, ledger))
             .unwrap_or(0)
     }
 }

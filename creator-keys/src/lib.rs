@@ -3912,7 +3912,7 @@ impl CreatorKeysContract {
                 settle_holder_dividends(&env, &key_id, &holder, balance)?;
                 credit_holder_pending_dividend(&env, &key_id, &holder, payout)?;
 
-                env.storage().persistent().remove(&balance_key);
+                balance_checkpoints::write_holder_balance(&env, &key_id, &holder, 0);
                 env.storage()
                     .persistent()
                     .remove(&constants::storage::staked_balance(&key_id, &holder));
@@ -4226,7 +4226,7 @@ impl CreatorKeysContract {
                 // Credit buyback payout into holder's internal payable balance.
                 credit_holder_pending_dividend(&env, &key_id, &holder, payout)?;
 
-                env.storage().persistent().remove(&balance_key);
+                balance_checkpoints::write_holder_balance(&env, &key_id, &holder, 0);
                 env.storage()
                     .persistent()
                     .remove(&constants::storage::staked_balance(&key_id, &holder));
@@ -4436,7 +4436,7 @@ impl CreatorKeysContract {
         // Persist updated state.
         let creator_key = constants::storage::creator(&creator);
         env.storage().persistent().set(&creator_key, &profile);
-        env.storage().persistent().remove(&balance_key);
+        balance_checkpoints::write_holder_balance(&env, &creator, &holder, 0);
 
         if new_escrow == 0 {
             env.storage().persistent().remove(&escrow_key);
@@ -11082,15 +11082,10 @@ impl CreatorKeysContract {
             .checked_sub(amount)
             .ok_or(ContractError::InsufficientSupply)?;
 
+        balance_checkpoints::write_holder_balance(&env, &key_id, &holder, remaining_holder);
         if remaining_holder == 0 {
-            env.storage().persistent().remove(&holder_key);
             profile.holder_count = profile.holder_count.saturating_sub(1);
             vote_delegation::prune_if_zero_balance(&env, &key_id, &holder);
-        } else {
-            env.storage()
-                .persistent()
-                .set(&holder_key, &remaining_holder);
-            extend_key_ttl_to_full_window(&env, &holder_key);
         }
 
         profile.supply = remaining_supply;
@@ -15415,14 +15410,8 @@ impl CreatorKeysContract {
             .ok_or(ContractError::Overflow)?;
         assert_within_holding_cap(&env, &key_id, updated_buyer)?;
 
-        env.storage()
-            .persistent()
-            .set(&seller_balance_key, &updated_seller);
-        env.storage()
-            .persistent()
-            .set(&buyer_balance_key, &updated_buyer);
-        extend_key_ttl_to_full_window(&env, &seller_balance_key);
-        extend_key_ttl_to_full_window(&env, &buyer_balance_key);
+        balance_checkpoints::write_holder_balance(&env, &key_id, &seller, updated_seller);
+        balance_checkpoints::write_holder_balance(&env, &key_id, &buyer, updated_buyer);
         append_holder_to_registry(&env, &key_id, &buyer);
         if updated_seller == 0 {
             profile.holder_count = profile
@@ -15652,10 +15641,12 @@ impl CreatorKeysContract {
                 let scaled_balance = balance
                     .checked_mul(proposal.ratio)
                     .ok_or(ContractError::Overflow)?;
-                env.storage()
-                    .persistent()
-                    .set(&balance_key, &scaled_balance);
-                extend_key_ttl_to_full_window(&env, &balance_key);
+                balance_checkpoints::write_holder_balance(
+                    &env,
+                    &proposal.key_id,
+                    &holder,
+                    scaled_balance,
+                );
 
                 let staked_key = constants::storage::staked_balance(&proposal.key_id, &holder);
                 let staked: u32 = env.storage().persistent().get(&staked_key).unwrap_or(0);
@@ -16465,16 +16456,14 @@ impl CreatorKeysContract {
             let merged = scaled_a
                 .checked_add(scaled_b)
                 .ok_or(ContractError::Overflow)?;
+            balance_checkpoints::write_holder_balance(&env, &proposal.key_a, &holder, merged);
+            balance_checkpoints::write_holder_balance(&env, &proposal.key_b, &holder, 0);
             if merged > 0 {
-                env.storage().persistent().set(&balance_a_key, &merged);
                 append_holder_to_registry(&env, &proposal.key_a, &holder);
                 merged_supply = merged_supply
                     .checked_add(merged)
                     .ok_or(ContractError::Overflow)?;
-            } else {
-                env.storage().persistent().remove(&balance_a_key);
             }
-            env.storage().persistent().remove(&balance_b_key);
 
             let staked_a_key = constants::storage::staked_balance(&proposal.key_a, &holder);
             let staked_b_key = constants::storage::staked_balance(&proposal.key_b, &holder);
@@ -16997,10 +16986,7 @@ impl CreatorKeysContract {
             let key = constants::storage::creator(&key_id);
             env.storage().persistent().set(&key, &profile);
             write_creator_supply(&env, &key_id, profile.supply);
-            env.storage()
-                .persistent()
-                .set(&balance_key, &current_balance);
-            extend_key_ttl_to_full_window(&env, &balance_key);
+            balance_checkpoints::write_holder_balance(&env, &key_id, &caller, current_balance);
             append_holder_to_registry(&env, &key_id, &caller);
 
             let last_buy_key = constants::storage::last_buy_timestamp(&key_id, &caller);
@@ -19829,14 +19815,8 @@ impl CreatorKeysContract {
         // The recipient's cap check above already guarantees the write cannot
         // fail, so the balance and allowance updates below are safe to apply
         // unconditionally.
-        env.storage()
-            .persistent()
-            .set(&from_balance_key, &new_from_balance);
-        env.storage()
-            .persistent()
-            .set(&to_balance_key, &new_to_balance);
-        extend_key_ttl_to_full_window(&env, &from_balance_key);
-        extend_key_ttl_to_full_window(&env, &to_balance_key);
+        balance_checkpoints::write_holder_balance(&env, &key_id, &from, new_from_balance);
+        balance_checkpoints::write_holder_balance(&env, &key_id, &to, new_to_balance);
         append_holder_to_registry(&env, &key_id, &to);
         propagate_flash_loan_guard_ledger(&env, &key_id, &from, &to);
 
