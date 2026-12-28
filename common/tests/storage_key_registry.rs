@@ -104,6 +104,16 @@ pub fn all_entries(env: &Env) -> std::vec::Vec<Entry> {
         env,
         "Key",
         std::vec![
+            keys::key_fee_discount_contract::Key::Admin,
+            keys::key_fee_discount_contract::Key::Tiers(addr(env, 1)),
+            keys::key_fee_discount_contract::Key::Volume(addr(env, 1), addr(env, 2)),
+        ],
+        &mut out,
+    );
+    encode(
+        env,
+        "Key",
+        std::vec![
             keys::holder_insurance_pool::Key::Admin,
             keys::holder_insurance_pool::Key::Pool,
             keys::holder_insurance_pool::Key::NextId,

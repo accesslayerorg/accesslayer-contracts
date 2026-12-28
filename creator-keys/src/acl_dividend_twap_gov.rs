@@ -138,6 +138,7 @@ pub fn get_acl(env: &Env) -> Vec<AclEntry> {
     result
 }
 
+#[cfg(not(target_family = "wasm"))]
 pub mod acl_contract {
     use super::*;
 
@@ -201,6 +202,7 @@ pub mod acl_contract {
         }
     }
 }
+#[cfg(not(target_family = "wasm"))]
 pub use acl_contract::{AclWhitelistContract, AclWhitelistContractClient};
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -420,6 +422,7 @@ pub fn get_distribution_history(env: &Env, key_id: &Address) -> Vec<DividendSnap
     env.growing().get(&hist_key).unwrap_or(Vec::new(env))
 }
 
+#[cfg(not(target_family = "wasm"))]
 pub mod dividend_contract {
     use super::*;
 
@@ -471,6 +474,7 @@ pub mod dividend_contract {
         }
     }
 }
+#[cfg(not(target_family = "wasm"))]
 pub use dividend_contract::{DividendPoolContract, DividendPoolContractClient};
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -686,6 +690,7 @@ pub fn set_twap_config(
     Ok(())
 }
 
+#[cfg(not(target_family = "wasm"))]
 pub mod twap_contract {
     use super::*;
 
@@ -722,6 +727,7 @@ pub mod twap_contract {
         }
     }
 }
+#[cfg(not(target_family = "wasm"))]
 pub use twap_contract::{TwapOracleContract, TwapOracleContractClient};
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -962,6 +968,7 @@ pub fn get_proposal(env: &Env, proposal_id: u32) -> Result<Proposal, ContractErr
     Ok(proposal)
 }
 
+#[cfg(not(target_family = "wasm"))]
 pub mod gov_contract {
     use super::*;
 
@@ -1009,4 +1016,5 @@ pub mod gov_contract {
         }
     }
 }
+#[cfg(not(target_family = "wasm"))]
 pub use gov_contract::{GovernanceProposalContract, GovernanceProposalContractClient};

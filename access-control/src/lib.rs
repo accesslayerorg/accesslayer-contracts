@@ -196,7 +196,9 @@ mod test {
             assert!(client.has_role(&user, &Role::Operator));
         }
         // The admin role entry was written by initialize and remains readable
-        // after many persistent role grants.
+        // after many persistent role grants. Role grants live in persistent
+        // storage; initialize must not leave an instance copy behind for the
+        // admin role.
         let persistent_entry = env.as_contract(&contract_id, || {
             env.storage()
                 .persistent()
@@ -204,6 +206,12 @@ mod test {
         });
         assert_eq!(persistent_entry, Some(true));
         assert!(client.has_role(&admin, &Role::Admin));
+        let instance_entry = env.as_contract(&contract_id, || {
+            env.storage()
+                .instance()
+                .has(&super::DataKey::Role(admin.clone(), Role::Admin))
+        });
+        assert!(!instance_entry);
     }
 
     #[test]
