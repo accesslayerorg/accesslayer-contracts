@@ -589,6 +589,35 @@ Returns an empty vector for a key that was never frozen.
 
 ---
 
+## Referral read methods (#1513)
+
+### `get_referrer(referee: Address) → Option<Address>`
+
+Returns the referrer registered for `referee`, or `None` when the wallet has not called `register_referral`.
+
+- Never panics and requires no authorization.
+
+### `get_referral_stats(wallet: Address) → ReferralStats`
+
+Returns the referral statistics for `wallet`.
+
+| Field | Type | Semantics |
+|---|---|---|
+| `referral_count` | `u32` | Number of addresses that registered `wallet` as their referrer. `0` when none. |
+| `tier` | `u32` | Current referral tier: `1` for 0–9 referrals (1x), `2` for 10–49 (1.5x), `3` for 50+ (2x). |
+| `total_rewards_earned` | `i128` | Lifetime referral rewards credited to `wallet`, including rewards already claimed. `0` when none. |
+
+- Never panics and requires no authorization.
+
+### `get_referral_earnings(address: Address) → i128`
+
+Returns the claimable referral reward balance for `address`. Returns `0` when the address has never earned a reward or after `claim_referral_rewards` resets it.
+
+- For lifetime rewards, use `get_referral_stats(...).total_rewards_earned`.
+- Never panics and requires no authorization.
+
+---
+
 ## Precision and units
 
 All monetary values (`price`, `creator_fee`, `protocol_fee`, `total_amount`) are raw `i128` integers in the same seven-decimal unit as the stored key price (one unit is `10^-7` XLM). No decimal conversion or asset normalization is performed on-chain. This package has no multi-asset payment-token path. Off-chain callers should divide by `10^get_key_decimals()` for human-readable XLM display.
