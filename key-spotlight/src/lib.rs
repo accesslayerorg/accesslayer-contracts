@@ -480,7 +480,13 @@ impl KeySpotlightContract {
     // ── Epoch configuration ───────────────────────────────────────────────────
 
     /// Configure the SEP-41 token used to escrow and settle epoch bids.
-    /// Admin-only.
+    ///
+    /// Requires authorization from `admin`.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::AdminNotSet` if the contract admin is not set.
+    /// - `ContractError::Unauthorised` if `admin` is not the stored admin.
     pub fn set_spotlight_token(
         env: Env,
         admin: Address,
@@ -502,7 +508,15 @@ impl KeySpotlightContract {
         read_spotlight_token(&env)
     }
 
-    /// Configure the epoch length in ledgers. Admin-only.
+    /// Configure the epoch length in ledgers.
+    ///
+    /// Requires authorization from `admin`.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::AdminNotSet` if the contract admin is not set.
+    /// - `ContractError::Unauthorised` if `admin` is not the stored admin.
+    /// - `ContractError::InvalidEpochDuration` if `duration_ledgers` is zero.
     pub fn set_epoch_duration(
         env: Env,
         admin: Address,
@@ -538,6 +552,12 @@ impl KeySpotlightContract {
     ///
     /// Requires authorization from `key_id` (the creator key address, matching
     /// the creator-keys convention).
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::EpochNotFound` if the previous epoch record is missing.
+    /// - `ContractError::EpochAlreadyActive` if the previous epoch is not settled.
+    /// - `ContractError::Overflow` if the epoch id or end ledger overflows.
     pub fn start_epoch(env: Env, key_id: Address) -> Result<SpotlightEpoch, ContractError> {
         let _guard = ReentrancyGuard::enter(&env);
         key_id.require_auth();
@@ -594,6 +614,18 @@ impl KeySpotlightContract {
     /// The bid amount is transferred from `bidder` into this contract. Bids are
     /// accepted until `env.ledger().sequence() < epoch_end_ledger`. Equal bids
     /// are allowed; settlement breaks ties by the earliest bid ledger.
+    ///
+    /// Requires authorization from `bidder`.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::BidTooLow` if the bid is below the minimum amount.
+    /// - `ContractError::TokenNotSet` if the escrow token is not configured.
+    /// - `ContractError::EpochNotFound` if no current epoch exists for the key.
+    /// - `ContractError::EpochAlreadySettled` if the current epoch is settled.
+    /// - `ContractError::EpochEnded` if the epoch end ledger is reached.
+    /// - `ContractError::UnsupportedToken` if the escrow transfer fails.
+    /// - `ContractError::Overflow` if the bid id or bid count overflows.
     pub fn place_epoch_bid(
         env: Env,
         key_id: Address,
@@ -668,8 +700,18 @@ impl KeySpotlightContract {
 
     /// Cancel an open epoch bid before the epoch ends and refund its escrow.
     ///
-    /// Only the original bidder may cancel. A cancelled bid cannot win and is
-    /// never refunded a second time during settlement.
+    /// Requires authorization from the original bidder. A cancelled bid cannot
+    /// win and is never refunded a second time during settlement.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::EpochNotFound` if the epoch does not exist.
+    /// - `ContractError::EpochAlreadySettled` if the epoch is already settled.
+    /// - `ContractError::EpochEnded` if the epoch end ledger is reached.
+    /// - `ContractError::BidNotFound` if the bid is not in the epoch.
+    /// - `ContractError::BidAlreadyClosed` if the bid is cancelled or refunded.
+    /// - `ContractError::TokenNotSet` if the escrow token is not configured.
+    /// - `ContractError::UnsupportedToken` if the refund transfer fails.
     pub fn cancel_epoch_bid(
         env: Env,
         key_id: Address,
@@ -747,6 +789,17 @@ impl KeySpotlightContract {
     ///
     /// All state writes and token transfers happen in one invocation, so any
     /// failed transfer reverts the whole settlement. Returns the assignment.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::AdminNotSet` if the contract admin is not set.
+    /// - `ContractError::EpochNotFound` if no current epoch exists for the key.
+    /// - `ContractError::EpochAlreadySettled` if the epoch is already settled.
+    /// - `ContractError::EpochNotEnded` if the end ledger is not reached yet.
+    /// - `ContractError::TokenNotSet` if the escrow token is not configured.
+    /// - `ContractError::NoActiveSpotlight` if there is no eligible bid.
+    /// - `ContractError::Overflow` if earnings or expiry arithmetic overflows.
+    /// - `ContractError::UnsupportedToken` if a settlement transfer fails.
     pub fn settle_epoch(env: Env, key_id: Address) -> Result<SpotlightAssignment, ContractError> {
         let _guard = ReentrancyGuard::enter(&env);
 

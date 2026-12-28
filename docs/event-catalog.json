@@ -3738,7 +3738,7 @@
     {
       "contract": "key-spotlight",
       "file": "key-spotlight/src/lib.rs",
-      "line": 269,
+      "line": 417,
       "entrypoint": "place_spotlight_bid",
       "event": "events::spotlight_bid_placed_topics(&key_id, slot_id)",
       "topics": "events::spotlight_bid_placed_topics(&key_id, slot_id)",
@@ -3747,7 +3747,7 @@
     {
       "contract": "key-spotlight",
       "file": "key-spotlight/src/lib.rs",
-      "line": 318,
+      "line": 466,
       "entrypoint": "finalise_slot",
       "event": "events::spotlight_awarded_topics(&leader.key_id, slot_id)",
       "topics": "events::spotlight_awarded_topics(&leader.key_id, slot_id)",
@@ -3756,7 +3756,7 @@
     {
       "contract": "key-spotlight",
       "file": "key-spotlight/src/lib.rs",
-      "line": 553,
+      "line": 599,
       "entrypoint": "start_epoch",
       "event": "events::epoch_started_topics(&key_id, epoch_id)",
       "topics": "events::epoch_started_topics(&key_id, epoch_id)",
@@ -3765,7 +3765,7 @@
     {
       "contract": "key-spotlight",
       "file": "key-spotlight/src/lib.rs",
-      "line": 628,
+      "line": 686,
       "entrypoint": "place_epoch_bid",
       "event": "events::epoch_bid_placed_topics(&key_id, epoch_id)",
       "topics": "events::epoch_bid_placed_topics(&key_id, epoch_id)",
@@ -3774,7 +3774,7 @@
     {
       "contract": "key-spotlight",
       "file": "key-spotlight/src/lib.rs",
-      "line": 700,
+      "line": 768,
       "entrypoint": "cancel_epoch_bid",
       "event": "events::epoch_bid_cancelled_topics(&key_id, epoch_id)",
       "topics": "events::epoch_bid_cancelled_topics(&key_id, epoch_id)",
@@ -3783,7 +3783,7 @@
     {
       "contract": "key-spotlight",
       "file": "key-spotlight/src/lib.rs",
-      "line": 829,
+      "line": 908,
       "entrypoint": "settle_epoch",
       "event": "events::epoch_settled_topics(&key_id, epoch_id)",
       "topics": "events::epoch_settled_topics(&key_id, epoch_id)",
@@ -3792,7 +3792,7 @@
     {
       "contract": "key-spotlight",
       "file": "key-spotlight/src/lib.rs",
-      "line": 841,
+      "line": 920,
       "entrypoint": "settle_epoch",
       "event": "events::spotlight_assigned_topics(&key_id, epoch_id)",
       "topics": "events::spotlight_assigned_topics(&key_id, epoch_id)",
