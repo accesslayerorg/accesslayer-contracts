@@ -219,6 +219,12 @@ impl KeyLiquidityDepthContract {
     ///
     /// Called by swap and limit order contracts on order placement.
     /// Updates depth atomically and emits a [`DepthUpdated`] event.
+    ///
+    /// # Errors
+    ///
+    /// - `LiquidityDepthError::InvalidPrice`
+    /// - `LiquidityDepthError::InvalidAmount`
+    /// - `LiquidityDepthError::ArithmeticOverflow`
     pub fn record_order(
         env: Env,
         key_id: Address,
@@ -279,6 +285,13 @@ impl KeyLiquidityDepthContract {
     ///
     /// Called by swap and limit order contracts on order cancellation or settlement.
     /// Updates depth atomically and emits a [`DepthUpdated`] event.
+    ///
+    /// # Errors
+    ///
+    /// - `LiquidityDepthError::InvalidPrice`
+    /// - `LiquidityDepthError::InvalidAmount`
+    /// - `LiquidityDepthError::PriceLevelNotFound`
+    /// - `LiquidityDepthError::InsufficientDepth`
     pub fn cancel_order_depth(
         env: Env,
         key_id: Address,

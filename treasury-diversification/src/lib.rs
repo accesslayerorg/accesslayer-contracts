@@ -120,6 +120,16 @@ fn require_keeper(env: &Env, caller: &Address) -> Result<(), DiversificationErro
 
 #[contractimpl]
 impl TreasuryDiversificationContract {
+    /// Initializes the contract with the governor, the keeper allowed to execute swaps, and the
+    /// timelock delay for new targets.
+    ///
+    /// # Authorization
+    ///
+    /// `governor` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `DiversificationError::AlreadyInitialized`
     pub fn initialize(
         env: Env,
         governor: Address,
@@ -148,6 +158,22 @@ impl TreasuryDiversificationContract {
         Ok(())
     }
 
+    /// Proposes new allocation targets, which must add up to 10000 bps. They take effect through
+    /// `apply_pending_targets` once the timelock delay has passed.
+    ///
+    /// # Authorization
+    ///
+    /// `governor` must authorize the call and must be the stored governor.
+    ///
+    /// # Errors
+    ///
+    /// - `DiversificationError::ArithmeticOverflow`
+    /// - `DiversificationError::InvalidTargets`
+    /// - `DiversificationError::Unauthorized`
+    ///
+    /// # Events
+    ///
+    /// Emits `targets_set`.
     pub fn set_targets(
         env: Env,
         governor: Address,
@@ -202,6 +228,13 @@ impl TreasuryDiversificationContract {
         Ok(())
     }
 
+    /// Applies the pending allocation targets once the timelock delay has passed. Anyone can call
+    /// it.
+    ///
+    /// # Errors
+    ///
+    /// - `DiversificationError::TimelockActive`
+    /// - `DiversificationError::InvalidTargets`
     pub fn apply_pending_targets(env: Env) -> Result<(), DiversificationError> {
         let pending_time: u64 = env
             .storage()
@@ -247,6 +280,15 @@ impl TreasuryDiversificationContract {
         Ok(())
     }
 
+    /// Replaces the swap routes the keeper may use.
+    ///
+    /// # Authorization
+    ///
+    /// `governor` must authorize the call and must be the stored governor.
+    ///
+    /// # Errors
+    ///
+    /// - `DiversificationError::Unauthorized`
     pub fn set_routes(
         env: Env,
         governor: Address,
@@ -272,6 +314,15 @@ impl TreasuryDiversificationContract {
         Ok(())
     }
 
+    /// Replaces the per-swap and per-period swap caps.
+    ///
+    /// # Authorization
+    ///
+    /// `governor` must authorize the call and must be the stored governor.
+    ///
+    /// # Errors
+    ///
+    /// - `DiversificationError::Unauthorized`
     pub fn set_caps(
         env: Env,
         governor: Address,
@@ -296,6 +347,19 @@ impl TreasuryDiversificationContract {
         Ok(())
     }
 
+    /// Pauses `execute_swap`.
+    ///
+    /// # Authorization
+    ///
+    /// `governor` must authorize the call and must be the stored governor.
+    ///
+    /// # Errors
+    ///
+    /// - `DiversificationError::Unauthorized`
+    ///
+    /// # Events
+    ///
+    /// Emits `swaps_paused`.
     pub fn pause_swaps(env: Env, governor: Address) -> Result<(), DiversificationError> {
         require_governor(&env, &governor)?;
         let old_paused: bool = env
@@ -309,6 +373,15 @@ impl TreasuryDiversificationContract {
         Ok(())
     }
 
+    /// Resumes `execute_swap` after a pause.
+    ///
+    /// # Authorization
+    ///
+    /// `governor` must authorize the call and must be the stored governor.
+    ///
+    /// # Errors
+    ///
+    /// - `DiversificationError::Unauthorized`
     pub fn unpause_swaps(env: Env, governor: Address) -> Result<(), DiversificationError> {
         require_governor(&env, &governor)?;
         let old_paused: bool = env
@@ -321,6 +394,25 @@ impl TreasuryDiversificationContract {
         Ok(())
     }
 
+    /// Swaps `amount_in` of `from_asset` into `to_asset` along a configured route, within the
+    /// per-swap and per-period caps, and returns the amount received.
+    ///
+    /// # Authorization
+    ///
+    /// `keeper` must authorize the call and must be the stored keeper.
+    ///
+    /// # Errors
+    ///
+    /// - `DiversificationError::SwapsPaused`
+    /// - `DiversificationError::InvalidRoute`
+    /// - `DiversificationError::CapExceeded`
+    /// - `DiversificationError::ArithmeticOverflow`
+    /// - `DiversificationError::InvalidSlippage`
+    /// - `DiversificationError::Unauthorized`
+    ///
+    /// # Events
+    ///
+    /// Emits `swap_executed`.
     pub fn execute_swap(
         env: Env,
         keeper: Address,
@@ -409,6 +501,7 @@ impl TreasuryDiversificationContract {
         Ok(amount_out)
     }
 
+    /// Returns the balance, target and drift in bps of every target asset.
     pub fn treasury_report(env: Env) -> Vec<AssetBalance> {
         let targets: Vec<Target> = env
             .storage()

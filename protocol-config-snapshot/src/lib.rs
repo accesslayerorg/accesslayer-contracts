@@ -507,6 +507,16 @@ pub struct ProtocolConfigSnapshotContract;
 
 #[contractimpl]
 impl ProtocolConfigSnapshotContract {
+    /// Initializes the contract with an administrator and at least one configured source, and initializes snapshot ID and ledger bookkeeping.
+    ///
+    /// # Authorization
+    ///
+    /// The `admin` address must authorize the invocation.
+    ///
+    /// # Errors
+    ///
+    /// - `SnapshotError::AlreadyInitialized` if an administrator is already stored.
+    /// - `SnapshotError::InvalidSourceConfig` if all source addresses are unset.
     pub fn initialize(
         env: Env,
         admin: Address,
@@ -529,6 +539,21 @@ impl ProtocolConfigSnapshotContract {
         Ok(())
     }
 
+    /// Replaces the stored source configuration. The new configuration must include at least one configured source.
+    ///
+    /// # Authorization
+    ///
+    /// The `caller` must authorize the invocation and must equal the stored administrator.
+    ///
+    /// # Errors
+    ///
+    /// - `SnapshotError::NotInitialized` if no administrator is stored.
+    /// - `SnapshotError::Unauthorized` if the caller is not the administrator.
+    /// - `SnapshotError::InvalidSourceConfig` if all source addresses are unset.
+    ///
+    /// # Events
+    ///
+    /// Emits `SourcesUpdated` with `caller` as an event topic and unit `()` as the data.
     pub fn update_sources(
         env: Env,
         caller: Address,
@@ -546,6 +571,15 @@ impl ProtocolConfigSnapshotContract {
     ///
     /// Enforces `current_ledger >= min_ledger` and non-regressing ledger order
     /// (`current_ledger >= last_snapshot_ledger`).
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `SnapshotError::NotInitialized` if required contract configuration has not been initialized or stored.
+    /// - `SnapshotError::StaleLedger` if the current ledger is below the requested minimum or regresses from the last snapshot ledger.
     pub fn capture_snapshot(
         env: Env,
         caller: Address,
@@ -603,6 +637,10 @@ impl ProtocolConfigSnapshotContract {
     }
 
     /// Computes a live read-only configuration snapshot at the current ledger without mutating storage.
+    ///
+    /// # Errors
+    ///
+    /// - `SnapshotError::NotInitialized` if required contract configuration has not been initialized or stored.
     pub fn read_live_snapshot(
         env: Env,
         target_key: Option<Address>,
@@ -615,12 +653,14 @@ impl ProtocolConfigSnapshotContract {
         Ok(build_snapshot(&env, &sources, 0, target_key))
     }
 
+    /// Returns the persisted snapshot for `snapshot_id`, or `None` if no snapshot is stored under that ID.
     pub fn get_snapshot(env: Env, snapshot_id: u64) -> Option<ProtocolConfigSnapshot> {
         env.storage()
             .persistent()
             .get(&DataKey::Snapshot(snapshot_id))
     }
 
+    /// Returns the persisted snapshot identified by the stored latest snapshot ID, or `None` if no latest ID or corresponding snapshot is stored.
     pub fn get_latest_snapshot(env: Env) -> Option<ProtocolConfigSnapshot> {
         let latest_id: u64 = env.storage().instance().get(&DataKey::LatestSnapshotId)?;
         env.storage()
@@ -628,6 +668,11 @@ impl ProtocolConfigSnapshotContract {
             .get(&DataKey::Snapshot(latest_id))
     }
 
+    /// Returns the currently stored source configuration.
+    ///
+    /// # Errors
+    ///
+    /// - `SnapshotError::NotInitialized` if no source configuration is stored.
     pub fn get_sources(env: Env) -> Result<SourceConfig, SnapshotError> {
         env.storage()
             .instance()
@@ -635,6 +680,7 @@ impl ProtocolConfigSnapshotContract {
             .ok_or(SnapshotError::NotInitialized)
     }
 
+    /// Returns the current `ProtocolConfigSnapshot` schema version.
     pub fn schema_version(_env: Env) -> u32 {
         SNAPSHOT_SCHEMA_VERSION
     }

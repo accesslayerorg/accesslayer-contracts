@@ -157,6 +157,15 @@ fn change_rating(
 
 #[contractimpl]
 impl RatingContract {
+    /// Initializes the contract by storing the admin and Creator Keys contract addresses.
+    ///
+    /// # Authorization
+    ///
+    /// The `admin` address must authorize the invocation.
+    ///
+    /// # Errors
+    ///
+    /// - `RatingError::AlreadyInitialized` if the admin has already been stored.
     pub fn initialize(
         env: Env,
         admin: Address,
@@ -173,6 +182,23 @@ impl RatingContract {
         Ok(())
     }
 
+    /// Records `holder`'s score for `key_id` and updates the creator aggregate total, count, and score distribution.
+    ///
+    /// # Authorization
+    ///
+    /// The `holder` address must authorize the invocation.
+    ///
+    /// # Errors
+    ///
+    /// - `RatingError::InvalidScore` if `score` is outside 1 through 5.
+    /// - `RatingError::Unauthorized` if the Creator Keys contract address is not configured.
+    /// - `RatingError::NotAHolder` if the Creator Keys contract reports no balance for `holder` on `key_id`.
+    /// - `RatingError::AlreadyRated` if `holder` already has a rating for this key.
+    /// - `RatingError::ArithmeticOverflow` if checked aggregate arithmetic overflows or underflows.
+    ///
+    /// # Events
+    ///
+    /// Emits `RatingSubmitted` with `key_id` and `holder` in the topics and `score` as the data.
     pub fn submit_rating(
         env: Env,
         key_id: Address,
@@ -182,6 +208,23 @@ impl RatingContract {
         change_rating(&env, &key_id, &holder, score, false)
     }
 
+    /// Replaces `holder`'s existing score for `key_id` and updates the creator aggregate total and score distribution without changing the rating count.
+    ///
+    /// # Authorization
+    ///
+    /// The `holder` address must authorize the invocation.
+    ///
+    /// # Errors
+    ///
+    /// - `RatingError::InvalidScore` if `score` is outside 1 through 5.
+    /// - `RatingError::Unauthorized` if the Creator Keys contract address is not configured.
+    /// - `RatingError::NotAHolder` if the Creator Keys contract reports no balance for `holder` on `key_id`.
+    /// - `RatingError::NotRated` if `holder` has no existing rating for this key.
+    /// - `RatingError::ArithmeticOverflow` if checked aggregate arithmetic overflows or underflows.
+    ///
+    /// # Events
+    ///
+    /// Emits `RatingUpdated` with `key_id` and `holder` in the topics and `score` as the data.
     pub fn update_rating(
         env: Env,
         key_id: Address,
@@ -191,12 +234,14 @@ impl RatingContract {
         change_rating(&env, &key_id, &holder, score, true)
     }
 
+    /// Returns the stored score for `holder` on `key_id`, or `None` if no rating is stored.
     pub fn get_rating(env: Env, key_id: Address, holder: Address) -> Option<u32> {
         env.storage()
             .persistent()
             .get(&DataKey::Rating(key_id, holder))
     }
 
+    /// Returns the aggregate rating for `key_id`: integer average scaled by 100 (or 0 with no ratings), count, per-score counts for scores 1 through 5, and a `valid` flag that is true when at least five ratings exist.
     pub fn get_aggregate_rating(env: Env, key_id: Address) -> AggregateRating {
         let total: u64 = env
             .storage()
