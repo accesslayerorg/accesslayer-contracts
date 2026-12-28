@@ -534,6 +534,7 @@ const READ_ONLY_ENTRYPOINTS: &[&str] = &[
     "get_protocol_treasury_share_bps",
     "get_quorum_bps",
     "get_referral_earnings",
+    "get_referral_stats",
     "get_referrer",
     "get_reputation",
     "get_rescue_threshold",

@@ -65,9 +65,10 @@ admin-transfer flow.
 Exact privileges:
 
 - `creator-keys`: `initialize`, `set_protocol_admin`, `set_protocol_fee`,
-  `set_protocol_fee_recipient`, `pause`, `unpause`, global pause and resume,
-  blacklist management, supply milestone configuration, treasury withdrawal,
-  and scheduling timelocked actions including upgrades. Upgrade execution also
+  `set_protocol_fee_recipient`, `set_referral_fee_bps`, `pause`, `unpause`,
+  global pause and resume, blacklist management, supply milestone
+  configuration, treasury withdrawal, and scheduling timelocked actions
+  including upgrades. Upgrade execution also
   requires at least two distinct global-pause admins to approve and the
   configured timelock delay to elapse (default `DEFAULT_TIMELOCK_DELAY_SECS` =
   172,800 seconds, two days).
@@ -177,6 +178,13 @@ own actions with `require_auth`. Relayers can submit sponsored transactions, but
 Trust assumption: users protect their signing keys. A relayer cannot change the
 authorized action or reuse a nonce because authorization is bound to the user
 and the nonce is consumed once.
+
+Referral registration is a user action. Only the referee can authorize
+`register_referral(referee, referrer)`, it is allowed once per referee, and
+self-referral is rejected. The referrer does not need to consent. Referral
+rewards are paid from the protocol fee share and capped at that fee, so a
+registered referrer cannot reduce creator balances or make the treasury share
+negative. The admin sets the referral rate through `set_referral_fee_bps`.
 
 ### 3.9 External token contracts
 

@@ -49,6 +49,8 @@ pub enum AuctionError {
     InvalidMinBid = 9,
     /// A bid, escrow, auction counter, or settlement total overflowed.
     ArithmeticOverflow = 10,
+    /// Settlement found no winning bid at the clearing index (#1416).
+    NoWinningBids = 11,
 }
 
 pub use common::keys::launch_auction::DataKey;
@@ -140,6 +142,13 @@ impl LaunchAuctionContract {
     /// Creates a sealed-bid launch auction for a creator key's initial allocation.
     ///
     /// Creator-only at launch: requires authentication from `key_id`.
+    ///
+    /// # Errors
+    ///
+    /// - `AuctionError::InvalidSupply`
+    /// - `AuctionError::InvalidDuration`
+    /// - `AuctionError::InvalidMinBid`
+    /// - `AuctionError::ArithmeticOverflow` if a checked arithmetic operation overflows or underflows.
     pub fn create_auction(
         env: Env,
         key_id: Address,
@@ -218,6 +227,18 @@ impl LaunchAuctionContract {
     /// Places a sealed bid in an open launch auction, locking funds in contract escrow.
     ///
     /// Rejects bids below `min_bid` with [`AuctionError::BelowMinimum`].
+    ///
+    /// # Authorization
+    ///
+    /// `bidder` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `AuctionError::AuctionNotFound`
+    /// - `AuctionError::AlreadySettled`
+    /// - `AuctionError::AuctionExpired`
+    /// - `AuctionError::BelowMinimum`
+    /// - `AuctionError::ArithmeticOverflow` if a checked arithmetic operation overflows or underflows.
     pub fn place_bid(
         env: Env,
         bidder: Address,
@@ -303,6 +324,14 @@ impl LaunchAuctionContract {
     /// 3. Establishes the initial clearing price for price discovery.
     /// 4. Opens the bonding curve at the discovered clearing price.
     /// 5. Emits `AuctionSettled` with complete auction outcome data.
+    ///
+    /// # Errors
+    ///
+    /// - `AuctionError::AuctionNotFound`
+    /// - `AuctionError::AlreadySettled`
+    /// - `AuctionError::AuctionNotClosed`
+    /// - `AuctionError::ArithmeticOverflow` if a checked arithmetic operation overflows or underflows.
+    /// - `AuctionError::NoWinningBids` if the auction has no winning bids to settle.
     pub fn settle_auction(env: Env, auction_id: u32) -> Result<i128, AuctionError> {
         let auction_key = DataKey::Auction(auction_id);
         let mut auction: Auction = env
@@ -394,13 +423,21 @@ impl LaunchAuctionContract {
 
         let supply = auction.supply;
         let winning_count = core::cmp::min(supply, sorted_bids.len());
-        let clearing_price = sorted_bids.get(winning_count - 1).unwrap().amount;
+        // Bids are non-empty here (handled above) and supply is validated > 0 at
+        // creation, so winning_count >= 1. Typed errors guard the index anyway.
+        let clearing_index = winning_count
+            .checked_sub(1)
+            .ok_or(AuctionError::NoWinningBids)?;
+        let clearing_price = sorted_bids
+            .get(clearing_index)
+            .ok_or(AuctionError::NoWinningBids)?
+            .amount;
 
         let mut total_raised: i128 = 0;
         let mut refunded_count: u32 = 0;
 
         for i in 0..sorted_bids.len() {
-            let bid = sorted_bids.get(i).unwrap();
+            let bid = sorted_bids.get(i).ok_or(AuctionError::NoWinningBids)?;
             let escrow_key = DataKey::Escrow(auction_id, bid.bidder.clone());
 
             if i < winning_count {

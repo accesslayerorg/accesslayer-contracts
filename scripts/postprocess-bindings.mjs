@@ -413,7 +413,7 @@ function nextDeclarationName(name, seen, reserved) {
   return unique;
 }
 
-export function sanitizeBindings(source, spec) {
+export function sanitizeBindings(source, spec, contractName = "") {
   const reserved = listExportedTypes(source);
   const seen = new Set();
   // Linked Rust modules can contribute identically named types or error tables.
@@ -426,7 +426,22 @@ export function sanitizeBindings(source, spec) {
     }
     return `export ${kind} ${unique}`;
   });
-  return sanitizeParameterBindings(client);
+  let sanitized = sanitizeParameterBindings(client);
+  // `storage_keys!` emits this private storage enum with `contracttype(export = false)`,
+  // but vesting's public `bump` entrypoint still references it in its signature.
+  // The CLI therefore emits `DataKey` in the method type without declaring it.
+  if (contractName === "vesting-contract" && /\bDataKey\b/.test(sanitized) && !listExportedTypes(sanitized).has("DataKey")) {
+    const dataKeyType = [
+      "export type DataKey =",
+      '  | {tag: "Admin"; values: void}',
+      '  | {tag: "PendingAdmin"; values: void}',
+      '  | {tag: "NextVestId"; values: void}',
+      '  | {tag: "Vest"; values: readonly [u64]}',
+      '  | {tag: "VestBumpedAt"; values: readonly [u64]};',
+    ].join("\n");
+    sanitized = sanitized.replace("export interface Client {", `${dataKeyType}\n\nexport interface Client {`);
+  }
+  return sanitized.replace(/[ \t]+$/gm, "");
 }
 
 export function resolveErrorExports(spec, rawClient, contractName) {
@@ -477,15 +492,7 @@ function main() {
     const specPath = join(args.work, descriptor.name, "spec.json");
     const spec = JSON.parse(readFileSync(specPath, "utf8"));
     const rawClient = readFileSync(clientPath, "utf8");
-    let client = sanitizeBindings(rawClient, spec).replace(/\s+$/, "\n");
-    if (descriptor.name === "vesting-contract") {
-      const dataKeyType =
-        'export type DataKey = ' +
-        '{tag: "Admin", values: void} | {tag: "PendingAdmin", values: void} | ' +
-        '{tag: "NextVestId", values: void} | {tag: "Vest", values: readonly [u64]} | ' +
-        '{tag: "VestBumpedAt", values: readonly [u64]};\n\n';
-      client = client.replace("export interface Client", `${dataKeyType}export interface Client`);
-    }
+    const client = sanitizeBindings(rawClient, spec, descriptor.name).replace(/\s+$/, "\n");
     const alias = snakeToCamel(descriptor.name);
 
     writeFileSync(

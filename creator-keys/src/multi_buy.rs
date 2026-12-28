@@ -103,6 +103,20 @@ impl CreatorKeysContract {
     /// extensions are identical to a stand-alone multi-key buy. A leg whose
     /// cost exceeds `amount * max_price` returns `SlippageExceeded` and rolls
     /// back the whole transaction.
+    ///
+    /// # Authorization
+    ///
+    /// `buyer` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// Returns one of these `ContractError` variants: `Overflow`, `BundleItemUnfilled`,
+    /// `LegsEmpty`, `TooManyLegs`, `DeadlinePassed`, `DuplicateCreator`, `NotPositiveAmount`,
+    /// `InsufficientFunds`, `KeyDeprecated`, `InvalidReferrer`, `KeyPriceNotSet`, `CooldownActive`,
+    /// `QuantityExceedsLimit`, `CircuitBreakerTriggered`, `CeilingReached`, `InsufficientPayment`,
+    /// `GlobalTradingHalted`, `PlatformPaused`, `KeyFrozen`, `ProtocolPaused`, `WalletBlacklisted`,
+    /// `FrozenPosition`, `StateRestoring`, `PerformanceBondRequired`, `NotRegistered`,
+    /// `NotWhitelisted`, `WhitelistOnly`, `SlippageExceeded`, `FeeConfigNotSet`.
     pub fn multi_buy(
         env: Env,
         buyer: Address,

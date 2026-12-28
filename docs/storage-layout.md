@@ -75,7 +75,11 @@ distinguishable from other key types.
 | `CoCreatorFeeBalance(Address, Address)` | Per-creator-cocreator (composite) | `i128` | `credit_co_creator_fee_balance` (internal fee-split accrual) | `read_co_creator_fee_balance`, `get_co_creator_fee_balance` |
 | `Whitelist(Address)` | Per-creator | `WhitelistConfig { addresses, window_ledgers }` | `register_creator` (optional) | `read_whitelist_config`, `whitelist_status`, `assert_whitelist_allows_buy`, `get_whitelist_status` |
 | `MaxKeysPerWallet(Address)` | Per-creator | `u32` | `register_creator` (optional) | `buy_key`, `airdrop_keys` (cap enforcement), `get_wallet_cap` |
-| `ReferralFeeBps` | Global | `u32` | `set_referral_fee_bps` (admin) | `buy_key_with_referrer` (referral split), `get_referral_fee_bps` |
+| `ReferralFeeBps` | Global | `u32` (bps, default `5000`, max `10000`) | `set_referral_fee_bps` (admin) | `compute_referral_reward` on every referred buy and sell |
+| `Referrer(Address)` | Per-referee | `Address` | `register_referral` (referee-auth only) | `get_referrer`, `resolve_registered_referrer` |
+| `ReferralEarnings(Address)` | Per-referrer | `i128` | `credit_referral_reward` adds; `claim_referral_rewards` resets to `0` | `get_referral_earnings`, `claim_referral_rewards`, `credit_referral_reward` |
+| `ReferralKey::Count(Address)` | Per-referrer module storage | `u32` | `register_referral` increments by one | `get_referral_stats`, `compute_referral_reward` |
+| `ReferralKey::TotalRewards(Address)` | Per-referrer module storage | `i128` | `credit_referral_reward` adds the credited reward | `get_referral_stats` |
 | `DiscountTiers` | Global | `Vec<DiscountTier>` | `update_discount_tiers` (admin) | `get_discount_tiers` (volume-based fee discount evaluation) |
 | `CreatorVolume(Address)` | Per-creator | `i128` | *(not currently written by any entrypoint)* | `get_creator_volume` |
 | `RetentionPolicy` | Global | `RetentionPolicy` | `set_retention_policy` (admin) | `read_retention_policy`, `get_retention_policy` |
@@ -95,6 +99,12 @@ distinguishable from other key types.
 > writer in the current implementation, so it always resolves to its `0`
 > default today. Treat it as a reserved key for a not-yet-wired volume-tracking
 > feature rather than active state.
+>
+> `ReferralSettled(Address)` is a legacy one-time referral marker that is no
+> longer written or read. It is kept in the key layout for compatibility.
+> Missing `ReferralKey::Count` and `ReferralKey::TotalRewards` entries default
+> to `0`. See [storage-key-invariants.md](./storage-key-invariants.md) for the
+> referral storage invariants.
 
 ### Additive merge snapshot entry
 
@@ -162,12 +172,16 @@ with the value the contract tracks, the contract forces the full
 for: the creator profile and curve preset at `register_creator`, `KeyPrice` at
 `set_key_price`, holder `KeyBalance(creator, holder)` on buy, the dividend
 checkpoint/pending pair on settlement, and `CreatorTtlLiveUntil` itself.
+The referral keys `Referrer(referee)`, `ReferralFeeBps`,
+`ReferralEarnings(referrer)`, `ReferralKey::Count(referrer)` and
+`ReferralKey::TotalRewards(referrer)` also get the full window when they are
+written. `ReferralEarnings` and `TotalRewards` are extended again whenever a
+trade credits a reward.
 
 Entries **not** covered by `extend_creator_ttl` or a write-time extension
 (global config keys such as `FeeConfig`, `AdminAddress`, `TreasuryAddress`,
-`ProtocolFeeRecipient`, `CurveSlope`, `ReferralFeeBps`, `DiscountTiers`, and
-any other per-holder keys) do not receive automatic TTL bumps from trade
-activity and should be covered by an operational maintenance job if long-term
-persistence is required — see
+`ProtocolFeeRecipient`, `CurveSlope`, `DiscountTiers`, and any other per-holder
+keys) do not receive automatic TTL bumps from trade activity and should be
+covered by an operational maintenance job if long-term persistence is required — see
 [creator-state-storage-ttl.md](./creator-state-storage-ttl.md) for the
 recommended bump strategy.

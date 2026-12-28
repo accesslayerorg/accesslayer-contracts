@@ -82,6 +82,33 @@ impl CreatorKeysContract {
     /// - [`ContractError::BundleItemUnfilled`] — an item could not be filled in
     ///   full (e.g. supply or per-wallet cap).
     /// - Any error a stand-alone `buy_keys` would return for an item.
+    /// - `ContractError::Overflow`
+    /// - `ContractError::KeyDeprecated`
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::InvalidReferrer`
+    /// - `ContractError::KeyPriceNotSet`
+    /// - `ContractError::CooldownActive`
+    /// - `ContractError::QuantityExceedsLimit`
+    /// - `ContractError::CircuitBreakerTriggered`
+    /// - `ContractError::CeilingReached`
+    /// - `ContractError::InsufficientPayment`
+    /// - `ContractError::GlobalTradingHalted`
+    /// - `ContractError::PlatformPaused`
+    /// - `ContractError::KeyFrozen`
+    /// - `ContractError::ProtocolPaused`
+    /// - `ContractError::WalletBlacklisted`
+    /// - `ContractError::DeadlinePassed`
+    /// - `ContractError::FrozenPosition`
+    /// - `ContractError::StateRestoring`
+    /// - `ContractError::PerformanceBondRequired`
+    /// - `ContractError::NotRegistered`
+    /// - `ContractError::NotWhitelisted`
+    /// - `ContractError::WhitelistOnly`
+    /// - `ContractError::FeeConfigNotSet`
+    ///
+    /// # Authorization
+    ///
+    /// `buyer` must authorize the call.
     pub fn bundle_buy(
         env: Env,
         buyer: Address,
@@ -140,6 +167,13 @@ impl CreatorKeysContract {
     /// `price_paid` a successful execution at the same ledger state reports.
     /// Pricing only: guards that can reject a buy (caps, cooldown, circuit
     /// breaker, whitelist) are not simulated.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::KeyPriceNotSet`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::BundleSizeExceeded`
+    /// - `ContractError::NotRegistered`
     pub fn get_bundle_quote(
         env: Env,
         items: Vec<BundleItem>,

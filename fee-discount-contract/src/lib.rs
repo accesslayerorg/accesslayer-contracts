@@ -58,6 +58,15 @@ pub struct FeeDiscountContract;
 mod test;
 #[contractimpl]
 impl FeeDiscountContract {
+    /// Initializes the contract with `admin` and an empty list of discount tiers.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::AlreadyInitialized`
     pub fn initialize(e: Env, admin: Address) -> Result<(), Error> {
         if e.storage().instance().has(&Key::Admin) {
             return Err(Error::AlreadyInitialized);
@@ -70,6 +79,16 @@ impl FeeDiscountContract {
         common::events::publish_init(&e, &admin, ());
         Ok(())
     }
+    /// Replaces the volume discount tiers. `caller` must be the stored admin.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::Unauthorized`
+    /// - `Error::InvalidTier`
     pub fn set_tiers(e: Env, caller: Address, tiers: Vec<Tier>) -> Result<(), Error> {
         let admin: Address = e
             .storage()
@@ -105,6 +124,21 @@ impl FeeDiscountContract {
         );
         Ok(())
     }
+    /// Adds `amount` to `wallet`'s trading volume in the current window and returns its discount
+    /// tier. The volume resets when a new window starts.
+    ///
+    /// # Authorization
+    ///
+    /// `wallet` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::InvalidTier`
+    /// - `Error::Overflow`
+    ///
+    /// # Events
+    ///
+    /// Emits `tier`.
     pub fn record_volume(e: Env, wallet: Address, amount: i128) -> Result<Discount, Error> {
         wallet.require_auth();
         if amount < 0 {
@@ -175,6 +209,8 @@ impl FeeDiscountContract {
             discount_bps: bps,
         })
     }
+    /// Returns the fee discount tier of `wallet` from its recorded volume. A wallet with no
+    /// recorded volume gets tier 0 and no discount.
     pub fn get_discount(e: Env, wallet: Address) -> Discount {
         let v = e
             .storage()
