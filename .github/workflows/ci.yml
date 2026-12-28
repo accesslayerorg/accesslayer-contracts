@@ -52,6 +52,8 @@ jobs:
 
       - name: Check test snapshot policy
         run: python3 scripts/check-golden-snapshots.py
+      - name: Every contract entrypoint is documented
+        run: node scripts/check-contract-docs.mjs --report "$GITHUB_STEP_SUMMARY"
 
       - name: No unreviewed direct token transfers
         run: node scripts/check-direct-transfers.mjs
@@ -110,6 +112,10 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           shared-key: test
+
+      - name: Protocol lifecycle scenarios
+        timeout-minutes: 10
+        run: cargo test --package creator-keys --test scenarios -- --nocapture
 
       - name: Test
         run: cargo test --workspace --no-fail-fast

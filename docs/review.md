@@ -12,7 +12,7 @@ repository enforces that and what a maintainer has to approve.
 | [`.github/CODEOWNERS`](../.github/CODEOWNERS) | Requests a review from the owners of every sensitive path a pull request touches. |
 | [`.github/PULL_REQUEST_TEMPLATE.md`](../.github/PULL_REQUEST_TEMPLATE.md) | Carries the **Security review** checklist (authorization, arithmetic, fund movement, storage, upgrades, events). |
 | [`.github/workflows/security-review.yml`](../.github/workflows/security-review.yml) | The **Security checklist** job. Fails a pull request that changes a sensitive path while any Security review box is unticked. |
-| [`.github/labeler.yml`](../.github/labeler.yml) | Label each pull request `area: <name>` for every area it touches. |
+| [`.github/labeler.yml`](../.github/labeler.yml) | Defines path-to-`area: <name>` label mappings; no workflow currently applies them automatically. |
 | [`scripts/security_checklist/check.py`](../scripts/security_checklist/check.py) | The checker the job runs, with unit tests in `scripts/security_checklist/tests/`. |
 
 The Security checklist job also fails when `CODEOWNERS` or `labeler.yml` stops
@@ -35,8 +35,9 @@ under both `upgrade` and `storage` because it holds the `upgrade` entrypoint
 and the `DataKey` layout, so most changes to the main contract need the
 checklist. Moving those into their own modules later would narrow the gate.
 
-Non-sensitive pull requests also get `area: contracts`, `area: tests`,
-`area: docs` or `area: ci` labels. Those labels never require the checklist.
+The mapping defines `area: contracts`, `area: tests`, `area: docs` and `area: ci`
+for non-sensitive paths, but no workflow currently applies those labels
+automatically. They do not require the checklist.
 
 ## Approvals required
 
@@ -81,7 +82,8 @@ Branch protection rules, or an equivalent ruleset):
 - Do not allow force pushes or deletions.
 - Apply the rules to administrators too, so the gate cannot be skipped.
 
-The labeler job is informational and should not be a required check.
+A labeler job, if enabled later, should be informational and should not be a
+required check.
 
 ## Changing the ownership mapping
 

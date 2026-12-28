@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: fee-discount-contract
-// Interface SHA-256: 1c2376e97b11b9afcf6aafdec8284c7f5f27712c078105b04972ff404c8a0b0b
+// Interface SHA-256: e32ffffbb23cb3ae2d22fc02e2dce4e1e146dd56cf1782fcd4684e380b51a30c
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -103,21 +103,57 @@ export const Errors_2 = {
 export interface Client {
   /**
    * Construct and simulate a set_tiers transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Replaces the volume discount tiers. `caller` must be the stored admin.
+   *
+   * # Authorization
+   *
+   * `caller` must authorize the call.
+   *
+   * # Errors
+   *
+   * - `Error::Unauthorized`
+   * - `Error::InvalidTier`
    */
   set_tiers: ({caller, tiers}: {caller: string, tiers: Array<Tier>}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a initialize transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Initializes the contract with `admin` and an empty list of discount tiers.
+   *
+   * # Authorization
+   *
+   * `admin` must authorize the call.
+   *
+   * # Errors
+   *
+   * - `Error::AlreadyInitialized`
    */
   initialize: ({admin}: {admin: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a get_discount transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Returns the fee discount tier of `wallet` from its recorded volume. A wallet with no
+   * recorded volume gets tier 0 and no discount.
    */
   get_discount: ({wallet}: {wallet: string}, options?: MethodOptions) => Promise<AssembledTransaction<Discount>>
 
   /**
    * Construct and simulate a record_volume transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Adds `amount` to `wallet`'s trading volume in the current window and returns its discount
+   * tier. The volume resets when a new window starts.
+   *
+   * # Authorization
+   *
+   * `wallet` must authorize the call.
+   *
+   * # Errors
+   *
+   * - `Error::InvalidTier`
+   * - `Error::Overflow`
+   *
+   * # Events
+   *
+   * Emits `tier`.
    */
   record_volume: ({wallet, amount}: {wallet: string, amount: i128}, options?: MethodOptions) => Promise<AssembledTransaction<Result<Discount>>>
 
@@ -141,11 +177,11 @@ export class Client extends ContractClient {
     super(
       new ContractSpec([ "AAAAAQAAAAAAAAAAAAAABFRpZXIAAAACAAAAAAAAAAxkaXNjb3VudF9icHMAAAAEAAAAAAAAAAl0aHJlc2hvbGQAAAAAAAAL",
         "AAAABAAAAAAAAAAAAAAABUVycm9yAAAAAAAABAAAAAAAAAASQWxyZWFkeUluaXRpYWxpemVkAAAAAAABAAAAAAAAAAxVbmF1dGhvcml6ZWQAAAACAAAAAAAAAAtJbnZhbGlkVGllcgAAAAADAAAAAAAAAAhPdmVyZmxvdwAAAAQ=",
-        "AAAAAAAAAAAAAAAJc2V0X3RpZXJzAAAAAAAAAgAAAAAAAAAGY2FsbGVyAAAAAAATAAAAAAAAAAV0aWVycwAAAAAAA+oAAAfQAAAABFRpZXIAAAABAAAD6QAAA+0AAAAAAAAAAw==",
-        "AAAAAAAAAAAAAAAKaW5pdGlhbGl6ZQAAAAAAAQAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAQAAA+kAAAPtAAAAAAAAAAM=",
+        "AAAAAAAAALRSZXBsYWNlcyB0aGUgdm9sdW1lIGRpc2NvdW50IHRpZXJzLiBgY2FsbGVyYCBtdXN0IGJlIHRoZSBzdG9yZWQgYWRtaW4uCgojIEF1dGhvcml6YXRpb24KCmBjYWxsZXJgIG11c3QgYXV0aG9yaXplIHRoZSBjYWxsLgoKIyBFcnJvcnMKCi0gYEVycm9yOjpVbmF1dGhvcml6ZWRgCi0gYEVycm9yOjpJbnZhbGlkVGllcmAAAAAJc2V0X3RpZXJzAAAAAAAAAgAAAAAAAAAGY2FsbGVyAAAAAAATAAAAAAAAAAV0aWVycwAAAAAAA+oAAAfQAAAABFRpZXIAAAABAAAD6QAAA+0AAAAAAAAAAw==",
+        "AAAAAAAAAKZJbml0aWFsaXplcyB0aGUgY29udHJhY3Qgd2l0aCBgYWRtaW5gIGFuZCBhbiBlbXB0eSBsaXN0IG9mIGRpc2NvdW50IHRpZXJzLgoKIyBBdXRob3JpemF0aW9uCgpgYWRtaW5gIG11c3QgYXV0aG9yaXplIHRoZSBjYWxsLgoKIyBFcnJvcnMKCi0gYEVycm9yOjpBbHJlYWR5SW5pdGlhbGl6ZWRgAAAAAAAKaW5pdGlhbGl6ZQAAAAAAAQAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAQAAA+kAAAPtAAAAAAAAAAM=",
         "AAAAAQAAAAAAAAAAAAAACERpc2NvdW50AAAAAgAAAAAAAAAMZGlzY291bnRfYnBzAAAABAAAAAAAAAAEdGllcgAAAAQ=",
-        "AAAAAAAAAAAAAAAMZ2V0X2Rpc2NvdW50AAAAAQAAAAAAAAAGd2FsbGV0AAAAAAATAAAAAQAAB9AAAAAIRGlzY291bnQ=",
-        "AAAAAAAAAAAAAAANcmVjb3JkX3ZvbHVtZQAAAAAAAAIAAAAAAAAABndhbGxldAAAAAAAEwAAAAAAAAAGYW1vdW50AAAAAAALAAAAAQAAA+kAAAfQAAAACERpc2NvdW50AAAAAw==",
+        "AAAAAAAAAIFSZXR1cm5zIHRoZSBmZWUgZGlzY291bnQgdGllciBvZiBgd2FsbGV0YCBmcm9tIGl0cyByZWNvcmRlZCB2b2x1bWUuIEEgd2FsbGV0IHdpdGggbm8KcmVjb3JkZWQgdm9sdW1lIGdldHMgdGllciAwIGFuZCBubyBkaXNjb3VudC4AAAAAAAAMZ2V0X2Rpc2NvdW50AAAAAQAAAAAAAAAGd2FsbGV0AAAAAAATAAAAAQAAB9AAAAAIRGlzY291bnQ=",
+        "AAAAAAAAAQ5BZGRzIGBhbW91bnRgIHRvIGB3YWxsZXRgJ3MgdHJhZGluZyB2b2x1bWUgaW4gdGhlIGN1cnJlbnQgd2luZG93IGFuZCByZXR1cm5zIGl0cyBkaXNjb3VudAp0aWVyLiBUaGUgdm9sdW1lIHJlc2V0cyB3aGVuIGEgbmV3IHdpbmRvdyBzdGFydHMuCgojIEF1dGhvcml6YXRpb24KCmB3YWxsZXRgIG11c3QgYXV0aG9yaXplIHRoZSBjYWxsLgoKIyBFcnJvcnMKCi0gYEVycm9yOjpJbnZhbGlkVGllcmAKLSBgRXJyb3I6Ok92ZXJmbG93YAoKIyBFdmVudHMKCkVtaXRzIGB0aWVyYC4AAAAAAA1yZWNvcmRfdm9sdW1lAAAAAAAAAgAAAAAAAAAGd2FsbGV0AAAAAAATAAAAAAAAAAZhbW91bnQAAAAAAAsAAAABAAAD6QAAB9AAAAAIRGlzY291bnQAAAAD",
         "AAAAAQAAAAAAAAAAAAAAEVRpZXJzVXBkYXRlZEV2ZW50AAAAAAAAAwAAAAAAAAAGY2FsbGVyAAAAAAATAAAAAAAAAAluZXdfdGllcnMAAAAAAAPqAAAH0AAAAARUaWVyAAAAAAAAAAlvbGRfdGllcnMAAAAAAAPqAAAH0AAAAARUaWVy",
         "AAAAAQAAAAAAAAAAAAAAE1ZvbHVtZVJlY29yZGVkRXZlbnQAAAAABwAAAAAAAAAMYW1vdW50X2FkZGVkAAAACwAAAAAAAAAMZGlzY291bnRfYnBzAAAABAAAAAAAAAAKbmV3X2Ftb3VudAAAAAAACwAAAAAAAAAIbmV3X3RpZXIAAAAEAAAAAAAAAApvbGRfYW1vdW50AAAAAAALAAAAAAAAAAhvbGRfdGllcgAAAAQAAAAAAAAABndhbGxldAAAAAAAEw==",
         "AAAAAQAAAFJDYW5vbmljYWwgZmVlIHNwbGl0IGNvbmZpZ3VyYXRpb24gYWNyb3NzIHByb3RvY29sIGRlc3RpbmF0aW9ucyAoc3VtID0gMTAsMDAwIGJwcykuAAAAAAAAAAAACEZlZVNwbGl0AAAAAwAAAAAAAAAGbHBfYnBzAAAAAAAEAAAAAAAAAAtzdGFraW5nX2JwcwAAAAAEAAAAAAAAAAx0cmVhc3VyeV9icHMAAAAE",

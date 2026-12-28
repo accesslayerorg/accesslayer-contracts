@@ -1,6 +1,6 @@
 // AUTO-GENERATED FILE - DO NOT EDIT.
 // Source contract: access-control
-// Interface SHA-256: 4a2ce21128b2c9c53cc9829c9e046fd2ca0d9e1c6777f2144bbf11eb8ac2815e
+// Interface SHA-256: 68942ae99c2d4c1005d070bd41b268896afff11ecd78224229fe6bb72d10b505
 // Regenerate with: ./scripts/generate-bindings.sh
 import { Buffer } from "buffer";
 import { Address } from "@stellar/stellar-sdk";
@@ -48,16 +48,35 @@ export const AccessControlError = {
 export interface Client {
   /**
    * Construct and simulate a has_role transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Returns whether `account` has `role`.
    */
   has_role: ({account, role}: {account: string, role: Role}, options?: MethodOptions) => Promise<AssembledTransaction<boolean>>
 
   /**
    * Construct and simulate a get_admin transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Returns the configured admin address.
+   *
+   * # Errors
+   *
+   * - `AccessControlError::NotInitialized` if no admin address has been configured.
    */
   get_admin: (options?: MethodOptions) => Promise<AssembledTransaction<Result<string>>>
 
   /**
    * Construct and simulate a grant_role transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Grants `role` to `account` if it is not already granted.
+   *
+   * # Authorization
+   *
+   * The `caller` address must authorize the call and have the `Role::Admin` role.
+   *
+   * # Errors
+   *
+   * - `AccessControlError::Unauthorized` if caller does not have the Admin role.
+   *
+   * # Events
+   *
+   * Emits `RoleGranted` with `account` as the event topic and `role` as the event data when the role is newly granted.
    */
   grant_role: ({caller, account, role}: {caller: string, account: string, role: Role}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
@@ -65,11 +84,28 @@ export interface Client {
    * Construct and simulate a initialize transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Set `admin` to the multisig contract address to require its threshold for
    * every subsequent role change.
+   *
+   * # Errors
+   *
+   * - `AccessControlError::AlreadyInitialized` if the contract has already been initialized.
    */
   initialize: ({admin}: {admin: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a revoke_role transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Revokes `role` from `account` if it is currently granted.
+   *
+   * # Authorization
+   *
+   * The `caller` address must authorize the call and have the `Role::Admin` role.
+   *
+   * # Errors
+   *
+   * - `AccessControlError::Unauthorized` if caller does not have the Admin role.
+   *
+   * # Events
+   *
+   * Emits `RoleRevoked` with `account` as the event topic and `role` as the event data when the role is revoked.
    */
   revoke_role: ({caller, account, role}: {caller: string, account: string, role: Role}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
@@ -92,11 +128,11 @@ export class Client extends ContractClient {
   constructor(public readonly options: ContractClientOptions) {
     super(
       new ContractSpec([ "AAAAAgAAAAAAAAAAAAAABFJvbGUAAAAFAAAAAAAAAAAAAAAFQWRtaW4AAAAAAAAAAAAAAAAAAAhPcGVyYXRvcgAAAAAAAAAAAAAADEZlZUNvbGxlY3RvcgAAAAAAAAAAAAAABlBhdXNlcgAAAAAAAAAAAAAAAAAIVXBncmFkZXI=",
-        "AAAAAAAAAAAAAAAIaGFzX3JvbGUAAAACAAAAAAAAAAdhY2NvdW50AAAAABMAAAAAAAAABHJvbGUAAAfQAAAABFJvbGUAAAABAAAAAQ==",
-        "AAAAAAAAAAAAAAAJZ2V0X2FkbWluAAAAAAAAAAAAAAEAAAPpAAAAEwAAB9AAAAASQWNjZXNzQ29udHJvbEVycm9yAAA=",
-        "AAAAAAAAAAAAAAAKZ3JhbnRfcm9sZQAAAAAAAwAAAAAAAAAGY2FsbGVyAAAAAAATAAAAAAAAAAdhY2NvdW50AAAAABMAAAAAAAAABHJvbGUAAAfQAAAABFJvbGUAAAABAAAD6QAAA+0AAAAAAAAH0AAAABJBY2Nlc3NDb250cm9sRXJyb3IAAA==",
-        "AAAAAAAAAGdTZXQgYGFkbWluYCB0byB0aGUgbXVsdGlzaWcgY29udHJhY3QgYWRkcmVzcyB0byByZXF1aXJlIGl0cyB0aHJlc2hvbGQgZm9yCmV2ZXJ5IHN1YnNlcXVlbnQgcm9sZSBjaGFuZ2UuAAAAAAppbml0aWFsaXplAAAAAAABAAAAAAAAAAVhZG1pbgAAAAAAABMAAAABAAAD6QAAA+0AAAAAAAAH0AAAABJBY2Nlc3NDb250cm9sRXJyb3IAAA==",
-        "AAAAAAAAAAAAAAALcmV2b2tlX3JvbGUAAAAAAwAAAAAAAAAGY2FsbGVyAAAAAAATAAAAAAAAAAdhY2NvdW50AAAAABMAAAAAAAAABHJvbGUAAAfQAAAABFJvbGUAAAABAAAD6QAAA+0AAAAAAAAH0AAAABJBY2Nlc3NDb250cm9sRXJyb3IAAA==",
+        "AAAAAAAAACVSZXR1cm5zIHdoZXRoZXIgYGFjY291bnRgIGhhcyBgcm9sZWAuAAAAAAAACGhhc19yb2xlAAAAAgAAAAAAAAAHYWNjb3VudAAAAAATAAAAAAAAAARyb2xlAAAH0AAAAARSb2xlAAAAAQAAAAE=",
+        "AAAAAAAAAIBSZXR1cm5zIHRoZSBjb25maWd1cmVkIGFkbWluIGFkZHJlc3MuCgojIEVycm9ycwoKLSBgQWNjZXNzQ29udHJvbEVycm9yOjpOb3RJbml0aWFsaXplZGAgaWYgbm8gYWRtaW4gYWRkcmVzcyBoYXMgYmVlbiBjb25maWd1cmVkLgAAAAlnZXRfYWRtaW4AAAAAAAAAAAAAAQAAA+kAAAATAAAH0AAAABJBY2Nlc3NDb250cm9sRXJyb3IAAA==",
+        "AAAAAAAAAW5HcmFudHMgYHJvbGVgIHRvIGBhY2NvdW50YCBpZiBpdCBpcyBub3QgYWxyZWFkeSBncmFudGVkLgoKIyBBdXRob3JpemF0aW9uCgpUaGUgYGNhbGxlcmAgYWRkcmVzcyBtdXN0IGF1dGhvcml6ZSB0aGUgY2FsbCBhbmQgaGF2ZSB0aGUgYFJvbGU6OkFkbWluYCByb2xlLgoKIyBFcnJvcnMKCi0gYEFjY2Vzc0NvbnRyb2xFcnJvcjo6VW5hdXRob3JpemVkYCBpZiBjYWxsZXIgZG9lcyBub3QgaGF2ZSB0aGUgQWRtaW4gcm9sZS4KCiMgRXZlbnRzCgpFbWl0cyBgUm9sZUdyYW50ZWRgIHdpdGggYGFjY291bnRgIGFzIHRoZSBldmVudCB0b3BpYyBhbmQgYHJvbGVgIGFzIHRoZSBldmVudCBkYXRhIHdoZW4gdGhlIHJvbGUgaXMgbmV3bHkgZ3JhbnRlZC4AAAAAAApncmFudF9yb2xlAAAAAAADAAAAAAAAAAZjYWxsZXIAAAAAABMAAAAAAAAAB2FjY291bnQAAAAAEwAAAAAAAAAEcm9sZQAAB9AAAAAEUm9sZQAAAAEAAAPpAAAD7QAAAAAAAAfQAAAAEkFjY2Vzc0NvbnRyb2xFcnJvcgAA",
+        "AAAAAAAAAMtTZXQgYGFkbWluYCB0byB0aGUgbXVsdGlzaWcgY29udHJhY3QgYWRkcmVzcyB0byByZXF1aXJlIGl0cyB0aHJlc2hvbGQgZm9yCmV2ZXJ5IHN1YnNlcXVlbnQgcm9sZSBjaGFuZ2UuCgojIEVycm9ycwoKLSBgQWNjZXNzQ29udHJvbEVycm9yOjpBbHJlYWR5SW5pdGlhbGl6ZWRgIGlmIHRoZSBjb250cmFjdCBoYXMgYWxyZWFkeSBiZWVuIGluaXRpYWxpemVkLgAAAAAKaW5pdGlhbGl6ZQAAAAAAAQAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAASQWNjZXNzQ29udHJvbEVycm9yAAA=",
+        "AAAAAAAAAWlSZXZva2VzIGByb2xlYCBmcm9tIGBhY2NvdW50YCBpZiBpdCBpcyBjdXJyZW50bHkgZ3JhbnRlZC4KCiMgQXV0aG9yaXphdGlvbgoKVGhlIGBjYWxsZXJgIGFkZHJlc3MgbXVzdCBhdXRob3JpemUgdGhlIGNhbGwgYW5kIGhhdmUgdGhlIGBSb2xlOjpBZG1pbmAgcm9sZS4KCiMgRXJyb3JzCgotIGBBY2Nlc3NDb250cm9sRXJyb3I6OlVuYXV0aG9yaXplZGAgaWYgY2FsbGVyIGRvZXMgbm90IGhhdmUgdGhlIEFkbWluIHJvbGUuCgojIEV2ZW50cwoKRW1pdHMgYFJvbGVSZXZva2VkYCB3aXRoIGBhY2NvdW50YCBhcyB0aGUgZXZlbnQgdG9waWMgYW5kIGByb2xlYCBhcyB0aGUgZXZlbnQgZGF0YSB3aGVuIHRoZSByb2xlIGlzIHJldm9rZWQuAAAAAAAAC3Jldm9rZV9yb2xlAAAAAAMAAAAAAAAABmNhbGxlcgAAAAAAEwAAAAAAAAAHYWNjb3VudAAAAAATAAAAAAAAAARyb2xlAAAH0AAAAARSb2xlAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAASQWNjZXNzQ29udHJvbEVycm9yAAA=",
         "AAAABAAAAAAAAAAAAAAAEkFjY2Vzc0NvbnRyb2xFcnJvcgAAAAAAAwAAAAAAAAASQWxyZWFkeUluaXRpYWxpemVkAAAAAAABAAAAAAAAAA5Ob3RJbml0aWFsaXplZAAAAAAAAgAAAAAAAAAMVW5hdXRob3JpemVkAAAAAw==" ]),
       options
     )

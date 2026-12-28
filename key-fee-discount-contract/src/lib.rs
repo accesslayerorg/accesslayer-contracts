@@ -84,6 +84,14 @@ pub struct KeyFeeDiscountContract;
 #[contractimpl]
 impl KeyFeeDiscountContract {
     /// Sets the contract admin. Callable once at deployment.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - [`Error::AlreadyInitialized`]
     pub fn initialize(e: Env, admin: Address) -> Result<(), Error> {
         if e.storage().instance().has(&Key::Admin) {
             return Err(Error::AlreadyInitialized);
@@ -95,6 +103,17 @@ impl KeyFeeDiscountContract {
 
     /// Configures the fee discount tiers for `key_id`. Admin-only; callable
     /// once per key at creation. Validates threshold ordering and fee bounds.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - [`Error::NotInitialized`] if the contract admin has not been set.
+    /// - [`Error::Unauthorized`] if `caller` is not the contract admin.
+    /// - [`Error::AlreadyInitialized`] if tiers already exist for `key_id`.
+    /// - [`Error::InvalidTier`] if the tier thresholds or fee bounds are invalid.
     pub fn initialize_tiers(
         e: Env,
         caller: Address,
@@ -121,6 +140,10 @@ impl KeyFeeDiscountContract {
     /// Resolves the active fee tier for `(key_id, wallet)` from the current
     /// rolling 24h volume. Returns `volume_to_next_tier == None` when the
     /// highest tier is already active.
+    ///
+    /// # Errors
+    ///
+    /// - [`Error::NotInitialized`] if no tiers have been configured for `key_id`.
     pub fn resolve_tier(e: Env, key_id: Address, wallet: Address) -> Result<TierResolution, Error> {
         let tiers = e
             .storage()
@@ -134,6 +157,16 @@ impl KeyFeeDiscountContract {
     /// Records a buy for `(key_id, wallet)`, rolls the 24h volume bucket,
     /// resolves the tier, applies its `fee_bps` to `amount`, and emits
     /// `fee_tier_applied`. Returns the applied fee.
+    ///
+    /// # Authorization
+    ///
+    /// `wallet` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - [`Error::InvalidTier`] if `amount` is negative.
+    /// - [`Error::NotInitialized`] if no tiers have been configured for `key_id`.
+    /// - [`Error::Overflow`] if volume or fee arithmetic overflows.
     pub fn buy(
         e: Env,
         key_id: Address,
@@ -147,6 +180,16 @@ impl KeyFeeDiscountContract {
     /// Records a sell for `(key_id, wallet)`, rolls the 24h volume bucket,
     /// resolves the tier, applies its `fee_bps` to `amount`, and emits
     /// `fee_tier_applied`. Returns the applied fee.
+    ///
+    /// # Authorization
+    ///
+    /// `wallet` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - [`Error::InvalidTier`] if `amount` is negative.
+    /// - [`Error::NotInitialized`] if no tiers have been configured for `key_id`.
+    /// - [`Error::Overflow`] if volume or fee arithmetic overflows.
     pub fn sell(
         e: Env,
         key_id: Address,

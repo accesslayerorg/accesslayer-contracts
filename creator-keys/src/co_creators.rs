@@ -145,6 +145,15 @@ pub fn assert_co_creator_can(
 #[contractimpl]
 impl CreatorKeysContract {
     /// Grants `role` to `wallet` for `key_id`. Only the primary creator may call.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `FeatureError::Unauthorized`
+    /// - `FeatureError::NotRegistered`
     pub fn add_co_creator(
         env: Env,
         key_id: Address,
@@ -181,6 +190,16 @@ impl CreatorKeysContract {
     }
 
     /// Revokes all roles held by `wallet` for `key_id`.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `FeatureError::NoCoCreatorSet`
+    /// - `FeatureError::NotRegistered`
+    /// - `FeatureError::Unauthorized`
     pub fn remove_co_creator_role(
         env: Env,
         key_id: Address,
@@ -228,6 +247,15 @@ impl CreatorKeysContract {
 
     /// Configures the number of distinct approvals required for sensitive
     /// co-creator actions. `0` disables the M-of-N requirement.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `FeatureError::Unauthorized`
+    /// - `FeatureError::NotRegistered`
     pub fn set_co_creator_threshold(
         env: Env,
         key_id: Address,
@@ -248,6 +276,7 @@ impl CreatorKeysContract {
         Ok(())
     }
 
+    /// Returns how many co-creator approvals `key_id` requires, or 0 when none is set.
     pub fn get_co_creator_threshold(env: Env, key_id: Address) -> u32 {
         env.storage()
             .persistent()
@@ -256,6 +285,14 @@ impl CreatorKeysContract {
     }
 
     /// Records an approval for a pending sensitive action and returns its id.
+    ///
+    /// # Authorization
+    ///
+    /// `approver` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `FeatureError::Unauthorized`
     pub fn approve_co_creator_action(
         env: Env,
         key_id: Address,
@@ -296,6 +333,16 @@ impl CreatorKeysContract {
     }
 
     /// Posts an announcement on behalf of a role-authorized co-creator.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::NotRegistered`
     pub fn post_announcement_as_co_creator(
         env: Env,
         key_id: Address,
@@ -342,6 +389,16 @@ impl CreatorKeysContract {
     }
 
     /// Claims accrued royalties on behalf of a role-authorized co-creator.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::NoDividendClaimable`
+    /// - `ContractError::NotRegistered`
     pub fn claim_royalties_as_co_creator(
         env: Env,
         key_id: Address,
