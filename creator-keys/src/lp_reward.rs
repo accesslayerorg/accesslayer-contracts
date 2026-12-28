@@ -1,7 +1,7 @@
 use soroban_sdk::{contracterror, contracttype, symbol_short, Address, Env, Symbol};
 
 pub const SCALE: i128 = 1_000_000_000_000; // 1e12 for fixed-point fee accumulator
-pub const BPS_SCALE: i128 = 10_000;
+pub const BPS_SCALE: i128 = common::bps::BPS_DENOMINATOR_I128;
 
 /// Minimum reward rate a creator may set (1 bps = 0.01%).
 pub const MIN_REWARD_RATE_BPS: u32 = 1;
@@ -34,7 +34,7 @@ pub struct LpPosition {
     pub provider: Address,
     pub key_id: Address,
     pub contribution: i128,
-    pub share: i128, // Proportional share in basis points (0..=10_000)
+    pub share: i128, // Proportional share in basis points (0..=10_000) allow-bps-literal: doc comment
     pub pending_rewards: i128,
 }
 

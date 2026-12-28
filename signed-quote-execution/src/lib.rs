@@ -35,7 +35,6 @@ pub const QUOTE_EXECUTED_EVENT: &str = "quote_executed";
 /// V2 adds the fee configuration version to the signed payload (#1390). Quotes signed
 /// under V1 no longer verify and must be re-signed.
 const DOMAIN_TAG: &[u8] = b"ACL_SIGNED_QUOTE_V2";
-const BPS_DENOMINATOR: i128 = 10_000;
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]

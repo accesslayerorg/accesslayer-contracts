@@ -209,7 +209,7 @@ pub fn execute_atomic_swap(
     if key_a == key_b {
         return Err(ContractError::SelfTransfer);
     }
-    if fee_bps > 10_000 {
+    if fee_bps > common::bps::BPS_DENOMINATOR {
         return Err(ContractError::InvalidFeeConfig);
     }
 
@@ -217,7 +217,7 @@ pub fn execute_atomic_swap(
         env,
         i128::from(amount_a),
         i128::from(fee_bps),
-        10_000,
+        common::bps::BPS_DENOMINATOR_I128,
         RoundingDirection::Down,
     )
     .map_err(|_| ContractError::Overflow)?;
@@ -225,7 +225,7 @@ pub fn execute_atomic_swap(
         env,
         i128::from(amount_b),
         i128::from(fee_bps),
-        10_000,
+        common::bps::BPS_DENOMINATOR_I128,
         RoundingDirection::Down,
     )
     .map_err(|_| ContractError::Overflow)?;

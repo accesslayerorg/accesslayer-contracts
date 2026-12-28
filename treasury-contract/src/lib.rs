@@ -5,7 +5,7 @@ use soroban_sdk::{
     contract, contracterror, contractimpl, contracttype, Address, Env, String, Symbol, Vec,
 };
 
-pub const BPS_DENOMINATOR: u32 = 10_000;
+pub const BPS_DENOMINATOR: u32 = common::bps::BPS_DENOMINATOR;
 
 #[contracttype]
 #[derive(Clone)]

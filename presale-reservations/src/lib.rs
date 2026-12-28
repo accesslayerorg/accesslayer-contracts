@@ -33,7 +33,6 @@ pub const KEYS_FUNDED_EVENT: &str = "keys_funded";
 pub const PUBLIC_PURCHASE_EVENT: &str = "public_purchase";
 pub const PROCEEDS_WITHDRAWN_EVENT: &str = "proceeds_withdrawn";
 
-const BPS_DENOMINATOR: i128 = 10_000;
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]

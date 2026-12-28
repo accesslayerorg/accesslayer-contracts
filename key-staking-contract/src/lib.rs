@@ -399,10 +399,9 @@ impl KeyStakingContract {
             .checked_add(compute_rewards(&env, &stake, current)?.accrued)
             .ok_or(KeyStakingError::ArithmeticOverflow)?;
         let penalty = if current < stake.end_epoch {
-            gross
-                .checked_mul(EARLY_EXIT_PENALTY_BPS)
+            // Rounded down: the staker keeps the sub-stroop remainder.
+            common::bps::checked_mul_bps_floor_i128(gross, EARLY_EXIT_PENALTY_BPS)
                 .ok_or(KeyStakingError::ArithmeticOverflow)?
-                / 10_000
         } else {
             0
         };

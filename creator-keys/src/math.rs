@@ -4,7 +4,12 @@
 //! compiled directly by the Kani proof crate without a Soroban environment.
 
 /// Basis points per 100%.
-pub const BPS_MAX: u32 = 10_000;
+///
+/// This module is included verbatim by the Kani proof crate (see
+/// `kani/src/lib.rs`), which deliberately has no dependencies, so it cannot
+/// import `common::bps::BPS_DENOMINATOR`. The value is restated here and kept
+/// in step with it; everywhere else in the workspace the shared constant is used.
+pub const BPS_MAX: u32 = 10_000; // allow-bps-literal: core-only module, mirrors common::bps::BPS_DENOMINATOR
 
 /// Largest amount whose direct product with any valid basis-point rate fits in `i128`.
 pub const MAX_SAFE_AMOUNT: i128 = i128::MAX / BPS_MAX as i128;

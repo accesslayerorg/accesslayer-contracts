@@ -740,7 +740,7 @@ pub mod oracle_guard_contract {
                     let deviation_bps = checked_mul_div(
                         &env,
                         difference,
-                        10_000,
+                        common::bps::BPS_DENOMINATOR_I128,
                         fallback_magnitude,
                         RoundingDirection::Down,
                     )

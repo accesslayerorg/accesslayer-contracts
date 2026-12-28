@@ -192,9 +192,9 @@ pub fn propose_key_merge(
     creator.require_auth();
     if source_key == target_key
         || conversion_ratio_bps == 0
-        || conversion_ratio_bps > 10_000
+        || conversion_ratio_bps > common::bps::BPS_DENOMINATOR
         || approval_threshold_bps == 0
-        || approval_threshold_bps > 10_000
+        || approval_threshold_bps > common::bps::BPS_DENOMINATOR
     {
         return Err(ContractError::InvalidFeeConfig);
     }
@@ -344,7 +344,7 @@ fn convert_at_ratio(amount: u32, ratio_bps: u32) -> Result<u32, ContractError> {
     let scaled = (amount as u64)
         .checked_mul(ratio_bps as u64)
         .ok_or(ContractError::Overflow)?;
-    u32::try_from(scaled / 10_000).map_err(|_| ContractError::Overflow)
+    u32::try_from(scaled / common::bps::BPS_DENOMINATOR_U64).map_err(|_| ContractError::Overflow)
 }
 
 /// #962: Execute an approved key merge and migrate holder balance ratio.
@@ -380,7 +380,8 @@ pub fn execute_key_merge(
     let approval_share_bps = if proposal.total_voted_weight == 0 {
         0u64
     } else {
-        (proposal.votes_for as u64) * 10_000 / (proposal.total_voted_weight as u64)
+        (proposal.votes_for as u64) * common::bps::BPS_DENOMINATOR_U64
+            / (proposal.total_voted_weight as u64)
     };
     if approval_share_bps < proposal.approval_threshold_bps as u64 {
         return Err(ContractError::Unauthorized);
