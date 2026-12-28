@@ -175,3 +175,61 @@ fn cover_cap_and_expiry_are_enforced() {
     env.ledger().set_sequence_number(2);
     assert_eq!(client.try_claim(&holder, &cover), Err(Ok(Error::Expired)));
 }
+
+#[test]
+fn buy_cover_validates_each_parameter_and_allows_exact_cap_and_max_bps() {
+    let env = Env::default();
+    let (client, admin, key_id) = setup(&env);
+    let holder = Address::generate(&env);
+
+    client.fund(&admin, &10_000);
+
+    // Each invalid parameter must fail independently with InvalidAmount.
+    assert_eq!(
+        client.try_buy_cover(&holder, &key_id, &0, &10, &100, &5_000),
+        Err(Ok(Error::InvalidAmount))
+    );
+    assert_eq!(
+        client.try_buy_cover(&holder, &key_id, &100, &0, &100, &5_000),
+        Err(Ok(Error::InvalidAmount))
+    );
+    assert_eq!(
+        client.try_buy_cover(&holder, &key_id, &100, &10, &10_001, &5_000),
+        Err(Ok(Error::InvalidAmount))
+    );
+    assert_eq!(
+        client.try_buy_cover(&holder, &key_id, &100, &10, &100, &10_001),
+        Err(Ok(Error::InvalidAmount))
+    );
+
+    // Exact upper bound premium_rate_bps == 10_000 and exact cover cap (50% of 10_000 = 5_000)
+    // must both succeed.
+    let id1 = client.buy_cover(&holder, &key_id, &3_000, &10, &10_000, &5_000);
+    assert_eq!(client.get_cover(&id1).unwrap().premium, 3_000);
+
+    let id2 = client.buy_cover(&holder, &key_id, &2_000, &10, &500, &5_000);
+    assert_eq!(client.get_cover(&id2).unwrap().premium, 100);
+    assert_eq!(client.get_total_cover(), 5_000);
+
+    // 1 unit over the exact cap must be rejected with CapExceeded.
+    assert_eq!(
+        client.try_buy_cover(&holder, &key_id, &1, &10, &500, &5_000),
+        Err(Ok(Error::CapExceeded))
+    );
+}
+
+#[test]
+fn withdraw_premium_surplus_rejects_negative_and_accepts_zero() {
+    let env = Env::default();
+    let (client, admin, _key_id) = setup(&env);
+
+    client.fund(&admin, &1_000);
+
+    assert_eq!(
+        client.try_withdraw_premium_surplus(&admin, &-1),
+        Err(Ok(Error::ReserveViolation))
+    );
+
+    client.withdraw_premium_surplus(&admin, &0);
+    assert_eq!(client.get_pool_balance(), 1_000);
+}

@@ -453,6 +453,9 @@ impl HolderInsurancePool {
 }
 
 #[cfg(test)]
+mod test;
+
+#[cfg(test)]
 mod event_tests {
     use super::*;
     use soroban_sdk::{
