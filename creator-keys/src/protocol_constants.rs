@@ -360,6 +360,20 @@ pub const MAX_HOLDER_REGISTRY_BATCH_SIZE: u32 = 100;
 /// Maximum number of announcements returned in a single page.
 pub const MAX_ANNOUNCEMENT_PAGE_SIZE: u32 = 100;
 
+/// Maximum number of unique holders a key merge may combine.
+///
+/// The merge union reads both holder registries into memory. This cap keeps the
+/// worst-case loop and storage work inside the Soroban resource limits; larger
+/// merges revert with [`crate::ContractError::TooManyItems`].
+/// See `docs/loops.md`.
+pub const MAX_MERGE_HOLDERS: u32 = 1_000;
+
+/// Maximum number of snapshot ids `prune_old_snapshots` processes per call.
+///
+/// The cleanup cursor is persisted, so later calls resume from the next id.
+/// See `docs/loops.md`.
+pub const MAX_SNAPSHOT_PRUNE_BATCH: u32 = 100;
+
 /// Number of distinct admin approvals required to toggle the global pause (#784).
 pub const GLOBAL_PAUSE_THRESHOLD: u32 = 2;
 
