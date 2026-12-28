@@ -94,6 +94,9 @@ distinguishable from other key types.
 | `InvestorLockup(Address, Address)` | Per-wallet-key (composite) | `u64` (absolute unlock timestamp) | `create_lockup` (wallet-authorized investment flow) | `check_lockup`, sell paths (`swap`, `sell_key`, `batch_sell`, `batch_sell_v2`), `emergency_unlock` (admin) |
 | Key freeze status (`key_freeze::KeyFreezeDataKey::Status(Address)`) | Per-key module storage | `KeyStatus` (`Active` \| `Frozen`) | `freeze` (multi-sig admin) | `key_freeze::read_key_status`, `key_freeze::is_key_frozen`, `key_freeze::assert_key_not_frozen`, `get_key_status`, `is_key_frozen` |
 | Key freeze log (`key_freeze::KeyFreezeDataKey::Log(Address)`) | Per-key module storage | `Vec<FreezeLogEntry>` (append-only) | `freeze`, `unfreeze` (multi-sig admin) | `key_freeze::read_freeze_log`, `get_freeze_log` |
+| Whitelist Merkle root (`WhitelistRootKey::Current(Address)`) | Per-key module storage | `WhitelistRootRecord { root, updated_ledger, version, threshold, signer_count }` | `update_whitelist_root` (#1512) | `get_whitelist_root`, `verify_whitelist_merkle_proof`, `update_whitelist_root` (reads the outgoing root) |
+| Whitelist root admin threshold (`WhitelistRootKey::Threshold(Address)`) | Per-key module storage | `u32` | `set_whitelist_admin_threshold` (creator) | `update_whitelist_root` (signature threshold), `set_whitelist_admin_threshold` |
+| Whitelist root history (`WhitelistRootKey::History(Address)`) | Per-key module storage | `Vec<WhitelistRootHistoryEntry>`, at most `MAX_ROOT_HISTORY` entries, oldest dropped first | `update_whitelist_root` (copies the superseded root plus the replacing ledger) | `get_whitelist_root_history` |
 
 > **Note:** `CreatorVolume(Address)` is read by `get_creator_volume` but has no
 > writer in the current implementation, so it always resolves to its `0`

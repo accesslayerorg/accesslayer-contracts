@@ -2328,6 +2328,62 @@
     "value": 10
   },
   {
+    "contract": "creator-keys",
+    "description": "One of `admin_signatures` is neither the key creator nor a configured multisig admin of that key.",
+    "enum": "WhitelistRootError",
+    "name": "UnauthorizedSigner",
+    "source": "creator-keys/src/whitelist_merkle_root.rs",
+    "value": 1
+  },
+  {
+    "contract": "creator-keys",
+    "description": "`admin_signatures` lists the same address more than once.",
+    "enum": "WhitelistRootError",
+    "name": "DuplicateSigner",
+    "source": "creator-keys/src/whitelist_merkle_root.rs",
+    "value": 2
+  },
+  {
+    "contract": "creator-keys",
+    "description": "Fewer distinct signatures than the key's required threshold.",
+    "enum": "WhitelistRootError",
+    "name": "InsufficientSignatures",
+    "source": "creator-keys/src/whitelist_merkle_root.rs",
+    "value": 3
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The proposed root is all zeros and cannot commit to any whitelist entry.",
+    "enum": "WhitelistRootError",
+    "name": "EmptyRoot",
+    "source": "creator-keys/src/whitelist_merkle_root.rs",
+    "value": 4
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The threshold is zero or larger than the key's signer set.",
+    "enum": "WhitelistRootError",
+    "name": "InvalidThreshold",
+    "source": "creator-keys/src/whitelist_merkle_root.rs",
+    "value": 5
+  },
+  {
+    "contract": "creator-keys",
+    "description": "More signatures than [`MAX_WHITELIST_SIGNERS`] were supplied.",
+    "enum": "WhitelistRootError",
+    "name": "TooManySignatures",
+    "source": "creator-keys/src/whitelist_merkle_root.rs",
+    "value": 6
+  },
+  {
+    "contract": "creator-keys",
+    "description": "The key is not registered.",
+    "enum": "WhitelistRootError",
+    "name": "NotRegistered",
+    "source": "creator-keys/src/whitelist_merkle_root.rs",
+    "value": 7
+  },
+  {
     "contract": "creator-keys-factory",
     "description": "",
     "enum": "FactoryError",

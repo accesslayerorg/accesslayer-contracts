@@ -575,3 +575,19 @@ pub enum ReferralKey {
     /// Referrer -> cumulative referral rewards credited across all trades -> `i128`.
     TotalRewards(Address),
 }
+
+/// Storage keys for the key whitelist Merkle root (#1512).
+///
+/// Kept separate from [`DataKey`] to follow the same convention as
+/// [`LeaderboardKey`] and [`ReferralKey`]: new feature keys live in their own
+/// `#[contracttype]` enum instead of growing the main key enum.
+#[derive(Clone, Debug, PartialEq)]
+#[contracttype]
+pub enum WhitelistRootKey {
+    /// Key creator -> `WhitelistRootRecord` currently in force.
+    Current(Address),
+    /// Key creator -> distinct admin signatures required to rotate the root.
+    Threshold(Address),
+    /// Key creator -> `Vec<WhitelistRootHistoryEntry>`, oldest first.
+    History(Address),
+}
