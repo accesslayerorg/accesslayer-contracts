@@ -1332,6 +1332,8 @@ pub const WALLET_REMOVED_FROM_WHITELIST_EVENT_NAME: Symbol = symbol_short!("wl_w
 pub const WHITELIST_MODE_SET_EVENT_NAME: Symbol = symbol_short!("wl_mode");
 pub const HOLDING_CAP_UPDATED_EVENT_NAME: Symbol = symbol_short!("hold_cap");
 pub const WHITELIST_UPDATED_EVENT_NAME: Symbol = symbol_short!("wl_upd");
+/// Emitted when a key's whitelist Merkle root is rotated (#1512).
+pub const WHITELIST_ROOT_UPDATED_EVENT_NAME: Symbol = symbol_short!("wl_root");
 pub const EARLY_ACCESS_MODE_CHANGED_EVENT_NAME: Symbol = symbol_short!("ea_mode");
 pub const REFERRAL_REGISTERED_EVENT_NAME: Symbol = symbol_short!("ref_reg");
 pub const REFERRAL_REWARD_ALLOCATED_EVENT_NAME: Symbol = symbol_short!("ref_rwd");
@@ -5622,4 +5624,26 @@ pub fn gov_action_topics(name: Symbol, action_hash: &BytesN<32>) -> (Symbol, Byt
 /// Shared topics for v2 events keyed by an address (policy proposer/admin).
 pub fn gov_address_topics(name: Symbol, address: &Address) -> (Symbol, Address) {
     (name, address.clone())
+}
+
+/// Emitted when a key's whitelist Merkle root is rotated (#1512).
+///
+/// Event shape:
+/// - topics: `(WHITELIST_ROOT_UPDATED_EVENT_NAME, key_id)`
+/// - data: `WhitelistRootUpdatedEvent`
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[contracttype]
+pub struct WhitelistRootUpdatedEvent {
+    /// Key whose whitelist commitment changed.
+    pub key_id: Address,
+    /// Root that was in force before this call, absent on the first publish.
+    pub old_root: Option<BytesN<32>>,
+    /// Root now in force.
+    pub new_root: BytesN<32>,
+    /// Number of distinct admin signatures that authorized the rotation.
+    pub admin_count: u32,
+}
+
+pub fn whitelist_root_updated_topics(key_id: &Address) -> (Symbol, Address) {
+    (WHITELIST_ROOT_UPDATED_EVENT_NAME, key_id.clone())
 }

@@ -577,3 +577,26 @@ For questions about storage invariants or debugging storage issues:
 1. Review this document and [docs/error-codes.md](./error-codes.md)
 2. Check existing tests for examples of correct storage usage
 3. Ask in pull request comments or discussions
+
+## Whitelist Merkle root (#1512)
+
+`WhitelistRootKey::Current(key_id)` holds the single commitment in force for a
+key's buy whitelist; `WhitelistRootKey::History(key_id)` holds the superseded
+roots, oldest first, at most `MAX_ROOT_HISTORY` entries, and
+`WhitelistRootKey::Threshold(key_id)` holds how many distinct admin signatures a
+rotation needs.
+
+- `WhitelistRootRecord.version` increases by exactly one per successful
+  `update_whitelist_root` and never decreases.
+- `WhitelistRootRecord.root`, `version` and `updated_ledger` always describe the
+  same rotation: `updated_ledger` is the ledger sequence of the call that
+  installed that root.
+- `WhitelistRootRecord.threshold` equals the stored threshold when one is set,
+  otherwise the current admin count (the creator being the only signer when no
+  admins are configured). It is never `0` and never exceeds
+  `MAX_WHITELIST_SIGNERS`.
+- Every entry in the history has a distinct `root`, and no history entry equals
+  the current root. The newest entry is the root that was live immediately
+  before the current one, and `replaced_at_ledger` is the ledger of the update
+  that superseded it.
+- A rejected `update_whitelist_root` changes no storage and emits no event.

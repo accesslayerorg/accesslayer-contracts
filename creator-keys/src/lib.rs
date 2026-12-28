@@ -75,6 +75,10 @@ pub mod key_merge;
 pub mod payouts;
 pub mod performance_bonds;
 pub mod tipping;
+pub mod whitelist_merkle_root;
+pub use whitelist_merkle_root::{
+    WhitelistRootError, WhitelistRootHistoryEntry, WhitelistRootRecord,
+};
 
 pub mod issue_primitives;
 pub mod key_freeze;
@@ -13508,6 +13512,112 @@ impl CreatorKeysContract {
     /// Read-only view: returns whether `wallet` is on `key_id`'s early-access whitelist.
     pub fn is_whitelisted(env: Env, key_id: Address, wallet: Address) -> bool {
         is_wallet_whitelisted(&env, &key_id, &wallet)
+    }
+
+    /// Rotates the buy-access whitelist Merkle root for `key_id` (#1512).
+    ///
+    /// The outgoing root is copied into the key's root history together with
+    /// the ledger of this replacement before `new_root` is installed, and the
+    /// key's version is bumped. Clients build the tree off-chain with
+    /// [`creator_keys::whitelist_merkle_root::whitelist_leaf`] leaves and prove
+    /// membership with [`Self::verify_whitelist_merkle_proof`].
+    ///
+    /// # Authorization
+    ///
+    /// Every address in `admin_signatures` must authorize the call and must be
+    /// the key creator or one of its configured multisig admins. At least
+    /// `threshold` distinct signatures are required: all configured admins by
+    /// default, or the value stored by
+    /// [`Self::set_whitelist_admin_threshold`].
+    ///
+    /// # Errors
+    ///
+    /// - `WhitelistRootError::NotRegistered`
+    /// - `WhitelistRootError::EmptyRoot`
+    /// - `WhitelistRootError::TooManySignatures`
+    /// - `WhitelistRootError::UnauthorizedSigner`
+    /// - `WhitelistRootError::DuplicateSigner`
+    /// - `WhitelistRootError::InsufficientSignatures`
+    /// - `WhitelistRootError::InvalidThreshold`
+    ///
+    /// # Events
+    ///
+    /// Emits `wl_root` with the previous root, the new root and the number of
+    /// admin signatures that authorized the rotation.
+    pub fn update_whitelist_root(
+        env: Env,
+        key_id: Address,
+        new_root: BytesN<32>,
+        admin_signatures: Vec<Address>,
+    ) -> Result<WhitelistRootRecord, WhitelistRootError> {
+        let previous = whitelist_merkle_root::read_root(&env, &key_id);
+        let admin_count = admin_signatures.len();
+        let stored =
+            whitelist_merkle_root::update_root(&env, &key_id, &new_root, &admin_signatures)?;
+
+        env.events().publish(
+            events::whitelist_root_updated_topics(&key_id),
+            events::WhitelistRootUpdatedEvent {
+                key_id: key_id.clone(),
+                old_root: previous.map(|record| record.root),
+                new_root: stored.root.clone(),
+                admin_count,
+            },
+        );
+
+        Ok(stored)
+    }
+
+    /// Sets how many distinct admin signatures
+    /// [`Self::update_whitelist_root`] requires for `key_id`.
+    ///
+    /// Defaults to the full signer set. `threshold` must be at least one and no
+    /// larger than the creator's admin set (the creator alone when no admins
+    /// are configured).
+    ///
+    /// # Authorization
+    ///
+    /// `key_id` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `WhitelistRootError::NotRegistered`
+    /// - `WhitelistRootError::InvalidThreshold`
+    ///
+    /// # Events
+    ///
+    /// Emits no events; the threshold is a policy setting that only affects
+    /// later root updates, which do emit `wl_root`.
+    pub fn set_whitelist_admin_threshold(
+        env: Env,
+        key_id: Address,
+        threshold: u32,
+    ) -> Result<u32, WhitelistRootError> {
+        whitelist_merkle_root::write_threshold(&env, &key_id, threshold)
+    }
+
+    /// Read-only view: returns `key_id`'s whitelist root and the ledger of the
+    /// update that installed it, or `None` when no root has been published.
+    pub fn get_whitelist_root(env: Env, key_id: Address) -> Option<WhitelistRootRecord> {
+        whitelist_merkle_root::read_root(&env, &key_id)
+    }
+
+    /// Read-only view: returns the roots `key_id` has superseded, oldest first.
+    pub fn get_whitelist_root_history(env: Env, key_id: Address) -> Vec<WhitelistRootHistoryEntry> {
+        whitelist_merkle_root::read_history(&env, &key_id)
+    }
+
+    /// Read-only view: whether `proof` shows `wallet` is in the whitelist
+    /// committed to by `key_id`'s current root.
+    ///
+    /// Returns `false` when no root has been published.
+    pub fn verify_whitelist_merkle_proof(
+        env: Env,
+        key_id: Address,
+        wallet: Address,
+        proof: Vec<BytesN<32>>,
+    ) -> bool {
+        whitelist_merkle_root::verify_proof(&env, &key_id, &wallet, &proof)
     }
 
     /// Admin sets the upper bound a creator may choose for their per-wallet
