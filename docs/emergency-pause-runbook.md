@@ -164,7 +164,7 @@ deployment with state replay.
 Once all criteria above are satisfied:
 
 ```sh
-bash scripts/emergency/safe-mode.sh unpause \
+bash scripts/emergency/pause.sh unpause \
   --network mainnet --contract <CONTRACT_ID> \
   --source <ADMIN_KEY_ALIAS> --admin <ADMIN_STELLAR_ADDRESS>
 ```

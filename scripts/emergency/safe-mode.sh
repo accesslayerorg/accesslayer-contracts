@@ -7,14 +7,23 @@ source "$SCRIPT_DIR/common.sh"
 usage() {
   cat <<'EOF'
 Usage:
-  safe-mode.sh pause --network NETWORK --contract CONTRACT_ID --source KEY_ALIAS --admin ADMIN_ADDRESS --reason TEXT --duration-seconds SECONDS [--execute]
-  safe-mode.sh resume --network NETWORK --contract CONTRACT_ID --source KEY_ALIAS --admin ADMIN_ADDRESS [--execute]
-  safe-mode.sh unpause --network NETWORK --contract CONTRACT_ID --source KEY_ALIAS --admin ADMIN_ADDRESS [--execute]
+  safe-mode.sh safe-mode|pause|recover|activate-normal --network NETWORK --contract SAFE_MODE_CONTRACT_ID --source KEY_ALIAS --admin ADMIN_ADDRESS [--reason TEXT] [--execute]
 
-Dry-run is the default. This manages CreatorKeysContract's bounded pause_all /
-resume_all controls and the protocol-wide unpause entry point; it does not
-invoke the separate SafeModeContract.
-The source must be a Stellar CLI key alias, not a secret.
+Actions:
+  safe-mode        Call set_mode(admin, Mode::SafeMode, reason). Blocks Risk
+                   actions; Exit and Admin actions stay allowed. Mode value 1.
+  pause            Call set_mode(admin, Mode::Paused, reason). Blocks all
+                   non-admin actions. Mode value 2.
+  recover          Call set_mode(admin, Mode::Normal, reason). From SafeMode
+                   this starts the contract's 100-ledger recovery timelock.
+                   Mode value 0.
+  activate-normal  Call activate_normal(admin) after the 100-ledger timelock
+                   has elapsed to finish returning to Normal mode.
+
+Dry-run is the default. --execute submits the transaction only after an
+interactive confirmation prompt. The source must be a Stellar CLI key alias,
+never a secret key. Set INCIDENT_LOG to choose a private command log path.
+Set STELLAR_BIN to choose a Stellar CLI binary other than "stellar".
 EOF
 }
 
@@ -28,8 +37,8 @@ if [[ "$ACTION" == -h || "$ACTION" == --help ]]; then
   exit 0
 fi
 shift
-if [[ "$ACTION" != pause && "$ACTION" != resume && "$ACTION" != unpause ]]; then
-  printf 'Action must be pause, resume, or unpause.\n' >&2
+if [[ "$ACTION" != safe-mode && "$ACTION" != pause && "$ACTION" != recover && "$ACTION" != activate-normal ]]; then
+  printf 'Action must be safe-mode, pause, recover, or activate-normal.\n' >&2
   usage >&2
   exit 2
 fi
@@ -39,7 +48,6 @@ CONTRACT=""
 SOURCE=""
 ADMIN=""
 REASON=""
-DURATION=""
 EXECUTE=false
 
 while (($#)); do
@@ -49,7 +57,6 @@ while (($#)); do
     --source) SOURCE="${2:?Missing value for --source}"; shift 2 ;;
     --admin) ADMIN="${2:?Missing value for --admin}"; shift 2 ;;
     --reason) REASON="${2:?Missing value for --reason}"; shift 2 ;;
-    --duration-seconds) DURATION="${2:?Missing value for --duration-seconds}"; shift 2 ;;
     --execute) EXECUTE=true; shift ;;
     -h|--help) usage; exit 0 ;;
     *) printf 'Unknown option: %s\n' "$1" >&2; usage >&2; exit 2 ;;
@@ -60,43 +67,45 @@ if [[ -z "$NETWORK" || -z "$CONTRACT" || -z "$SOURCE" || -z "$ADMIN" ]]; then
   usage >&2
   exit 2
 fi
-if [[ "$ACTION" == pause ]]; then
-  if [[ -z "$REASON" || ${#REASON} -gt 512 || ! "$DURATION" =~ ^[0-9]+$ ||
-    ${#DURATION} -gt 6 ]]; then
-    printf 'Pause requires a 1-512 character reason and duration from 1 to 604800 seconds.\n' >&2
+if [[ "$ACTION" != activate-normal ]]; then
+  if [[ -z "$REASON" ]]; then
+    printf 'Action %s requires --reason TEXT.\n' "$ACTION" >&2
     exit 2
   fi
-  DURATION=$((10#$DURATION))
-  if (( DURATION < 1 || DURATION > 604800 )); then
-    printf 'Pause requires a 1-512 character reason and duration from 1 to 604800 seconds.\n' >&2
+  if [[ ${#REASON} -gt 512 ]]; then
+    printf '--reason must be 1-512 characters.\n' >&2
     exit 2
   fi
 fi
+
 validate_source_alias "$SOURCE"
 reject_secret_literal "$CONTRACT"
 reject_secret_literal "$ADMIN"
 reject_secret_literal "$REASON"
 init_incident_log
 
-if [[ "$ACTION" == unpause ]]; then
-  READ_CMD=(stellar contract invoke --network "$NETWORK" --source "$SOURCE" --id "$CONTRACT" --send=no -- get_is_paused)
-  MUTATION_CMD=(stellar contract invoke --network "$NETWORK" --source "$SOURCE" --id "$CONTRACT" --send=yes -- unpause --admin "$ADMIN")
-  EXPECTED="UNPAUSE $NETWORK $CONTRACT"
-  CONTROL=protocol
-  TARGET_STATE=false
-else
-  READ_CMD=(stellar contract invoke --network "$NETWORK" --source "$SOURCE" --id "$CONTRACT" --send=no -- get_platform_pause)
-  if [[ "$ACTION" == pause ]]; then
-    MUTATION_CMD=(stellar contract invoke --network "$NETWORK" --source "$SOURCE" --id "$CONTRACT" --send=yes -- pause_all --admin "$ADMIN" --reason "$REASON" --max_duration_seconds "$DURATION")
-    EXPECTED="PAUSE $NETWORK $CONTRACT"
-    TARGET_STATE=true
-  else
-    MUTATION_CMD=(stellar contract invoke --network "$NETWORK" --source "$SOURCE" --id "$CONTRACT" --send=yes -- resume_all --admin "$ADMIN")
-    EXPECTED="RESUME $NETWORK $CONTRACT"
-    TARGET_STATE=false
-  fi
-  CONTROL=timed
-fi
+READ_CMD=("$STELLAR_BIN" contract invoke --network "$NETWORK" --source "$SOURCE" --id "$CONTRACT" --send=no -- mode)
+
+case "$ACTION" in
+  safe-mode)
+    MUTATION_CMD=("$STELLAR_BIN" contract invoke --network "$NETWORK" --source "$SOURCE" --id "$CONTRACT" --send=yes -- set_mode --admin "$ADMIN" --mode 1 --reason "$REASON")
+    EXPECTED_CONFIRMATION="SAFE-MODE $NETWORK $CONTRACT"
+    EXPECTED_MODE_AFTER=SafeMode
+    ;;
+  pause)
+    MUTATION_CMD=("$STELLAR_BIN" contract invoke --network "$NETWORK" --source "$SOURCE" --id "$CONTRACT" --send=yes -- set_mode --admin "$ADMIN" --mode 2 --reason "$REASON")
+    EXPECTED_CONFIRMATION="SAFE-PAUSE $NETWORK $CONTRACT"
+    EXPECTED_MODE_AFTER=Paused
+    ;;
+  recover)
+    MUTATION_CMD=("$STELLAR_BIN" contract invoke --network "$NETWORK" --source "$SOURCE" --id "$CONTRACT" --send=yes -- set_mode --admin "$ADMIN" --mode 0 --reason "$REASON")
+    EXPECTED_CONFIRMATION="SAFE-RECOVER $NETWORK $CONTRACT"
+    ;;
+  activate-normal)
+    MUTATION_CMD=("$STELLAR_BIN" contract invoke --network "$NETWORK" --source "$SOURCE" --id "$CONTRACT" --send=yes -- activate_normal --admin "$ADMIN")
+    EXPECTED_CONFIRMATION="SAFE-NORMAL $NETWORK $CONTRACT"
+    ;;
+esac
 
 if [[ "$EXECUTE" != true ]]; then
   log_plan "${READ_CMD[@]}"
@@ -107,26 +116,61 @@ if [[ "$EXECUTE" != true ]]; then
 fi
 
 require_stellar_cli
-confirm_submission "$EXPECTED"
-current_state="$(capture_logged "${READ_CMD[@]}")"
-if [[ "$CONTROL" == protocol ]]; then
-  assert_bool_result "$current_state" true
-elif [[ "$ACTION" == pause ]]; then
-  assert_timed_pause_active "$current_state" false
-else
-  assert_timed_pause_active "$current_state" true
+confirm_submission "$EXPECTED_CONFIRMATION"
+current_mode="$(capture_logged "${READ_CMD[@]}")"
+
+if [[ "$ACTION" == safe-mode || "$ACTION" == pause ]]; then
+  if assert_mode_result "$current_mode" "$EXPECTED_MODE_AFTER" 2>/dev/null; then
+    log_note "SafeModeContract is already in $EXPECTED_MODE_AFTER mode; no transaction submitted."
+    exit 0
+  fi
+  run_logged "${MUTATION_CMD[@]}"
+  updated_mode="$(capture_logged "${READ_CMD[@]}")"
+  assert_mode_result "$updated_mode" "$EXPECTED_MODE_AFTER"
+  printf 'Safe mode action %s verified for %s.\n' "$ACTION" "$CONTRACT"
+  exit 0
 fi
+
+if [[ "$ACTION" == recover ]]; then
+  if assert_mode_result "$current_mode" Normal 2>/dev/null; then
+    log_note "SafeModeContract is already in Normal mode; no transaction submitted."
+    exit 0
+  fi
+  # SafeMode -> Normal intentionally returns Error::Timelock (code 5) while it
+  # records the pending normal mode. Accept only that error as success.
+  log_command "${MUTATION_CMD[@]}"
+  set +e
+  mutation_output="$("${MUTATION_CMD[@]}" 2>&1)"
+  mutation_status=$?
+  set -e
+  printf '%s\n' "$mutation_output" | tee -a "$INCIDENT_LOG" >&2
+  if (( mutation_status != 0 )); then
+    if [[ "$mutation_output" == *"#5"* || "$mutation_output" == *"Timelock"* ]]; then
+      log_note "Contract reported the expected Timelock while scheduling Normal mode."
+    else
+      printf '[%s] recover failed with exit code %s\n' "$(timestamp_utc)" "$mutation_status" | tee -a "$INCIDENT_LOG" >&2
+      exit "$mutation_status"
+    fi
+  fi
+  updated_mode="$(capture_logged "${READ_CMD[@]}")"
+  if assert_mode_result "$updated_mode" Normal 2>/dev/null; then
+    printf 'Safe mode recovery completed for %s.\n' "$CONTRACT"
+  elif assert_mode_result "$updated_mode" SafeMode 2>/dev/null; then
+    printf 'Recovery timelock started. Run "safe-mode.sh activate-normal" after 100 ledgers.\n'
+  else
+    printf 'Unexpected mode after recovery request: %s\n' "$updated_mode" >&2
+    exit 1
+  fi
+  exit 0
+fi
+
+# activate-normal
+if assert_mode_result "$current_mode" Normal 2>/dev/null; then
+  log_note "SafeModeContract is already in Normal mode; no transaction submitted."
+  exit 0
+fi
+assert_mode_result "$current_mode" SafeMode
 run_logged "${MUTATION_CMD[@]}"
-updated_state="$(capture_logged "${READ_CMD[@]}")"
-if [[ "$CONTROL" == protocol ]]; then
-  assert_bool_result "$updated_state" false
-elif [[ "$TARGET_STATE" == true ]]; then
-  assert_timed_pause_active "$updated_state" true
-else
-  assert_timed_pause_active "$updated_state" false
-fi
-if [[ "$CONTROL" == protocol ]]; then
-  printf 'Protocol unpause verified for %s.\n' "$CONTRACT"
-else
-  printf 'Timed pause %s verified for %s.\n' "$ACTION" "$CONTRACT"
-fi
+updated_mode="$(capture_logged "${READ_CMD[@]}")"
+assert_mode_result "$updated_mode" Normal
+printf 'Safe mode recovery activation verified for %s.\n' "$CONTRACT"
