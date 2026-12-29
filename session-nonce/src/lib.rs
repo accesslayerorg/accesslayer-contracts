@@ -42,12 +42,7 @@ pub enum SessionNonceError {
     NonceOverflow = 2,
 }
 
-#[contracttype]
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum DataKey {
-    /// Next unused nonce for a wallet. Absent means `0`.
-    Nonce(Address),
-}
+pub use common::keys::session_nonce::DataKey;
 
 /// Payload of the `ActionExecuted` event.
 ///
@@ -88,6 +83,11 @@ impl SessionNonceContract {
     /// is rejected with [`SessionNonceError::NonceAlreadyUsed`] and leaves
     /// state untouched. Requires the wallet's authorization so a third party
     /// cannot advance (and thereby invalidate) another wallet's nonce.
+    ///
+    /// # Errors
+    ///
+    /// - `SessionNonceError::NonceAlreadyUsed`
+    /// - `SessionNonceError::NonceOverflow`
     pub fn consume_nonce(env: Env, wallet: Address, nonce: u64) -> Result<u64, SessionNonceError> {
         wallet.require_auth();
 

@@ -222,3 +222,95 @@ fn merge_requires_66_percent_and_migrates_balances() {
         Err(Ok(ContractError::KeyDeprecated))
     );
 }
+
+#[test]
+fn merge_execution_rejects_balances_changed_after_voting_snapshot() {
+    let (env, client, _admin) = setup();
+    let key_a = Address::generate(&env);
+    let key_b = Address::generate(&env);
+    let holder_a = Address::generate(&env);
+    let holder_b = Address::generate(&env);
+    register_creator(&env, &client, &key_a, "merge_stale_a");
+    register_creator(&env, &client, &key_b, "merge_stale_b");
+    client.buy_key(&key_a, &holder_a, &10_000, &None);
+    client.buy_key(&key_b, &holder_b, &10_000, &None);
+
+    let proposal_id = client.propose_merge(&key_a, &key_b, &key_a, &key_b, &10_000, &10_000);
+    client.vote_merge(&proposal_id, &holder_a, &true);
+    client.vote_merge(&proposal_id, &holder_b, &true);
+    client.buy_key(&key_b, &holder_b, &10_000, &None);
+
+    assert_eq!(
+        client.try_execute_merge(&proposal_id),
+        Err(Ok(ContractError::ActionNotPending))
+    );
+    assert_eq!(client.get_key_balance(&key_a, &holder_a), 1);
+    assert_eq!(client.get_key_balance(&key_b, &holder_b), 2);
+    assert_eq!(client.get_creator_supply(&key_b), 2);
+    assert!(!client.get_merge_proposal(&proposal_id).unwrap().executed);
+}
+
+#[test]
+fn merge_rejects_active_vote_delegation() {
+    let (env, client, _admin) = setup();
+    let key_a = Address::generate(&env);
+    let key_b = Address::generate(&env);
+    let holder = Address::generate(&env);
+    let delegate = Address::generate(&env);
+    register_creator(&env, &client, &key_a, "merge_delegate_a");
+    register_creator(&env, &client, &key_b, "merge_delegate_b");
+    client.buy_key(&key_a, &holder, &10_000, &None);
+    client.delegate_votes(&holder, &key_a, &delegate);
+
+    assert_eq!(
+        client.try_propose_merge(&key_a, &key_b, &key_a, &key_b, &10_000, &10_000),
+        Err(Ok(ContractError::ActionNotPending))
+    );
+}
+
+#[test]
+fn merge_execution_rejects_stake_changes_after_voting_snapshot() {
+    let (env, client, _admin) = setup();
+    let key_a = Address::generate(&env);
+    let key_b = Address::generate(&env);
+    let holder = Address::generate(&env);
+    register_creator(&env, &client, &key_a, "merge_stake_a");
+    register_creator(&env, &client, &key_b, "merge_stake_b");
+    client.buy_key(&key_a, &holder, &10_000, &None);
+    client.stake_keys(&key_a, &holder, &1);
+
+    let proposal_id = client.propose_merge(&key_a, &key_b, &key_a, &key_b, &10_000, &10_000);
+    client.vote_merge(&proposal_id, &holder, &true);
+    client.unstake_keys(&key_a, &holder, &1);
+
+    assert_eq!(
+        client.try_execute_merge(&proposal_id),
+        Err(Ok(ContractError::ActionNotPending))
+    );
+    assert_eq!(client.get_key_balance(&key_a, &holder), 1);
+    assert_eq!(client.get_staked_balance(&key_a, &holder), 0);
+    assert!(!client.get_merge_proposal(&proposal_id).unwrap().executed);
+}
+
+#[test]
+fn merge_execution_rejects_stake_position_and_reward_snapshot_changes() {
+    let (env, client, _admin) = setup();
+    let key_a = Address::generate(&env);
+    let key_b = Address::generate(&env);
+    let holder = Address::generate(&env);
+    register_creator(&env, &client, &key_a, "merge_position_a");
+    register_creator(&env, &client, &key_b, "merge_position_b");
+    client.buy_key(&key_a, &holder, &10_000, &None);
+    assert_eq!(client.stake_keys_locked(&key_a, &holder, &1, &10), 0);
+
+    let proposal_id = client.propose_merge(&key_a, &key_b, &key_a, &key_b, &10_000, &10_000);
+    client.vote_merge(&proposal_id, &holder, &true);
+    client.stake_extend(&key_a, &holder, &0, &5);
+
+    assert_eq!(
+        client.try_execute_merge(&proposal_id),
+        Err(Ok(ContractError::ActionNotPending))
+    );
+    assert_eq!(client.get_key_balance(&key_a, &holder), 1);
+    assert!(!client.get_merge_proposal(&proposal_id).unwrap().executed);
+}

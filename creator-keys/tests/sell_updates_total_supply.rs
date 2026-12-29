@@ -133,6 +133,7 @@ fn test_supply_tracks_sells_across_two_holders() {
 // Supply can never go below zero
 // ---------------------------------------------------------------------------
 
+// Invariant: INV-SUP-004 (sells decrement supply and never underflow).
 #[test]
 fn test_selling_past_zero_supply_is_rejected_and_never_underflows() {
     let env = test_env_with_auths();

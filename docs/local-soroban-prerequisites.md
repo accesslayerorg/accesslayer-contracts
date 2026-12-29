@@ -4,11 +4,11 @@ Use this guide to prepare a local machine for building and testing the Access La
 
 ## Required Tools
 
-- Rust stable, as selected by [`rust-toolchain.toml`](../rust-toolchain.toml)
+- Rust `1.95.0`, as selected by [`rust-toolchain.toml`](../rust-toolchain.toml)
 - Cargo from the active Rust toolchain
 - `rustfmt` and `clippy` Rust components
 - `wasm32v1-none` Rust target for contract wasm builds
-- Stellar CLI `v22.x`; `v22.0.1` is the matching Protocol 22 CLI listed by Stellar
+- Stellar CLI `v30.0.1` (pinned in [`Dockerfile`](../Dockerfile) and [`.github/workflows/bindings.yml`](../.github/workflows/bindings.yml))
 - A shell that can run the commands in this repository from the repo root
 
 This repository currently pins `soroban-sdk = 22.0.11` in [`Cargo.toml`](../Cargo.toml). If the broader Stellar ecosystem has newer releases, use the repo-pinned SDK for local validation unless a maintainer asks you to upgrade it.
@@ -29,7 +29,7 @@ Install the Stellar CLI by following the official setup guide:
 If you need to install a specific CLI version with Cargo:
 
 ```bash
-cargo install --locked stellar-cli --version 22.0.1
+cargo install --locked stellar-cli --version 30.0.1
 ```
 
 ## Health Checks

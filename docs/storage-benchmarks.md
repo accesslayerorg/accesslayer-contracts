@@ -84,6 +84,35 @@ soroban contract invoke ... --network testnet -- get_buy_quote --creator <addres
 # Check gas in the transaction envelope.
 ```
 
+## Indexed Holder Registry Benchmarks (#1479)
+
+Previously, `creator-keys` stored every wallet that had ever held a key in a single `DataKey::HolderRegistry(creator) -> Vec<Address>` entry. Adding a holder loaded, scanned (`O(N)`), and rewrote the entire vector on every first purchase or transfer, causing storage entry size, CPU instructions, and memory bytes to scale linearly with `N`.
+
+The registry now stores fixed-size indexed per-holder entries:
+
+| Key | Value | Access Cost | Notes |
+| --- | --- | --- | --- |
+| `DataKey::HolderRegistryCount(creator)` | `u32` | O(1) | Total unique wallets ever recorded for `creator`. |
+| `DataKey::HolderRegistryEntry(creator, index)` | `Address` | O(1) | Insertion-ordered wallet at 0-based `index`. |
+| `DataKey::HolderRegistrySeen(creator, holder)` | `u32` | O(1) | Membership index (`holder -> index`) for O(1) duplicate suppression. |
+| `DataKey::HolderRegistryMigrationCursor(creator)` | `u32` | O(1) | Ephemeral cursor present only while migrating a legacy `HolderRegistry` vector in bounded batches. |
+
+### Complexity Comparison Across Registry Sizes (`N = 10 .. 2,000+`)
+
+| Operation | Legacy `Vec<Address>` | Indexed Per-Holder Entries |
+| --- | --- | --- |
+| Add new holder (`buy_key` / transfer) | `O(N)` read + linear scan + `O(N)` rewrite of entire vector | `O(1)`: 1 legacy check + 1 seen check + 1 count read + 3 fixed-size writes |
+| Existing holder repeat buy | `O(N)` read + linear scan | `O(1)`: 1 seen lookup + TTL refresh |
+| Single index lookup (`get_holder_registry_at`) | `O(N)` full vector decode | `O(1)`: 1 count read + 1 entry read |
+| Bounded page read (`get_holder_registry_range(start, limit)`) | `O(N)` full vector decode | `O(limit)` (`limit <= 100`) |
+| Upgrade migration (`migrate_holder_registry`) | N/A | Bounded batches (`<= 100` entries/tx) preserving exact order |
+
+Run the reproducible 2,000-holder budget benchmark test:
+
+```bash
+cargo test -p creator-keys --test holder_registry benchmark_indexed_holder_insert_is_o1_across_thousands_of_holders -- --nocapture
+```
+
 ## Storage Layout Summary
 
 ```
@@ -92,6 +121,10 @@ Persistent Storage Keys:
 - KeyPrice: Global key price (1 per contract)
 - Creator(Address): Creator profile and supply (1 per creator)
 - KeyBalance(creator, holder): Holder balance for creator (1 per holder per creator)
+- HolderRegistryCount(creator): Total recorded holders (1 per creator)
+- HolderRegistryEntry(creator, index): Holder address by 0-based insertion index (1 per holder)
+- HolderRegistrySeen(creator, holder): Insertion index lookup for O(1) deduplication (1 per holder)
+- HolderRegistry(creator): Legacy pre-upgrade vector, deleted once migrated
 - TreasuryAddress, AdminAddress, ProtocolFeeRecipient: Global admin addresses (1 each)
 
 No ephemeral or temporary storage is used.

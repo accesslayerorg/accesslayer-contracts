@@ -12,20 +12,7 @@ pub struct PersonAttestationData {
     pub valid_until: u64,
 }
 
-#[contracttype]
-enum DataKey {
-    Admin,
-    PersonhoodProvider,
-    WalletToPerson(Address),
-    PersonToWallet(BytesN<32>),
-    PersonWalletCount(BytesN<32>),
-    MaxWalletsPerPerson,
-    UnlinkCooldown,
-    LastUnlink(Address),
-    KeyRequiresPersonhood(Address),
-    PersonPurchases(BytesN<32>, Address),
-    UnverifiedCap(Address),
-}
+use common::keys::personhood_hook::DataKey;
 
 #[contracterror]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -56,6 +43,16 @@ fn require_admin(env: &Env, caller: &Address) -> Result<(), PersonhoodError> {
 
 #[contractimpl]
 impl PersonhoodHookContract {
+    /// Initializes the hook with `admin`, the maximum number of wallets one person can link, and
+    /// the cooldown before a wallet can be unlinked.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `PersonhoodError::AlreadyInitialized`
     pub fn initialize(
         env: Env,
         admin: Address,
@@ -76,6 +73,15 @@ impl PersonhoodHookContract {
         Ok(())
     }
 
+    /// Sets the attestor whose signed attestations `link_person` accepts.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call and must be the stored admin.
+    ///
+    /// # Errors
+    ///
+    /// - `PersonhoodError::Unauthorized`
     pub fn set_personhood_provider(
         env: Env,
         admin: Address,
@@ -88,6 +94,24 @@ impl PersonhoodHookContract {
         Ok(())
     }
 
+    /// Links `wallet` to `person_id` using an attestation that is valid until `valid_until`.
+    /// `signature` is only checked to be non-empty; it is not yet verified against the provider.
+    ///
+    /// # Authorization
+    ///
+    /// `wallet` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `PersonhoodError::AttestationExpired`
+    /// - `PersonhoodError::InvalidAttestation`
+    /// - `PersonhoodError::WalletAlreadyLinked`
+    /// - `PersonhoodError::MaxWalletsReached`
+    /// - `PersonhoodError::ArithmeticOverflow`
+    ///
+    /// # Events
+    ///
+    /// Emits `person_linked`.
     pub fn link_person(
         env: Env,
         wallet: Address,
@@ -154,6 +178,21 @@ impl PersonhoodHookContract {
         Ok(())
     }
 
+    /// Unlinks `wallet` from its person once the unlink cooldown has passed.
+    ///
+    /// # Authorization
+    ///
+    /// `wallet` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `PersonhoodError::UnverifiedWallet`
+    /// - `PersonhoodError::ArithmeticOverflow`
+    /// - `PersonhoodError::CooldownActive`
+    ///
+    /// # Events
+    ///
+    /// Emits `person_unlinked`.
     pub fn unlink_person(env: Env, wallet: Address) -> Result<(), PersonhoodError> {
         wallet.require_auth();
 
@@ -169,13 +208,17 @@ impl PersonhoodHookContract {
             .instance()
             .get(&DataKey::UnlinkCooldown)
             .unwrap_or(0);
-        let now = env.ledger().timestamp();
-        if let Some(last_unlink) = env
+        let last_unlink: Option<u64> = env
             .storage()
             .persistent()
-            .get::<_, u64>(&DataKey::LastUnlink(wallet.clone()))
-        {
-            if now < last_unlink.saturating_add(cooldown) {
+            .get(&DataKey::LastUnlink(wallet.clone()));
+        let now = env.ledger().timestamp();
+
+        if let Some(last_unlink) = last_unlink {
+            let cooldown_ends_at = last_unlink
+                .checked_add(cooldown)
+                .ok_or(PersonhoodError::ArithmeticOverflow)?;
+            if now < cooldown_ends_at {
                 return Err(PersonhoodError::CooldownActive);
             }
         }
@@ -208,12 +251,19 @@ impl PersonhoodHookContract {
         Ok(())
     }
 
+    /// Returns the person id linked to `wallet`, if any.
     pub fn person_of(env: Env, wallet: Address) -> Option<BytesN<32>> {
         env.storage()
             .persistent()
             .get(&DataKey::WalletToPerson(wallet))
     }
 
+    /// Sets whether buyers of `key_id` must be linked to a person. The contract does not check that
+    /// `creator` owns `key_id`.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
     pub fn set_key_requires_personhood(
         env: Env,
         creator: Address,
@@ -227,6 +277,12 @@ impl PersonhoodHookContract {
         Ok(())
     }
 
+    /// Sets how much of `key_id` a wallet that is not linked to a person can buy. The contract does
+    /// not check that `creator` owns `key_id`.
+    ///
+    /// # Authorization
+    ///
+    /// `creator` must authorize the call.
     pub fn set_unverified_cap(
         env: Env,
         creator: Address,
@@ -240,6 +296,18 @@ impl PersonhoodHookContract {
         Ok(())
     }
 
+    /// Records a purchase of `amount` of `key_id` by `wallet` and enforces the per-person cap. Keys
+    /// that do not require personhood are not tracked.
+    ///
+    /// # Authorization
+    ///
+    /// `wallet` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `PersonhoodError::ArithmeticOverflow`
+    /// - `PersonhoodError::CapExceeded`
+    /// - `PersonhoodError::UnverifiedWallet`
     pub fn record_purchase(
         env: Env,
         wallet: Address,
@@ -305,6 +373,7 @@ impl PersonhoodHookContract {
         }
     }
 
+    /// Returns how much of `key_id` all wallets of `person_id` have bought.
     pub fn get_person_purchases(env: Env, person_id: BytesN<32>, key_id: Address) -> i128 {
         env.storage()
             .persistent()
@@ -316,7 +385,12 @@ impl PersonhoodHookContract {
 #[cfg(test)]
 mod test {
     use super::*;
-    use soroban_sdk::{testutils::Address as _, Env};
+    use soroban_sdk::{
+        testutils::{Address as _, Ledger as _},
+        Env,
+    };
+
+    const UNLINK_COOLDOWN_SECONDS: u64 = 86_400;
 
     fn setup() -> (Env, PersonhoodHookContractClient<'static>, Address) {
         let env = Env::default();
@@ -324,7 +398,7 @@ mod test {
         let admin = Address::generate(&env);
         let contract_id = env.register(PersonhoodHookContract, ());
         let client = PersonhoodHookContractClient::new(&env, &contract_id);
-        client.initialize(&admin, &1, &86400); // 1 wallet, 1 day cooldown
+        client.initialize(&admin, &1, &UNLINK_COOLDOWN_SECONDS);
         (env, client, admin)
     }
 
@@ -385,15 +459,18 @@ mod test {
     #[test]
     fn test_unlinking_subject_to_cooldown() {
         let (env, client, _admin) = setup();
+        // The first unlink should succeed even at timestamp zero.
+        env.ledger().set_timestamp(0);
         let wallet = Address::generate(&env);
         let person_id = BytesN::from_array(&env, &[1u8; 32]);
-        let valid_until = env.ledger().timestamp() + 3600;
+        let now = env.ledger().timestamp();
+        let valid_until = now + UNLINK_COOLDOWN_SECONDS + 1;
         let signature = Bytes::from_array(&env, &[1, 2, 3, 4]);
 
         client.link_person(&wallet, &person_id, &valid_until, &signature);
         client.unlink_person(&wallet);
 
-        // Try to link again immediately (cooldown: 86400 seconds)
+        // Relinking is allowed immediately; the cooldown applies to the next unlink.
         let person_id_2 = BytesN::from_array(&env, &[2u8; 32]);
         client.link_person(&wallet, &person_id_2, &valid_until, &signature);
 
@@ -402,6 +479,10 @@ mod test {
             client.try_unlink_person(&wallet),
             Err(Ok(PersonhoodError::CooldownActive))
         );
+
+        env.ledger().set_timestamp(now + UNLINK_COOLDOWN_SECONDS);
+        client.unlink_person(&wallet);
+        assert_eq!(client.person_of(&wallet), None);
     }
 
     #[test]
@@ -459,7 +540,7 @@ mod test {
         let (env, client, _admin) = setup();
         let wallet = Address::generate(&env);
         let person_id = BytesN::from_array(&env, &[1u8; 32]);
-        let valid_until = 0u64; // Expired: timestamp 0 is never in the future
+        let valid_until = 0; // Expired at the default ledger timestamp.
         let signature = Bytes::from_array(&env, &[1, 2, 3, 4]);
 
         assert_eq!(

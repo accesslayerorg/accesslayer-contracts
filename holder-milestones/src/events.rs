@@ -32,5 +32,9 @@ pub fn milestone_reward_claimed_topics(
     wallet: &Address,
     key_id: &Address,
 ) -> (Symbol, Address, Address) {
-    (MILESTONE_REWARD_CLAIMED_NAME, wallet.clone(), key_id.clone())
+    (
+        MILESTONE_REWARD_CLAIMED_NAME,
+        wallet.clone(),
+        key_id.clone(),
+    )
 }

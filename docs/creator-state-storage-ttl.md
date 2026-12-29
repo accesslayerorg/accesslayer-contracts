@@ -15,8 +15,10 @@ That matters because persistent entries can still expire if their TTL is not ext
 | Entry | Storage key | Storage class | Long-lived? | Notes |
 | --- | --- | --- | --- | --- |
 | Creator profile | `DataKey::Creator(Address)` | Persistent | Yes | Stores registration metadata, supply, holder count, and fee recipient for a creator. |
+| Creator metadata V1 | `DataKey::CreatorMetadataV1(Address)` | Persistent | Yes | Optional versioned metadata sidecar; set/update refreshes TTL using `CREATOR_TTL_LEDGERS`. |
 | Holder balance | `DataKey::KeyBalance(Address, Address)` | Persistent | Yes | Stores the number of keys a specific holder owns for a specific creator. |
-| Holder registry | `DataKey::HolderRegistry(Address)` | Persistent | Yes | Append-only list of every holder recorded for a creator; reads and writes extend its TTL. |
+| Holder registry count | `DataKey::HolderRegistryCount(Address)` | Persistent | Yes | Total number of holders ever recorded for a creator; reads and writes extend its TTL. |
+| Holder registry entries | `DataKey::HolderRegistryEntry(Address, u32)` / `DataKey::HolderRegistrySeen(Address, Address)` | Persistent | Yes | Indexed per-holder registry entries and O(1) membership index; reads, writes, and `bump_holder_registry_ttl` extend TTL in bounded batches. |
 
 ## Non-Creator Entries
 
@@ -71,6 +73,7 @@ These entries still represent valid on-chain state, so they should not be allowe
 - Treat holder registries as append-only historical records; they start recording successful credits after deployment and are not backfilled from pre-existing balance entries.
 - If a future contract version introduces `temporary()` storage for derived or cache-like data, document it separately and keep it clearly distinct from canonical creator state.
 - If a future contract version starts bumping TTL in-contract, update this document to describe which write paths extend which entries.
+- Expired application records are not deleted by read methods. Persistent storage TTL owns eventual cleanup unless a future explicit cleanup entrypoint is added and documented.
 
 ## Code References
 

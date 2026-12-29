@@ -1,0 +1,69 @@
+name: Kani proofs
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "creator-keys/src/lib.rs"
+      - "creator-keys/src/math.rs"
+      - "creator-keys/tests/math_parity.rs"
+      - "kani/**"
+      - "docs/proofs.md"
+      - ".github/workflows/kani.yml"
+  pull_request:
+    paths:
+      - "creator-keys/src/lib.rs"
+      - "creator-keys/src/math.rs"
+      - "creator-keys/tests/math_parity.rs"
+      - "kani/**"
+      - "docs/proofs.md"
+      - ".github/workflows/kani.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kani-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify arithmetic
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: 1.95.0
+
+      - name: Cache Kani
+        id: cache-kani
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.cargo/bin/cargo-kani
+            ~/.cargo/bin/kani
+            ~/.cargo/bin/kani-driver
+            ~/.kani
+          key: kani-${{ runner.os }}-${{ runner.arch }}-0.68.0
+
+      - name: Install Kani
+        if: steps.cache-kani.outputs.cache-hit != 'true'
+        run: |
+          cargo install --locked --version 0.68.0 kani-verifier
+          cargo kani setup
+
+      - name: Kani version
+        run: cargo kani --version
+
+      - name: Verify proofs
+        working-directory: kani
+        timeout-minutes: 15
+        run: cargo kani --output-format terse --jobs 4 -Z unstable-options --harness-timeout 3m

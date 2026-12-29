@@ -1,0 +1,52 @@
+name: Contract release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+# A new push to the same branch or tag cancels the superseded release.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: 1.95.0
+          targets: wasm32v1-none
+
+      - name: Verify changelog entry
+        run: grep -q "${GITHUB_REF_NAME}" CHANGELOG.md || grep -q "## Unreleased" CHANGELOG.md
+
+      - name: Test
+        run: cargo test --workspace --no-fail-fast
+
+      - name: Build deployable contracts
+        run: |
+          mkdir -p release-assets
+          while read -r manifest; do
+            crate="$(dirname "$manifest")"
+            name="$(sed -n 's/^name = "\(.*\)"$/\1/p' "$manifest" | head -1)"
+            cargo build --release --target wasm32v1-none --manifest-path "$manifest"
+            wasm="target/wasm32v1-none/release/${name//-/_}.wasm"
+            if [ -f "$wasm" ]; then cp "$wasm" "release-assets/${name}.wasm"; fi
+          done < <(find . -mindepth 2 -name Cargo.toml -not -path './target/*' -not -path './examples/*' -print | sort)
+          sha256sum release-assets/*.wasm > release-assets/SHA256SUMS.txt
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          generate_release_notes: true
+          files: release-assets/*

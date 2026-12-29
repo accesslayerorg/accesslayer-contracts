@@ -11,9 +11,14 @@ fn test_set_milestone_schedule_persists_correctly() {
     let env = test_env_with_auths();
     let (client, _, _, key_id) = setup_with_schedule(&env);
 
-    let schedule = client.get_milestone_schedule(&key_id).expect("schedule must exist");
+    let schedule = client
+        .get_milestone_schedule(&key_id)
+        .expect("schedule must exist");
     assert_eq!(schedule.milestones.len(), 4);
-    assert_eq!(schedule.milestones.get(0).unwrap().duration_secs, DEFAULT_DURATION_30D);
+    assert_eq!(
+        schedule.milestones.get(0).unwrap().duration_secs,
+        DEFAULT_DURATION_30D
+    );
 }
 
 #[test]
@@ -35,10 +40,22 @@ fn test_set_custom_schedule_succeeds_with_valid_ascending_durations() {
 
     let milestones = vec![
         &env,
-        Milestone { duration_secs: 1_000,  reward_amount: 50  },
-        Milestone { duration_secs: 2_000,  reward_amount: 100 },
-        Milestone { duration_secs: 4_000,  reward_amount: 200 },
-        Milestone { duration_secs: 8_000,  reward_amount: 400 },
+        Milestone {
+            duration_secs: 1_000,
+            reward_amount: 50,
+        },
+        Milestone {
+            duration_secs: 2_000,
+            reward_amount: 100,
+        },
+        Milestone {
+            duration_secs: 4_000,
+            reward_amount: 200,
+        },
+        Milestone {
+            duration_secs: 8_000,
+            reward_amount: 400,
+        },
     ];
     client.set_custom_schedule(&admin, &key_id, &milestones);
 
@@ -55,10 +72,22 @@ fn test_set_custom_schedule_fails_with_non_ascending_durations() {
 
     let milestones = vec![
         &env,
-        Milestone { duration_secs: 2_000, reward_amount: 50  },
-        Milestone { duration_secs: 1_000, reward_amount: 100 }, // ← not ascending
-        Milestone { duration_secs: 4_000, reward_amount: 200 },
-        Milestone { duration_secs: 8_000, reward_amount: 400 },
+        Milestone {
+            duration_secs: 2_000,
+            reward_amount: 50,
+        },
+        Milestone {
+            duration_secs: 1_000,
+            reward_amount: 100,
+        }, // ← not ascending
+        Milestone {
+            duration_secs: 4_000,
+            reward_amount: 200,
+        },
+        Milestone {
+            duration_secs: 8_000,
+            reward_amount: 400,
+        },
     ];
     let result = client.try_set_custom_schedule(&admin, &key_id, &milestones);
     assert_eq!(result, Err(Ok(ContractError::InvalidSchedule)));
@@ -72,10 +101,22 @@ fn test_set_custom_schedule_fails_with_equal_durations() {
 
     let milestones = vec![
         &env,
-        Milestone { duration_secs: DEFAULT_DURATION_30D, reward_amount: 50  },
-        Milestone { duration_secs: DEFAULT_DURATION_30D, reward_amount: 100 }, // equal, not ascending
-        Milestone { duration_secs: DEFAULT_DURATION_90D, reward_amount: 200 },
-        Milestone { duration_secs: DEFAULT_DURATION_90D, reward_amount: 400 },
+        Milestone {
+            duration_secs: DEFAULT_DURATION_30D,
+            reward_amount: 50,
+        },
+        Milestone {
+            duration_secs: DEFAULT_DURATION_30D,
+            reward_amount: 100,
+        }, // equal, not ascending
+        Milestone {
+            duration_secs: DEFAULT_DURATION_90D,
+            reward_amount: 200,
+        },
+        Milestone {
+            duration_secs: DEFAULT_DURATION_90D,
+            reward_amount: 400,
+        },
     ];
     let result = client.try_set_custom_schedule(&admin, &key_id, &milestones);
     assert_eq!(result, Err(Ok(ContractError::InvalidSchedule)));

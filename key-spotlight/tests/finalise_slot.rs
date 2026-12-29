@@ -3,10 +3,10 @@
 mod contract_test_env;
 
 use contract_test_env::{
-    advance_time, future_start, place_default_bid, setup_full, test_env_with_auths,
-    DEFAULT_BID, DEFAULT_DURATION_DAYS, FUTURE_OFFSET_SECS,
+    advance_time, future_start, place_default_bid, setup_full, test_env_with_auths, DEFAULT_BID,
+    DEFAULT_DURATION_DAYS,
 };
-use key_spotlight::{ContractError, SECS_PER_DAY, day_floor};
+use key_spotlight::{day_floor, ContractError, SECS_PER_DAY};
 use soroban_sdk::testutils::Address as _;
 
 fn jump_to_slot(env: &soroban_sdk::Env, slot_id: u64) {
@@ -103,7 +103,7 @@ fn test_outbid_amounts_recorded_in_bids_list() {
 
     // Losing bids can be identified by comparing bid_amount to leader.
     let leader = client.get_slot_leader(&slot_id).unwrap();
-    let outbid: soroban_sdk::Vec<_> = bids
+    let outbid: std::vec::Vec<_> = bids
         .iter()
         .filter(|b| b.bid_amount < leader.bid_amount)
         .collect();

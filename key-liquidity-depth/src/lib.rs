@@ -1,3 +1,7 @@
+#![cfg_attr(
+    not(test),
+    deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
+)]
 //! Key liquidity depth contract for on-chain order book tracking.
 //!
 //! Records buy and sell order volumes at each price level for creator keys,
@@ -142,20 +146,20 @@ fn extend_ttl(env: &Env, key: &DataKey) {
 
 fn insert_sorted_price(prices: &mut Vec<i128>, price: i128, side: OrderSide) {
     let mut insert_pos = None;
-    for i in 0..prices.len() {
-        let existing = prices.get(i).unwrap();
+    // Iterating the vector itself avoids indexed reads that could fail (#1416).
+    for (i, existing) in prices.iter().enumerate() {
         match side {
             OrderSide::Buy => {
                 // Descending: highest bid price first
                 if price > existing {
-                    insert_pos = Some(i);
+                    insert_pos = Some(i as u32);
                     break;
                 }
             }
             OrderSide::Sell => {
                 // Ascending: lowest ask price first
                 if price < existing {
-                    insert_pos = Some(i);
+                    insert_pos = Some(i as u32);
                     break;
                 }
             }
@@ -215,6 +219,12 @@ impl KeyLiquidityDepthContract {
     ///
     /// Called by swap and limit order contracts on order placement.
     /// Updates depth atomically and emits a [`DepthUpdated`] event.
+    ///
+    /// # Errors
+    ///
+    /// - `LiquidityDepthError::InvalidPrice`
+    /// - `LiquidityDepthError::InvalidAmount`
+    /// - `LiquidityDepthError::ArithmeticOverflow`
     pub fn record_order(
         env: Env,
         key_id: Address,
@@ -275,6 +285,13 @@ impl KeyLiquidityDepthContract {
     ///
     /// Called by swap and limit order contracts on order cancellation or settlement.
     /// Updates depth atomically and emits a [`DepthUpdated`] event.
+    ///
+    /// # Errors
+    ///
+    /// - `LiquidityDepthError::InvalidPrice`
+    /// - `LiquidityDepthError::InvalidAmount`
+    /// - `LiquidityDepthError::PriceLevelNotFound`
+    /// - `LiquidityDepthError::InsufficientDepth`
     pub fn cancel_order_depth(
         env: Env,
         key_id: Address,
@@ -316,9 +333,9 @@ impl KeyLiquidityDepthContract {
                 .get::<DataKey, Vec<i128>>(&levels_key)
             {
                 let mut remove_idx = None;
-                for i in 0..prices.len() {
-                    if prices.get(i).unwrap() == price {
-                        remove_idx = Some(i);
+                for (i, existing) in prices.iter().enumerate() {
+                    if existing == price {
+                        remove_idx = Some(i as u32);
                         break;
                     }
                 }
@@ -373,8 +390,7 @@ impl KeyLiquidityDepthContract {
         {
             let mut cum_vol: i128 = 0;
             let count = levels.min(bid_prices.len());
-            for i in 0..count {
-                let p = bid_prices.get(i).unwrap();
+            for p in bid_prices.iter().take(count as usize) {
                 let vol_key = DataKey::LevelVolume(key_id.clone(), OrderSide::Buy, p);
                 let vol = env
                     .storage()
@@ -401,8 +417,7 @@ impl KeyLiquidityDepthContract {
         {
             let mut cum_vol: i128 = 0;
             let count = levels.min(ask_prices.len());
-            for i in 0..count {
-                let p = ask_prices.get(i).unwrap();
+            for p in ask_prices.iter().take(count as usize) {
                 let vol_key = DataKey::LevelVolume(key_id.clone(), OrderSide::Sell, p);
                 let vol = env
                     .storage()

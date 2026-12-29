@@ -3,14 +3,30 @@
 mod contract_test_env;
 
 use contract_test_env::{
-    buy_default_policy, setup_with_price, test_env_with_auths, DEFAULT_COVERAGE,
-    DEFAULT_KEY_PRICE, DEFAULT_THRESHOLD_BPS,
+    buy_default_policy, setup_with_price, test_env_with_auths, DEFAULT_COVERAGE, DEFAULT_KEY_PRICE,
+    DEFAULT_THRESHOLD_BPS,
 };
 use key_insurance::events::{
-    InsurancePayoutTriggeredEvent, InsurancePurchasedEvent, INSURANCE_PURCHASED_NAME,
-    INSURANCE_PAYOUT_NAME,
+    InsurancePayoutTriggeredEvent, InsurancePurchasedEvent, INSURANCE_PAYOUT_NAME,
+    INSURANCE_PURCHASED_NAME,
 };
-use soroban_sdk::{testutils::{Address as _, Events as _}, IntoVal};
+use soroban_sdk::{
+    testutils::{Address as _, Events as _},
+    IntoVal, Symbol, TryFromVal,
+};
+
+fn event_count(env: &soroban_sdk::Env, name: Symbol) -> usize {
+    env.events()
+        .all()
+        .iter()
+        .filter(|(_, topics, _)| {
+            topics
+                .get(0)
+                .map(|t| Symbol::try_from_val(env, &t).ok() == Some(name.clone()))
+                .unwrap_or(false)
+        })
+        .count()
+}
 
 #[test]
 fn test_insurance_purchased_event_emitted() {
@@ -20,18 +36,10 @@ fn test_insurance_purchased_event_emitted() {
 
     client.purchase_insurance(&wallet, &key_id, &DEFAULT_COVERAGE, &DEFAULT_THRESHOLD_BPS);
 
-    let events = env.events().all();
-    let matching: soroban_sdk::Vec<_> = events
-        .iter()
-        .filter(|(_, topics, _)| {
-            topics
-                .get(0)
-                .map(|t| t == INSURANCE_PURCHASED_NAME.into_val(&env))
-                .unwrap_or(false)
-        })
-        .collect();
-
-    assert!(!matching.is_empty(), "InsurancePurchased event must be emitted");
+    assert!(
+        event_count(&env, INSURANCE_PURCHASED_NAME) > 0,
+        "InsurancePurchased event must be emitted"
+    );
 }
 
 #[test]
@@ -62,18 +70,10 @@ fn test_insurance_payout_event_emitted() {
     client.set_key_price(&admin, &key_id, &100i128);
     client.trigger_payout(&key_id, &wallet);
 
-    let events = env.events().all();
-    let matching: soroban_sdk::Vec<_> = events
-        .iter()
-        .filter(|(_, topics, _)| {
-            topics
-                .get(0)
-                .map(|t| t == INSURANCE_PAYOUT_NAME.into_val(&env))
-                .unwrap_or(false)
-        })
-        .collect();
-
-    assert!(!matching.is_empty(), "InsurancePayoutTriggered event must be emitted");
+    assert!(
+        event_count(&env, INSURANCE_PAYOUT_NAME) > 0,
+        "InsurancePayoutTriggered event must be emitted"
+    );
 }
 
 #[test]

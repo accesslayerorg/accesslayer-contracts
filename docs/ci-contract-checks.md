@@ -6,6 +6,26 @@ This document describes the continuous integration (CI) checks that run on every
 
 The CI pipeline ensures code quality, correctness, and consistency across the contract codebase. All checks must pass before a pull request can be merged.
 
+### Repository & Workspace Hygiene Scripts
+
+In addition to `cargo fmt`, `cargo clippy`, and `cargo test`, the `format` job runs repository-level checks:
+
+- `python3 scripts/check-workspace-members.py` — ensures every crate is listed in `Cargo.toml`, `[workspace].members` and `[workspace].exclude` have no duplicates, `members` is sorted alphabetically, and member manifests contain no duplicate TOML keys.
+- `python3 scripts/check-root-files.py` — fails if unexpected files (such as local notes or CI trigger files) are committed at the repository root.
+- `python3 scripts/check-crate-readmes.py` — ensures every workspace crate (including `common` and `test-utils`) has a `README.md`.
+
+### Static analysis and dependency policy
+
+[`.github/workflows/static-analysis.yml`](../.github/workflows/static-analysis.yml) runs on every pull request and push to `main`:
+
+- **Scout** (CoinFabrik `cargo-scout-audit`) — Soroban security detectors; fails only on new critical/high findings that are not in the reviewed baseline.
+- **cargo-deny** — advisory, license and source policy from [`deny.toml`](../deny.toml).
+- **Policy scripts** — every action pinned to a commit SHA, and every suppression has a reason and an unexpired expiry date.
+
+[`.github/workflows/cargo-audit.yml`](../.github/workflows/cargo-audit.yml) runs `cargo audit` weekly and opens or updates one tracking issue when an unreviewed advisory appears.
+
+Reports are uploaded as run artifacts and findings are annotated on the pull request. See [Static Analysis and Dependency Policy](./static-analysis.md) for triage, suppressions and how to run the tools locally.
+
 ## CI Workflow
 
 The CI workflow is defined in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) and runs three primary checks:
@@ -111,6 +131,24 @@ make test
 - **Integration tests**: Test contract behavior end-to-end with mocked Soroban environment
 - **Snapshot tests**: Verify deterministic output by comparing against stored snapshots
 
+### 4. Contract Entrypoint Docs
+
+**Command**: `node scripts/check-contract-docs.mjs`
+
+**Purpose**: Makes sure every public contract entrypoint is documented, so integrators can learn who must sign, which errors come back, and which events fire without reading the implementation. It runs in the "Format and generated files" job and writes a per-crate coverage table to the job summary.
+
+**What it checks**: every `pub fn` in a `#[contractimpl]` block of a contract crate has a doc comment, names its signers, lists the error variants its body returns, and names only error variants that exist. The rules and the doc layout are described in [Contract Function Contribution Guide](./contract-function-contribution-guide.md#4-document-the-entrypoint).
+
+**How to fix failures**: add or extend the doc comment the failure points at, then run the check again. Changing a doc comment changes the contract spec, so regenerate the bindings with `make bindings` too.
+
+```bash
+# Check, and write the coverage table
+node scripts/check-contract-docs.mjs --report coverage.md
+
+# Or use the Makefile helper
+make contract-docs
+```
+
 ## Running All Checks Locally
 
 Before pushing code, run all CI checks locally:
@@ -118,6 +156,7 @@ Before pushing code, run all CI checks locally:
 ```bash
 # Run all checks individually
 cargo fmt --all -- --check
+node scripts/check-contract-docs.mjs
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 
@@ -200,6 +239,53 @@ See [docs/deterministic-quote-tests.md](./deterministic-quote-tests.md) for guid
 - Tests run in parallel by default
 - Format and clippy checks are fast (<30 seconds each)
 
+### Job timeouts
+
+Every workflow job has an explicit `timeout-minutes` limit. A hung build or
+test stops within this limit instead of occupying a runner for GitHub's six-hour
+default.
+
+Typical durations below are measured over the ten most recent completed runs
+per workflow as of 2026-12-18. Each limit leaves wide margin above the slowest
+normal run, including cold-cache runs.
+
+| Workflow | Job | Typical duration | Timeout |
+| --- | --- | --- | --- |
+| `ci.yml` | Format and generated files | 10-30 s | 10 min |
+| `ci.yml` | Clippy | 20-50 s | 15 min |
+| `ci.yml` | Tests | 20 s-1.4 min | 20 min |
+| `bindings.yml` | Verify bindings | 10 s-1.1 min | 15 min |
+| `bindings.yml` | Publish bindings | under 1 min | 10 min |
+| `kani.yml` | Verify arithmetic | 10 s-45 s (longer on a cold Kani cache) | 25 min |
+| `malware-scan.yml` | Scan for malicious payloads | under 10 s | 5 min |
+| `security-review.yml` | Security checklist | under 10 s | 5 min |
+| `static-analysis.yml` | Pinned actions and suppressions | under 10 s (new, estimated) | 5 min |
+| `static-analysis.yml` | cargo-deny | under 1 min (new, estimated) | 10 min |
+| `static-analysis.yml` | Scout (Soroban) | not yet measured (new) | 60 min |
+| `cargo-audit.yml` | cargo audit (weekly) | under 1 min (new, estimated) | 15 min |
+| `release.yml` | Contract release | varies with workspace build | 30 min |
+| `reproducible-builds.yml` | Verify reproducible WASM builds | 40 s-1 min | 30 min |
+| `reproducible-builds.yml` | Publish reproducible release manifest | under 1 min | 20 min |
+
+### Cancelling superseded runs
+
+Every workflow defines a `concurrency` group per branch or pull request with
+`cancel-in-progress: true`. A new push cancels the earlier run for the same
+branch or pull request, so superseded work does not hold a runner.
+
+### Fail-fast ordering
+
+In `ci.yml`, the `test` job declares `needs: [format, clippy]`. Formatting,
+generated-file checks, and lint must pass before the slower test job starts.
+
+### Per-test timeouts
+
+Kani supports a per-harness timeout, and `kani.yml` sets
+`--harness-timeout 3m` for each proof. `cargo test` has no built-in per-test
+timeout. The test job is covered by its job-level `timeout-minutes` limit.
+The test command runs with `--no-fail-fast` so all failures are reported in
+one run.
+
 ## CI Badge
 
 The CI status badge is displayed in the README:
@@ -215,7 +301,6 @@ A green badge indicates all checks are passing.
 Potential additions to the CI pipeline:
 
 - **Code coverage**: Track test coverage percentage
-- **Security audits**: Run `cargo audit` to check for vulnerable dependencies
 - **Benchmark tests**: Detect performance regressions
 - **Contract size checks**: Ensure WASM output stays within size limits
 - **Gas/instruction cost analysis**: Monitor computational costs

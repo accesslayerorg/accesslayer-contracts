@@ -3,12 +3,11 @@
 //! registry of the deployed addresses.
 
 use creator_keys::{CreatorKeysContractClient, CurvePreset, RegisterCreatorParams};
-use soroban_sdk::{
-    contract, contracterror, contractimpl, contracttype, symbol_short, Address, BytesN, Env,
-    Symbol, Vec,
-};
+use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Address, BytesN, Env, Vec};
 
-pub const KEY_DEPLOYED_EVENT_NAME: Symbol = symbol_short!("key_depl");
+pub mod events;
+
+pub use events::*;
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
@@ -36,13 +35,6 @@ pub struct KeyDeploymentConfig {
     pub max_keys_per_wallet: Option<u32>,
     /// Curve preset: 0 = flat, 1 = linear, 2 = quadratic.
     pub curve_preset: u32,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-#[contracttype]
-pub struct KeyDeployedEvent {
-    pub key: Address,
-    pub creator: Address,
 }
 
 #[derive(Clone)]
@@ -82,6 +74,10 @@ fn write_registry_count(env: &Env, count: u32) {
 #[contractimpl]
 impl CreatorKeysFactory {
     /// One-time setup: the admin and the uploaded `creator-keys` wasm hash to deploy.
+    ///
+    /// # Errors
+    ///
+    /// - `FactoryError::AlreadyInitialised`
     pub fn initialise(env: Env, admin: Address, wasm_hash: BytesN<32>) -> Result<(), FactoryError> {
         if env.storage().instance().has(&DataKey::Admin) {
             return Err(FactoryError::AlreadyInitialised);
@@ -89,10 +85,28 @@ impl CreatorKeysFactory {
         admin.require_auth();
         env.storage().instance().set(&DataKey::Admin, &admin);
         env.storage().instance().set(&DataKey::WasmHash, &wasm_hash);
+
+        env.events().publish(
+            (FACTORY_INIT_EVENT_NAME, admin.clone()),
+            FactoryInitializedEvent {
+                admin,
+                ledger: env.ledger().sequence(),
+            },
+        );
+
         Ok(())
     }
 
     /// Admin allows or disallows a creator wallet to call `deploy_key`.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `FactoryError::Unauthorized`
+    /// - `FactoryError::NotInitialised`
     pub fn set_creator_allowed(
         env: Env,
         admin: Address,
@@ -105,12 +119,31 @@ impl CreatorKeysFactory {
         }
         env.storage()
             .instance()
-            .set(&DataKey::Allowed(creator), &allowed);
+            .set(&DataKey::Allowed(creator.clone()), &allowed);
+
+        env.events().publish(
+            (CREATOR_ALLOWED_EVENT_NAME, creator.clone(), admin.clone()),
+            CreatorAllowedEvent {
+                creator,
+                allowed,
+                admin,
+                ledger: env.ledger().sequence(),
+            },
+        );
         Ok(())
     }
 
     /// Deploys a new key contract for `creator` and records its address.
     /// Only the admin or a whitelisted creator may call it.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `FactoryError::Unauthorized`
+    /// - `FactoryError::NotInitialised`
     pub fn deploy_key(
         env: Env,
         caller: Address,
@@ -161,6 +194,17 @@ impl CreatorKeysFactory {
     }
 
     /// Deploy and initialize a creator key in one transaction.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `FactoryError::Unauthorized`
+    /// - `FactoryError::InvalidConfig`
+    /// - `FactoryError::NotInitialised`
+    /// - `FactoryError::InitialisationFailed`
     pub fn deploy_key_with_config(
         env: Env,
         caller: Address,
@@ -242,6 +286,15 @@ impl CreatorKeysFactory {
 
     /// Removes a key from the factory registry when the deployed contract is deprecated.
     /// Only the creator of that key or the admin may do so.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `FactoryError::Unauthorized`
+    /// - `FactoryError::NotInitialised`
     pub fn remove_key(
         env: Env,
         caller: Address,
@@ -279,6 +332,15 @@ impl CreatorKeysFactory {
             &filtered_creator_keys,
         );
         write_registry_count(&env, filtered_registry.len());
+
+        env.events().publish(
+            (KEY_REMOVED_EVENT_NAME, key.clone()),
+            KeyRemovedEvent {
+                key,
+                creator,
+                ledger: env.ledger().sequence(),
+            },
+        );
         Ok(())
     }
 
@@ -329,7 +391,10 @@ impl CreatorKeysFactory {
 #[cfg(test)]
 mod test {
     use super::*;
-    use soroban_sdk::testutils::Address as _;
+    use soroban_sdk::{
+        testutils::{Address as _, Events},
+        Symbol, TryFromVal,
+    };
 
     const TEST_WASM: &[u8] = include_bytes!("../test_wasm/contract.wasm");
 
@@ -436,5 +501,183 @@ mod test {
         assert_eq!(creator_keys.get_unchecked(0), key_2);
         assert_eq!(client.get_registry_count(), 1);
         assert_eq!(client.get_all_keys(&0u32, &10u32).len(), 1);
+    }
+
+    #[test]
+    fn initialise_emits_factory_initialised_event() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let contract_id = env.register(CreatorKeysFactory, ());
+        let client = CreatorKeysFactoryClient::new(&env, &contract_id);
+        let admin = Address::generate(&env);
+        let wasm_hash = env
+            .deployer()
+            .upload_contract_wasm(soroban_sdk::Bytes::from_slice(
+                &env,
+                include_bytes!("../test_wasm/contract.wasm"),
+            ));
+
+        client.initialise(&admin, &wasm_hash);
+        assert_eq!(env.events().all().len(), 1);
+
+        let mut found = false;
+        for (_contract, topics, data) in env.events().all().iter() {
+            if let Some(first) = topics.get(0) {
+                if Symbol::try_from_val(&env, &first) == Ok(FACTORY_INIT_EVENT_NAME) {
+                    found = true;
+                    let ev: FactoryInitializedEvent =
+                        FactoryInitializedEvent::try_from_val(&env, &data).unwrap();
+                    assert_eq!(ev.admin, admin);
+                    assert_eq!(
+                        Address::try_from_val(&env, &topics.get(1).unwrap()).unwrap(),
+                        admin
+                    );
+                }
+            }
+        }
+        assert!(found, "expected fct_init event");
+    }
+
+    #[test]
+    fn set_creator_allowed_emits_event_and_none_on_failure() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let contract_id = env.register(CreatorKeysFactory, ());
+        let client = CreatorKeysFactoryClient::new(&env, &contract_id);
+        let admin = Address::generate(&env);
+        let wasm_hash = env
+            .deployer()
+            .upload_contract_wasm(soroban_sdk::Bytes::from_slice(
+                &env,
+                include_bytes!("../test_wasm/contract.wasm"),
+            ));
+        client.initialise(&admin, &wasm_hash);
+
+        let creator = Address::generate(&env);
+        let stranger = Address::generate(&env);
+
+        // Non-admin fails and emits nothing
+        assert_eq!(
+            client.try_set_creator_allowed(&stranger, &creator, &true),
+            Err(Ok(FactoryError::Unauthorized))
+        );
+        assert_eq!(env.events().all().len(), 0);
+
+        // Admin succeeds and emits exactly one allowed_set event
+        client.set_creator_allowed(&admin, &creator, &true);
+        assert_eq!(env.events().all().len(), 1);
+
+        let mut found = false;
+        for (_contract, topics, data) in env.events().all().iter() {
+            if let Some(first) = topics.get(0) {
+                if Symbol::try_from_val(&env, &first) == Ok(CREATOR_ALLOWED_EVENT_NAME) {
+                    found = true;
+                    let ev: CreatorAllowedEvent =
+                        CreatorAllowedEvent::try_from_val(&env, &data).unwrap();
+                    assert_eq!(ev.creator, creator);
+                    assert!(ev.allowed);
+                    assert_eq!(ev.admin, admin);
+                    assert_eq!(
+                        Address::try_from_val(&env, &topics.get(1).unwrap()).unwrap(),
+                        creator
+                    );
+                    assert_eq!(
+                        Address::try_from_val(&env, &topics.get(2).unwrap()).unwrap(),
+                        admin
+                    );
+                }
+            }
+        }
+        assert!(found, "expected allowed_set event");
+
+        // Disallow emits another event
+        client.set_creator_allowed(&admin, &creator, &false);
+        assert_eq!(env.events().all().len(), 1);
+    }
+
+    #[test]
+    fn deploy_key_emits_key_deployed_event() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let contract_id = env.register(CreatorKeysFactory, ());
+        let client = CreatorKeysFactoryClient::new(&env, &contract_id);
+        let admin = Address::generate(&env);
+        let creator = Address::generate(&env);
+        let wasm_hash = env
+            .deployer()
+            .upload_contract_wasm(soroban_sdk::Bytes::from_slice(
+                &env,
+                include_bytes!("../test_wasm/contract.wasm"),
+            ));
+        client.initialise(&admin, &wasm_hash);
+        client.set_creator_allowed(&admin, &creator, &true);
+
+        let salt = BytesN::from_array(&env, &[1; 32]);
+        let key = client.deploy_key(&creator, &creator, &salt);
+        assert_eq!(env.events().all().len(), 1);
+
+        let mut found = false;
+        for (_contract, topics, data) in env.events().all().iter() {
+            if let Some(first) = topics.get(0) {
+                if Symbol::try_from_val(&env, &first) == Ok(KEY_DEPLOYED_EVENT_NAME) {
+                    found = true;
+                    let ev: KeyDeployedEvent = KeyDeployedEvent::try_from_val(&env, &data).unwrap();
+                    assert_eq!(ev.key, key);
+                    assert_eq!(ev.creator, creator);
+                    assert_eq!(
+                        Address::try_from_val(&env, &topics.get(1).unwrap()).unwrap(),
+                        creator
+                    );
+                }
+            }
+        }
+        assert!(found, "expected key_depl event");
+    }
+
+    #[test]
+    fn remove_key_emits_key_removed_event() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let contract_id = env.register(CreatorKeysFactory, ());
+        let client = CreatorKeysFactoryClient::new(&env, &contract_id);
+        let admin = Address::generate(&env);
+        let creator = Address::generate(&env);
+        let wasm_hash = env
+            .deployer()
+            .upload_contract_wasm(soroban_sdk::Bytes::from_slice(
+                &env,
+                include_bytes!("../test_wasm/contract.wasm"),
+            ));
+        client.initialise(&admin, &wasm_hash);
+        client.set_creator_allowed(&admin, &creator, &true);
+
+        let key_1 = client.deploy_key(&creator, &creator, &BytesN::from_array(&env, &[1; 32]));
+        let _key_2 = client.deploy_key(&creator, &creator, &BytesN::from_array(&env, &[2; 32]));
+
+        client.remove_key(&creator, &creator, &key_1);
+        assert_eq!(env.events().all().len(), 1);
+
+        let mut found = false;
+        for (_contract, topics, data) in env.events().all().iter() {
+            if let Some(first) = topics.get(0) {
+                if Symbol::try_from_val(&env, &first) == Ok(KEY_REMOVED_EVENT_NAME) {
+                    found = true;
+                    let ev: KeyRemovedEvent = KeyRemovedEvent::try_from_val(&env, &data).unwrap();
+                    assert_eq!(ev.key, key_1);
+                    assert_eq!(ev.creator, creator);
+                    assert_eq!(
+                        Address::try_from_val(&env, &topics.get(1).unwrap()).unwrap(),
+                        key_1
+                    );
+                }
+            }
+        }
+        assert!(found, "expected key_rem event");
+
+        // Removing an unknown key is a no-op on storage but still authorised for creator;
+        // it still writes the (unchanged) registry and emits exactly one event.
+        let unknown = Address::generate(&env);
+        client.remove_key(&creator, &creator, &unknown);
+        assert_eq!(env.events().all().len(), 1);
     }
 }

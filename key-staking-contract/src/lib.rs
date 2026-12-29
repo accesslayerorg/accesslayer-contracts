@@ -124,17 +124,7 @@ pub struct EpochRewardDistributed {
     pub total_distributed: i128,
 }
 
-#[derive(Clone)]
-#[contracttype]
-pub enum DataKey {
-    Treasury,
-    Genesis,
-    EpochDuration,
-    NextStakeId,
-    Stake(u64),
-    Unbonding(u64),
-    Epoch(u32),
-}
+pub use common::keys::key_staking_contract::DataKey;
 
 #[contract]
 pub struct KeyStakingContract;
@@ -230,6 +220,11 @@ impl KeyStakingContract {
     /// One-time setup. `treasury` is the protocol fee treasury contract, the
     /// only address allowed to fund epochs. Epoch 0 starts at the current
     /// ledger timestamp.
+    ///
+    /// # Errors
+    ///
+    /// - `KeyStakingError::AlreadyInitialized`
+    /// - `KeyStakingError::InvalidEpochDuration`
     pub fn initialize(
         env: Env,
         treasury: Address,
@@ -250,6 +245,17 @@ impl KeyStakingContract {
 
     /// Locks `amount` for `epochs` epochs starting with the current epoch.
     /// Returns the new `stake_id`.
+    ///
+    /// # Authorization
+    ///
+    /// `staker` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `KeyStakingError::NotPositiveAmount`
+    /// - `KeyStakingError::InvalidEpochs`
+    /// - `KeyStakingError::ArithmeticOverflow`
+    /// - `KeyStakingError::NotInitialized`
     pub fn stake(
         env: Env,
         key_id: Address,
@@ -321,6 +327,18 @@ impl KeyStakingContract {
     }
 
     /// Returns principal plus all epoch rewards once the lock has completed.
+    ///
+    /// # Authorization
+    ///
+    /// The staker of `stake_id` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `KeyStakingError::StakeAlreadyClosed`
+    /// - `KeyStakingError::EpochNotComplete`
+    /// - `KeyStakingError::ArithmeticOverflow`
+    /// - `KeyStakingError::StakeNotFound`
+    /// - `KeyStakingError::NotInitialized`
     pub fn unstake(env: Env, stake_id: u64) -> Result<i128, KeyStakingError> {
         let mut stake = read_stake(&env, stake_id)?;
         stake.staker.require_auth();
@@ -355,6 +373,20 @@ impl KeyStakingContract {
         Ok(total_return)
     }
 
+    /// Closes stake `stake_id` and starts its unbonding cooldown. The returned request holds the
+    /// stake plus accrued rewards, less the early exit penalty when the stake has not reached its
+    /// end epoch. Claim it with `claim_unstake` once the cooldown ends.
+    ///
+    /// # Authorization
+    ///
+    /// The staker of `stake_id` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `KeyStakingError::StakeAlreadyClosed`
+    /// - `KeyStakingError::ArithmeticOverflow`
+    /// - `KeyStakingError::StakeNotFound`
+    /// - `KeyStakingError::NotInitialized`
     pub fn request_unstake(env: Env, stake_id: u64) -> Result<UnbondingRequest, KeyStakingError> {
         let mut stake = read_stake(&env, stake_id)?;
         stake.staker.require_auth();
@@ -366,15 +398,39 @@ impl KeyStakingContract {
             .amount
             .checked_add(compute_rewards(&env, &stake, current)?.accrued)
             .ok_or(KeyStakingError::ArithmeticOverflow)?;
-        let amount = if current < stake.end_epoch {
+        let penalty = if current < stake.end_epoch {
             gross
-                - gross
-                    .checked_mul(EARLY_EXIT_PENALTY_BPS)
-                    .ok_or(KeyStakingError::ArithmeticOverflow)?
-                    / 10_000
+                .checked_mul(EARLY_EXIT_PENALTY_BPS)
+                .ok_or(KeyStakingError::ArithmeticOverflow)?
+                / 10_000
         } else {
-            gross
+            0
         };
+        let amount = gross
+            .checked_sub(penalty)
+            .ok_or(KeyStakingError::ArithmeticOverflow)?;
+
+        // Remove the exiting stake from every epoch in which it would otherwise
+        // remain eligible. Credit its penalty to the current epoch only after
+        // removing its weight, so it is shared by the remaining active stakers
+        // rather than being partially returned to the exiting position.
+        if current < stake.end_epoch {
+            for epoch_id in current..stake.end_epoch {
+                let mut state = read_epoch(&env, epoch_id);
+                state.total_weight = state
+                    .total_weight
+                    .checked_sub(stake.amount)
+                    .ok_or(KeyStakingError::ArithmeticOverflow)?;
+                if epoch_id == current && penalty > 0 {
+                    state.funded = state
+                        .funded
+                        .checked_add(penalty)
+                        .ok_or(KeyStakingError::ArithmeticOverflow)?;
+                }
+                write_epoch(&env, epoch_id, &state);
+            }
+        }
+
         stake.is_closed = true;
         write_stake(&env, &stake);
         let request = UnbondingRequest {
@@ -389,6 +445,17 @@ impl KeyStakingContract {
         Ok(request)
     }
 
+    /// Claims the unbonded amount of stake `stake_id` once its unbonding period has ended, and
+    /// returns it.
+    ///
+    /// # Authorization
+    ///
+    /// The staker of `stake_id` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `KeyStakingError::StakeNotFound`
+    /// - `KeyStakingError::UnbondingNotReady`
     pub fn claim_unstake(env: Env, stake_id: u64) -> Result<i128, KeyStakingError> {
         let request: UnbondingRequest = env
             .storage()
@@ -407,6 +474,13 @@ impl KeyStakingContract {
 
     /// Adds `amount` to the reward pool of `epoch_id` (current or future).
     /// Restricted to the protocol fee treasury contract.
+    ///
+    /// # Errors
+    ///
+    /// - `KeyStakingError::NotPositiveAmount`
+    /// - `KeyStakingError::EpochEnded`
+    /// - `KeyStakingError::ArithmeticOverflow`
+    /// - `KeyStakingError::NotInitialized`
     pub fn fund_epoch(env: Env, epoch_id: u32, amount: i128) -> Result<(), KeyStakingError> {
         read_treasury(&env)?.require_auth();
 
@@ -439,6 +513,13 @@ impl KeyStakingContract {
     /// Permissionless. An epoch with no stake weight distributes nothing;
     /// otherwise the whole pool is allocated pro-rata (floor-division dust,
     /// under one unit per stake, stays unclaimed).
+    ///
+    /// # Errors
+    ///
+    /// - `KeyStakingError::EpochNotComplete`
+    /// - `KeyStakingError::EpochAlreadyDistributed`
+    /// - `KeyStakingError::NotInitialized`
+    /// - `KeyStakingError::ArithmeticOverflow`
     pub fn distribute_epoch(env: Env, epoch_id: u32) -> Result<i128, KeyStakingError> {
         if epoch_id >= current_epoch_of(&env)? {
             return Err(KeyStakingError::EpochNotComplete);
@@ -479,14 +560,27 @@ impl KeyStakingContract {
         compute_rewards(&env, &stake, current_epoch_of(&env)?)
     }
 
+    /// Returns stake position `stake_id`.
+    ///
+    /// # Errors
+    ///
+    /// - `KeyStakingError::StakeNotFound`
     pub fn get_stake(env: Env, stake_id: u64) -> Result<StakePosition, KeyStakingError> {
         read_stake(&env, stake_id)
     }
 
+    /// Returns the state of epoch `epoch_id`. An epoch that was never written returns its default
+    /// state.
     pub fn get_epoch(env: Env, epoch_id: u32) -> EpochState {
         read_epoch(&env, epoch_id)
     }
 
+    /// Returns the id of the current reward epoch.
+    ///
+    /// # Errors
+    ///
+    /// - `KeyStakingError::NotInitialized`
+    /// - `KeyStakingError::ArithmeticOverflow`
     pub fn current_epoch(env: Env) -> Result<u32, KeyStakingError> {
         current_epoch_of(&env)
     }

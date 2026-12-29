@@ -1,0 +1,4 @@
+# Mark retained golden snapshots and any test snapshot outputs as generated
+# so pull request diffs stay focused on hand-written code and documentation.
+golden_snapshots/** linguist-generated=true
+**/test_snapshots/** linguist-generated=true

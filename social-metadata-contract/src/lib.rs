@@ -19,16 +19,20 @@ pub struct SocialMetadata {
     pub website: String,
     pub discord: String,
 }
-#[contracttype]
-enum Key {
-    Admin,
-    Creator(Address),
-    Metadata(Address),
-}
+use common::keys::social_metadata_contract::Key;
 #[contract]
 pub struct SocialMetadataContract;
 #[contractimpl]
 impl SocialMetadataContract {
+    /// Initializes the contract with `admin`.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::AlreadyInitialized`
     pub fn initialize(e: Env, admin: Address) -> Result<(), Error> {
         if e.storage().instance().has(&Key::Admin) {
             return Err(Error::AlreadyInitialized);
@@ -37,6 +41,15 @@ impl SocialMetadataContract {
         e.storage().instance().set(&Key::Admin, &admin);
         Ok(())
     }
+    /// Registers `creator` as the owner of `key`, so they can set its social metadata.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::Unauthorized`
     pub fn register_key(
         e: Env,
         admin: Address,
@@ -55,6 +68,20 @@ impl SocialMetadataContract {
         e.storage().persistent().set(&Key::Creator(key), &creator);
         Ok(())
     }
+    /// Sets the social metadata of `key`. Only the creator registered for `key` can set it.
+    ///
+    /// # Authorization
+    ///
+    /// The creator registered for `key` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::MissingKey`
+    /// - `Error::NameTooLong`
+    ///
+    /// # Events
+    ///
+    /// Emits `metadata`.
     pub fn set_social_metadata(e: Env, key: Address, data: SocialMetadata) -> Result<(), Error> {
         let c: Address = e
             .storage()
@@ -72,6 +99,11 @@ impl SocialMetadataContract {
             .publish((soroban_sdk::symbol_short!("metadata"), key), data);
         Ok(())
     }
+    /// Returns the social metadata of `key`.
+    ///
+    /// # Errors
+    ///
+    /// - `Error::MissingKey`
     pub fn get_social_metadata(e: Env, key: Address) -> Result<SocialMetadata, Error> {
         e.storage()
             .persistent()

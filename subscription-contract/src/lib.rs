@@ -68,11 +68,7 @@ pub struct SubscriptionInfo {
     pub days_remaining: u64,
 }
 
-#[derive(Clone)]
-#[contracttype]
-pub enum DataKey {
-    Subscription(Address, u64),
-}
+pub use common::keys::subscription_contract::DataKey;
 
 #[contract]
 pub struct SubscriptionContract;
@@ -82,6 +78,11 @@ impl SubscriptionContract {
     /// Creates a new subscription for a wallet to access a creator key's gated content.
     /// Locks subscription fee (in a real implementation, this would handle payment).
     /// Sets expiry timestamp based on current ledger time + duration_days.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotPositiveDuration`
+    /// - `ContractError::ArithmeticOverflow`
     pub fn subscribe(
         env: Env,
         wallet: Address,
@@ -118,6 +119,12 @@ impl SubscriptionContract {
 
     /// Renews an existing subscription, extending the expiry by the same duration
     /// from the current expiry (not from current time).
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotPositiveDuration`
+    /// - `ContractError::SubscriptionNotFound`
+    /// - `ContractError::ArithmeticOverflow`
     pub fn renew_subscription(
         env: Env,
         wallet: Address,

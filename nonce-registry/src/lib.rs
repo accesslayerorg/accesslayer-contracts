@@ -25,13 +25,7 @@ pub enum NonceRegistryError {
     NonceAlreadyUsed = 1,
 }
 
-#[contracttype]
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum DataKey {
-    /// Marks `(wallet, nonce)` as consumed. Nonces carry no ordering, so each
-    /// pair is tracked independently.
-    UsedNonce(Address, u64),
-}
+pub use common::keys::nonce_registry::DataKey;
 
 /// Payload of the `NonceConsumed` event.
 #[contracttype]
@@ -102,6 +96,10 @@ impl NonceRegistryContract {
     /// already consumed are skipped rather than rejected, so the call is
     /// idempotent; the returned value is the number of newly consumed nonces.
     /// `NonceConsumed` is emitted once per newly consumed nonce.
+    ///
+    /// # Authorization
+    ///
+    /// `wallet` must authorize the call.
     pub fn bulk_invalidate(env: Env, wallet: Address, nonces: Vec<u64>) -> u32 {
         wallet.require_auth();
 

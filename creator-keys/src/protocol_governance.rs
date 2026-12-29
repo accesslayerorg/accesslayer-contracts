@@ -68,6 +68,17 @@ fn read_proposal(env: &Env, id: u32) -> Result<ProtocolProposal, ContractError> 
 impl CreatorKeysContract {
     /// Admin selects the protocol's electorate once. Proposers cannot choose
     /// their own quorum, eligibility, voting window or executable parameter set.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::AlreadyInitialized`
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::NotRegistered`
     pub fn configure_protocol_governance(
         env: Env,
         admin: Address,
@@ -98,6 +109,27 @@ impl CreatorKeysContract {
         Ok(())
     }
 
+    /// Opens a protocol governance proposal to change `parameter` to `new_value` and returns its
+    /// id.
+    ///
+    /// # Authorization
+    ///
+    /// `proposer` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::InsufficientBalance`
+    /// - `ContractError::NotPositiveAmount`
+    /// - `ContractError::InsufficientSupply`
+    /// - `ContractError::BondExecutionFailed`
+    /// - `ContractError::SnapshotHolderLimitExceeded`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::NotRegistered`
+    ///
+    /// # Events
+    ///
+    /// Emits `gov_new`.
     pub fn create_proposal(
         env: Env,
         proposer: Address,
@@ -136,8 +168,8 @@ impl CreatorKeysContract {
         {
             return Err(ContractError::BondExecutionFailed);
         }
-        let holders = Self::get_holder_registry(env.clone(), config.key_id.clone());
-        if holders.len() > MAX_GOVERNANCE_HOLDERS {
+        let total_holders = crate::holder_registry_count_internal(&env, &config.key_id, true);
+        if total_holders > MAX_GOVERNANCE_HOLDERS {
             return Err(ContractError::SnapshotHolderLimitExceeded);
         }
         let id: u32 = env
@@ -157,16 +189,30 @@ impl CreatorKeysContract {
         // Snapshot weights from the historical checkpoint at this ledger so a
         // later trade cannot change the electorate after the proposal opens.
         let snapshot_ledger = env.ledger().sequence();
-        for holder in holders.iter() {
-            let balance = balance_checkpoints::balance_at_or_live(
+        let mut offset: u32 = 0;
+        while offset < total_holders {
+            let batch = crate::read_holder_registry_batch(
                 &env,
                 &config.key_id,
-                &holder,
-                snapshot_ledger,
+                offset,
+                crate::HOLDER_REGISTRY_BATCH_SIZE,
+                true,
             );
-            let key = GovernanceKey::ProtocolGovWeight(id, holder);
-            env.storage().persistent().set(&key, &balance);
-            extend_key_ttl_to_full_window(&env, &key);
+            if batch.is_empty() {
+                break;
+            }
+            for holder in batch.iter() {
+                let balance = balance_checkpoints::balance_at_or_live(
+                    &env,
+                    &config.key_id,
+                    &holder,
+                    snapshot_ledger,
+                );
+                let key = GovernanceKey::ProtocolGovWeight(id, holder);
+                env.storage().persistent().set(&key, &balance);
+                extend_key_ttl_to_full_window(&env, &key);
+            }
+            offset = offset.saturating_add(crate::HOLDER_REGISTRY_BATCH_SIZE);
         }
         let proposal = ProtocolProposal {
             id,
@@ -194,6 +240,24 @@ impl CreatorKeysContract {
         Ok(id)
     }
 
+    /// Casts `voter`'s vote on protocol proposal `proposal_id` while its voting period is open.
+    /// Each address can vote once.
+    ///
+    /// # Authorization
+    ///
+    /// `voter` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::DeadlinePassed`
+    /// - `ContractError::AlreadyApproved`
+    /// - `ContractError::InsufficientBalance`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::ProposalNotFound`
+    ///
+    /// # Events
+    ///
+    /// Emits `gov_vote`.
     pub fn cast_proposal_vote(
         env: Env,
         voter: Address,
@@ -240,6 +304,15 @@ impl CreatorKeysContract {
 
     /// Permissionless execution, after 72h voting and a further 24h delay.
     /// At least 10% of snapshot supply must vote, with a strict yes majority.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::ActionNotPending`
+    /// - `ContractError::TimelockNotElapsed`
+    /// - `ContractError::Overflow`
+    /// - `ContractError::Unauthorized`
+    /// - `ContractError::BondExecutionFailed`
+    /// - `ContractError::ProposalNotFound`
     pub fn execute_proposal(env: Env, proposal_id: u32) -> Result<(), ContractError> {
         let _guard = ReentrancyGuard::enter(&env);
         let mut proposal = read_proposal(&env, proposal_id)?;
@@ -286,6 +359,11 @@ impl CreatorKeysContract {
         Ok(())
     }
 
+    /// Returns protocol governance proposal `proposal_id`.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::ProposalNotFound`
     pub fn get_protocol_proposal(
         env: Env,
         proposal_id: u32,

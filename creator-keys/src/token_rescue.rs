@@ -40,6 +40,8 @@ pub enum RescueError {
     NotQueued = 8,
     /// The transfer would have left the contract holding less than its tracked balance.
     TrackedBalanceViolated = 9,
+    /// The token transfer delivered a different amount than requested.
+    UnsupportedToken = 10,
 }
 
 /// The kinds of custodied balances that are never rescuable.
@@ -271,7 +273,8 @@ pub fn rescue(
 
     let client = TokenClient::new(env, token);
     let this = env.current_contract_address();
-    client.transfer(&this, to, &amount);
+    common::transfer_exact(env, token, &this, to, amount)
+        .map_err(|_| RescueError::UnsupportedToken)?;
 
     // Re-check against the live balance so a token that moves more than asked
     // (or the protocol's own reserve token) can never end up below tracked totals.

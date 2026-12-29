@@ -157,14 +157,14 @@ fn compute_composite(metrics: &KeyMetrics, weights: &MetricWeights) -> Option<u3
     // which fits comfortably in u32 per term and u64 for the accumulated sum.
     let sum = (metrics.trade_volume as u64)
         .checked_mul(weights.trade_volume_weight as u64)?
-        .checked_add((metrics.holder_count as u64).checked_mul(weights.holder_count_weight as u64)?)?
+        .checked_add(
+            (metrics.holder_count as u64).checked_mul(weights.holder_count_weight as u64)?,
+        )?
         .checked_add(
             (metrics.price_stability_bps as u64)
                 .checked_mul(weights.price_stability_weight as u64)?,
         )?
-        .checked_add(
-            (metrics.rating_avg as u64).checked_mul(weights.rating_avg_weight as u64)?,
-        )?;
+        .checked_add((metrics.rating_avg as u64).checked_mul(weights.rating_avg_weight as u64)?)?;
 
     // Divide by WEIGHT_TOTAL (10_000); result ≤ 1000.
     Some((sum / WEIGHT_TOTAL as u64) as u32)
@@ -193,6 +193,15 @@ impl KeyReputationContract {
     // ── Authorised-caller management (admin only) ─────────────────────────
 
     /// Grant a contract address permission to call `update_key_score`.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::AdminNotSet` if the operation's required precondition is not satisfied.
+    /// - `ContractError::Unauthorised` if the caller or supplied address does not meet the required authorisation check.
     pub fn add_authorised_caller(
         env: Env,
         admin: Address,
@@ -210,6 +219,15 @@ impl KeyReputationContract {
     }
 
     /// Revoke an address's permission to call `update_key_score`.
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::AdminNotSet` if the operation's required precondition is not satisfied.
+    /// - `ContractError::Unauthorised` if the caller or supplied address does not meet the required authorisation check.
     pub fn remove_authorised_caller(
         env: Env,
         admin: Address,
@@ -239,6 +257,16 @@ impl KeyReputationContract {
     /// Update the metric weights used for composite score computation.
     ///
     /// All four weights must sum to exactly [`WEIGHT_TOTAL`] (10_000).
+    ///
+    /// # Authorization
+    ///
+    /// `admin` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::AdminNotSet` if the operation's required precondition is not satisfied.
+    /// - `ContractError::Unauthorised` if the caller or supplied address does not meet the required authorisation check.
+    /// - `ContractError::WeightOverflow` if the metric weights do not sum to the required total.
     pub fn set_metric_weights(
         env: Env,
         admin: Address,
@@ -281,6 +309,17 @@ impl KeyReputationContract {
     /// `value` must be in the 0–1000 range.
     ///
     /// Emits [`events::KeyScoreUpdatedEvent`] with the new composite score.
+    ///
+    /// # Authorization
+    ///
+    /// `caller` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `ContractError::MetricOutOfRange` if the metric value exceeds the supported range.
+    /// - `ContractError::Overflow` if an arithmetic operation overflows or underflows.
+    /// - `ContractError::Unauthorised` if the caller or supplied address does not meet the required authorisation check.
+    /// - `ContractError::UnknownMetric` if the metric type is not recognized.
     pub fn update_key_score(
         env: Env,
         caller: Address,

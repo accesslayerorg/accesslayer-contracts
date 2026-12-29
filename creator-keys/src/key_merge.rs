@@ -44,6 +44,22 @@ pub fn merge(
     if key_a == key_b || merge_ratio_a_bps == 0 || merge_ratio_a_bps > 10_000 {
         return Err(ContractError::InvalidFeeConfig);
     }
+    if crate::vote_delegation::key_has_active_delegations(env, key_a)
+        || crate::vote_delegation::key_has_active_delegations(env, key_b)
+    {
+        return Err(ContractError::ActionNotPending);
+    }
+    if env
+        .storage()
+        .persistent()
+        .has(&crate::key_ownership_transfer::OwnershipDataKey::ActiveProposal(key_a.clone()))
+        || env
+            .storage()
+            .persistent()
+            .has(&crate::key_ownership_transfer::OwnershipDataKey::ActiveProposal(key_b.clone()))
+    {
+        return Err(ContractError::ActionNotPending);
+    }
     let mut profile_a: CreatorProfile = read_registered_creator_profile(env, key_a)?;
     let mut profile_b: CreatorProfile = read_registered_creator_profile(env, key_b)?;
     if env
@@ -55,20 +71,27 @@ pub fn merge(
         return Err(ContractError::AlreadyRegistered);
     }
 
-    let mut holders: Vec<Address> = env
-        .storage()
-        .persistent()
-        .get(&constants::storage::holder_registry(key_a))
-        .unwrap_or(Vec::new(env));
-    let b_holders: Vec<Address> = env
-        .storage()
-        .persistent()
-        .get(&constants::storage::holder_registry(key_b))
-        .unwrap_or(Vec::new(env));
-    for holder in b_holders.iter() {
-        if !holders.contains(&holder) {
-            holders.push_back(holder);
+    let mut holders: Vec<Address> = crate::read_holder_registry(env, key_a);
+    let b_total = crate::holder_registry_count_internal(env, key_b, false);
+    let mut b_offset: u32 = 0;
+    while b_offset < b_total {
+        let batch = crate::read_holder_registry_batch(
+            env,
+            key_b,
+            b_offset,
+            crate::HOLDER_REGISTRY_BATCH_SIZE,
+            false,
+        );
+        if batch.is_empty() {
+            break;
         }
+        for holder in batch.iter() {
+            if !holders.contains(&holder) {
+                holders.push_back(holder.clone());
+            }
+            crate::append_holder_to_registry(env, key_a, &holder);
+        }
+        b_offset = b_offset.saturating_add(crate::HOLDER_REGISTRY_BATCH_SIZE);
     }
 
     for holder in holders.iter() {

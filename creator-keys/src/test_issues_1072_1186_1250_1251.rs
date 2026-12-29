@@ -3,6 +3,7 @@
 
 use crate::p2p_swap_dividend_stream_oracle::*;
 use crate::ContractError;
+use key_dividend_contract::{KeyDividendContract, KeyDividendContractClient, KeyDividendError};
 use soroban_sdk::{
     contract, contractimpl,
     testutils::{Address as _, Events, Ledger},
@@ -201,29 +202,84 @@ fn dividend_pro_rata_claim_expiry_and_reclaim() {
     assert_eq!(pay.balance(&h2), 300);
     assert_eq!(
         div.try_claim_dividend(&h2, &key_id, &id),
-        Err(Ok(ContractError::AlreadyClaimed))
+        Err(Ok(KeyDividendError::AlreadyClaimed))
     );
     assert_eq!(
         div.try_claim_dividend(&nobody, &key_id, &id),
-        Err(Ok(ContractError::NoDividendClaimable))
+        Err(Ok(KeyDividendError::NoDividendClaimable))
     );
     assert_eq!(
         div.try_reclaim_expired_dividend(&key_id, &id),
-        Err(Ok(ContractError::TimelockNotElapsed))
+        Err(Ok(KeyDividendError::TimelockNotElapsed))
     );
 
     env.ledger().with_mut(|l| l.sequence_number = expiry + 1);
     assert_eq!(div.get_dividend_claimable(&key_id, &id, &h1), 0);
     assert_eq!(
         div.try_claim_dividend(&h1, &key_id, &id),
-        Err(Ok(ContractError::DeadlinePassed))
+        Err(Ok(KeyDividendError::DeadlinePassed))
     );
     assert_eq!(div.reclaim_expired_dividend(&key_id, &id), 700);
     assert_eq!(pay.balance(&creator), 700);
     assert_eq!(pay.balance(&div.address), 0);
     assert_eq!(
         div.try_reclaim_expired_dividend(&key_id, &id),
-        Err(Ok(ContractError::AlreadyClaimed))
+        Err(Ok(KeyDividendError::AlreadyClaimed))
+    );
+}
+
+#[test]
+fn dividend_claim_uses_wide_intermediate_for_maximum_amount() {
+    let env = setup();
+    let div = KeyDividendContractClient::new(&env, &env.register(KeyDividendContract, ()));
+    let (key_id, key_admin, _) = new_token(&env);
+    let (pay_id, pay_admin, _) = new_token(&env);
+    let creator = Address::generate(&env);
+    let (larger_holder, smaller_holder) = (Address::generate(&env), Address::generate(&env));
+    key_admin.mint(&larger_holder, &2);
+    key_admin.mint(&smaller_holder, &1);
+    pay_admin.mint(&creator, &i128::MAX);
+
+    let expiry = env.ledger().sequence() + 100;
+    let id = div.declare_dividend(
+        &creator,
+        &key_id,
+        &pay_id,
+        &i128::MAX,
+        &vec![&env, larger_holder.clone(), smaller_holder],
+        &expiry,
+    );
+    let expected = (i128::MAX / 3) * 2;
+
+    assert_eq!(
+        div.get_dividend_claimable(&key_id, &id, &larger_holder),
+        expected
+    );
+    assert_eq!(div.claim_dividend(&larger_holder, &key_id, &id), expected);
+}
+
+#[test]
+fn dividend_snapshot_rejects_total_supply_overflow() {
+    let env = setup();
+    let div = KeyDividendContractClient::new(&env, &env.register(KeyDividendContract, ()));
+    let (key_id, key_admin, _) = new_token(&env);
+    let (pay_id, _, _) = new_token(&env);
+    let creator = Address::generate(&env);
+    let (holder_a, holder_b) = (Address::generate(&env), Address::generate(&env));
+    key_admin.mint(&holder_a, &i128::MAX);
+    key_admin.mint(&holder_b, &i128::MAX);
+    let expiry = env.ledger().sequence() + 100;
+
+    assert_eq!(
+        div.try_declare_dividend(
+            &creator,
+            &key_id,
+            &pay_id,
+            &1,
+            &vec![&env, holder_a, holder_b],
+            &expiry,
+        ),
+        Err(Ok(KeyDividendError::Overflow))
     );
 }
 
@@ -430,4 +486,60 @@ fn oracle_config_admin_only() {
         f.guard.try_init_oracle(&mallory),
         Err(Ok(ContractError::AlreadyInitialized))
     );
+}
+
+#[test]
+fn short_delivering_token_reverts_swap_and_stream_payouts_and_leaves_state_unchanged() {
+    let env = setup();
+    let swap = KeySwapContractClient::new(&env, &env.register(KeySwapContract, ()));
+    let (short_token, short_token_id) = test_utils::ShortDeliveringToken::register(&env);
+    let (_, b_admin, key_b) = new_token(&env);
+    let alice = Address::generate(&env);
+    let bob = Address::generate(&env);
+    short_token.mint(&alice, &100);
+    b_admin.mint(&bob, &50);
+
+    let id = swap.propose_swap(&alice, &short_token_id, &40, &key_b.address, &20, &bob);
+    assert_eq!(short_token.balance(&alice), 60);
+    assert_eq!(short_token.balance(&swap.address), 40);
+
+    short_token.set_shortfall(&10);
+    assert_eq!(
+        swap.try_accept_swap(&bob, &id),
+        Err(Ok(ContractError::UnsupportedToken))
+    );
+    assert_eq!(short_token.balance(&alice), 60);
+    assert_eq!(short_token.balance(&swap.address), 40);
+    assert_eq!(key_b.balance(&bob), 50);
+    assert_eq!(key_b.balance(&alice), 0);
+    assert!(swap.try_get_swap(&id).is_ok());
+
+    assert_eq!(
+        swap.try_cancel_swap(&alice, &id),
+        Err(Ok(ContractError::UnsupportedToken))
+    );
+    assert_eq!(short_token.balance(&alice), 60);
+    assert_eq!(short_token.balance(&swap.address), 40);
+    assert!(swap.try_get_swap(&id).is_ok());
+
+    let s = PayoutStreamContractClient::new(&env, &env.register(PayoutStreamContract, ()));
+    let admin = Address::generate(&env);
+    let creator = Address::generate(&env);
+    let payer = Address::generate(&env);
+    short_token.mint(&payer, &10_000);
+    s.init_stream(&admin, &short_token_id);
+    let stream_id = s.create_stream(&creator, &Address::generate(&env), &10, &100);
+    short_token.set_shortfall(&0);
+    s.fund_stream(&payer, &stream_id, &100);
+    env.ledger().with_mut(|l| l.sequence_number += 5);
+    assert_eq!(s.claimable(&stream_id), 50);
+
+    short_token.set_shortfall(&10);
+    assert_eq!(
+        s.try_withdraw(&creator, &stream_id, &50),
+        Err(Ok(ContractError::UnsupportedToken))
+    );
+    assert_eq!(short_token.balance(&creator), 0);
+    assert_eq!(s.stream_info(&stream_id).withdrawn, 0);
+    assert_eq!(s.claimable(&stream_id), 50);
 }

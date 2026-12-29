@@ -219,6 +219,7 @@ fn vote_after_expiry_reverts_with_poll_expired() {
         &1,
     );
 
+    // The expiration ledger is exclusive: equality is already expired.
     env.ledger().with_mut(|ledger| {
         ledger.sequence_number += 1;
     });
@@ -228,6 +229,10 @@ fn vote_after_expiry_reverts_with_poll_expired() {
 
     let result = client.get_poll_result(&creator, &poll_id);
     assert!(result.expired);
+    let repeated = client.get_poll_result(&creator, &poll_id);
+    assert!(repeated.expired);
+    assert_eq!(repeated.total_weight, result.total_weight);
+    assert_eq!(repeated.vote_counts, result.vote_counts);
 }
 
 #[test]

@@ -187,6 +187,7 @@ fn insufficient_worst_case_balance_is_rejected_before_any_purchase() {
     let token = env
         .register_stellar_asset_contract_v2(Address::generate(&env))
         .address();
+    client.allowlist_token(&_admin, &token);
     client.set_xlm_token_address(&_admin, &token);
     token::StellarAssetClient::new(&env, &token).mint(&buyer, &1_000);
 
@@ -197,5 +198,47 @@ fn insufficient_worst_case_balance_is_rejected_before_any_purchase() {
     );
     for key in &keys {
         assert_eq!(client.get_total_key_supply(key), 0);
+    }
+}
+
+/// INV-SLP-003: get_multi_buy_budget and the execution ceiling use identical
+/// per-leg arithmetic (amount × max_price); no leg executes above its ceiling.
+#[test]
+fn test_multi_buy_budget_matches_execution_ceiling() {
+    let env = test_env_with_auths();
+    let (client, _admin) = setup(&env);
+    let keys = creators(&env, &client, 3);
+    let buyer = Address::generate(&env);
+
+    // Legs with tight-but-valid ceilings (KEY_PRICE = 1_000, so max_price must
+    // be at least 1_000 for 1 key on a flat curve).
+    let legs = Vec::from_array(
+        &env,
+        [
+            leg(&keys[0], 1, 2_000),
+            leg(&keys[1], 2, 3_000),
+            leg(&keys[2], 1, 5_000),
+        ],
+    );
+
+    // Budget from view = sum of (amount × max_price).
+    let expected_budget: i128 = 2_000 + 2 * 3_000 + 5_000;
+    let reported_budget = client.get_multi_buy_budget(&legs);
+    assert_eq!(reported_budget, expected_budget);
+
+    // Execution succeeds at or below the ceiling.
+    let results = client.multi_buy(&buyer, &legs, &deadline(&env));
+    assert_eq!(results.len(), 3);
+
+    // Every leg executed at a cost ≤ its declared max_price × amount.
+    for (idx, r) in results.iter().enumerate() {
+        let leg_i = legs.get(idx as u32).unwrap();
+        let ceiling = leg_i.max_price * (leg_i.amount as i128);
+        assert!(
+            r.total_cost <= ceiling,
+            "leg {idx}: total_cost {} > ceiling {}",
+            r.total_cost,
+            ceiling
+        );
     }
 }

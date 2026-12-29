@@ -1,12 +1,13 @@
 #![no_std]
 
-use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Address, Env, Symbol, Vec};
+use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Address, Env, Vec};
 
 #[cfg(test)]
 mod test;
 
-/// Event name for badge minting.
-pub const BADGE_MINTED_EVENT_NAME: &str = "BadgeMinted";
+pub mod events;
+
+pub use events::*;
 
 /// Default persistent storage TTL thresholds (~30 days).
 pub const BADGE_TTL_THRESHOLD: u32 = 100_000;
@@ -83,16 +84,6 @@ impl BadgeRecord {
     }
 }
 
-/// Event payload emitted when a badge is minted.
-#[contracttype]
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct BadgeMinted {
-    pub wallet: Address,
-    pub badge_type: BadgeType,
-}
-
-pub type BadgeMintedEvent = BadgeMinted;
-
 /// Persistent and instance storage keys.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -144,6 +135,10 @@ fn extend_instance_ttl(env: &Env) {
 #[contractimpl]
 impl BadgeContract {
     /// Initializes the badge contract with an administrator.
+    ///
+    /// # Errors
+    ///
+    /// - `BadgeError::AlreadyInitialized` if the contract has already been initialized.
     pub fn init(env: Env, admin: Address) -> Result<(), BadgeError> {
         if env.storage().instance().has(&DataKey::Admin) {
             return Err(BadgeError::AlreadyInitialized);
@@ -158,6 +153,14 @@ impl BadgeContract {
             .set(&DataKey::TotalBadgesMinted, &0u64);
         extend_instance_ttl(&env);
 
+        env.events().publish(
+            (BADGE_INIT_EVENT_NAME, admin.clone()),
+            BadgeInitializedEvent {
+                admin,
+                ledger: env.ledger().sequence(),
+            },
+        );
+
         Ok(())
     }
 
@@ -167,6 +170,10 @@ impl BadgeContract {
     }
 
     /// Updates the admin address. Requires authorization from current admin.
+    ///
+    /// # Errors
+    ///
+    /// - `BadgeError::NotInitialized` if required contract configuration has not been initialized or stored.
     pub fn set_admin(env: Env, new_admin: Address) -> Result<(), BadgeError> {
         let admin: Address = env
             .storage()
@@ -175,13 +182,31 @@ impl BadgeContract {
             .ok_or(BadgeError::NotInitialized)?;
         admin.require_auth();
 
+        let old_admin = admin.clone();
         env.storage().instance().set(&DataKey::Admin, &new_admin);
         extend_instance_ttl(&env);
+
+        env.events().publish(
+            (
+                ADMIN_UPDATED_EVENT_NAME,
+                new_admin.clone(),
+                old_admin.clone(),
+            ),
+            AdminUpdatedEvent {
+                old_admin,
+                new_admin,
+                ledger: env.ledger().sequence(),
+            },
+        );
 
         Ok(())
     }
 
     /// Sets or replaces the primary authorised contract. Admin-only.
+    ///
+    /// # Errors
+    ///
+    /// - `BadgeError::NotInitialized` if required contract configuration has not been initialized or stored.
     pub fn set_authorised_contract(env: Env, contract: Address) -> Result<(), BadgeError> {
         let admin: Address = env
             .storage()
@@ -211,17 +236,31 @@ impl BadgeContract {
             env.storage()
                 .instance()
                 .set(&DataKey::Authorised(contract.clone()), &true);
-            list.push_back(contract);
+            list.push_back(contract.clone());
             env.storage()
                 .instance()
                 .set(&DataKey::AuthorisedList, &list);
         }
 
         extend_instance_ttl(&env);
+
+        env.events().publish(
+            (PRIMARY_CONFIGURED_EVENT_NAME, contract.clone()),
+            PrimaryConfiguredEvent {
+                contract,
+                ledger: env.ledger().sequence(),
+            },
+        );
+
         Ok(())
     }
 
     /// Adds an authorised contract address capable of minting badges. Admin-only.
+    ///
+    /// # Errors
+    ///
+    /// - `BadgeError::ContractAlreadyAuthorized` if the contract is already authorized.
+    /// - `BadgeError::NotInitialized` if required contract configuration has not been initialized or stored.
     pub fn add_authorised_contract(env: Env, contract: Address) -> Result<(), BadgeError> {
         let admin: Address = env
             .storage()
@@ -254,16 +293,35 @@ impl BadgeContract {
             .instance()
             .get(&DataKey::AuthorisedList)
             .unwrap_or_else(|| Vec::new(&env));
-        list.push_back(contract);
+        list.push_back(contract.clone());
         env.storage()
             .instance()
             .set(&DataKey::AuthorisedList, &list);
 
         extend_instance_ttl(&env);
+
+        let is_primary = env
+            .storage()
+            .instance()
+            .get::<_, Address>(&DataKey::PrimaryAuthorisedContract)
+            .is_some_and(|primary| primary == contract);
+        env.events().publish(
+            (AUTHORISED_ADDED_EVENT_NAME, contract.clone()),
+            AuthorisedAddedEvent {
+                contract,
+                is_primary,
+                ledger: env.ledger().sequence(),
+            },
+        );
         Ok(())
     }
 
     /// Removes an authorised contract address. Admin-only.
+    ///
+    /// # Errors
+    ///
+    /// - `BadgeError::ContractNotAuthorized` if the contract is not currently authorized.
+    /// - `BadgeError::NotInitialized` if required contract configuration has not been initialized or stored.
     pub fn remove_authorised_contract(env: Env, contract: Address) -> Result<(), BadgeError> {
         let admin: Address = env
             .storage()
@@ -275,6 +333,12 @@ impl BadgeContract {
         if !is_authorised_internal(&env, &contract) {
             return Err(BadgeError::ContractNotAuthorized);
         }
+
+        let was_primary = env
+            .storage()
+            .instance()
+            .get::<_, Address>(&DataKey::PrimaryAuthorisedContract)
+            .is_some_and(|primary| primary == contract);
 
         env.storage()
             .instance()
@@ -318,6 +382,16 @@ impl BadgeContract {
         }
 
         extend_instance_ttl(&env);
+
+        env.events().publish(
+            (AUTHORISED_REMOVED_EVENT_NAME, contract.clone()),
+            AuthorisedRemovedEvent {
+                contract,
+                was_primary,
+                ledger: env.ledger().sequence(),
+            },
+        );
+
         Ok(())
     }
 
@@ -349,6 +423,7 @@ impl BadgeContract {
     /// # Errors
     /// - [`BadgeError::NoAuthorisedContract`] if no contract has been authorised.
     /// - [`BadgeError::BadgeAlreadyEarned`] if `wallet` already has this badge type.
+    /// - `BadgeError::ArithmeticOverflow` if a checked arithmetic operation overflows or underflows.
     pub fn mint_badge(env: Env, wallet: Address, badge_type: BadgeType) -> Result<(), BadgeError> {
         let auth_contract: Address = env
             .storage()
@@ -406,8 +481,8 @@ impl BadgeContract {
 
         // Emit BadgeMinted event with wallet and badge_type
         env.events().publish(
-            (Symbol::new(&env, BADGE_MINTED_EVENT_NAME), wallet.clone()),
-            BadgeMinted { wallet, badge_type },
+            (BADGE_MINTED_EVENT_NAME, wallet.clone()),
+            BadgeMintedEvent { wallet, badge_type },
         );
 
         Ok(())
@@ -421,6 +496,7 @@ impl BadgeContract {
     /// # Errors
     /// - [`BadgeError::Unauthorized`] if `caller` is not an authorised contract.
     /// - [`BadgeError::BadgeAlreadyEarned`] if `wallet` already has this badge type.
+    /// - `BadgeError::ArithmeticOverflow` if a checked arithmetic operation overflows or underflows.
     pub fn mint_badge_by(
         env: Env,
         caller: Address,
@@ -475,8 +551,8 @@ impl BadgeContract {
         extend_instance_ttl(&env);
 
         env.events().publish(
-            (Symbol::new(&env, BADGE_MINTED_EVENT_NAME), wallet.clone()),
-            BadgeMinted { wallet, badge_type },
+            (BADGE_MINTED_EVENT_NAME, wallet.clone()),
+            BadgeMintedEvent { wallet, badge_type },
         );
 
         Ok(())

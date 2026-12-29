@@ -90,14 +90,7 @@ pub struct LPRemoved {
     pub total_returned: i128,
 }
 
-#[derive(Clone)]
-#[contracttype]
-pub enum DataKey {
-    NextLpId,
-    Position(u64),
-    Pool(Address),
-    TotalPositions,
-}
+pub use common::keys::lp_reward_contract::DataKey;
 
 #[contract]
 pub struct LpRewardContract;
@@ -149,6 +142,15 @@ fn write_position(env: &Env, position: &StoredLpPosition) {
 impl LpRewardContract {
     /// Locks tokens as liquidity and records LP share.
     /// Returns the unique `lp_id` identifying the position.
+    ///
+    /// # Authorization
+    ///
+    /// `provider` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `LpRewardError::NotPositiveAmount`
+    /// - `LpRewardError::ArithmeticOverflow`
     pub fn add_liquidity(
         env: Env,
         key_id: Address,
@@ -223,6 +225,10 @@ impl LpRewardContract {
     }
 
     /// Convenience alias with (provider, key_id, amount) parameter order.
+    ///
+    /// # Authorization
+    ///
+    /// `provider` must authorize the call.
     pub fn add_liquidity_for(
         env: Env,
         provider: Address,
@@ -233,6 +239,12 @@ impl LpRewardContract {
     }
 
     /// Accrues fee rewards to key pair pool proportional to trading volume.
+    ///
+    /// # Errors
+    ///
+    /// - `LpRewardError::NotPositiveAmount`
+    /// - `LpRewardError::ZeroLiquidityPool`
+    /// - `LpRewardError::ArithmeticOverflow`
     pub fn accrue_trading_fee(
         env: Env,
         key_id: Address,
@@ -266,6 +278,16 @@ impl LpRewardContract {
     }
 
     /// Returns tokens plus accrued fee rewards, closing the position.
+    ///
+    /// # Authorization
+    ///
+    /// The provider of position `lp_id` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `LpRewardError::PositionAlreadyClosed`
+    /// - `LpRewardError::ArithmeticOverflow`
+    /// - `LpRewardError::PositionNotFound`
     pub fn remove_liquidity(env: Env, lp_id: u64) -> Result<i128, LpRewardError> {
         let mut position = read_position(&env, lp_id)?;
         position.provider.require_auth();
@@ -341,6 +363,16 @@ impl LpRewardContract {
     }
 
     /// Claims rewards without removing liquidity.
+    ///
+    /// # Authorization
+    ///
+    /// The provider of position `lp_id` must authorize the call.
+    ///
+    /// # Errors
+    ///
+    /// - `LpRewardError::PositionAlreadyClosed`
+    /// - `LpRewardError::ArithmeticOverflow`
+    /// - `LpRewardError::PositionNotFound`
     pub fn claim_lp_rewards(env: Env, lp_id: u64) -> Result<i128, LpRewardError> {
         let mut position = read_position(&env, lp_id)?;
         position.provider.require_auth();

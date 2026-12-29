@@ -293,6 +293,24 @@ fn test_get_unclaimed_dividend_reports_claimable_amount() {
 }
 
 #[test]
+fn test_claim_dividend_with_maximum_funded_amount() {
+    let f = setup();
+    let creator = Address::generate(&f.env);
+    let holder = Address::generate(&f.env);
+    register_creator(&f, &creator, "maxdividend");
+    buy_keys(&f, &creator, &holder, 1);
+
+    let snapshot_id = f.dividend.snapshot_holders(&creator, &creator);
+    f.dividend.fund_dividend(&creator, &creator, &i128::MAX);
+
+    assert_eq!(f.dividend.claim_dividend(&holder, &snapshot_id), i128::MAX);
+    assert_eq!(
+        f.dividend.try_fund_dividend(&creator, &creator, &1),
+        Err(Ok(DividendError::Overflow))
+    );
+}
+
+#[test]
 fn test_fund_dividend_accumulates_and_reports_totals() {
     let f = setup();
     let creator = Address::generate(&f.env);
@@ -643,4 +661,32 @@ fn test_views_return_defaults_for_unknown_snapshot() {
         f.dividend.try_get_snapshot_holders(&7),
         Err(Ok(DividendError::SnapshotNotFound))
     );
+}
+
+#[test]
+fn test_initialize_emits_event_and_failures_emit_none() {
+    use soroban_sdk::symbol_short;
+
+    let f = setup();
+    // Attempt duplicate initialization -> AlreadyInitialized, emits no events.
+    assert_eq!(
+        f.dividend.try_initialize(&f.admin, &f.keys.address),
+        Err(Ok(DividendError::AlreadyInitialized))
+    );
+    assert_eq!(f.env.events().all().len(), 0);
+
+    // Fresh contract initialization emits `init` with DividendInitializedEvent.
+    let fresh_id = f.env.register(DividendDistributionContract, ());
+    let fresh = DividendDistributionContractClient::new(&f.env, &fresh_id);
+    fresh.initialize(&f.admin, &f.keys.address);
+    let events = f.env.events().all();
+    assert_eq!(events.len(), 1);
+    let (_, topics, data) = events.get(0).unwrap();
+    assert_eq!(
+        Symbol::try_from_val(&f.env, &topics.get(0).unwrap()),
+        Ok(symbol_short!("init"))
+    );
+    let payload = crate::DividendInitializedEvent::try_from_val(&f.env, &data).unwrap();
+    assert_eq!(payload.admin, f.admin);
+    assert_eq!(payload.creator_keys_contract, f.keys.address);
 }

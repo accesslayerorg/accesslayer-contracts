@@ -263,6 +263,35 @@ fn claim_twice_returns_already_claimed() {
 }
 
 #[test]
+fn zero_rounding_payout_is_not_marked_claimed() {
+    let (env, client, _admin) = setup();
+    env.ledger().set_timestamp(1_000);
+    let key_id = Address::generate(&env);
+    let id = client.create_campaign(
+        &key_id,
+        &1_000,
+        &2_000,
+        &1,
+        &Criteria {
+            kind: Criterion::Volume,
+            threshold: 1,
+        },
+    );
+    let low = Address::generate(&env);
+    let high = Address::generate(&env);
+    client.qualify_wallet(&id, &low, &stats(1, 0, 0));
+    client.qualify_wallet(&id, &high, &stats(2, 0, 0));
+
+    env.ledger().set_timestamp(3_000);
+    let err = client
+        .try_claim_campaign_reward(&id, &low)
+        .unwrap_err()
+        .unwrap();
+    assert_eq!(err, SeasonalError::NoRewardClaimable);
+    assert_eq!(client.get_campaign(&id).total_claimed, 0);
+}
+
+#[test]
 fn unqualified_wallet_cannot_claim() {
     let (env, client, _admin) = setup();
     env.ledger().set_timestamp(1_000);

@@ -8,10 +8,10 @@ For prerequisites and health checks, see [`local-soroban-prerequisites.md`](./lo
 
 | Tool | Version | Install |
 |---|---|---|
-| Rust | stable (per `rust-toolchain.toml`) | [rustup.rs](https://rustup.rs) |
-| `rustfmt`, `clippy` | bundled with stable | `rustup component add rustfmt clippy` |
+| Rust | 1.95.0 (per `rust-toolchain.toml`) | [rustup.rs](https://rustup.rs) |
+| `rustfmt`, `clippy` | bundled with 1.95.0 | `rustup component add rustfmt clippy` |
 | `wasm32v1-none` target | — | `rustup target add wasm32v1-none` |
-| Stellar CLI | v22.x (`v22.0.1` recommended) | `cargo install --locked stellar-cli --version 22.0.1` |
+| Stellar CLI | `v30.0.1` (pinned) | `cargo install --locked stellar-cli --version 30.0.1` |
 
 Verify your setup:
 
@@ -92,6 +92,26 @@ To run tests matching a pattern:
 
 ```bash
 cargo test --package creator-keys -- buy_price
+```
+
+### Protocol lifecycle scenarios
+
+The deterministic protocol scenarios run with the regular in-memory Soroban
+test environment. Each step checks its applicable supply, fee, or escrow
+solvency invariant, prints its fixed seed on failure, and reports its estimated
+storage resources when run with `--nocapture`. The CI test job runs this suite
+separately before the workspace tests.
+
+Run the full scenario suite:
+
+```bash
+cargo test --package creator-keys --test scenarios -- --nocapture
+```
+
+Run one scenario by test name:
+
+```bash
+cargo test --package creator-keys --test scenarios launch_auction_graduates_into_curve_trading -- --nocapture
 ```
 
 ### Interpreting output

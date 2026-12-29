@@ -1,5 +1,7 @@
 use soroban_sdk::{contracttype, Address, Env, Vec};
 
+use crate::growing_storage::GrowingStorage;
+
 use crate::ContractError;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -59,8 +61,7 @@ pub fn create_joint_key(
         threshold_bps,
         notice_ledgers: 17_280,
     };
-    env.storage()
-        .instance()
+    env.growing()
         .set(&JointKeyDataKey::Joint(key_id.clone()), &joint);
     env.events().publish(
         (soroban_sdk::Symbol::new(env, "joint_key_created"), key_id),
@@ -77,16 +78,14 @@ pub fn propose_change(
 ) -> Result<u32, ContractError> {
     owner.require_auth();
     let joint: JointKey = env
-        .storage()
-        .instance()
+        .growing()
         .get(&JointKeyDataKey::Joint(key_id.clone()))
         .ok_or(ContractError::JointKeyNotFound)?;
     if !joint.creators.iter().any(|c| c == owner) {
         return Err(ContractError::NotJointOwner);
     }
     let id: u32 = env
-        .storage()
-        .instance()
+        .growing()
         .get(&JointKeyDataKey::NextProposal)
         .unwrap_or(1);
     let proposal = ChangeProposal {
@@ -97,12 +96,8 @@ pub fn propose_change(
         execution_not_before: env.ledger().sequence().saturating_add(17_280),
         approvals_bps: 0,
     };
-    env.storage()
-        .instance()
-        .set(&JointKeyDataKey::Proposal(id), &proposal);
-    env.storage()
-        .instance()
-        .set(&JointKeyDataKey::NextProposal, &(id + 1));
+    env.growing().set(&JointKeyDataKey::Proposal(id), &proposal);
+    env.growing().set(&JointKeyDataKey::NextProposal, &(id + 1));
     env.events()
         .publish((soroban_sdk::Symbol::new(env, "change_proposed"), id), ());
     Ok(id)
@@ -111,13 +106,11 @@ pub fn propose_change(
 pub fn approve_change(env: &Env, owner: Address, proposal_id: u32) -> Result<(), ContractError> {
     owner.require_auth();
     let mut proposal: ChangeProposal = env
-        .storage()
-        .instance()
+        .growing()
         .get(&JointKeyDataKey::Proposal(proposal_id))
         .ok_or(ContractError::JointProposalNotFound)?;
     let joint: JointKey = env
-        .storage()
-        .instance()
+        .growing()
         .get(&JointKeyDataKey::Joint(proposal.key_id.clone()))
         .ok_or(ContractError::JointKeyNotFound)?;
     let mut weight = 0u32;
@@ -131,8 +124,7 @@ pub fn approve_change(env: &Env, owner: Address, proposal_id: u32) -> Result<(),
         return Err(ContractError::NotJointOwner);
     }
     proposal.approvals_bps = proposal.approvals_bps.saturating_add(weight);
-    env.storage()
-        .instance()
+    env.growing()
         .set(&JointKeyDataKey::Proposal(proposal_id), &proposal);
     env.events().publish(
         (
@@ -146,13 +138,11 @@ pub fn approve_change(env: &Env, owner: Address, proposal_id: u32) -> Result<(),
 
 pub fn execute_change(env: &Env, proposal_id: u32) -> Result<(), ContractError> {
     let proposal: ChangeProposal = env
-        .storage()
-        .instance()
+        .growing()
         .get(&JointKeyDataKey::Proposal(proposal_id))
         .ok_or(ContractError::JointProposalNotFound)?;
     let joint: JointKey = env
-        .storage()
-        .instance()
+        .growing()
         .get(&JointKeyDataKey::Joint(proposal.key_id.clone()))
         .ok_or(ContractError::JointKeyNotFound)?;
     if proposal.approvals_bps < joint.threshold_bps {

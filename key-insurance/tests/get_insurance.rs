@@ -3,8 +3,8 @@
 mod contract_test_env;
 
 use contract_test_env::{
-    buy_default_policy, setup_with_price, test_env_with_auths, DEFAULT_COVERAGE,
-    DEFAULT_KEY_PRICE, DEFAULT_THRESHOLD_BPS,
+    buy_default_policy, setup_with_price, test_env_with_auths, DEFAULT_COVERAGE, DEFAULT_KEY_PRICE,
+    DEFAULT_THRESHOLD_BPS,
 };
 use key_insurance::{BPS_MAX, COVERAGE_PERIOD_SECS, PREMIUM_RATE_BPS};
 use soroban_sdk::testutils::Address as _;
@@ -25,14 +25,19 @@ fn test_get_insurance_returns_correct_fields_after_purchase() {
     let now = env.ledger().timestamp();
     let wallet = buy_default_policy(&env, &client, &key_id);
 
-    let view = client.get_insurance(&wallet, &key_id).expect("policy must exist");
+    let view = client
+        .get_insurance(&wallet, &key_id)
+        .expect("policy must exist");
 
     assert_eq!(view.wallet, wallet);
     assert_eq!(view.key_id, key_id);
     assert_eq!(view.coverage_amount, DEFAULT_COVERAGE);
     assert_eq!(view.threshold_bps, DEFAULT_THRESHOLD_BPS);
     assert_eq!(view.purchase_price, DEFAULT_KEY_PRICE);
-    assert_eq!(view.premium, DEFAULT_COVERAGE * PREMIUM_RATE_BPS as i128 / BPS_MAX as i128);
+    assert_eq!(
+        view.premium,
+        DEFAULT_COVERAGE * PREMIUM_RATE_BPS as i128 / BPS_MAX as i128
+    );
     assert_eq!(view.expiry, now + COVERAGE_PERIOD_SECS);
     assert!(!view.paid_out);
 }
@@ -47,7 +52,9 @@ fn test_get_insurance_reflects_paid_out_flag_after_payout() {
     client.set_key_price(&admin, &key_id, &100i128);
     client.trigger_payout(&key_id, &wallet);
 
-    let view = client.get_insurance(&wallet, &key_id).expect("policy must still exist");
+    let view = client
+        .get_insurance(&wallet, &key_id)
+        .expect("policy must still exist");
     assert!(view.paid_out);
 }
 

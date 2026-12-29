@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Please do not open public GitHub issues for security vulnerabilities.
+Please do not open public GitHub issues for security vulnerabilities. 
 
 Instead:
 

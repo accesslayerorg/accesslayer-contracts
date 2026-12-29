@@ -1,8 +1,8 @@
 # Contract Storage Layout
 
-Complete reference for every persistent storage key used by the `creator-keys`
-contract: key format, stored data type, TTL policy, and which entrypoints read
-or write it.
+Reference for persistent storage used by the `creator-keys` contract, including
+the primary `DataKey` enum and auxiliary feature-key enums: key format, stored
+data type, TTL policy, and which entrypoints read or write it.
 
 This document is the exhaustive index. For narrower, topic-specific detail see:
 
@@ -11,11 +11,16 @@ This document is the exhaustive index. For narrower, topic-specific detail see:
 - [creator-state-storage-ttl.md](./creator-state-storage-ttl.md) — TTL/rent-bump background for creator profile and holder balance entries
 - [key-staking-storage.md](./key-staking-storage.md) — data model for the key-staking feature (`DataKey::StakePosition`, `DataKey::NextStakeId`); **not yet part of the `DataKey` enum below** — staking storage is a design document for work in progress, not shipped storage
 
-All keys are defined as variants of the single `DataKey` enum in
-[`creator-keys/src/lib.rs`](../creator-keys/src/lib.rs) and are only ever
-written to Soroban **persistent** storage (`env.storage().persistent()`); the
-contract does not use `temporary()` or `instance()` storage for any of the
-entries below.
+Primary keys are variants of the `DataKey` enum in
+[`creator-keys/src/lib.rs`](../creator-keys/src/lib.rs); feature-specific keys
+are variants of the auxiliary enums noted below. All entries described here
+are written to Soroban **persistent** storage (`env.storage().persistent()`);
+the contract does not use `temporary()` or `instance()` storage for them.
+
+Some newer modules use auxiliary contracttype enums (for example `FeatureKey`)
+to stay within the Soroban enum-variant cap. Their variants are also persistent
+storage entries and do not change the encoding of existing `DataKey` entries.
+The merge-snapshot addition is listed separately below.
 
 ## Composite key naming convention
 
@@ -70,7 +75,11 @@ distinguishable from other key types.
 | `CoCreatorFeeBalance(Address, Address)` | Per-creator-cocreator (composite) | `i128` | `credit_co_creator_fee_balance` (internal fee-split accrual) | `read_co_creator_fee_balance`, `get_co_creator_fee_balance` |
 | `Whitelist(Address)` | Per-creator | `WhitelistConfig { addresses, window_ledgers }` | `register_creator` (optional) | `read_whitelist_config`, `whitelist_status`, `assert_whitelist_allows_buy`, `get_whitelist_status` |
 | `MaxKeysPerWallet(Address)` | Per-creator | `u32` | `register_creator` (optional) | `buy_key`, `airdrop_keys` (cap enforcement), `get_wallet_cap` |
-| `ReferralFeeBps` | Global | `u32` | `set_referral_fee_bps` (admin) | `buy_key_with_referrer` (referral split), `get_referral_fee_bps` |
+| `ReferralFeeBps` | Global | `u32` (bps, default `5000`, max `10000`) | `set_referral_fee_bps` (admin) | `compute_referral_reward` on every referred buy and sell |
+| `Referrer(Address)` | Per-referee | `Address` | `register_referral` (referee-auth only) | `get_referrer`, `resolve_registered_referrer` |
+| `ReferralEarnings(Address)` | Per-referrer | `i128` | `credit_referral_reward` adds; `claim_referral_rewards` resets to `0` | `get_referral_earnings`, `claim_referral_rewards`, `credit_referral_reward` |
+| `ReferralKey::Count(Address)` | Per-referrer module storage | `u32` | `register_referral` increments by one | `get_referral_stats`, `compute_referral_reward` |
+| `ReferralKey::TotalRewards(Address)` | Per-referrer module storage | `i128` | `credit_referral_reward` adds the credited reward | `get_referral_stats` |
 | `DiscountTiers` | Global | `Vec<DiscountTier>` | `update_discount_tiers` (admin) | `get_discount_tiers` (volume-based fee discount evaluation) |
 | `CreatorVolume(Address)` | Per-creator | `i128` | *(not currently written by any entrypoint)* | `get_creator_volume` |
 | `RetentionPolicy` | Global | `RetentionPolicy` | `set_retention_policy` (admin) | `read_retention_policy`, `get_retention_policy` |
@@ -90,6 +99,28 @@ distinguishable from other key types.
 > writer in the current implementation, so it always resolves to its `0`
 > default today. Treat it as a reserved key for a not-yet-wired volume-tracking
 > feature rather than active state.
+>
+> `ReferralSettled(Address)` is a legacy one-time referral marker that is no
+> longer written or read. It is kept in the key layout for compatibility.
+> Missing `ReferralKey::Count` and `ReferralKey::TotalRewards` entries default
+> to `0`. See [storage-key-invariants.md](./storage-key-invariants.md) for the
+> referral storage invariants.
+
+### Additive merge snapshot entry
+
+| Key | Scope | Value type | Written by | Read by |
+| --- | --- | --- | --- | --- |
+| `FeatureKey::MergeSnapshotBalance(proposal_id, key_id, holder)` | Per merge proposal and key-holder | `u32` | `propose_merge` | `execute_merge` (compares against the live balance before any migration writes) |
+| `FeatureKey::MergeSnapshotStakedBalance(proposal_id, key_id, holder)` | Per merge proposal and key-holder | `u32` | `propose_merge` | `execute_merge` (compares aggregate staked balance against the proposal snapshot) |
+| `FeatureKey::MergeSnapshotStakePositions(proposal_id, key_id, holder)` | Per merge proposal and key-holder | `Vec<StakePosition>` | `propose_merge` | `execute_merge` (requires the position vector to be unchanged) |
+| `FeatureKey::MergeSnapshotStakeUnlock(proposal_id, key_id, holder)` | Per merge proposal and key-holder | `u32` | `propose_merge` | `execute_merge` (requires the simple-staking unlock ledger to be unchanged) |
+| `FeatureKey::MergeSnapshotTotalStaked(proposal_id, key_id)` | Per merge proposal and key | `u32` | `propose_merge` | `execute_merge` (requires the simple-staking aggregate to be unchanged) |
+| `FeatureKey::MergeSnapshotRewardPool(proposal_id, key_id)` | Per merge proposal and key | `StakingRewardsState` | `propose_merge` | `execute_merge` (requires reward-pool state to be unchanged) |
+
+This entry is additive. Proposals created before it was introduced have no
+per-key balance snapshot and fail closed at execution with the existing
+`ContractError::ActionNotPending` code (75); callers must submit a fresh
+proposal. No existing storage key encoding or merge event payload is changed.
 
 ## TTL extension behavior
 
@@ -141,12 +172,16 @@ with the value the contract tracks, the contract forces the full
 for: the creator profile and curve preset at `register_creator`, `KeyPrice` at
 `set_key_price`, holder `KeyBalance(creator, holder)` on buy, the dividend
 checkpoint/pending pair on settlement, and `CreatorTtlLiveUntil` itself.
+The referral keys `Referrer(referee)`, `ReferralFeeBps`,
+`ReferralEarnings(referrer)`, `ReferralKey::Count(referrer)` and
+`ReferralKey::TotalRewards(referrer)` also get the full window when they are
+written. `ReferralEarnings` and `TotalRewards` are extended again whenever a
+trade credits a reward.
 
 Entries **not** covered by `extend_creator_ttl` or a write-time extension
 (global config keys such as `FeeConfig`, `AdminAddress`, `TreasuryAddress`,
-`ProtocolFeeRecipient`, `CurveSlope`, `ReferralFeeBps`, `DiscountTiers`, and
-any other per-holder keys) do not receive automatic TTL bumps from trade
-activity and should be covered by an operational maintenance job if long-term
-persistence is required — see
+`ProtocolFeeRecipient`, `CurveSlope`, `DiscountTiers`, and any other per-holder
+keys) do not receive automatic TTL bumps from trade activity and should be
+covered by an operational maintenance job if long-term persistence is required — see
 [creator-state-storage-ttl.md](./creator-state-storage-ttl.md) for the
 recommended bump strategy.
