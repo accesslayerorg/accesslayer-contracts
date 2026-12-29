@@ -443,8 +443,8 @@
       "name": "holder-rewards",
       "crate": "holder-rewards",
       "crateDir": "holder-rewards",
-      "interfaceSha256": "741856e5dc021f8fc7dc99c3d1cb65ba3670a9fe0ac62605f9983d2a25b1ae5a",
-      "entrypoints": 10,
+      "interfaceSha256": "0bee318c721f1dad9ba408657c13e22796188e9ec8e9da7a89f507b6efe97a37",
+      "entrypoints": 14,
       "errorEnums": [
         "ContractError",
         "Error"

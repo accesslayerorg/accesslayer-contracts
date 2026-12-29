@@ -2768,6 +2768,30 @@
     "value": 11
   },
   {
+    "contract": "holder-rewards",
+    "description": "No key-holder balance snapshot exists with the given id.",
+    "enum": "ContractError",
+    "name": "SnapshotNotFound",
+    "source": "holder-rewards/src/lib.rs",
+    "value": 12
+  },
+  {
+    "contract": "holder-rewards",
+    "description": "The requested snapshot ledger is after the current ledger sequence.",
+    "enum": "ContractError",
+    "name": "FutureLedger",
+    "source": "holder-rewards/src/lib.rs",
+    "value": 13
+  },
+  {
+    "contract": "holder-rewards",
+    "description": "The key has more non-zero holders than `MAX_SNAPSHOT_HOLDERS`.",
+    "enum": "ContractError",
+    "name": "SnapshotHolderLimitExceeded",
+    "source": "holder-rewards/src/lib.rs",
+    "value": 14
+  },
+  {
     "contract": "keeper-registry",
     "description": "",
     "enum": "KeeperRegistryError",

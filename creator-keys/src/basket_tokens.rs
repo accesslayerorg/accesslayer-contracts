@@ -126,11 +126,14 @@ pub fn mint(
     for i in 0..basket.keys.len() {
         let key = basket.keys.get(i).unwrap();
         let amount = units * basket.weights_bps.get(i).unwrap() as i128 / BPS_SCALE;
-        let balance_key = crate::DataKey::KeyBalance(key, depositor.clone());
+        let balance_key = crate::DataKey::KeyBalance(key.clone(), depositor.clone());
         let balance: u32 = env.storage().persistent().get(&balance_key).unwrap_or(0);
-        env.storage()
-            .persistent()
-            .set(&balance_key, &(balance - amount as u32));
+        crate::balance_checkpoints::write_holder_balance(
+            env,
+            &key,
+            &depositor,
+            balance - amount as u32,
+        );
     }
     let units_key = BasketKey::Units(basket_id, depositor.clone());
     let old = read_units(env, &units_key);
@@ -169,11 +172,14 @@ pub fn redeem(
     for i in 0..basket.keys.len() {
         let key = basket.keys.get(i).unwrap();
         let amount = units * basket.weights_bps.get(i).unwrap() as i128 / BPS_SCALE;
-        let balance_key = crate::DataKey::KeyBalance(key, holder.clone());
+        let balance_key = crate::DataKey::KeyBalance(key.clone(), holder.clone());
         let balance: u32 = env.storage().persistent().get(&balance_key).unwrap_or(0);
-        env.storage()
-            .persistent()
-            .set(&balance_key, &(balance.saturating_add(amount as u32)));
+        crate::balance_checkpoints::write_holder_balance(
+            env,
+            &key,
+            &holder,
+            balance.saturating_add(amount as u32),
+        );
     }
     write_units(env, &units_key, held - units);
     basket.total_units = basket.total_units.saturating_sub(units);

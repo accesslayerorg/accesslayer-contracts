@@ -1,16 +1,18 @@
 use crate::{
     events::{
-        AirdropClaimedEvent, AirdropCreatedEvent, AIRDROP_CLAIMED_EVENT_NAME,
-        AIRDROP_CREATED_EVENT_NAME,
+        AirdropClaimedEvent, AirdropCreatedEvent, KeySnapshotCreatedEvent,
+        AIRDROP_CLAIMED_EVENT_NAME, AIRDROP_CREATED_EVENT_NAME, KEY_SNAPSHOT_CREATED_EVENT_NAME,
     },
+    key_snapshots::MAX_SNAPSHOT_HOLDERS,
     AirdropAllocation, ContractError, HolderRewardsContract, HolderRewardsContractClient,
     MAX_AIRDROP_HOLDERS,
 };
 use soroban_sdk::{
     contract, contractimpl, contracttype,
-    testutils::{Address as _, Events},
+    testutils::{Address as _, Events, Ledger as _},
     token::{StellarAssetClient, TokenClient},
-    Address, Env, IntoVal, Symbol, TryFromVal, Val, Vec,
+    xdr::ToXdr,
+    Address, Bytes, BytesN, Env, IntoVal, Symbol, TryFromVal, Val, Vec,
 };
 use test_utils::ShortDeliveringToken;
 
@@ -21,6 +23,7 @@ use test_utils::ShortDeliveringToken;
 pub enum MockKey {
     Registry(Address),
     Balance(Address, Address),
+    BalanceAt(Address, Address, u32),
 }
 
 /// Minimal stand-in for the creator-keys contract exposing the read-only
@@ -53,6 +56,19 @@ impl MockCreatorKeys {
         env.storage()
             .instance()
             .get(&MockKey::Balance(creator, wallet))
+            .unwrap_or(0)
+    }
+
+    pub fn set_balance_at(env: Env, creator: Address, wallet: Address, ledger: u32, balance: u32) {
+        env.storage()
+            .instance()
+            .set(&MockKey::BalanceAt(creator, wallet, ledger), &balance);
+    }
+
+    pub fn balance_at(env: Env, holder: Address, key_id: Address, ledger: u32) -> u32 {
+        env.storage()
+            .instance()
+            .get(&MockKey::BalanceAt(key_id, holder, ledger))
             .unwrap_or(0)
     }
 }
@@ -617,5 +633,453 @@ fn test_short_delivering_token_reverts_claim_and_leaves_state_unchanged() {
     assert_eq!(
         client.get_airdrop_allocation(&airdrop_id, &alice).claimable,
         REWARD_TOTAL
+    );
+}
+
+// ── Key-holder balance snapshots ──────────────────────────────────────────────
+
+fn test_dsha(env: &Env, data: &Bytes) -> BytesN<32> {
+    let first = Bytes::from_array(env, &env.crypto().sha256(data).to_array());
+    env.crypto().sha256(&first).to_bytes()
+}
+
+fn test_leaf_hash(env: &Env, wallet: &Address, balance: u32) -> BytesN<32> {
+    let wallet_xdr = wallet.clone().to_xdr(env);
+    let mut pre = Bytes::new(env);
+    pre.extend_from_slice(b"accesslayer.holder_snapshot.v1");
+    pre.extend_from_array(&[0x00u8]);
+    pre.extend_from_array(&wallet_xdr.len().to_be_bytes());
+    pre.append(&wallet_xdr);
+    pre.extend_from_array(&balance.to_be_bytes());
+    test_dsha(env, &pre)
+}
+
+fn test_node_hash(env: &Env, a: &BytesN<32>, b: &BytesN<32>) -> BytesN<32> {
+    let (lo, hi) = if a <= b { (a, b) } else { (b, a) };
+    let mut pre = Bytes::new(env);
+    pre.extend_from_slice(b"accesslayer.holder_snapshot.v1");
+    pre.extend_from_array(&[0x01u8]);
+    pre.extend_from_array(&lo.to_array());
+    pre.extend_from_array(&hi.to_array());
+    test_dsha(env, &pre)
+}
+
+fn sorted_nonzero(env: &Env, entries: &[(Address, u32)]) -> (Vec<Address>, Vec<u32>) {
+    let mut idxs: Vec<u32> = Vec::new(env);
+    for (i, (_, balance)) in entries.iter().enumerate() {
+        if *balance > 0 {
+            idxs.push_back(i as u32);
+        }
+    }
+    let mut i = 1u32;
+    while i < idxs.len() {
+        if let Some(key_idx) = idxs.get(i) {
+            let (kw, kb) = &entries[key_idx as usize];
+            let kx = kw.clone().to_xdr(env);
+            let mut j = i;
+            while j > 0 {
+                if let Some(prev_idx) = idxs.get(j - 1) {
+                    let (pw, pb) = &entries[prev_idx as usize];
+                    let px = pw.clone().to_xdr(env);
+                    if px < kx || (px == kx && *pb <= *kb) {
+                        break;
+                    }
+                    idxs.set(j, prev_idx);
+                    j -= 1;
+                }
+            }
+            idxs.set(j, key_idx);
+        }
+        i += 1;
+    }
+    let mut wallets = Vec::new(env);
+    let mut balances = Vec::new(env);
+    for idx in idxs.iter() {
+        wallets.push_back(entries[idx as usize].0.clone());
+        balances.push_back(entries[idx as usize].1);
+    }
+    (wallets, balances)
+}
+
+fn leaves_of(env: &Env, wallets: &Vec<Address>, balances: &Vec<u32>) -> Vec<BytesN<32>> {
+    let mut leaves = Vec::new(env);
+    for i in 0..wallets.len() {
+        if let (Some(w), Some(b)) = (wallets.get(i), balances.get(i)) {
+            leaves.push_back(test_leaf_hash(env, &w, b));
+        }
+    }
+    leaves
+}
+
+fn expected_root(env: &Env, leaves: &Vec<BytesN<32>>) -> BytesN<32> {
+    if leaves.is_empty() {
+        let mut pre = Bytes::new(env);
+        pre.extend_from_slice(b"accesslayer.holder_snapshot.v1");
+        pre.extend_from_array(&[0x02u8]);
+        return test_dsha(env, &pre);
+    }
+    let mut level = leaves.clone();
+    while level.len() > 1 {
+        let len = level.len();
+        let mut next: Vec<BytesN<32>> = Vec::new(env);
+        let mut i = 0u32;
+        while i < len {
+            if i + 1 < len {
+                if let (Some(l), Some(r)) = (level.get(i), level.get(i + 1)) {
+                    next.push_back(test_node_hash(env, &l, &r));
+                }
+            } else if let Some(last) = level.get(i) {
+                next.push_back(last);
+            }
+            i += 2;
+        }
+        level = next;
+    }
+    level.get(0).unwrap()
+}
+
+fn expected_proof(env: &Env, leaves: &Vec<BytesN<32>>, index: u32) -> Vec<BytesN<32>> {
+    let mut proof = Vec::new(env);
+    let mut level = leaves.clone();
+    let mut pos = index;
+    while level.len() > 1 {
+        let len = level.len();
+        if pos % 2 == 1 {
+            if let Some(sib) = level.get(pos - 1) {
+                proof.push_back(sib);
+            }
+        } else if pos + 1 < len {
+            if let Some(sib) = level.get(pos + 1) {
+                proof.push_back(sib);
+            }
+        }
+        let mut next: Vec<BytesN<32>> = Vec::new(env);
+        let mut i = 0u32;
+        while i < len {
+            if i + 1 < len {
+                if let (Some(l), Some(r)) = (level.get(i), level.get(i + 1)) {
+                    next.push_back(test_node_hash(env, &l, &r));
+                }
+            } else if let Some(last) = level.get(i) {
+                next.push_back(last);
+            }
+            i += 2;
+        }
+        level = next;
+        pos /= 2;
+    }
+    proof
+}
+
+#[test]
+fn test_key_snapshot_uses_historical_ledger_balances_and_metadata() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, mock, admin, _) = setup(&env);
+
+    let key_id = Address::generate(&env);
+    let alice = Address::generate(&env);
+    let bob = Address::generate(&env);
+    let carol = Address::generate(&env);
+
+    env.ledger().set_sequence_number(100);
+    // Live balances at ledger 100, replaced later at ledger 200.
+    setup_holders(
+        &env,
+        &mock,
+        &key_id,
+        &[(carol.clone(), 0), (alice.clone(), 30), (bob.clone(), 70)],
+    );
+    for (wallet, balance) in [
+        (alice.clone(), 30u32),
+        (bob.clone(), 70u32),
+        (carol.clone(), 0u32),
+    ] {
+        mock.set_balance_at(&key_id, &wallet, &100, &balance);
+    }
+
+    env.ledger().set_sequence_number(200);
+    // Live balances after ledger 100, which must never be used for ledger 100.
+    mock.set_key_balance(&key_id, &alice, &999);
+    mock.set_key_balance(&key_id, &bob, &0);
+    mock.set_key_balance(&key_id, &carol, &500);
+    for (wallet, balance) in [
+        (alice.clone(), 999u32),
+        (bob.clone(), 0u32),
+        (carol.clone(), 500u32),
+    ] {
+        mock.set_balance_at(&key_id, &wallet, &200, &balance);
+    }
+
+    // Creator takes snapshot at ledger 100.
+    let id1 = client.take_snapshot(&key_id, &key_id, &100);
+    assert_eq!(id1, 1);
+    let created1: Vec<KeySnapshotCreatedEvent> = get_events(&env, "ksnap_tk");
+    assert_eq!(created1.len(), 1);
+    assert_eq!(created1.get(0).unwrap().snapshot_id, 1);
+    assert_eq!(
+        KEY_SNAPSHOT_CREATED_EVENT_NAME,
+        Symbol::new(&env, "ksnap_tk")
+    );
+    let meta1 = client.get_snapshot(&id1);
+    assert_eq!(meta1.holder_count, 2);
+    assert_eq!(meta1.total_supply_at_snapshot, 100);
+
+    let record1 = client.get_key_snapshot(&id1);
+    assert_eq!(record1.snapshot_id, 1);
+    assert_eq!(record1.key_id, key_id);
+    assert_eq!(record1.ledger_seq, 100);
+    assert_eq!(record1.merkle_root, meta1.merkle_root);
+
+    let e100 = [
+        (alice.clone(), 30u32),
+        (bob.clone(), 70u32),
+        (carol.clone(), 0u32),
+    ];
+    let (w100, b100) = sorted_nonzero(&env, &e100);
+    let leaves100 = leaves_of(&env, &w100, &b100);
+    assert_eq!(record1.merkle_root, expected_root(&env, &leaves100));
+
+    // Post-ledger balances and post-ledger holders are not in the ledger-100 root.
+    for i in 0..2u32 {
+        let proof = expected_proof(&env, &leaves100, i);
+        assert!(client.verify_balance(&id1, &w100.get(i).unwrap(), &b100.get(i).unwrap(), &proof));
+    }
+    let w0_proof = expected_proof(&env, &leaves100, 0);
+    assert!(!client.verify_balance(&id1, &alice, &999, &w0_proof));
+    assert!(!client.verify_balance(&id1, &bob, &70, &w0_proof));
+    assert!(!client.verify_balance(&id1, &carol, &500, &Vec::new(&env)));
+
+    // Admin takes snapshot at ledger 200; distinct id and totals.
+    let id2 = client.take_snapshot(&key_id, &admin, &200);
+    assert_eq!(id2, 2);
+    let meta2 = client.get_snapshot(&id2);
+    assert_eq!(meta2.holder_count, 2);
+    assert_eq!(meta2.total_supply_at_snapshot, 1499);
+    let e200 = [(alice.clone(), 999u32), (carol.clone(), 500u32)];
+    let (w200, b200) = sorted_nonzero(&env, &e200);
+    assert_eq!(
+        meta2.merkle_root,
+        expected_root(&env, &leaves_of(&env, &w200, &b200))
+    );
+    assert_ne!(meta1.merkle_root, meta2.merkle_root);
+
+    let id3 = client.take_snapshot(&key_id, &admin, &200);
+    assert_eq!(id3, 3);
+    let created2: Vec<KeySnapshotCreatedEvent> = get_events(&env, "ksnap_tk");
+    assert_eq!(created2.len(), 1);
+    assert_eq!(created2.get(0).unwrap().snapshot_id, 3);
+}
+
+#[test]
+fn test_key_snapshot_verify_balance_accepts_valid_and_rejects_invalid_proofs() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, mock, admin, _) = setup(&env);
+
+    let key_id = Address::generate(&env);
+    let mut entries = [
+        (Address::generate(&env), 5u32),
+        (Address::generate(&env), 10u32),
+        (Address::generate(&env), 15u32),
+        (Address::generate(&env), 20u32),
+        (Address::generate(&env), 25u32),
+        (Address::generate(&env), 0u32),
+    ];
+    env.ledger().set_sequence_number(50);
+    let (ws, _) = sorted_nonzero(&env, &entries[..5]);
+    if entries[0].0 == ws.get(0).unwrap() && entries[1].0 == ws.get(1).unwrap() {
+        entries.swap(0, 1);
+    }
+    setup_holders(&env, &mock, &key_id, &entries);
+    for (wallet, balance) in entries.iter() {
+        mock.set_balance_at(&key_id, wallet, &50, balance);
+    }
+
+    let id = client.take_snapshot(&key_id, &admin, &50);
+    let (wallets, balances) = sorted_nonzero(&env, &entries);
+    let leaves = leaves_of(&env, &wallets, &balances);
+    assert_eq!(wallets.len(), 5);
+    assert_eq!(
+        client.get_snapshot(&id).merkle_root,
+        expected_root(&env, &leaves)
+    );
+
+    for i in 0..5u32 {
+        let proof = expected_proof(&env, &leaves, i);
+        assert!(client.verify_balance(
+            &id,
+            &wallets.get(i).unwrap(),
+            &balances.get(i).unwrap(),
+            &proof
+        ));
+    }
+
+    // Wrong balance, wrong wallet, zero balance, tampered/extra/missing siblings, unknown id.
+    let p0 = expected_proof(&env, &leaves, 0);
+    assert!(!client.verify_balance(
+        &id,
+        &wallets.get(0).unwrap(),
+        &(balances.get(0).unwrap() + 1),
+        &p0
+    ));
+    assert!(!client.verify_balance(
+        &id,
+        &wallets.get(1).unwrap(),
+        &balances.get(0).unwrap(),
+        &p0
+    ));
+    assert!(!client.verify_balance(&id, &wallets.get(0).unwrap(), &0, &Vec::new(&env)));
+    assert!(!client.verify_balance(
+        &id,
+        &wallets.get(0).unwrap(),
+        &balances.get(0).unwrap(),
+        &Vec::new(&env)
+    ));
+
+    let mut tampered = p0.clone();
+    tampered.set(0, BytesN::from_array(&env, &[0x11u8; 32]));
+    assert!(!client.verify_balance(
+        &id,
+        &wallets.get(0).unwrap(),
+        &balances.get(0).unwrap(),
+        &tampered
+    ));
+
+    let mut extended = p0.clone();
+    extended.push_back(p0.get(0).unwrap());
+    assert!(!client.verify_balance(
+        &id,
+        &wallets.get(0).unwrap(),
+        &balances.get(0).unwrap(),
+        &extended
+    ));
+
+    assert!(!client.verify_balance(
+        &999,
+        &wallets.get(0).unwrap(),
+        &balances.get(0).unwrap(),
+        &p0
+    ));
+
+    // 3-leaf carry-up and 1-leaf tree cases.
+    for n in [1usize, 3usize] {
+        let sub_entries = &entries[..n];
+        setup_holders(&env, &mock, &key_id, sub_entries);
+        for (w, b) in sub_entries.iter() {
+            mock.set_balance_at(&key_id, w, &50, b);
+        }
+        let sid = client.take_snapshot(&key_id, &admin, &50);
+        let (sw, sb) = sorted_nonzero(&env, sub_entries);
+        let sleaves = leaves_of(&env, &sw, &sb);
+        assert_eq!(
+            client.get_snapshot(&sid).merkle_root,
+            expected_root(&env, &sleaves)
+        );
+        for i in 0..(n as u32) {
+            let proof = expected_proof(&env, &sleaves, i);
+            assert!(client.verify_balance(&sid, &sw.get(i).unwrap(), &sb.get(i).unwrap(), &proof));
+            assert!(!client.verify_balance(
+                &sid,
+                &sw.get(i).unwrap(),
+                &(sb.get(i).unwrap() + 1),
+                &proof
+            ));
+        }
+    }
+}
+
+#[test]
+fn test_key_snapshot_auth_and_error_paths() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, mock, _admin, _) = setup(&env);
+
+    let key_id = Address::generate(&env);
+    let alice = Address::generate(&env);
+    setup_holders(&env, &mock, &key_id, &[(alice.clone(), 10)]);
+    mock.set_balance_at(&key_id, &alice, &10, &10);
+    env.ledger().set_sequence_number(10);
+
+    let stranger = Address::generate(&env);
+    assert_eq!(
+        client.try_take_snapshot(&key_id, &stranger, &10),
+        Err(Ok(ContractError::Unauthorized))
+    );
+    assert_eq!(
+        client.try_take_snapshot(&key_id, &key_id, &11),
+        Err(Ok(ContractError::FutureLedger))
+    );
+    assert_eq!(
+        client.try_get_snapshot(&999),
+        Err(Ok(ContractError::SnapshotNotFound))
+    );
+    assert_eq!(
+        client.try_get_key_snapshot(&999),
+        Err(Ok(ContractError::SnapshotNotFound))
+    );
+
+    // Missing signature is rejected by require_auth.
+    env.mock_auths(&[]);
+    assert!(client.try_take_snapshot(&key_id, &key_id, &10).is_err());
+}
+
+#[test]
+fn test_key_snapshot_empty_and_holder_limit() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, mock, admin, _) = setup(&env);
+
+    let key_id = Address::generate(&env);
+    env.ledger().set_sequence_number(50);
+
+    // No holders at all -> deterministic empty root, never verifies.
+    setup_holders(&env, &mock, &key_id, &[]);
+    let empty_id = client.take_snapshot(&key_id, &admin, &50);
+    let empty_meta = client.get_snapshot(&empty_id);
+    assert_eq!(empty_meta.holder_count, 0);
+    assert_eq!(empty_meta.total_supply_at_snapshot, 0);
+    assert_eq!(empty_meta.merkle_root, expected_root(&env, &Vec::new(&env)));
+    assert!(!client.verify_balance(&empty_id, &Address::generate(&env), &1, &Vec::new(&env)));
+    assert!(!client.verify_balance(&empty_id, &Address::generate(&env), &0, &Vec::new(&env)));
+
+    // Holders with zero checkpointed balances are excluded (also empty tree).
+    let z1 = Address::generate(&env);
+    setup_holders(&env, &mock, &key_id, &[(z1.clone(), 50)]);
+    mock.set_key_balance(&key_id, &z1, &50);
+    mock.set_balance_at(&key_id, &z1, &50, &0);
+    let zero_id = client.take_snapshot(&key_id, &key_id, &50);
+    let zero_meta = client.get_snapshot(&zero_id);
+    assert_eq!(zero_meta.holder_count, 0);
+    assert_eq!(zero_meta.merkle_root, empty_meta.merkle_root);
+
+    // Exactly MAX_SNAPSHOT_HOLDERS succeeds; one more fails cleanly.
+    let mut reg_max = Vec::new(&env);
+    let mut reg_over = Vec::new(&env);
+    for _ in 0..MAX_SNAPSHOT_HOLDERS {
+        let w = Address::generate(&env);
+        mock.set_balance_at(&key_id, &w, &50, &2);
+        reg_max.push_back(w.clone());
+        reg_over.push_back(w);
+    }
+    let extra = Address::generate(&env);
+    mock.set_balance_at(&key_id, &extra, &50, &2);
+    reg_over.push_back(extra);
+
+    mock.set_holder_registry(&key_id, &reg_max);
+    let max_id = client.take_snapshot(&key_id, &admin, &50);
+    assert_eq!(
+        client.get_snapshot(&max_id).holder_count,
+        MAX_SNAPSHOT_HOLDERS
+    );
+    assert_eq!(
+        client.get_snapshot(&max_id).total_supply_at_snapshot,
+        2 * MAX_SNAPSHOT_HOLDERS
+    );
+
+    mock.set_holder_registry(&key_id, &reg_over);
+    assert_eq!(
+        client.try_take_snapshot(&key_id, &admin, &50),
+        Err(Ok(ContractError::SnapshotHolderLimitExceeded))
     );
 }
