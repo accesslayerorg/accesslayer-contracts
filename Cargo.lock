@@ -943,7 +943,6 @@ dependencies = [
 name = "key-insurance"
 version = "0.1.0"
 dependencies = [
- "common",
  "soroban-sdk",
 ]
 
@@ -958,7 +957,6 @@ dependencies = [
 name = "key-reputation"
 version = "0.1.0"
 dependencies = [
- "common",
  "soroban-sdk",
 ]
 
@@ -1265,7 +1263,6 @@ dependencies = [
 name = "referral-contract"
 version = "0.1.0"
 dependencies = [
- "common",
  "soroban-sdk",
 ]
 

@@ -11990,9 +11990,8 @@ impl CreatorKeysContract {
         }
 
         let penalty_bps = Self::get_early_exit_penalty_bps(env.clone(), actual_key_id.clone());
-        let penalty_quantity =
-            ((staked_quantity as u64) * (penalty_bps as u64) / common::bps::BPS_DENOMINATOR_U64)
-                as u32;
+        let penalty_quantity = ((staked_quantity as u64) * (penalty_bps as u64)
+            / common::bps::BPS_DENOMINATOR_U64) as u32;
         let returned_quantity = staked_quantity - penalty_quantity;
 
         // Clear staked balance for wallet

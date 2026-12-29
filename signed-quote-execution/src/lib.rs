@@ -765,7 +765,9 @@ impl SignedQuoteExecutionContract {
         royalty_bps: u32,
     ) -> Result<u32, QuoteError> {
         Self::require_admin(&env, &admin)?;
-        if protocol_fee_bps > common::bps::BPS_DENOMINATOR || royalty_bps > common::bps::BPS_DENOMINATOR {
+        if protocol_fee_bps > common::bps::BPS_DENOMINATOR
+            || royalty_bps > common::bps::BPS_DENOMINATOR
+        {
             return Err(QuoteError::InvalidConfiguration);
         }
         let version = Self::fee_version_of(&env)

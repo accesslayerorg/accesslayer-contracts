@@ -9,7 +9,7 @@ pub mod events;
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 /// Basis points denominator (10_000 = 100%).
-pub const BPS_MAX: u32 = common::bps::BPS_DENOMINATOR;
+pub const BPS_MAX: u32 = 10_000; // allow-bps-literal: interfacespec constant, restated here so the published interface hash does not change
 
 /// Premium rate: 1% of coverage_amount per 30-day period.
 pub const PREMIUM_RATE_BPS: u32 = 100; // 1%
