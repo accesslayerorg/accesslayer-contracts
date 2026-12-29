@@ -3504,7 +3504,7 @@
     {
       "contract": "holder-rewards",
       "file": "holder-rewards/src/key_snapshots.rs",
-      "line": 296,
+      "line": 297,
       "entrypoint": "take_snapshot",
       "event": "events::key_snapshot_created_topics(&key_id)",
       "topics": "events::key_snapshot_created_topics(&key_id)",

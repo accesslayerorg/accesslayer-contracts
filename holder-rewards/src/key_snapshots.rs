@@ -42,7 +42,8 @@
 
 use crate::{
     events, read_admin, read_creator_keys, refresh_instance, refresh_persistent, ContractError,
-    CreatorKeysReader, DataKey, HolderRewardsContract,
+    CreatorKeysReader, DataKey, HolderRewardsContract, HolderRewardsContractArgs,
+    HolderRewardsContractClient,
 };
 use common::guard::ReentrancyGuard;
 use soroban_sdk::{contractimpl, contracttype, xdr::ToXdr, Address, Bytes, BytesN, Env, Vec};
@@ -91,8 +92,8 @@ pub struct KeySnapshotMetadata {
 }
 
 fn double_sha256(env: &Env, data: &Bytes) -> BytesN<32> {
-    let first = env.crypto().sha256(data);
-    env.crypto().sha256(&first.to_bytes()).to_bytes()
+    let first = Bytes::from_array(env, &env.crypto().sha256(data).to_array());
+    env.crypto().sha256(&first).to_bytes()
 }
 
 fn leaf_hash_from_xdr(env: &Env, wallet_xdr: &Bytes, balance: u32) -> BytesN<32> {
@@ -123,7 +124,7 @@ fn empty_root(env: &Env) -> BytesN<32> {
 }
 
 fn merkle_root_from_leaves(env: &Env, leaves: &Vec<BytesN<32>>) -> BytesN<32> {
-    if leaves.len() == 0 {
+    if leaves.is_empty() {
         return empty_root(env);
     }
     let mut level = leaves.clone();
