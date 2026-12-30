@@ -302,3 +302,133 @@ pub fn convert_payment_asset_to_xlm(
     .map_err(|_| ContractError::Overflow)?;
     Ok(xlm_equivalent)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use soroban_sdk::{contract, contractimpl, testutils::Address as _, Env};
+
+    // `execute_atomic_swap` is a plain function, so `Address::require_auth`
+    // panics outside a contract invocation. It is invoked from this harness in
+    // tests so the auth calls, the fee math, and the returned net legs are all
+    // exercised the way a caller would reach them.
+    #[contract]
+    struct SwapHarness;
+
+    #[contractimpl]
+    impl SwapHarness {
+        #[allow(clippy::too_many_arguments)]
+        pub fn swap(
+            env: Env,
+            party_a: Address,
+            key_a: Address,
+            amount_a: u32,
+            party_b: Address,
+            key_b: Address,
+            amount_b: u32,
+            fee_bps: u32,
+        ) -> Result<(u32, u32), ContractError> {
+            execute_atomic_swap(
+                &env, &party_a, &key_a, amount_a, &party_b, &key_b, amount_b, fee_bps,
+            )
+        }
+    }
+
+    struct Parties {
+        party_a: Address,
+        key_a: Address,
+        party_b: Address,
+        key_b: Address,
+    }
+
+    fn parties(env: &Env) -> Parties {
+        Parties {
+            party_a: Address::generate(env),
+            key_a: Address::generate(env),
+            party_b: Address::generate(env),
+            key_b: Address::generate(env),
+        }
+    }
+
+    /// `execute_atomic_swap` has no other caller: it is exercised here so the
+    /// returned net legs and the bps math it applies are actually pinned. The
+    /// two legs differ on purpose, so a swapped or zeroed return is visible.
+    #[test]
+    fn execute_atomic_swap_returns_each_net_leg_after_fee() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let client = SwapHarnessClient::new(&env, &env.register(SwapHarness, ()));
+        let p = parties(&env);
+
+        // 100 bps (1%) of 10_000 is a 100 fee, of 5_000 is 50.
+        let nets = client.swap(
+            &p.party_a, &p.key_a, &10_000, &p.party_b, &p.key_b, &5_000, &100,
+        );
+
+        assert_eq!(nets, (9_900, 4_950));
+    }
+
+    /// The fee is taken from the 10_000 bps denominator: 1 bps of a single unit
+    /// is far below one unit, so it floors to zero and both legs arrive whole.
+    /// Any other denominator would charge a fee on this trade.
+    #[test]
+    fn execute_atomic_swap_fee_floors_to_zero_on_single_unit_legs() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let client = SwapHarnessClient::new(&env, &env.register(SwapHarness, ()));
+        let p = parties(&env);
+
+        let nets = client.swap(&p.party_a, &p.key_a, &1, &p.party_b, &p.key_b, &1, &1);
+
+        assert_eq!(nets, (1, 1));
+    }
+
+    /// A 100% fee is the inclusive upper bound, not an invalid config: the fee
+    /// consumes the whole leg and the net is zero.
+    #[test]
+    fn execute_atomic_swap_allows_a_full_100_percent_fee() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let client = SwapHarnessClient::new(&env, &env.register(SwapHarness, ()));
+        let p = parties(&env);
+
+        let nets = client.swap(
+            &p.party_a, &p.key_a, &1_000, &p.party_b, &p.key_b, &1, &10_000,
+        );
+
+        assert_eq!(nets, (0, 0));
+    }
+
+    /// One basis point above the denominator is rejected before any math runs.
+    #[test]
+    fn execute_atomic_swap_rejects_fee_above_the_denominator() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let client = SwapHarnessClient::new(&env, &env.register(SwapHarness, ()));
+        let p = parties(&env);
+
+        let result = client.try_swap(
+            &p.party_a, &p.key_a, &1_000, &p.party_b, &p.key_b, &1_000, &10_001,
+        );
+
+        assert_eq!(result, Err(Ok(ContractError::InvalidFeeConfig)));
+    }
+
+    #[test]
+    fn execute_atomic_swap_rejects_zero_legs_and_self_transfer() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let client = SwapHarnessClient::new(&env, &env.register(SwapHarness, ()));
+        let p = parties(&env);
+
+        for (amount_a, amount_b) in [(0, 1), (1, 0)] {
+            let result = client.try_swap(
+                &p.party_a, &p.key_a, &amount_a, &p.party_b, &p.key_b, &amount_b, &0,
+            );
+            assert_eq!(result, Err(Ok(ContractError::ZeroTransferAmount)));
+        }
+
+        let result = client.try_swap(&p.party_a, &p.key_a, &1, &p.party_b, &p.key_a, &1, &0);
+        assert_eq!(result, Err(Ok(ContractError::SelfTransfer)));
+    }
+}
