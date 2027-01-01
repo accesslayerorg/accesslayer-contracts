@@ -54,6 +54,41 @@ Decoders are generated from the contracts' event definitions (the documented
 types from the contract spec. An event whose payload type cannot be resolved
 statically is typed `unknown`; the name and topics are still decoded.
 
+## Paginate contract query results
+
+Offset/limit query methods can share the `paginateContractQuery` async iterator.
+Pass a page fetcher that calls a typed client's query and returns its decoded
+array result:
+
+```ts
+import { Networks } from "@stellar/stellar-sdk";
+import { creatorKeysFactory, paginateContractQuery } from "@accesslayer/contracts-bindings";
+
+const client = new creatorKeysFactory.Client({
+  contractId: process.env.FACTORY_CONTRACT_ID!,
+  networkPassphrase: Networks.TESTNET,
+  rpcUrl: "https://soroban-testnet.stellar.org",
+});
+
+for await (const key of paginateContractQuery(
+  async (offset, limit) => {
+    const transaction = await client.get_all_keys({ offset, limit });
+    return transaction.result;
+  },
+  { pageSize: 100, maxItems: 500 },
+)) {
+  console.log(key);
+}
+```
+
+`pageSize` must be a positive `u32`; `startOffset` defaults to `0` and must fit
+in a `u32`; `maxItems` is an optional non-negative safe integer. Iteration stops
+on an empty or short page, or once `maxItems` have been yielded. Invalid
+configuration, malformed/oversized pages, offset overflow, and fetcher errors
+are reported to the caller. The fetcher should return the query's decoded array
+(including any result unwrapping required by that contract); no extra request
+is made when `maxItems` is `0`.
+
 ## Map error codes to enums
 
 ```ts

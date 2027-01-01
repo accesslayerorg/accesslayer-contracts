@@ -55,3 +55,4 @@ export * as voteEscrowContract from "./contracts/vote-escrow-contract.js";
 export { decodeEvent, type RawContractEvent, type DecodedContractEvent } from "./decode.js";
 export * from "./errors.js";
 export * from "./events.js";
+export * from "./pagination.js";

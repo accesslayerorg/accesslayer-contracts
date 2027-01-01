@@ -17,8 +17,9 @@ Package: [`bindings/`](../bindings) (`@accesslayer/contracts-bindings`).
 | `bindings/src/index.ts` | the contract list | Package barrel (one namespace per contract) |
 | `bindings/manifest.json` | generation run | Package version, per-contract `interfaceSha256`, entrypoint/event counts, skipped contracts |
 
-`bindings/src/decode.ts` is the only hand-written runtime file: it converts
-RPC/XDR event shapes into plain values.
+`bindings/src/decode.ts` converts RPC/XDR event shapes into plain values, and
+`bindings/src/pagination.ts` provides a shared async iterator for offset/limit
+contract query results.
 
 ## Regenerate
 
@@ -88,7 +89,9 @@ and topic conventions themselves.
 [`examples/typescript-buy-and-decode`](../examples/typescript-buy-and-decode)
 places a buy-side order through the bindings and decodes the emitted event
 against a local network. It doubles as a smoke test for the generated client and
-event decoder.
+event decoder. For paginating offset/limit query results, use
+`paginateContractQuery` from the package root; see the pagination example in
+[`bindings/README.md`](../bindings/README.md).
 
 ## CI
 
