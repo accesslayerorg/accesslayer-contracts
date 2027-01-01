@@ -1,4 +1,4 @@
-//! Tests for issue #1000 (emergency pause for a platform-wide trading halt).
+//! Tests for emergency pause (platform-wide trading halt and per-key overrides).
 
 use crate::emergency_pause::{EmergencyPauseError, PLATFORM_RESUME_DELAY_SECS};
 use crate::events::{self, PlatformPausedEvent, PlatformResumedEvent};

@@ -1,5 +1,5 @@
-//! Tests for Issue #1172:
-//! Implement slippage protection parameter on buy and sell with revert on breach.
+//! Tests for slippage protection on buy and sell (revert on breach).
+//! Feature module: slippage protection.
 
 use crate::events::{SlippageExceeded, SlippageExceededEvent, SLIPPAGE_EXCEEDED_EVENT_NAME};
 use crate::{ContractError, CreatorKeysContract, CreatorKeysContractClient, RegisterCreatorParams};

@@ -1,4 +1,4 @@
-//! Tests for the active fee tier view and `FeeTierChanged` event (#1177).
+/// Tests for the active fee tier view and `FeeTierChanged` event (#1177).
 
 use crate::dynamic_fees::{self, ActiveFeeTier, VolumeBracket};
 use crate::events::{self, KeyFeeTierChangedEvent};
@@ -62,7 +62,7 @@ fn record_trade(setup: &Setup, volume: i128) {
 fn tier_changed_events(setup: &Setup) -> Vec<KeyFeeTierChangedEvent> {
     let env = &setup.env;
     let mut found = Vec::new(env);
-    for (_, topics, data) in env.events().all().iter() {
+    for (, topics, data) in env.events().all().iter() {
         let name: Option<Symbol> = topics.get(0).unwrap().try_into_val(env).ok();
         if name == Some(events::KEY_FEE_TIER_CHANGED_EVENT_NAME) {
             found.push_back(data.try_into_val(env).unwrap());
@@ -171,7 +171,7 @@ fn fee_tier_changed_emits_only_on_tier_transitions() {
     let setup = setup();
 
     record_trade(&setup, 50);
-    assert_eq!(tier_changed_events(&setup).len(), 0);
+    assert_eq(tier_changed_events(&setup).len(), 0);
 
     record_trade(&setup, 50);
     let events = tier_changed_events(&setup);
@@ -185,7 +185,7 @@ fn fee_tier_changed_emits_only_on_tier_transitions() {
 
     // Stays inside the same tier: nothing new is emitted.
     record_trade(&setup, 10);
-    assert_eq!(tier_changed_events(&setup).len(), 0);
+    assert_eq(tier_changed_events(&setup).len(), 0);
 
     // Crossing into the top tier.
     record_trade(&setup, 900);
