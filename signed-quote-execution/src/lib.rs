@@ -35,7 +35,6 @@ pub const QUOTE_EXECUTED_EVENT: &str = "quote_executed";
 /// V2 adds the fee configuration version to the signed payload (#1390). Quotes signed
 /// under V1 no longer verify and must be re-signed.
 const DOMAIN_TAG: &[u8] = b"ACL_SIGNED_QUOTE_V2";
-const BPS_DENOMINATOR: i128 = 10_000;
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
@@ -208,8 +207,8 @@ impl SignedQuoteExecutionContract {
         if env.storage().instance().has(&DataKey::Admin) {
             return Err(QuoteError::AlreadyInitialized);
         }
-        if protocol_fee_bps > BPS_DENOMINATOR as u32
-            || royalty_bps > BPS_DENOMINATOR as u32
+        if protocol_fee_bps > common::bps::BPS_DENOMINATOR
+            || royalty_bps > common::bps::BPS_DENOMINATOR
             || window_ledgers == 0
         {
             return Err(QuoteError::InvalidConfiguration);
@@ -649,11 +648,11 @@ impl SignedQuoteExecutionContract {
         let royalty_bps: u32 = env.storage().instance().get(&DataKey::RoyaltyBps).unwrap();
         let protocol_fee = notional
             .checked_mul(protocol_fee_bps as i128)
-            .and_then(|v| v.checked_div(BPS_DENOMINATOR))
+            .and_then(|v| v.checked_div(common::bps::BPS_DENOMINATOR_I128))
             .ok_or(QuoteError::ArithmeticOverflow)?;
         let royalty_fee = notional
             .checked_mul(royalty_bps as i128)
-            .and_then(|v| v.checked_div(BPS_DENOMINATOR))
+            .and_then(|v| v.checked_div(common::bps::BPS_DENOMINATOR_I128))
             .ok_or(QuoteError::ArithmeticOverflow)?;
 
         let key_token: Address = env.storage().instance().get(&DataKey::KeyToken).unwrap();
@@ -766,7 +765,9 @@ impl SignedQuoteExecutionContract {
         royalty_bps: u32,
     ) -> Result<u32, QuoteError> {
         Self::require_admin(&env, &admin)?;
-        if protocol_fee_bps > BPS_DENOMINATOR as u32 || royalty_bps > BPS_DENOMINATOR as u32 {
+        if protocol_fee_bps > common::bps::BPS_DENOMINATOR
+            || royalty_bps > common::bps::BPS_DENOMINATOR
+        {
             return Err(QuoteError::InvalidConfiguration);
         }
         let version = Self::fee_version_of(&env)
@@ -893,7 +894,7 @@ impl SignedQuoteExecutionContract {
                     .get::<_, u32>(&DataKey::MaxDeviationBps)
                     .unwrap() as i128,
             )
-            .and_then(|v| v.checked_div(BPS_DENOMINATOR))
+            .and_then(|v| v.checked_div(common::bps::BPS_DENOMINATOR_I128))
             .ok_or(QuoteError::ArithmeticOverflow)?;
         if deviation > allowed {
             return Err(QuoteError::PriceDeviationTooHigh);

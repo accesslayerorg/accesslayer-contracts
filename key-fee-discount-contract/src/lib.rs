@@ -8,7 +8,7 @@ use common::keys::key_fee_discount_contract::Key;
 const WINDOW: u64 = 24 * 60 * 60;
 
 /// Basis-point denominator: 10_000 bps = 100%.
-const BPS_DENOMINATOR: u32 = 10_000;
+const BPS_DENOMINATOR: u32 = common::bps::BPS_DENOMINATOR;
 
 /// Event symbol emitted on every trade that resolves and applies a fee tier.
 pub const FEE_TIER_APPLIED_EVENT: &str = "fee_tier_applied";

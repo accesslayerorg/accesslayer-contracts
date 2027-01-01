@@ -2,7 +2,7 @@
 use common::keys::holder_insurance_pool::Key;
 use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Address, BytesN, Env};
 
-pub const BPS_MAX: u32 = 10_000;
+pub const BPS_MAX: u32 = common::bps::BPS_DENOMINATOR;
 const RESERVE_BPS: u32 = 2_000;
 
 #[contracterror]

@@ -147,11 +147,11 @@ pub const MAX_BATCH_TRANSFER_SIZE: u32 = 10;
 /// decision, not a refactor.
 pub mod bounds {
     /// Maximum protocol fee, in basis points (100%).
-    pub const PROTOCOL_FEE_BPS_MAX: u32 = 10_000;
+    pub const PROTOCOL_FEE_BPS_MAX: u32 = common::bps::BPS_DENOMINATOR;
     /// Maximum creator fee plus protocol fee, in basis points (100%).
-    pub const COMBINED_FEE_BPS_MAX: u32 = 10_000;
+    pub const COMBINED_FEE_BPS_MAX: u32 = common::bps::BPS_DENOMINATOR;
     /// Maximum referral fee, in basis points (100%).
-    pub const REFERRAL_FEE_BPS_MAX: u32 = 10_000;
+    pub const REFERRAL_FEE_BPS_MAX: u32 = common::bps::BPS_DENOMINATOR;
     /// Maximum early-exit penalty, in basis points (50%).
     pub const EARLY_EXIT_PENALTY_BPS_MAX: u32 = 5_000;
     /// Maximum lockup duration, in seconds (365 days). Longer lockups effectively
@@ -208,17 +208,17 @@ pub const MAX_BUY_COOLDOWN_LEDGERS: u32 = 720;
 pub const MAX_TRADE_COOLDOWN_SECS: u64 = 86_400;
 
 /// Maximum allowed per-transaction buy quantity limit.
-pub const MAX_BUY_QUANTITY_LIMIT: u32 = 10_000;
+pub const MAX_BUY_QUANTITY_LIMIT: u32 = 10_000; // allow-bps-literal: quantity cap
 
 /// Maximum allowed per-transaction trade size limit.
 ///
 /// A value of `0` disables the limit (no per-tx cap), matching the semantics
 /// of [`MAX_BUY_QUANTITY_LIMIT`].
-pub const MAX_TRADE_LIMIT: u32 = 10_000;
+pub const MAX_TRADE_LIMIT: u32 = 10_000; // allow-bps-literal: trade cap
 
 /// Maximum number of keys a pre-launch auction can allocate at the fixed
 /// auction price before the bonding curve takes over.
-pub const MAX_AUCTION_SUPPLY: u32 = 10_000;
+pub const MAX_AUCTION_SUPPLY: u32 = 10_000; // allow-bps-literal: supply cap
 
 /// Reputation awarded for a successful key launch.
 pub const REPUTATION_KEY_LAUNCH_POINTS: i128 = 100;
@@ -280,7 +280,7 @@ pub const MIN_ESCALATION_THRESHOLD_BPS: u32 = 100;
 /// Ceiling on the escalation threshold (100% of quorum). A threshold of
 /// 10 000 means "extend only once the proposal has fully reached quorum",
 /// which effectively disables the mechanism without turning it off.
-pub const MAX_ESCALATION_THRESHOLD_BPS: u32 = 10_000;
+pub const MAX_ESCALATION_THRESHOLD_BPS: u32 = common::bps::BPS_DENOMINATOR;
 
 /// Upper bound on the number of extensions a single proposal may consume,
 /// preventing indefinite postponement of a vote.

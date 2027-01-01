@@ -8,7 +8,7 @@ use soroban_sdk::{
 mod test;
 
 pub const SCALE: i128 = 1_000_000_000_000; // 1e12 for fixed-point fee accumulator
-pub const BPS_SCALE: i128 = 10_000;
+pub const BPS_SCALE: i128 = common::bps::BPS_DENOMINATOR_I128;
 
 pub const LP_ADDED_EVENT_NAME: Symbol = symbol_short!("LPAdded");
 pub const LP_CLAIMED_EVENT_NAME: Symbol = symbol_short!("lp_claim");

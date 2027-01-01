@@ -176,7 +176,7 @@ pub fn place_bid(
         let increment = auction
             .highest_bid
             .checked_mul(auction.min_increment_bps as i128)
-            .and_then(|v| v.checked_div(10000))
+            .and_then(|v| v.checked_div(i128::from(common::bps::BPS_DENOMINATOR)))
             .ok_or(ContractError::Overflow)?;
         auction
             .highest_bid

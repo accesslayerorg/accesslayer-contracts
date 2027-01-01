@@ -101,7 +101,7 @@ impl FeeDiscountContract {
         caller.require_auth();
         let mut last = 0i128;
         for t in tiers.iter() {
-            if t.threshold <= last || t.discount_bps > 10_000 {
+            if t.threshold <= last || t.discount_bps > common::bps::BPS_DENOMINATOR {
                 return Err(Error::InvalidTier);
             }
             last = t.threshold;

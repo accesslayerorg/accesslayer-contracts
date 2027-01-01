@@ -47,7 +47,7 @@ pub const METRIC_COUNT: usize = 4;
 pub const METRIC_MAX: u32 = 1_000;
 
 /// Total weight denominator — weights for all metrics must sum to this.
-pub const WEIGHT_TOTAL: u32 = 10_000;
+pub const WEIGHT_TOTAL: u32 = 10_000; // allow-bps-literal: interfacespec constant, restated here so the published interface hash does not change
 
 // ── Storage keys ─────────────────────────────────────────────────────────────
 

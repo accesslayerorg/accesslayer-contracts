@@ -41,7 +41,7 @@ pub const REFERRAL_VOLUME_ADJUSTED_EVENT_NAME: Symbol = symbol_short!("vol_adj")
 pub const REFERRAL_SWEPT_EVENT_NAME: Symbol = symbol_short!("sweep");
 
 /// Basis points scale (10,000 bps = 100%).
-pub const BPS_SCALE: i128 = 10_000;
+pub const BPS_SCALE: i128 = 10_000; // allow-bps-literal: interfacespec constant, restated here so the published interface hash does not change
 
 /// Default volume threshold for Bronze tier.
 pub const DEFAULT_BRONZE_THRESHOLD: i128 = 0;

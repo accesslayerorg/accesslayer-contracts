@@ -33,8 +33,6 @@ pub const KEYS_FUNDED_EVENT: &str = "keys_funded";
 pub const PUBLIC_PURCHASE_EVENT: &str = "public_purchase";
 pub const PROCEEDS_WITHDRAWN_EVENT: &str = "proceeds_withdrawn";
 
-const BPS_DENOMINATOR: i128 = 10_000;
-
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
@@ -289,9 +287,9 @@ impl PresaleReservationsContract {
         if launch_price <= 0
             || max_per_wallet == 0
             || public_open_ledger <= sale.end_ledger
-            || cancellation_fee_bps > BPS_DENOMINATOR as u32
-            || protocol_fee_bps > BPS_DENOMINATOR as u32
-            || royalty_bps > BPS_DENOMINATOR as u32
+            || cancellation_fee_bps > common::bps::BPS_DENOMINATOR
+            || protocol_fee_bps > common::bps::BPS_DENOMINATOR
+            || royalty_bps > common::bps::BPS_DENOMINATOR
         {
             return Err(ReservationError::InvalidConfiguration);
         }
@@ -508,7 +506,7 @@ impl PresaleReservationsContract {
         let fee = reservation
             .deposit
             .checked_mul(sale.cancellation_fee_bps as i128)
-            .and_then(|v| v.checked_div(BPS_DENOMINATOR))
+            .and_then(|v| v.checked_div(common::bps::BPS_DENOMINATOR_I128))
             .ok_or(ReservationError::ArithmeticOverflow)?;
         let refund = reservation
             .deposit
@@ -939,7 +937,7 @@ impl PresaleReservationsContract {
     fn fee(amount: i128, bps: u32) -> Result<i128, ReservationError> {
         amount
             .checked_mul(bps as i128)
-            .and_then(|v| v.checked_div(BPS_DENOMINATOR))
+            .and_then(|v| v.checked_div(common::bps::BPS_DENOMINATOR_I128))
             .ok_or(ReservationError::ArithmeticOverflow)
     }
 

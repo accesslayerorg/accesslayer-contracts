@@ -181,14 +181,14 @@ impl TreasuryDiversificationContract {
     ) -> Result<(), DiversificationError> {
         require_governor(&env, &governor)?;
 
-        // Validate targets sum to 10,000 bps (100%)
+        // Validate targets sum to BPS_DENOMINATOR bps (100%)
         let mut total_bps: u32 = 0;
         for target in targets.iter() {
             total_bps = total_bps
                 .checked_add(target.target_bps)
                 .ok_or(DiversificationError::ArithmeticOverflow)?;
         }
-        if total_bps != 10000 {
+        if total_bps != common::bps::BPS_DENOMINATOR {
             return Err(DiversificationError::InvalidTargets);
         }
 
@@ -455,7 +455,7 @@ impl TreasuryDiversificationContract {
         let treasury_value = Self::get_treasury_value(env.clone());
         let max_swap = treasury_value
             .checked_mul(caps.per_swap_bps as i128)
-            .and_then(|v| v.checked_div(10000))
+            .and_then(|v| v.checked_div(i128::from(common::bps::BPS_DENOMINATOR)))
             .ok_or(DiversificationError::ArithmeticOverflow)?;
 
         if amount_in > max_swap {
@@ -476,7 +476,7 @@ impl TreasuryDiversificationContract {
 
         let max_period = treasury_value
             .checked_mul(caps.per_period_bps as i128)
-            .and_then(|v| v.checked_div(10000))
+            .and_then(|v| v.checked_div(i128::from(common::bps::BPS_DENOMINATOR)))
             .ok_or(DiversificationError::ArithmeticOverflow)?;
 
         if new_period_volume > max_period {
@@ -515,7 +515,7 @@ impl TreasuryDiversificationContract {
         for target in targets.iter() {
             let balance = Self::get_asset_balance(env.clone(), &target.asset);
             let actual_bps = if total_value > 0 {
-                ((balance * 10000) / total_value) as u32
+                ((balance * i128::from(common::bps::BPS_DENOMINATOR)) / total_value) as u32
             } else {
                 0
             };

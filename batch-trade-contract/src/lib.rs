@@ -59,25 +59,26 @@ fn quote(m: &KeyMarket, i: &SwapItem) -> Result<SwapResult, Error> {
     if p <= 0 {
         return Err(Error::InvalidAmount);
     }
-    if m.fee_bps > 10_000 {
+    if m.fee_bps > common::bps::BPS_DENOMINATOR {
         return Err(Error::InvalidMarket);
     }
-    let fee = i
-        .amount
-        .checked_mul(m.fee_bps as i128)
-        .ok_or(Error::Overflow)?
-        / 10_000;
+    // Rounded down: the fee keeps only whole stroops of the exact share.
+    let fee = common::bps::checked_mul_bps_floor_i128(i.amount, m.fee_bps as i128)
+        .ok_or(Error::Overflow)?;
     let out = i.amount.checked_mul(p).ok_or(Error::Overflow)? / 1_000_000;
     // INV-SLP-001: impact is computed identically in quote and batch_swap.
     // Use checked multiplication to avoid silent overflow on large amounts.
     let impact: u32 = if m.liquidity <= 0 {
-        10_000
+        common::bps::BPS_DENOMINATOR
     } else {
-        let numer = i.amount.checked_mul(10_000).ok_or(Error::Overflow)?;
+        let numer = i
+            .amount
+            .checked_mul(i128::from(common::bps::BPS_DENOMINATOR))
+            .ok_or(Error::Overflow)?;
         numer
             .checked_div(m.liquidity)
             .ok_or(Error::InvalidMarket)?
-            .min(10_000) as u32
+            .min(i128::from(common::bps::BPS_DENOMINATOR)) as u32
     };
     Ok(SwapResult {
         key_id: i.key_id.clone(),

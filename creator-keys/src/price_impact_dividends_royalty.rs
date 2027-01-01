@@ -86,7 +86,7 @@ pub fn assert_price_impact(
                 current_price.checked_sub(execution_price)
             }
             .ok_or(ContractError::Overflow)?;
-            let impact = checked_mul_div(env, diff, 10_000, current_price, RoundingDirection::Down)
+            let impact = checked_mul_div(env, diff, common::bps::BPS_DENOMINATOR_I128, current_price, RoundingDirection::Down)
                 .map_err(|_| ContractError::Overflow)?;
             let impact_bps = u32::try_from(impact).map_err(|_| ContractError::Overflow)?;
             if impact_bps > config.max_price_impact_bps {
@@ -161,7 +161,7 @@ pub fn claim_pro_rata_cycle_dividend(
         env,
         pool.accumulated_funds,
         i128::from(holder_share_bps),
-        10_000,
+        common::bps::BPS_DENOMINATOR_I128,
         RoundingDirection::Down,
     )
     .map_err(|_| ContractError::Overflow)?;
@@ -251,7 +251,7 @@ pub fn route_secondary_royalty(
         env,
         transfer_amount,
         i128::from(bps),
-        10_000,
+        common::bps::BPS_DENOMINATOR_I128,
         RoundingDirection::Down,
     )
     .map_err(|_| ContractError::Overflow)?;

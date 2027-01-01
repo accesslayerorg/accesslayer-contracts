@@ -169,7 +169,7 @@ pub fn process_transfer_royalty(
         env,
         transfer_value,
         i128::from(bps),
-        10_000,
+        common::bps::BPS_DENOMINATOR_I128,
         RoundingDirection::Down,
     )
     .map_err(|_| ContractError::Overflow)?;
@@ -249,7 +249,7 @@ pub fn claim_holder_dividend(
         env,
         pool.total_distributed,
         i128::from(holder_supply_share_bps),
-        10_000,
+        common::bps::BPS_DENOMINATOR_I128,
         RoundingDirection::Down,
     )
     .map_err(|_| ContractError::Overflow)?;

@@ -53,14 +53,14 @@ pub struct FeeSplitUpdatedEvent {
 pub struct ProtocolFeeContract;
 
 fn validate_split(split: &FeeSplit) -> bool {
-    split.treasury_bps <= 10_000
-        && split.lp_bps <= 10_000
-        && split.staking_bps <= 10_000
+    split.treasury_bps <= common::bps::BPS_DENOMINATOR
+        && split.lp_bps <= common::bps::BPS_DENOMINATOR
+        && split.staking_bps <= common::bps::BPS_DENOMINATOR
         && split
             .treasury_bps
             .checked_add(split.lp_bps)
             .and_then(|value| value.checked_add(split.staking_bps))
-            == Some(10_000)
+            == Some(common::bps::BPS_DENOMINATOR)
 }
 
 fn require_admin(env: &Env, caller: &Address) -> Result<(), FeeError> {
@@ -216,14 +216,11 @@ impl ProtocolFeeContract {
             .instance()
             .get(&DataKey::Split)
             .ok_or(FeeError::InvalidSplit)?;
-        let treasury_amount = amount
-            .checked_mul(split.treasury_bps as i128)
-            .ok_or(FeeError::ArithmeticOverflow)?
-            / 10_000;
-        let lp_amount = amount
-            .checked_mul(split.lp_bps as i128)
-            .ok_or(FeeError::ArithmeticOverflow)?
-            / 10_000;
+        let treasury_amount =
+            common::bps::checked_mul_bps_floor_i128(amount, i128::from(split.treasury_bps))
+                .ok_or(FeeError::ArithmeticOverflow)?;
+        let lp_amount = common::bps::checked_mul_bps_floor_i128(amount, i128::from(split.lp_bps))
+            .ok_or(FeeError::ArithmeticOverflow)?;
         let staking_amount = amount
             .checked_sub(treasury_amount)
             .and_then(|value| value.checked_sub(lp_amount))
