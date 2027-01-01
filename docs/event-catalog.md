@@ -27,7 +27,7 @@ Same event name with different topics or payloads. Review before indexing.
 - `event`: `common/src/events.rs:27`, `common/src/events.rs:51`, `common/src/events.rs:62`, `creator-keys/src/content_gating.rs:85`
 - `events::CONTRACT_INITIALIZED_EVENT_NAME`: `creator-keys/src/lib.rs:8027`, `creator-keys/src/lib.rs:8113`
 - `events::FEE_CONFIG_UPDATED_EVENT_NAME`: `creator-keys/src/lib.rs:8037`, `creator-keys/src/lib.rs:8125`
-- `events::PROTOCOL_FEE_RECIPIENT_UPDATED_EVENT_NAME`: `creator-keys/src/lib.rs:8855`, `creator-keys/src/lib.rs:9976`
+- `events::PROTOCOL_FEE_RECIPIENT_UPDATED_EVENT_NAME`: `creator-keys/src/lib.rs:8866`, `creator-keys/src/lib.rs:9987`
 - `events::auction_purchase_topics(&creator, &buyer)`: `creator-keys/src/lib.rs:2324`, `creator-keys/src/lib.rs:2857`
 - `events::buy_event_topics(&creator, &buyer)`: `creator-keys/src/lib.rs:2346`, `creator-keys/src/lib.rs:2879`, `creator-keys/src/lib.rs:7886`, `creator-keys/src/lib.rs:14668`
 - `events::dividend_claimed_topics(&creator, &holder)`: `creator-keys/src/lib.rs:9634`, `creator-keys/src/lib.rs:9776`, `creator-keys/src/lib.rs:9837`

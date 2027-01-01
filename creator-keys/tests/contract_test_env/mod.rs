@@ -67,7 +67,9 @@ pub fn set_key_price_for_tests(
     client: &CreatorKeysContractClient<'_>,
     key_price: i128,
 ) -> Address {
-    let admin = Address::generate(env);
+    let admin = client
+        .get_protocol_admin()
+        .unwrap_or_else(|| Address::generate(env));
     client.set_key_price(&admin, &key_price);
     admin
 }
