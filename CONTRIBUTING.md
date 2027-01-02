@@ -85,7 +85,7 @@ Soroban's test runner writes disposable snapshots to `**/test_snapshots/`, which
 - **[Storage Key Registry](./docs/storage-key-registry.md)**: Where storage keys are declared, how their encodings are locked by tests, and how to add a key safely
 - **[Minimum Viable Test Structure](./docs/minimum-viable-test-structure.md)**: Required test categories and example structures for new contract entrypoints
 - **[Deterministic Quote Tests](./docs/deterministic-quote-tests.md)**: Guide for writing tests for quote operations with the fixed price model
-- **[Quote Math Refactor Guidelines](./docs/quote-math-refactor-guidelines.md)**: Checklist for preserving quote invariants and required regression coverage during quote-path refactors
+- **[Quote Math Refactor Guidelines](./docs/quote-math-refactor-guidelines.md)**: [Worked examples](./docs/quote-math-refactor-guidelines.md#reviewing-a-quote-result) and regression checks for preserving quote invariants
 - **[Fee Assumptions](./docs/fee-assumptions.md)**: Fee split logic, rounding behavior, and integration points
 - **[Read-only Methods](./docs/read-only-methods.md)**: Return value semantics, units, and edge-case behaviour for every `get_*` / `is_*` entrypoint including all bps fields
 - **[Review Process](./docs/review.md)**: Code owners, the security review checklist, approvals required per path, and branch protection
