@@ -69,8 +69,28 @@ Indexers and monitoring tools should:
 
 ## Versioning Strategy
 
-When event schemas must change in a breaking way:
+In `creator-keys`, `get_protocol_state_version` is a signal to recheck the
+schema, not an event schema ID. For example, [`update_config`](../creator-keys/src/lib.rs)
+increments it when configuration changes. An indexer replaying old ledgers
+cannot select a decoder from the current value alone.
 
-1. **Increment Protocol State Version**: The `PROTOCOL_STATE_VERSION` constant should be incremented to signal to consumers that event parsing logic may need updates.
-2. **Deprecation Period**: Where possible, maintain backward compatibility by emitting both old and new event formats during a transition period.
-3. **Documentation**: Update this document and the event naming conventions document to reflect the new schema.
+Keep the existing event name for compatible additions. For a breaking change,
+introduce a distinct versioned event name (for example, `buy_v2` rather than
+reinterpreting `buy`) and document the cutover ledger for each deployment.
+Keep the old decoder for historical events. If both versions are emitted during
+a transition, specify which one the indexer should count so a single trade is
+not recorded twice.
+
+### Payload compatibility checklist
+
+- [ ] Compare the old and new topic positions, field types, units and meanings.
+      Check every publish site, including [catalog entries with the same name](event-catalog.md#topic-collisions).
+- [ ] Replay an old event through the new decoder. For an append-only change,
+      also try the new event with the old decoder: a strict tuple-length check
+      can reject an extra field even when all existing positions are unchanged.
+- [ ] If the old decoder cannot read the new payload, coordinate the versioned
+      rollout with indexer owners before deployment. Record the contract ID,
+      first ledger, filter changes and any backfill or deduplication needed.
+- [ ] Update the [event conventions](contract-event-conventions.md) and run
+      `python3 tools/events/generate_event_catalog.py --check` from the repo root.
+      Regenerate the catalog without `--check` if publish sites changed.

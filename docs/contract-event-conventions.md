@@ -41,6 +41,9 @@ Example of field documentation:
 pub const BUY_EVENT_DATA_FIELDS: [&str; 2] = ["supply", "payment"];
 ```
 
+Before changing a published payload, use the [versioning strategy and compatibility checklist](event-stability-guarantees.md#versioning-strategy)
+to check existing decoders and plan the indexer rollout.
+
 ## Existing Event Definitions
 
 The following table summarizes the events currently implemented in the `creator-keys` contract.
