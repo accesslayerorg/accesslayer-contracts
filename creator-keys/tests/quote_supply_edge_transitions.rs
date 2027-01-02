@@ -55,6 +55,38 @@ fn test_sell_quote_zero_supply_boundary_is_rejected() {
 }
 
 #[test]
+fn test_repeated_sell_quotes_at_supply_one_preserve_storage() {
+    use soroban_sdk::testutils::storage::{Instance, Persistent, Temporary};
+
+    let env = test_env_with_auths();
+    let (client, contract_id) = register_creator_keys(&env);
+    set_pricing_and_fees(&env, &client, 1_003, 9_000, 1_000);
+    let creator = register_test_creator(&env, &client, "seller");
+    let holder = Address::generate(&env);
+    let buy = client.get_buy_quote(&creator);
+    client.buy_key(&creator, &holder, &buy.total_amount, &None);
+    assert_eq!(client.get_total_key_supply(&creator), 1);
+
+    // Snapshot before the first read so even a one-time cache write is visible.
+    let state = || {
+        env.as_contract(&contract_id, || {
+            (
+                env.storage().instance().all(),
+                env.storage().persistent().all(),
+                env.storage().temporary().all(),
+            )
+        })
+    };
+    let before = state();
+    let first = client.get_sell_quote(&creator, &holder);
+    assert_eq!(state(), before);
+    for _ in 0..2 {
+        assert_eq!(client.get_sell_quote(&creator, &holder), first);
+        assert_eq!(state(), before);
+    }
+}
+
+#[test]
 fn test_buy_quote_recomputed_after_sell_reduces_supply() {
     let env = test_env_with_auths();
     let (client, _) = register_creator_keys(&env);
