@@ -4,15 +4,35 @@ Use this checklist when changing buy/sell quote math paths.
 
 ## Invariants Checklist
 
-1. Preserve deterministic output for identical inputs before and after state transitions.
+1. For identical inputs and unchanged state, return the same four fields on every read. Recompute after a supply, spread or fee change; the new quote need not equal the old one.
 2. Keep totals bounded: buy quote `total_amount >= price`, sell quote `total_amount <= price`.
 3. Preserve fee accounting identity:
    - Buy path: `total_amount = price + creator_fee + protocol_fee`
    - Sell path: `total_amount = price - creator_fee - protocol_fee`
 4. Maintain zero-supply boundary behavior:
    - Buy quote at zero supply is valid and deterministic.
-   - Sell quote without holder balance remains rejected.
-5. Keep rounding behavior stable (`protocol_fee` floor, remainder to creator).
+   - For a positive base price, a sell quote without holder balance returns `InsufficientBalance`.
+5. Preserve the [fee split](../creator-keys/src/math.rs): for a positive price, floor each fee independently unless the rates sum to 10,000 bps. Only for a full split does the creator receive the remainder after the protocol fee.
+
+## Reviewing a quote result
+
+Compare all four fields returned by [the formatter](../creator-keys/src/helpers.rs),
+not just the total. For example, with `price = 1000`, `creator_fee = 90`
+and `protocol_fee = 10`:
+
+| Change | Expected result |
+| --- | --- |
+| Extract the fee sum into a checked helper without changing either component | Valid: the buy total stays `1100` and the sell total stays `900`. |
+| Swap the two fees | Invalid: both totals still match, but the recipients are wrong. |
+| Subtract only the creator fee on sale | Invalid: `910` satisfies the upper bound but violates the sell identity. |
+
+Keep arithmetic errors observable: an overflowing fee sum or buy total returns
+`Overflow`; a sell subtraction below `i128::MIN` returns `SellUnderflow`.
+Neither is a zero quote. Run the success and boundary examples from the workspace root:
+
+```sh
+cargo test --locked -p creator-keys --lib test_checked_format_quote_response
+```
 
 ## Test Update Checklist
 
